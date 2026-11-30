@@ -1,42 +1,70 @@
-7.4.4.1 (23.11.2026)
+7.4.7 (30.11.2026)
 
 Ru:
-- Оптимизация локализации и Crowdin: база оригинального Telegram (lang.strings) исключена из синхронизации Crowdin, оставлены только кастомные строки oxDesktop (oxdesktop_*.strings), что полностью устраняет проблему лимита слов Crowdin Free плана ([Перевод](tg://settings/extera))
-- Интеллектуальный мультиязычный фоллбэк: встроенная поддержка загрузки и применения кастомных файлов перевода oxdesktop_%two_letters_code%.strings (RU/EN/ES/BE/UK) с надежным переходом к оригинальным фразам Telegram Desktop при отсутствии ключа ([Язык](tg://settings/language))
-- Обновление версии клиента до v7.4.4.1: полная синхронизация номера версии в version.txt, CMakeLists.txt, манифестах Windows (Telegram.rc), заголовках сборки и тестовом наборе ([О клиенте](tg://settings/extera))
-- Полное сохранение настроек: метод Config::set больше не удаляет дефолтные значения и сохраняет всё актуальное состояние настроек клиента в tdata/extera.json ([Настройки oxDesktop](tg://settings/extera))
-- Автоматическая ротация резервных копий: сохранение до 3 предыдущих версий конфигурации (extera_config.backup.1.json, .2.json, .3.json) при перезаписи настроек ([Резервные копии](tg://settings/extera))
-- Безопасный парсер диплинков: поддержка ссылок быстрого изменения настроек вида tg://settings/extera?[key]=[value] ([Настройки](tg://settings/extera))
-- Режим стримера: параметр streamer_mode теперь по умолчанию всегда выключен (false) ([Конфиденциальность](tg://settings/privacy))
-- Устранение сброса темы оформления: исправлена ошибка очистки кэша темы при перезапуске клиента, предотвращающая возврат к дефолтной теме ([Темы оформления](tg://settings/appearance))
-- Локальный Ghost Mode: локальный сброс счетчиков непрочитанных без отправки сетевых запросов MTP на сервер до ответа пользователя ([Режим призрака](tg://settings/extera))
-- Сеть и oxWsProxy: автоматическое включение прокси при задержке подключения свыше 10 секунд (по дефолту выключено), перенос журнала ws_proxy.log в корень приложения, удаление устаревшего модуля python tgws, прямой пропуск WebRTC-звонков, исправление загрузки стикеров, реакций и аватарок CDN/DC2/DC4 ([Прокси](tg://settings/proxy))
-- AyuGram Shot: холст скриншотов с чистой прозрачностью (без белых углов), сброс выделения сообщений после съемки, векторный рендеринг высокого разрешения 2x/3x ([Снимок](tg://settings/extera))
-- Пометка [Удалено]: аккуратный Material Design 3 pill badge вместо текстовой приписки ([Чаты](tg://settings/chats))
-- Адаптивный профиль чатов и каналов: динамическое скрытие/схлопывание кнопок Звук/Обсуждение/Подарок при прокрутке ([Профиль](tg://settings/chats))
-- Режим «Поверх всех окон»: подключение флага Qt::WindowStaysOnTopHint для опции фиксации окна ([Оформление](tg://settings/appearance))
-- Диалог обновления: устранен ложный баннер о предварительной версии для официальных релизов ([Обновления](tg://settings/extera))
-- Постоянное хранилище удаленных сообщений: шифрованное хранение удаленных сообщений и медиафайлов в tdata/deletes/ (ids/, messages/, media/, files/) ([Удаленные сообщения](tg://settings/chats))
-- Мультиязычный инсталлятор: поддержка испанского языка (ES) и автоматическое определение языка операционной системы для RU/EN/ES ([Установка](https://github.com/nanodevmc/oxDesktop))
+- Загрузка Python из папки `python/` через Windows private assembly и проверка загрузчика перед упаковкой
+- Исправлен кеш Windows-компиляции: отключены некэшируемые PCH-флаги с сохранением необходимых заголовков
+- Исправлены фон emoji, кнопки отправки и записи, цвет и прозрачность удалённых сообщений и обновление размера стикеров
+- Добавлены выключатели OCR и выбор AI-провайдера, перенесён выбор шрифта и разделены карточки настроек сообщений
+- Исправлены сохранение настроек плагинов и обновление времени последнего посещения в профиле
+- Исправлены обновление бейджей, подписи ролей и краш при чтении ещё не загруженного диалога
+- Добавлены диалоги бейджей с 3D-превью и предложение отправить отчёт разработчику после краша
+- Сохранение локальных настроек больше не называется облачной синхронизацией и сообщает об ошибке записи
+- Префикс кода и файлов `exd` заменён на `oxd`, старые импорты плагинов поддерживаются переходным модулем
+- AppImage и установщик Linux с ярлыком, обновлением и параметрами `--prefix` / `--uninstall`
+- Кэши Cargo и CMake в Windows CI, поставка Python runtime для плагинов
+- Обновлены README, скрипты установки и SVG-иллюстрации
+- Добавлена очистка компонентов Python, OCR и логов при удалении приложения
+- Встроенный деинсталлятор (`uninstall.exe`) прямо в папке программы с выбором очистки данных
+- Распознавание текста с фото и команда распознавания в меню изображения ([Распознавание](tg://settings/extera/chats?=ocr_enabled))
+- Кнопка быстрого распознавания текста в окне просмотра медиа ([Чаты](tg://settings/extera/chats?=ocr_button))
+- Надежный параллельный обход MTProto TCP и WebSocket в oxWsProxy ([Прокси](tg://settings/proxy?=ws_proxy))
+- Полная поддержка прямых ссылок tg://settings/chats и подсветка опций ([Чаты](tg://settings/chats))
+- Расширенный Material Design 3 для кнопок чатов и навигации с возможностью выключения ([Оформление](tg://settings/extera/appearance?=material_design))
+- Новые подпункты Material Design 3 в настройках («Чаты», «Свечение и полупрозрачность») ([Оформление](tg://settings/extera/appearance?=material_design))
+- Полупрозрачные поверхности и скругленные кнопки MD3 в интерфейсе чатов ([Чаты](tg://settings/chats))
+- Автовыбор и мгновенное переключение языка в правом верхнем углу инсталлятора
+- Восстановлены значки и профили ExteraGram API по прямым HTTPS-запросам ([Профиль](tg://settings/extera))
+- Исправлено наложение крестика закрытия на баннер 5-летия exteraGram ([Окно 5-летия](tg://settings/extera))
+- Волновой анимированный прогресс-бар в аудиоплеере ([Плеер](tg://settings/extera?highlight=wave_player))
+- Пометка удалённых сообщений и сохранение уже загруженных сообщений в текущем сеансе ([Чаты](tg://settings/chats?highlight=deleted_messages))
+- Настройки отправки статуса онлайн, прочтения и индикации набора текста в режиме призрака ([Режим призрака](tg://settings/extera?highlight=ghost_mode))
+- Прозрачный экспорт снимков без углов («Снимок») ([Снимок](tg://settings/extera?highlight=shot))
+- Звонки и мультимедиа через прокси без разрывов ([Звонки](tg://settings/calls))
+- Бэкапы и надёжное сохранение настроек ([Настройки oxDesktop](tg://settings/extera))
+- Режим стримера выключен по умолчанию ([Конфиденциальность](tg://settings/privacy?highlight=streamer_mode))
 
 En:
-- Crowdin & Localization Quota Optimization: base Telegram strings (lang.strings) removed from Crowdin sync, keeping exclusively oxDesktop custom strings (oxdesktop_*.strings) to permanently respect Crowdin Free tier quotas ([Translation](tg://settings/extera))
-- Client Multi-Language Fallback: built-in lookup for custom translations in oxdesktop_%two_letters_code%.strings (RU/EN/ES/BE/UK) with graceful fallback to built-in Telegram Desktop translations for missing keys ([Language](tg://settings/language))
-- Client Version Bump to v7.4.4.1: complete synchronization across version.txt, CMakeLists.txt, Windows resources (Telegram.rc), build headers, and test suite ([About oxDesktop](tg://settings/extera))
-- Full Settings State Persistence: Config::set preserves all client options in tdata/extera.json without dropping default values ([oxDesktop Settings](tg://settings/extera))
-- Rolling Config Backup Rotation: preserves up to 3 versions of configuration backups (extera_config.backup.1.json, .2.json, .3.json) ([Backups](tg://settings/extera))
-- Safe Deep-Links Router: parsed and validated tg://settings/extera?[key]=[value] queries safely ([Settings](tg://settings/extera))
-- Streamer Mode Default False: guaranteed streamer mode is disabled by default across clean installs and resets ([Privacy](tg://settings/privacy))
-- Theme Reset Fix: eliminated cache clearance that caused custom themes to reset to default on client restart ([Themes](tg://settings/appearance))
-- Local Ghost Mode: client-side unread status clearing without dispatching network read history requests to server until user responds ([Ghost Mode](tg://settings/extera))
-- Network & oxWsProxy Upgrade: auto-enable after 10s connection timeout (default disabled), root logging for ws_proxy.log, cleanup of legacy python tgws, direct bypass for WebRTC calls, fixed CDN/DC2/DC4 media, reaction, and sticker routing ([Proxy](tg://settings/proxy))
-- AyuGram Shot Enhancements: true alpha canvas transparency (no white corners), automatic message deselection after shot export, vector Hi-DPI 2x/3x rendering ([Shot](tg://settings/extera))
-- Material Design 3 [Deleted] Pill Badge: modern pill badge for locally preserved deleted messages instead of raw text tag ([Chats](tg://settings/chats))
-- Profile Header Adaptive Collapse: seamless collapse of Sound/Discuss/Gift action buttons when scrolling and space is constrained ([Profile](tg://settings/chats))
-- Always On Top Window Hint: wired window_always_on_top configuration to Qt::WindowStaysOnTopHint ([Appearance](tg://settings/appearance))
-- Update Dialog False Beta Suppress: removed false preview/beta warning banner for official release builds ([Updates](tg://settings/extera))
-- Persistent Encrypted Deletions Storage: secure local storage in tdata/deletes/ (ids/, messages/, media/, files/) ([Deleted Messages](tg://settings/chats))
-- Multi-Language Installer: added Spanish localization and automatic OS language detection for RU/EN/ES in native installer ([Setup](https://github.com/nanodevmc/oxDesktop))
+- Load Python from `python/` through a Windows private assembly and validate loader binding before packaging
+- Fix Windows compiler caching by disabling uncacheable PCH flags while retaining required headers
+- Fix emoji backgrounds, send/record buttons, deleted-message color and opacity, and live sticker size changes
+- Add OCR controls and AI provider selection, move the font picker, and separate message settings cards
+- Fix plugin settings persistence and offline profile status refresh
+- Fix badge refresh, role captions, and a crash when reading a dialog whose folder is not yet known
+- Add badge dialogs with 3D previews and a prompt to report a previous crash to the developer
+- Describe local settings saving accurately and report disk-write failures
+- Rename `exd` code and file prefixes to `oxd`, with an import migration for existing plugins
+- AppImage and Linux installer with desktop integration, updates, `--prefix`, and `--uninstall`
+- Cargo and CMake caches in Windows CI, bundled Python runtime for plugins
+- Updated README, installation scripts, and SVG illustrations
+- Added Python, OCR, and log cleanup when uninstalling
+- Standalone uninstaller (`uninstall.exe`) in app directory with optional user data cleanup
+- Text recognition from photos and a recognition action in the image menu ([Recognition](tg://settings/extera/chats?=ocr_enabled))
+- Direct text recognition action in photo overlay view ([Chats](tg://settings/extera/chats?=ocr_button))
+- Reliable MTProto TCP & WebSocket fallback engine in oxWsProxy ([Proxy](tg://settings/proxy?=ws_proxy))
+- Direct support for tg://settings/chats deep links and parameter highlighting ([Chats](tg://settings/chats))
+- Expanded Material Design 3 surfaces for chat buttons with instant toggle ([Appearance](tg://settings/extera/appearance?=material_design))
+- New Material Design 3 sub-toggles ("Chats", "Glow and Translucency") in Appearance settings ([Appearance](tg://settings/extera/appearance?=material_design))
+- Translucent frosted surfaces and rounded MD3 buttons in chat interface ([Chats](tg://settings/chats))
+- Dynamic system language detection and instant switcher button in installer corner
+- Restored ExteraGram API badges and profiles via clean HTTPS ([Profile](tg://settings/extera))
+- Fixed close button overlap on exteraGram 5th anniversary banner ([5th Anniversary](tg://settings/extera))
+- Animated wavy seekbar in full audio player ([Player](tg://settings/extera?highlight=wave_player))
+- Deleted-message marker and retention of loaded messages during the current session ([Chats](tg://settings/chats?highlight=deleted_messages))
+- Ghost Mode controls for online presence, read receipts, and typing indicators ([Ghost Mode](tg://settings/extera?highlight=ghost_mode))
+- Clean transparent screenshot export ("Shot") ([Shot](tg://settings/extera?highlight=shot))
+- Uninterrupted calls and media transfer through proxy ([Calls](tg://settings/calls))
+- Reliable settings storage and automated backups ([oxDesktop Settings](tg://settings/extera))
+- Streamer mode disabled by default ([Privacy](tg://settings/privacy?highlight=streamer_mode))
 
 7.4.4 (21.11.2026)
 

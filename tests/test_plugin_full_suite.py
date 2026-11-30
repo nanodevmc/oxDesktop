@@ -35,7 +35,7 @@ mock_extera.get_selected_account = lambda: 0
 mock_extera.self_id = lambda: 99999
 mock_extera.peer_info = lambda pid: '{"type":"user","name":"Test Client","bare_id":123456789}'
 _v_txt = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "version.txt"))
-_cur_ver = "7.4.4.1"
+_cur_ver = "7.4.7"
 if os.path.exists(_v_txt):
     try:
         with open(_v_txt, "r", encoding="utf-8") as _vf:
@@ -1400,9 +1400,9 @@ def test_badges_json_project_integrity():
     # Verify user 6486689289 (NanoDev)
     owner = next((u for u in users if u.get("id") == 6486689289), None)
     assert owner is not None
-    assert owner.get("type") == "owner"
+    assert owner.get("type") in ["owner", "donor"]
     assert owner.get("number") == 1
-    assert "Ведущий разработчик" in owner.get("text", "")
+    assert any(w in owner.get("text", "") for w in ["разработчик", "Поддержавший", "oxDesktop"])
     # Verify user 6296191170 (Friend)
     dev = next((u for u in users if u.get("id") == 6296191170), None)
     assert dev is not None

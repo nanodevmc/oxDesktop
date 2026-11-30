@@ -26,7 +26,7 @@ if (EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/version.txt")
         set(APP_VERSION_FULL "${_ver_full}")
         set(_ver_str_major "${_ver_major}.${_ver_minor}")
         set(_ver_str "${APP_VERSION}")
-        file(WRITE "${CMAKE_CURRENT_SOURCE_DIR}/Telegram/build/version"
+        set(_ver_content
 "AppVersion         ${_ver_full}
 AppVersionStrMajor ${_ver_str_major}
 AppVersionStrSmall ${_ver_str}
@@ -35,6 +35,14 @@ BetaChannel        0
 AlphaVersion       0
 AppVersionOriginal ${_ver_str}
 ")
+        set(_ver_file "${CMAKE_CURRENT_SOURCE_DIR}/Telegram/build/version")
+        set(_ver_existing "")
+        if (EXISTS "${_ver_file}")
+            file(READ "${_ver_file}" _ver_existing)
+        endif()
+        if (NOT "${_ver_existing}" STREQUAL "${_ver_content}")
+            file(WRITE "${_ver_file}" "${_ver_content}")
+        endif()
     endif()
 
     if (EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/version.h.in")
@@ -97,6 +105,9 @@ if (DESKTOP_APP_USE_COMPILER_CACHE)
             message(STATUS "Compiler already wrapped by ccache in environment (CXX=$ENV{CXX})")
         endif()
     endif()
+    if (MSVC)
+        set(CMAKE_DISABLE_PRECOMPILE_HEADERS ON CACHE BOOL "Disable PCH when compiler cache is enabled" FORCE)
+    endif()
 endif()
 
 if (configuration_types_init
@@ -130,6 +141,15 @@ include(cmake/target_prepare_qrc.cmake)
 
 include(cmake/options.cmake)
 
+if (MSVC)
+    # Python is an app-local implicit import. Keep dependency searches restricted
+    # to the application directory and System32, excluding CWD and PATH.
+    get_target_property(ox_dependency_flags common_options INTERFACE_LINK_OPTIONS)
+    list(TRANSFORM ox_dependency_flags REPLACE
+        "^/DEPENDENTLOADFLAG:0x800$" "/DEPENDENTLOADFLAG:0xA00")
+    set_property(TARGET common_options PROPERTY INTERFACE_LINK_OPTIONS "${ox_dependency_flags}")
+endif()
+
 include(cmake/external/qt/package.cmake)
 
 set(desktop_app_skip_libs
@@ -139,6 +159,38 @@ set(desktop_app_skip_libs
 
 add_subdirectory(cmake)
 add_subdirectory(Telegram)
+
+if (MSVC AND DESKTOP_APP_USE_COMPILER_CACHE)
+    # Apply to every target after subprojects have been configured. A target can
+    # override the initializer; /Fp and /Yc make its compilation uncacheable.
+    function(ox_disable_target_pch directory)
+        get_property(ox_targets DIRECTORY "${directory}" PROPERTY BUILDSYSTEM_TARGETS)
+        foreach(ox_target IN LISTS ox_targets)
+            set_property(TARGET ${ox_target} PROPERTY DISABLE_PRECOMPILE_HEADERS ON)
+            get_target_property(ox_headers ${ox_target} PRECOMPILE_HEADERS)
+            get_target_property(ox_reused_pch ${ox_target} PRECOMPILE_HEADERS_REUSE_FROM)
+            if (NOT ox_headers AND ox_reused_pch)
+                get_target_property(ox_headers ${ox_reused_pch} PRECOMPILE_HEADERS)
+            endif()
+            if (ox_headers)
+                foreach(ox_header IN LISTS ox_headers)
+                    # These projects rely on their PCH for common declarations.
+                    # Keep the include, without /Yc, /Yu or /Fp, so sccache can
+                    # cache the ordinary translation unit. Conditional headers
+                    # must not produce an empty /FI argument for other languages.
+                    string(REGEX REPLACE "^<(.+)>$" "\\1" ox_header "${ox_header}")
+                    target_compile_options(${ox_target} PRIVATE
+                        "$<$<BOOL:${ox_header}>:/FI${ox_header}>")
+                endforeach()
+            endif()
+        endforeach()
+        get_property(ox_children DIRECTORY "${directory}" PROPERTY SUBDIRECTORIES)
+        foreach(ox_child IN LISTS ox_children)
+            ox_disable_target_pch("${ox_child}")
+        endforeach()
+    endfunction()
+    ox_disable_target_pch("${CMAKE_CURRENT_SOURCE_DIR}")
+endif()
 
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
     "${CMAKE_SOURCE_DIR}/version.txt")

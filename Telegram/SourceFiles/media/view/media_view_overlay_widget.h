@@ -59,6 +59,7 @@ enum class Backend;
 } // namespace Ui::GL
 
 namespace Ui::Menu {
+class Menu;
 struct MenuCallback;
 } // namespace Ui::Menu
 
@@ -311,6 +312,9 @@ private:
 	void showMediaOverview();
 	void copyMedia();
 	void recognize();
+	[[nodiscard]] bool canExtractOcrText() const;
+	[[nodiscard]] QImage currentOcrImage() const;
+	void openOcrBox();
 	void draw();
 	void receiveMouse();
 	void showAttachedStickers();
@@ -426,7 +430,9 @@ private:
 	void markTimedMediaRead();
 	void checkSingleViewMediaBurn();
 
-	void fillContextMenuActions(const Ui::Menu::MenuCallback &addAction);
+	void fillContextMenuActions(
+		const Ui::Menu::MenuCallback &addAction,
+		Ui::Menu::Menu *menu = nullptr);
 
 	void resizeCenteredControls();
 	void resizeContentByScreenSize();
@@ -644,6 +650,7 @@ private:
 	base::weak_ptr<Window::Controller> _openedFrom;
 	Main::Session *_session = nullptr;
 	rpl::lifetime _sessionLifetime;
+	rpl::lifetime _screenshotProtectionLifetime;
 	PhotoData *_photo = nullptr;
 	DocumentData *_document = nullptr;
 	DocumentData *_chosenQuality = nullptr;

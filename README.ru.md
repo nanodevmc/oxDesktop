@@ -1,246 +1,80 @@
-<p align="center">
-  <a href="https://github.com/nanodevmc/oxDesktop/stargazers"><img src="docs/banner_ru.png" alt="Поддержать звёздочкой на GitHub" width="100%"></a>
-</p>
-
-<p align="center">
-  <img src="docs/logo.png" width="120" alt="oxDesktop">
-</p>
-
 <h1 align="center">oxDesktop</h1>
+<p align="center"><img src="tools/ox_installer/assets/delta_avatar.png" width="112" alt="Аватар Delta проекта oxDesktop"></p>
+<p align="center"><strong>Твой Telegram Desktop — более выразительный.</strong><br>Неофициальный клиент для Windows и Linux на основе Telegram Desktop, вдохновлённый exteraGram.</p>
+<p align="center"><a href="https://github.com/nanodevmc/oxDesktop/releases"><img src="https://img.shields.io/github/v/release/nanodevmc/oxDesktop?label=Релиз&amp;color=6750a4&amp;style=for-the-badge" alt="Релиз"></a> <a href="https://t.me/oxDesktop"><img src="https://img.shields.io/badge/Telegram-сообщество-386a9f?style=for-the-badge&amp;logo=telegram" alt="Сообщество"></a> <a href="LICENSE"><img src="https://img.shields.io/badge/GPL--3.0-открытый%20код-285e55?style=for-the-badge" alt="GPL-3.0"></a></p>
+<p align="center"><a href="README.md">English</a> · <strong>Русский</strong> · <a href="https://github.com/nanodevmc/oxDesktop/releases">Скачать</a> · <a href="https://t.me/oxDesktop_Cl">Новости</a></p>
 
-<p align="center">
-  Неофициальный клиент Telegram для Windows и Linux на основе исходного кода
-  <a href="https://github.com/telegramdesktop/tdesktop">Telegram Desktop</a>.<br>
-  Функции exteraGram и других клиентов сообщества, адаптированные под Desktop.
-  *MacOs временно не поддерживается!*
-</p>
+<p align="center"><img src="docs/assets/readme-expressive.svg" width="100%" alt="Выразительный чат с полупрозрачной панелью ввода"></p>
 
-<p align="center">
-  <a href="https://github.com/nanodevmc/oxDesktop/releases"><img src="https://img.shields.io/github/v/release/nanodevmc/oxDesktop?filter=!ci-cache*&include_prereleases&label=Версия&color=da3018" alt="Версия"></a>
-  <a href="https://github.com/nanodevmc/oxDesktop/releases"><img src="https://img.shields.io/github/downloads/nanodevmc/oxDesktop/latest/total?label=Загрузки&color=da3018" alt="Загрузки"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/Лицензия-GPL--3.0-da3018" alt="Лицензия"></a>
-  <br>
-  <a href="https://t.me/oxDesktop"><img src="https://img.shields.io/badge/Telegram-@oxDesktop-da3018?logo=telegram&logoColor=white" alt="Telegram"></a>
-  <a href="https://t.me/oxDesktop_Cl"><img src="https://img.shields.io/badge/Чейнджлог-@oxDesktop__Cl-da3018?logo=telegram&logoColor=white" alt="Чейнджлог"></a>
-  <a href="https://tiktok.com/@oxDesktop"><img src="https://img.shields.io/badge/TikTok-@oxDesktop-000000?logo=tiktok&logoColor=white" alt="TikTok"></a>
-  <a href="https://t.me/radoqi"><img src="https://img.shields.io/badge/Разработчик-@radoqi-2aabee?logo=telegram&logoColor=white" alt="Разработчик"></a>
-  <a href="https://github.com/nanodevmc/oxDesktop"><img src="https://img.shields.io/badge/GitHub-nanodevmc%2FoxDesktop-181717?logo=github&logoColor=white" alt="GitHub"></a>
-</p>
+## Чат, который хочется настроить под себя
 
-<p align="center">
-  <a href="README.md"><img src="https://img.shields.io/badge/English-open-da3018?style=for-the-badge" alt="English"></a>
-  <img src="https://img.shields.io/badge/Русский-выбран-555?style=for-the-badge" alt="Русский">
-</p>
+Интерфейс сочетает элементы Material Design 3 с собственными настройками oxDesktop: округлая полупрозрачная панель ввода, формы аватаров и размер стикеров, иконка приложения, системные шрифты и эмодзи. Можно скрыть вкладку «Все чаты». Фон переписки виден вокруг панели ввода.
 
-<p align="center">
-  <img src="docs/screenshots/oxdesktop.png" width="100%" alt="oxDesktop">
-</p>
-
-<table>
-  <tr>
-    <td width="50%"><img src="docs/screenshots/settings.png" alt="Настройки"></td>
-    <td width="50%"><img src="docs/screenshots/appearance.png" alt="Оформление"></td>
-  </tr>
-  <tr>
-    <td width="50%"><img src="docs/screenshots/chats.png" alt="Чаты"></td>
-    <td width="50%"><img src="docs/screenshots/plugins.png" alt="Плагины"></td>
-  </tr>
-</table>
+<p align="center"><img src="docs/assets/readme-orbits.svg" width="100%" alt="Выразительный интерфейс, приватность, плагины и ИИ"></p>
 
 ## Возможности
 
-<table>
-  <tr>
-    <td width="50%" valign="top">
-      <h3>Оформление</h3>
-      <ul>
-        <li>Элементы Material Design 3</li>
-        <li>Настройка кастомных иконок</li>
-        <li>Настройки элементов интерфейса и аватаров</li>
-        <li>Размер стикеров</li>
-        <li>Скрытие вкладки «Все чаты»</li>
-        <li>Поддержка системных шрифтов и эмодзи</li>
-      </ul>
-    </td>
-    <td width="50%" valign="top">
-      <h3>Сообщения</h3>
-      <ul>
-        <li>Панель быстрых действий</li>
-        <li>Режим призрака</li>
-        <li>Встроенный QuoteReply</li>
-        <li>Отложенная отправка для редакторов каналов</li>
-        <li>Пересылка сообщений с других аккаунтов</li>
-        <li>Перевод сообщений с сохранением форматирования</li>
-      </ul>
-    </td>
-  </tr>
-  <tr>
-    <td width="50%" valign="top">
-      <h3>Ввод и медиа</h3>
-      <ul>
-        <li>Вычисления в поле ввода</li>
-        <li>Счётчик символов</li>
-        <li>Избранные эмодзи</li>
-        <li>Порядок эмодзи-паков</li>
-        <li>Локальные премиум-эмодзи</li>
-        <li>Создание кружков из видео</li>
-      </ul>
-    </td>
-    <td width="50%" valign="top">
-      <h3>Приватность</h3>
-      <ul>
-        <li>Скрытие номера телефона</li>
-        <li>Показ ID пользователей</li>
-        <li>Показ даты регистрации</li>
-        <li>Режим стримера</li>
-        <li>Показ скрытых участников в группах</li>
-        <li>Скрытие архива</li>
-      </ul>
-    </td>
-  </tr>
-  <tr>
-    <td width="50%" valign="top">
-      <h3>Сеть и уведомления</h3>
-      <ul>
-        <li>Встроенный tg-ws-proxy в Windows</li>
-        <li>Ускорение загрузки и выгрузки</li>
-        <li>Настройка визуала уведомлений</li>
-        <li>Звук уведомлений</li>
-        <li>Снятие лимита по кол-ву аккаунтов</li>
-        <li>Автоматические обновления</li>
-      </ul>
-    </td>
-    <td width="50%" valign="top">
-      <h3>Плагины и ИИ</h3>
-      <ul>
-        <li>Движок плагинов на Python</li>
-        <li>Настройки плагинов</li>
-        <li>Экспорт плагинов</li>
-        <li>Установка из файла</li>
-        <li>ИИ-чат</li>
-      </ul>
-    </td>
-  </tr>
-</table>
+| ✨ Оформление | 💬 Сообщения | 🛡️ Приватность |
+| :--- | :--- | :--- |
+| Элементы Material Design 3; иконки приложения; настройки аватаров и интерфейса; размер стикеров; системные шрифты и эмодзи; вкладка «Все чаты». | Быстрые действия; QuoteReply; отложенная отправка для редакторов каналов; пересылка с другого аккаунта; перевод с сохранением форматирования. | Режим призрака; режим стримера; скрытие номера; показ ID и даты регистрации; просмотр скрытых участников групп; скрытие архива. |
 
-## Загрузка и установка
+| ✍️ Ввод и медиа | ⚡ Сеть и уведомления | 🧩 Плагины и ИИ |
+| :--- | :--- | :--- |
+| Вычисления в поле ввода; счётчик символов; избранные эмодзи; порядок наборов эмодзи; локальные премиум-эмодзи; создание видеокружков из видео. | Встроенный WebSocket-прокси; ускоренная передача файлов; настройка вида и звука уведомлений; больше аккаунтов; управление автообновлениями. | Движок плагинов на Python; настройки плагинов; импорт и экспорт; установка из файла; встроенный ИИ-чат. |
 
-### Быстрая установка одной строкой
+Часть функций включается отдельно в настройках или требует подключения соответствующего сервиса.
 
-**Linux, macOS, Git Bash (WSL/MSYS):**
+<details><summary><strong>Ещё скриншоты: оформление, чаты, плагины, настройки</strong></summary>
+
+![Превью интерфейса oxDesktop](docs/screenshots/oxdesktop.png)
+
+<table><tr><td><img src="docs/screenshots/appearance.png" alt="Оформление"></td><td><img src="docs/screenshots/chats.png" alt="Чаты"></td></tr><tr><td><img src="docs/screenshots/plugins.png" alt="Плагины"></td><td><img src="docs/screenshots/settings.png" alt="Настройки"></td></tr></table>
+
+</details>
+
+## Установка
+
+### Одной командой
+
+**Linux** — актуальный [install.sh](install.sh) скачивает архив текущего релиза и добавляет приложение в меню:
+
 ```bash
 curl -fsSL https://raw.githubusercontent.com/nanodevmc/oxDesktop/main/install.sh | sh
 ```
 
-**Windows (PowerShell):**
+**Windows PowerShell** — [install.ps1](install.ps1) скачивает установщик текущего релиза. Скрипт можно сначала скачать и просмотреть:
+
 ```powershell
 irm https://raw.githubusercontent.com/nanodevmc/oxDesktop/main/install.ps1 | iex
 ```
 
-### Ручная загрузка
+Если скачать `install.sh` в файл, в Linux ему можно передать `--prefix=DIR` или `--quiet`. Параметр `--portable` действует в Windows-окружениях вроде Git Bash. PowerShell-скрипт поддерживает `-Portable` и `-Prefix`.
 
-| Система | Файл |
-|:--|:--|
-| Windows | установщик `oxDesktop-setup-x64.*.exe` или портативная версия `oxDesktop-portable-x64.*.zip` |
-| Linux | `oxDesktop-linux-x64.*.tar.gz`, запуск файла `oxDesktop` из архива |
+### Вручную из релиза
 
-Все файлы доступны на [странице релизов](https://github.com/nanodevmc/oxDesktop/releases/latest). oxDesktop устанавливается рядом с Telegram Desktop и хранит данные отдельно.
+| Система | Файл | Для чего |
+| :--- | :--- | :--- |
+| Windows | `oxDesktop-setup-x64.*.exe` | Кастомный установщик. |
+| Windows | `oxDesktop-portable-x64.*.zip` | Портативная версия. |
+| Linux | `oxDesktop-linux-x64.*.AppImage` | Один файл: дать право на запуск и открыть. |
+| Linux | `oxDesktop-setup-linux-x64.*` | Кастомный установщик AppImage с ярлыком, `--prefix=/абсолютный/путь` и `--uninstall`. |
+| Linux | `oxDesktop-linux-x64.*.tar.gz` | Архив для ручной установки или `install.sh`. |
 
-## Сборка
-
-<details>
-<summary><b>Данные API</b></summary>
-
-Собственные API ID и hash можно получить на [странице данных API Telegram](https://core.telegram.org/api/obtaining_api_id). Использование в CMake или скрипте configure при создании файлов проекта:
+Файлы находятся на [странице релизов GitHub](https://github.com/nanodevmc/oxDesktop/releases). Их набор зависит от релиза. Пакетов macOS пока нет.
 
 ```bash
--D TDESKTOP_API_ID=YOUR_API_ID -D TDESKTOP_API_HASH=YOUR_API_HASH
+chmod +x oxDesktop-linux-x64.*.AppImage
+./oxDesktop-linux-x64.*.AppImage
 ```
 
-</details>
+Кастомный установщик Linux сохраняет данные пользователя при `--uninstall`. Подробности — в [руководстве по Linux](docs/building-linux.md).
 
-<details>
-<summary><b>Linux</b></summary>
+## Сборка и участие
 
-**Зависимости**
+Начни с руководства по [Windows](docs/building-win.md) или [Linux](docs/building-linux.md), затем настрой [Telegram API-ключи](docs/api_credentials.md). Дополнительные сведения — в [BUILD.md](BUILD.md), документация по плагинам — в [docs](docs/index.html), правила участия — в [CONTRIBUTING.md](CONTRIBUTING.md). Найденные при аудите кода и логов проблемы записаны в [BUG_REPORT.md](BUG_REPORT.md).
 
-- CMake 3.16 или новее и компилятор C++20 (GCC 12 или Clang 15 и новее)
-- Qt 6: Core, Gui, Widgets, Network, OpenGL, DBus, Wayland, Svg, ImageFormats
-- Заголовки Python от 3.11 до 3.14 для разработки (`python3-dev` / `dev-lang/python`)
-- Библиотеки Telegram Desktop: `tg_owt`, `ffmpeg`, `openal`, `opus`, `rnnoise`, `libjpeg-turbo`, `xxhash`, `minizip`, `ada`, `cld3`, `wallet-engine-telegram`
+## Сообщество
 
-**Сборка через CMake**
+[Telegram-сообщество](https://t.me/oxDesktop) · [Новости релизов](https://t.me/oxDesktop_Cl) · [TikTok](https://tiktok.com/@oxDesktop) · [Разработчик](https://t.me/radoqi)
 
-```bash
-cmake -B build -G Ninja \
-    -DCMAKE_BUILD_TYPE=Release \
-    -DQT_VERSION_MAJOR=6 \
-    -DDESKTOP_APP_DISABLE_QT_PLUGINS=ON \
-    -DTDESKTOP_API_ID="YOUR_API_ID" \
-    -DTDESKTOP_API_HASH="YOUR_API_HASH"
-
-cmake --build build --target Telegram
-```
-
-**Gentoo**
-
-```bash
-emerge net-im/oxdesktop
-```
-
-**Среда Python для плагинов**
-
-Файлы среды копируются в `/usr/share/oxDesktop/python/extera/` или лежат рядом с программой в `python/extera/`:
-
-```bash
-sudo mkdir -p /usr/share/oxDesktop/python/extera
-sudo cp -r Telegram/SourceFiles/extera/python/* /usr/share/oxDesktop/python/extera/
-```
-
-</details>
-
-<details>
-<summary><b>Windows</b></summary>
-
-1. Подготовка окружения по [инструкции сборки Telegram Desktop для Windows](https://github.com/telegramdesktop/tdesktop/blob/dev/docs/building-win.md).
-2. Встраиваемая среда Python 3.11 размещается в `Libraries/win64/python311` вместе с заголовками, `python311.lib` и папкой `embed`.
-3. Создание файлов проекта с вашими API ID и hash:
-
-```cmd
-python configure.py x64 -D TDESKTOP_API_ID=YOUR_API_ID -D TDESKTOP_API_HASH=YOUR_API_HASH
-```
-
-4. Сборка цели `Telegram`:
-
-```cmd
-cmake --build out --config Release --target Telegram
-```
-
-Для работы плагинов нужна папка `python` рядом с `Telegram.exe`.
-
-</details>
-
-## Локализация
-
-Большая часть строк берётся из переводов Telegram Desktop. Строки oxDesktop доступны уже на английском и русском.
-- **Crowdin**: [oxDesktop](https://crowdin.com/project/oxDesktop)
-
-## Официальные ресурсы
-
-- **Telegram-канал**: [@oxDesktop](https://t.me/oxDesktop)
-- **Канал с чейнджлогами**: [@oxDesktop_Cl](https://t.me/oxDesktop_Cl)
-- **TikTok**: [tiktok.com/@oxDesktop](https://tiktok.com/@oxDesktop)
-- **Owner / CEO / Developer**: [@radoqi](https://t.me/radoqi)
-
-## Благодарности
-
-| Проект | Что используется в oxDesktop |
-|:--|:--|
-| [Telegram Desktop](https://github.com/telegramdesktop/tdesktop) | Исходный код клиента |
-| [exteraGram](https://github.com/exteraSquad/exteraGram) | Функции и формат плагинов |
-| [AyuGram Desktop](https://github.com/AyuGram/AyuGramDesktop) | Примеры реализации для компьютера |
-| [tg-ws-proxy](https://github.com/Flowseal/tg-ws-proxy) | Встроенный WebSocket-прокси, лицензия MIT |
-
-## Лицензия
-
-oxDesktop распространяется по лицензии [GNU General Public License v3.0](LICENSE).
+Основа проекта — [Telegram Desktop](https://github.com/telegramdesktop/tdesktop); идеи вдохновлены [exteraGram](https://github.com/exteraSquad/exteraGram) и [AyuGram](https://github.com/AyuGram/AyuGramDesktop). Лицензия — [GPL-3.0](LICENSE).

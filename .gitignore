@@ -89,6 +89,7 @@ BUILD_LOG.md
 # Agent folders and logs
 .agents/
 .agents/*
+.codex-attachments/
 *.personal.md
 TODO.md
 TEST_READY.md
@@ -99,4 +100,12 @@ scratch/*
 
 # Backup files across all directories
 *.bak
+/ocr_runtime/
 *.bak.*
+
+# The Telegram bot is an independent private repository deployed to the VPS.
+/bot/
+
+# Open-source projects
+exteragram
+/ayugramdesktop/

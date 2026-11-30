@@ -294,7 +294,7 @@ public:
 	void collectLocalData(not_null<DocumentData*> local);
 
 	[[nodiscard]] QString filename() const;
-	[[nodiscard]] int32 exdDcId() const {
+	[[nodiscard]] int32 oxdDcId() const {
 		return _dc;
 	}
 	[[nodiscard]] Core::NameType nameType() const;

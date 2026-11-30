@@ -1938,6 +1938,10 @@ PRIVATE
     extera/extera_round_video.h
     extera/extera_ws_proxy.cpp
     extera/extera_ws_proxy.h
+    extera/extera_arrow_3d.cpp
+    extera/extera_arrow_3d.h
+    extera/extera_ocr.cpp
+    extera/extera_ocr.h
     extera/extera_badges.cpp
     extera/extera_badges.h
     extera/extera_ai_chat.cpp
@@ -2816,8 +2820,18 @@ set_target_properties(Telegram PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${output_fold
 if (WIN32)
     target_include_directories(Telegram PRIVATE ${libs_loc}/python311/include)
     target_link_libraries(Telegram PRIVATE ${libs_loc}/python311/libs/python311.lib)
+    if (build_winarm)
+        set(ox_python_arch arm64)
+    elseif (CMAKE_SIZEOF_VOID_P EQUAL 8)
+        set(ox_python_arch amd64)
+    else()
+        set(ox_python_arch x86)
+    endif()
+    configure_file("${res_loc}/winrc/python.manifest.in"
+        "${CMAKE_CURRENT_BINARY_DIR}/python.manifest" @ONLY)
     add_custom_command(TARGET Telegram POST_BUILD
         COMMAND ${CMAKE_COMMAND} -E copy_directory ${libs_loc}/python311/embed $<TARGET_FILE_DIR:Telegram>/python
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CMAKE_CURRENT_BINARY_DIR}/python.manifest" $<TARGET_FILE_DIR:Telegram>/python/python.manifest
         COMMAND ${CMAKE_COMMAND} -E copy_directory ${CMAKE_CURRENT_SOURCE_DIR}/SourceFiles/extera/python $<TARGET_FILE_DIR:Telegram>/python/extera
     )
 else()
@@ -2839,7 +2853,8 @@ if (MSVC)
         # Keep delay-load protection across Qt variants with different imports.
         /IGNORE:4199
         /DELAYLOAD:secur32.dll
-        /DELAYLOAD:python311.dll
+        # Python exports data symbols such as Py_NoneStruct. MSVC cannot
+        # delay-load a DLL with data imports, so python311.dll must load normally.
         /DELAYLOAD:winmm.dll
         /DELAYLOAD:ws2_32.dll
         /DELAYLOAD:user32.dll

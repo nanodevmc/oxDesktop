@@ -568,11 +568,7 @@ void RegisterSettingsHandlers(Router &router) {
 		if (!highlight.isEmpty()) {
 			ctx.controller->setHighlightControlId(highlight);
 		}
-		const auto targetSection = ResolveSectionForHighlight(
-			&ctx.controller->session(),
-			highlight,
-			sectionId);
-		ctx.controller->showSettings(targetSection);
+		ctx.controller->showSettings(sectionId);
 		return Result::Handled;
 	};
 
@@ -596,6 +592,18 @@ void RegisterSettingsHandlers(Router &router) {
 	});
 	router.add(u"settings"_q, {
 		.path = u"extera/chats"_q,
+		.action = CodeBlock{ [=](const Context &ctx) {
+			return applyExteraSettings(ctx, ::Settings::ExteraChatsId());
+		}},
+	});
+	router.add(u"settings"_q, {
+		.path = u"chats"_q,
+		.action = CodeBlock{ [=](const Context &ctx) {
+			return applyExteraSettings(ctx, ::Settings::ExteraChatsId());
+		}},
+	});
+	router.add(u"settings"_q, {
+		.path = u"chat"_q,
 		.action = CodeBlock{ [=](const Context &ctx) {
 			return applyExteraSettings(ctx, ::Settings::ExteraChatsId());
 		}},

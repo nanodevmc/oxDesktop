@@ -13,10 +13,14 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/text/text_utilities.h"
 #include "ui/painter.h"
 #include "ui/ui_utility.h"
+#include "extera/extera_config.h"
+#include "extera/extera_plugins.h"
 #include "styles/style_chat_helpers.h"
 #include "styles/style_credits.h"
 #include "lang/lang_keys.h"
 #include "ui/text/format_values.h"
+
+#include <QtGui/QPainterPath>
 
 namespace Ui {
 namespace {
@@ -25,6 +29,23 @@ constexpr auto kWideScale = 5;
 constexpr auto kVoiceToRoundIndex = 0;
 constexpr auto kRoundToVoiceIndex = 1;
 constexpr auto kForbiddenOpacity = 0.5;
+
+QRectF PaintComposerActionBackground(QPainter &p, QRect bounds, bool over) {
+	const auto side = std::min(bounds.width(), bounds.height()) - style::ConvertScale(10);
+	const auto circle = QRectF(
+		bounds.center().x() - side / 2.,
+		bounds.center().y() - side / 2.,
+		side,
+		side);
+	auto color = st::windowBgActive->c;
+	if (over) {
+		color = color.lighter(110);
+	}
+	p.setPen(Qt::NoPen);
+	p.setBrush(color);
+	p.drawEllipse(circle);
+	return circle;
+}
 
 } // namespace
 
@@ -155,8 +176,37 @@ void SendButton::finishAnimating() {
 
 void SendButton::paintEvent(QPaintEvent *e) {
 	auto p = QPainter(this);
+	const auto uiOverride = Extera::Plugins::GetUiOverride(u"chat.send_button"_q);
+	if (uiOverride && !uiOverride->visible) {
+		return;
+	}
 
 	auto over = (isDown() || isOver());
+	if (uiOverride) {
+		auto hq = PainterHighQualityEnabler(p);
+		auto r = QRectF(rect()).adjusted(3., 3., -3., -3.);
+		if (uiOverride->widthScale != 1.0 || uiOverride->heightScale != 1.0) {
+			const auto w = r.width() * uiOverride->widthScale;
+			const auto h = r.height() * uiOverride->heightScale;
+			r = QRectF(r.center().x() - w / 2., r.center().y() - h / 2., w, h);
+		}
+		auto bg = uiOverride->bgColor.value_or(over ? st::windowBgOver->c : st::windowBg->c);
+		if (uiOverride->alpha >= 0) {
+			bg.setAlpha(uiOverride->alpha);
+		}
+		p.setBrush(bg);
+		if (uiOverride->borderColor) {
+			p.setPen(QPen(*uiOverride->borderColor, uiOverride->borderWidth >= 0. ? uiOverride->borderWidth : 1.0));
+		} else {
+			p.setPen(Qt::NoPen);
+		}
+		if (uiOverride->shape == u"oval"_q || uiOverride->shape == u"pill"_q || uiOverride->shape == u"rounded_rect"_q) {
+			const auto rad = uiOverride->cornerRadius >= 0. ? uiOverride->cornerRadius : (std::min(r.width(), r.height()) / 2.);
+			p.drawRoundedRect(r, rad, rad);
+		} else {
+			p.drawEllipse(r);
+		}
+	}
 
 	if (_voiceRoundAnimating) {
 		paintVoiceRoundIcon(p, over);
@@ -225,6 +275,27 @@ void SendButton::paintEvent(QPaintEvent *e) {
 }
 
 void SendButton::paintRecord(QPainter &p, bool over) {
+	if (Extera::Bool(u"material_design"_q) && Extera::Bool(u"ox_md3_chats"_q, true)) {
+		auto hq = PainterHighQualityEnabler(p);
+		if (isDisabled() || _state.forbidden) {
+			p.setOpacity(kForbiddenOpacity);
+		}
+		const auto circle = PaintComposerActionBackground(p, rect(), over);
+		p.save();
+		p.translate(circle.center());
+		p.scale(circle.width() / 32., circle.height() / 32.);
+		auto pen = QPen(st::windowActiveTextFg->c, 1.8);
+		pen.setCapStyle(Qt::RoundCap);
+		pen.setJoinStyle(Qt::RoundJoin);
+		p.setPen(pen);
+		p.setBrush(Qt::NoBrush);
+		p.drawRoundedRect(QRectF(-3., -9., 6., 11.), 3., 3.);
+		p.drawArc(QRectF(-6., -4., 12., 10.), 180 * 16, 180 * 16);
+		p.drawLine(QPointF(0., 6.), QPointF(0., 9.));
+		p.drawLine(QPointF(-3., 9.), QPointF(3., 9.));
+		p.restore();
+		return;
+	}
 	if (!isDisabled() && !_state.forbidden) {
 		paintRipple(
 			p,
@@ -241,6 +312,30 @@ void SendButton::paintRecord(QPainter &p, bool over) {
 }
 
 void SendButton::paintRound(QPainter &p, bool over) {
+	if (Extera::Bool(u"material_design"_q) && Extera::Bool(u"ox_md3_chats"_q, true)) {
+		auto hq = PainterHighQualityEnabler(p);
+		if (isDisabled() || _state.forbidden) {
+			p.setOpacity(kForbiddenOpacity);
+		}
+		const auto circle = PaintComposerActionBackground(p, rect(), over);
+		p.save();
+		p.translate(circle.center());
+		p.scale(circle.width() / 32., circle.height() / 32.);
+		auto pen = QPen(st::windowActiveTextFg->c, 1.8);
+		pen.setCapStyle(Qt::RoundCap);
+		pen.setJoinStyle(Qt::RoundJoin);
+		p.setPen(pen);
+		p.setBrush(Qt::NoBrush);
+		p.drawRoundedRect(QRectF(-8., -5., 11., 10.), 2., 2.);
+		QPainterPath lens;
+		lens.moveTo(3., -2.);
+		lens.lineTo(8., -5.);
+		lens.lineTo(8., 5.);
+		lens.lineTo(3., 2.);
+		p.drawPath(lens);
+		p.restore();
+		return;
+	}
 	if (!isDisabled() && !_state.forbidden) {
 		paintRipple(
 			p,
@@ -298,6 +393,29 @@ void SendButton::paintCancel(QPainter &p, bool over) {
 }
 
 void SendButton::paintSend(QPainter &p, bool over) {
+	if (Extera::Bool(u"material_design"_q) && Extera::Bool(u"ox_md3_chats"_q, true)) {
+		auto hq = PainterHighQualityEnabler(p);
+		if (isDisabled()) {
+			p.setOpacity(kForbiddenOpacity);
+		}
+		const auto circle = PaintComposerActionBackground(p, rect(), over);
+		p.save();
+		p.translate(circle.center());
+		p.scale(circle.width() / 32., circle.height() / 32.);
+		QPainterPath icon;
+		icon.moveTo(-7., -7.);
+		icon.lineTo(9., 0.);
+		icon.lineTo(-7., 7.);
+		icon.lineTo(-5., 1.5);
+		icon.lineTo(2., 0.);
+		icon.lineTo(-5., -1.5);
+		icon.closeSubpath();
+		p.setPen(Qt::NoPen);
+		p.setBrush(st::windowActiveTextFg);
+		p.drawPath(icon);
+		p.restore();
+		return;
+	}
 	const auto &sendIcon = over ? _st.inner.iconOver : _st.inner.icon;
 	if (const auto padding = _st.sendIconFillPadding; padding > 0) {
 		const auto ellipse = sendEllipseRect();

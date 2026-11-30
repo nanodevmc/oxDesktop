@@ -85,7 +85,7 @@ State &Instance() {
 }
 
 [[maybe_unused]] [[nodiscard]] QString LegacyCachePath() {
-	return cWorkingDir() + u"tdata/exd_releases.json"_q;
+	return cWorkingDir() + u"tdata/oxd_releases.json"_q;
 }
 
 [[nodiscard]] int CurrentKey() {
@@ -99,6 +99,18 @@ State &Instance() {
 	auto index = 0;
 	while (index < item.size()) {
 		const auto linkStart = item.indexOf('[', index);
+		const auto codeStart = item.indexOf('`', index);
+		if (codeStart >= 0 && (linkStart < 0 || codeStart < linkStart)) {
+			const auto codeEnd = item.indexOf('`', codeStart + 1);
+			if (codeEnd > codeStart + 1) {
+				result.append(item.mid(index, codeStart - index));
+				result.append(Ui::Text::Wrapped(
+					TextWithEntities{ item.mid(codeStart + 1, codeEnd - codeStart - 1) },
+					EntityType::Code));
+				index = codeEnd + 1;
+				continue;
+			}
+		}
 		if (linkStart < 0) {
 			result.append(item.mid(index));
 			break;
@@ -138,7 +150,8 @@ State &Instance() {
 	auto ensureRelease = [&](const QString &ver, const QString &dateStr) {
 		result.push_back({
 			.version = ver,
-			.date = QDate::fromString(dateStr, u"dd.MM.yy"_q),
+			.date = QDate::fromString(dateStr,
+				(dateStr.size() == 10) ? u"dd.MM.yyyy"_q : u"dd.MM.yy"_q),
 			.rawBody = QString(),
 			.languages = {},
 		});
@@ -267,17 +280,7 @@ State &Instance() {
 	return result;
 }
 
-void EnsureCurrentVersionChangelog() {
-	auto &state = Instance();
-	const auto currentVer = QString::fromUtf8(AppVersionStr).trimmed();
-	const auto hasCurrent = ranges::any_of(state.releases, [&](const StructuredRelease &rel) {
-		return rel.version.trimmed().startsWith(currentVer)
-			|| currentVer.startsWith(rel.version.trimmed());
-	});
-	if (hasCurrent) {
-		return;
-	}
-
+[[nodiscard]] QString ReadLocalChangelogText() {
 	for (const auto &loc : {
 		u":/gui/changelog.txt"_q,
 		cWorkingDir() + u"changelog.txt"_q,
@@ -290,44 +293,47 @@ void EnsureCurrentVersionChangelog() {
 			const auto content = QString::fromUtf8(file.readAll());
 			file.close();
 			if (!content.isEmpty()) {
-				auto localReleases = ParseReleasesFromText(content);
-				for (auto &rel : localReleases) {
-					if (rel.version.trimmed().startsWith(currentVer)
-						|| currentVer.startsWith(rel.version.trimmed())) {
-						state.releases.insert(state.releases.begin(), std::move(rel));
-						return;
-					}
-				}
-				if (!localReleases.empty() && state.releases.empty()) {
-					state.releases = std::move(localReleases);
-					return;
-				}
+				return content;
 			}
 		}
+	}
+	return QString();
+}
+
+void EnsureCurrentVersionChangelog() {
+	auto &state = Instance();
+	const auto currentVer = QString::fromUtf8(AppVersionStr).trimmed();
+	const auto hasCurrent = ranges::any_of(state.releases, [&](const StructuredRelease &rel) {
+		return rel.version.trimmed().startsWith(currentVer)
+			|| currentVer.startsWith(rel.version.trimmed());
+	});
+	if (hasCurrent) {
+		return;
+	}
+
+	const auto content = ReadLocalChangelogText();
+	if (content.isEmpty()) {
+		return;
+	}
+	auto localReleases = ParseReleasesFromText(content);
+	for (auto &rel : localReleases) {
+		if (rel.version.trimmed().startsWith(currentVer)
+			|| currentVer.startsWith(rel.version.trimmed())) {
+			state.releases.insert(state.releases.begin(), std::move(rel));
+			return;
+		}
+	}
+	if (!localReleases.empty() && state.releases.empty()) {
+		state.releases = std::move(localReleases);
 	}
 }
 
 void ApplyFallback() {
 	auto &state = Instance();
 	if (state.releases.empty()) {
-		for (const auto &loc : {
-			u":/gui/changelog.txt"_q,
-			cWorkingDir() + u"changelog.txt"_q,
-			QDir::currentPath() + u"/changelog.txt"_q,
-			QCoreApplication::applicationDirPath() + u"/changelog.txt"_q,
-			u"changelog.txt"_q,
-		}) {
-			auto file = QFile(loc);
-			if (file.open(QIODevice::ReadOnly)) {
-				const auto content = QString::fromUtf8(file.readAll());
-				file.close();
-				if (!content.isEmpty()) {
-					state.releases = ParseReleasesFromText(content);
-					if (!state.releases.empty()) {
-						break;
-					}
-				}
-			}
+		const auto content = ReadLocalChangelogText();
+		if (!content.isEmpty()) {
+			state.releases = ParseReleasesFromText(content);
 		}
 	}
 	EnsureCurrentVersionChangelog();
@@ -678,19 +684,6 @@ void ShowUpdate(
 			box->closeBox();
 		});
 	}));
-}
-
-void FillLatestFromChangelog(not_null<Ui::VerticalLayout*> container) {
-	ApplyFallback();
-	const auto &releases = Instance().releases;
-	if (!releases.empty()) {
-		const auto targetVer = QString::fromUtf8(AppVersionStr).trimmed();
-		const auto it = ranges::find_if(releases, [&](const StructuredRelease &rel) {
-			return rel.version.trimmed().startsWith(targetVer)
-				|| targetVer.startsWith(rel.version.trimmed());
-		});
-		FillReleaseContent(container, (it != end(releases)) ? *it : releases.front(), false);
-	}
 }
 
 } // namespace Extera::Changelog

@@ -41,7 +41,7 @@
 namespace Extera::Update {
 namespace {
 
-constexpr auto kExteraBuild = 7;
+constexpr auto kExteraBuild = 0;
 constexpr auto kCheckInterval = 6 * 60 * 60 * crl::time(1000);
 constexpr auto kFirstCheckDelay = 10 * crl::time(1000);
 
@@ -60,7 +60,17 @@ struct State {
 };
 
 State &Instance() {
-	static auto result = State();
+	static auto result = [] {
+		auto s = State();
+		if (qApp) {
+			QObject::connect(qApp, &QCoreApplication::aboutToQuit, [] {
+				auto &st = Instance();
+				st.timer.reset();
+				st.manager = nullptr;
+			});
+		}
+		return s;
+	}();
 	return result;
 }
 
@@ -97,20 +107,19 @@ State &Instance() {
 }
 
 [[nodiscard]] std::vector<int> Current() {
-	auto result = Parse(QString::fromLatin1(AppVersionStr));
-	result.resize(3);
-	result.push_back(kExteraBuild);
-	return result;
+	return Parse(QString::fromLatin1(AppVersionStr));
 }
 
 [[nodiscard]] bool Installed() {
-	return QFile::exists(
-		QCoreApplication::applicationDirPath() + u"/unins000.exe"_q);
+	const auto dir = QCoreApplication::applicationDirPath();
+	return QFile::exists(dir + u"/uninstall.exe"_q)
+		|| QFile::exists(dir + u"/unins000.exe"_q);
 }
 
 void RunInstaller(const QString &path) {
 	const auto started = QProcess::startDetached(path, {
 		u"/SILENT"_q,
+		u"/DIR="_q + QCoreApplication::applicationDirPath(),
 		u"/SUPPRESSMSGBOXES"_q,
 		u"/NORESTART"_q,
 		u"/CLOSEAPPLICATIONS"_q,
@@ -173,6 +182,21 @@ void Download(bool install) {
 	});
 }
 
+[[nodiscard]] QString LocalProxyPath() {
+	return QCoreApplication::applicationDirPath()
+		+ u"/oxWsProxy"_q
+#if defined Q_OS_WIN
+		+ u".exe"_q
+#endif
+		;
+}
+
+void CleanupProxyBackups() {
+	const auto dir = QCoreApplication::applicationDirPath();
+	QFile::remove(dir + u"/oxWsProxy.exe.bak"_q);
+	QFile::remove(dir + u"/oxWsProxy.bak"_q);
+}
+
 void UpdateProxyEngine(const QString &proxyUrl, const QString &proxyName) {
 	if (proxyUrl.isEmpty()) {
 		return;
@@ -182,13 +206,7 @@ void UpdateProxyEngine(const QString &proxyUrl, const QString &proxyName) {
 		state.manager = new QNetworkAccessManager(qApp);
 		state.manager->setProxy(QNetworkProxy(QNetworkProxy::NoProxy));
 	}
-	const auto localBinaryName =
-#if defined Q_OS_WIN
-		u"oxWsProxy.exe"_q;
-#else
-		u"oxWsProxy"_q;
-#endif
-	const auto localPath = QCoreApplication::applicationDirPath() + '/' + localBinaryName;
+	const auto localPath = LocalProxyPath();
 	auto localHash = QByteArray();
 	auto localFile = QFile(localPath);
 	if (localFile.open(QIODevice::ReadOnly)) {
@@ -223,14 +241,18 @@ void UpdateProxyEngine(const QString &proxyUrl, const QString &proxyName) {
 #if !defined Q_OS_WIN
 			newFile.setPermissions(QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner | QFile::ReadGroup | QFile::ExeGroup | QFile::ReadOther | QFile::ExeOther);
 #endif
-			QFile::remove(localPath + u".bak"_q);
-			QFile::rename(localPath, localPath + u".bak"_q);
-			QFile::rename(newPath, localPath);
+			const auto bakPath = localPath + u".bak"_q;
+			QFile::remove(bakPath);
+			QFile::rename(localPath, bakPath);
+			if (QFile::rename(newPath, localPath)) {
+				QFile::remove(bakPath);
+			}
 		}
 	});
 }
 
 void Check(Fn<void(CheckResult)> done = nullptr) {
+	CleanupProxyBackups();
 	auto &state = Instance();
 	if (!state.manager) {
 		state.manager = new QNetworkAccessManager(qApp);
@@ -302,11 +324,14 @@ void Check(Fn<void(CheckResult)> done = nullptr) {
 			}
 #endif
 		}
-		if (!proxyAssetUrl.isEmpty()) {
-			UpdateProxyEngine(proxyAssetUrl, proxyAssetName);
-		}
 		const auto remoteVer = Parse(tag);
 		const auto currentVer = Current();
+		const auto appVer = Parse(QString::fromLatin1(APP_VERSION));
+		if (!proxyAssetUrl.isEmpty()
+			&& ((remoteVer > currentVer && remoteVer > appVer)
+				|| !QFile::exists(LocalProxyPath()))) {
+			UpdateProxyEngine(proxyAssetUrl, proxyAssetName);
+		}
 		state.available = (remoteVer > currentVer);
 		if (state.available.current()) {
 			const auto mode = Extera::Int(u"auto_update"_q);
@@ -329,6 +354,7 @@ void Check(Fn<void(CheckResult)> done = nullptr) {
 } // namespace
 
 void Start() {
+	CleanupProxyBackups();
 	auto &state = Instance();
 	if (state.timer) {
 		return;
@@ -345,7 +371,8 @@ void CheckNow(Fn<void(CheckResult)> done) {
 }
 
 int Build() {
-	return kExteraBuild;
+	const auto cur = Current();
+	return (cur.size() > 3) ? cur[3] : kExteraBuild;
 }
 
 QString VersionText() {
@@ -450,15 +477,15 @@ void ShowUpdateBox(not_null<Window::SessionController*> controller) {
 		syncCard->add(
 			object_ptr<Ui::FlatLabel>(
 				syncCard,
-				u"Синхронизация настроек"_q,
+				tr::lng_oxd_settings_local_title(tr::now),
 				st::exteraThreatTitle),
 			style::margins(18, 16, 18, 4));
 
 		const auto getSyncText = [] {
 			const auto val = Extera::String(u"last_sync_time"_q);
-			return u"Последняя синхронизация: "_q + (val.isEmpty()
-				? QDateTime::currentDateTime().toString(u"dd.MM.yyyy hh:mm"_q)
-				: val);
+			return tr::lng_oxd_settings_local_about(tr::now) + u"\n\n"_q
+				+ tr::lng_oxd_settings_local_last(tr::now, lt_time,
+					val.isEmpty() ? tr::lng_oxd_settings_local_never(tr::now) : val);
 		};
 
 		const auto syncTimeLabel = syncCard->add(
@@ -471,15 +498,21 @@ void ShowUpdateBox(not_null<Window::SessionController*> controller) {
 		const auto syncBtn = syncCard->add(
 			object_ptr<Ui::LinkButton>(
 				syncCard,
-				u"Синхронизировать сейчас"_q,
+				tr::lng_oxd_settings_local_save(tr::now),
 				st::boxLinkButton),
 			style::margins(18, 0, 18, 16));
 		syncBtn->setClickedCallback([=] {
 			const auto now = QDateTime::currentDateTime().toString(u"dd.MM.yyyy hh:mm"_q);
-			Extera::Config::Instance().setString(u"last_sync_time"_q, now);
-			Extera::Config::Instance().saveNow();
-			syncTimeLabel->setText(u"Последняя синхронизация: "_q + now);
-			syncBtn->setText(u"Сохранено ✓"_q);
+			auto &config = Extera::Config::Instance();
+			const auto previous = Extera::String(u"last_sync_time"_q);
+			config.setString(u"last_sync_time"_q, now);
+			if (config.saveNow()) {
+				syncTimeLabel->setText(getSyncText());
+				syncBtn->setText(tr::lng_oxd_settings_local_saved(tr::now));
+			} else {
+				config.setString(u"last_sync_time"_q, previous);
+				syncBtn->setText(tr::lng_oxd_settings_local_failed(tr::now));
+			}
 		});
 
 		// Primary Pill Action Button

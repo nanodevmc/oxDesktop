@@ -70,7 +70,8 @@ Ui::RpWidget *Badge::widget() const {
 void Badge::setContent(Content content) {
 	if (!(_allowed & content.badge)
 		|| (!_session->premiumBadgesShown()
-			&& content.badge == BadgeType::Premium)) {
+			&& content.badge == BadgeType::Premium
+			&& !content.communityBadge)) {
 		content.badge = BadgeType::None;
 	}
 	if (!(_allowed & content.badge)) {
@@ -158,6 +159,9 @@ void Badge::setContent(Content content) {
 					|| !_emojiStatusPanel->paintBadgeFrame(check)) {
 					Painter p(check);
 					_emojiStatus->paint(p, args);
+					if (!_emojiStatus->ready()) {
+						style.premium.paint(p, 0, 0, check->width());
+					}
 				}
 			}
 			if (icon) {
@@ -323,15 +327,21 @@ rpl::producer<Badge::Content> BadgeContentForPeer(not_null<PeerData*> peer) {
 
 rpl::producer<Badge::Content> VerifiedContentForPeer(
 		not_null<PeerData*> peer) {
-	const auto extera = Extera::BadgeEmoji(peer);
-	const auto trusted = Extera::PluginTrust::IsTrustedChannel(peer);
-	return BadgeValue(peer) | rpl::map([=](BadgeType badge) {
+	return rpl::combine(
+		BadgeValue(peer),
+		peer->session().changes().peerFlagsValue(
+			peer,
+			Data::PeerUpdate::Flag::EmojiStatus)
+	) | rpl::map([=](BadgeType badge, auto) {
+		const auto extera = Extera::BadgeEmoji(peer);
+		const auto trusted = Extera::PluginTrust::IsTrustedChannel(peer);
 		if (badge != BadgeType::Verified) {
 			if (trusted) {
 				if (const auto emoji = Extera::PluginTrust::TrustedEmoji()) {
 					return Badge::Content{
 						BadgeType::Premium,
 						EmojiStatusId{ .documentId = emoji },
+						true,
 					};
 				}
 				return Badge::Content{ BadgeType::Trusted };
@@ -339,6 +349,7 @@ rpl::producer<Badge::Content> VerifiedContentForPeer(
 				return Badge::Content{
 					BadgeType::Premium,
 					EmojiStatusId{ .documentId = extera },
+					true,
 				};
 			}
 			badge = BadgeType::None;

@@ -61,6 +61,27 @@ pub fn to_wide_null(s: &str) -> Vec<u16> {
     OsStr::new(s).encode_wide().chain(std::iter::once(0)).collect()
 }
 
+#[link(name = "kernel32")]
+extern "system" {
+    pub fn GetUserDefaultUILanguage() -> u16;
+}
+
+#[allow(dead_code)]
+pub fn is_ru_locale() -> bool {
+    if let Ok(lang) = std::env::var("LANG") {
+        if lang.to_lowercase().contains("ru") {
+            return true;
+        }
+    }
+    if let Ok(lc) = std::env::var("LC_ALL") {
+        if lc.to_lowercase().contains("ru") {
+            return true;
+        }
+    }
+    let lang = unsafe { GetUserDefaultUILanguage() };
+    (lang & 0x3FF) == 0x19
+}
+
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Screen {
     Welcome,
@@ -70,6 +91,7 @@ pub enum Screen {
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum ButtonId {
+    Banner,
     Install,
     Cancel,
     Browse,
@@ -77,6 +99,7 @@ pub enum ButtonId {
     CheckLaunch,
     LinkTelegram,
     LinkGitHub,
+    Language,
 }
 
 #[derive(Clone, Copy)]
@@ -207,7 +230,7 @@ impl Drop for AppFonts {
 }
 
 pub const FORM_W: i32 = 520;
-pub const PATH_Y: i32 = 230;
+pub const PATH_Y: i32 = 184;
 pub const PATH_H: i32 = 40;
 pub const BROWSE_BTN_W: i32 = 76;
 pub const BROWSE_BTN_H: i32 = 28;
@@ -220,7 +243,6 @@ pub const CANCEL_BTN_W: i32 = 96;
 pub const INSTALL_BTN_W: i32 = 118;
 pub const ACTION_BTN_H: i32 = 40;
 
-pub const FINISH_CHK_W: i32 = 196;
 pub const FINISH_CHK_Y: i32 = 250;
 pub const FINISH_CHK_H: i32 = 24;
 
@@ -231,6 +253,11 @@ pub const FINISH_BTN_H: i32 = 42;
 pub struct Layout;
 
 impl Layout {
+    #[inline]
+    pub fn banner_rect(width: i32) -> Rect {
+        Rect::new(0, 0, width, 138)
+    }
+
     #[inline]
     pub fn browse_rect(width: i32) -> Rect {
         let form_x = (width - FORM_W) / 2;
@@ -259,12 +286,19 @@ impl Layout {
 
     #[inline]
     pub fn finish_chk_rect(width: i32) -> Rect {
-        Rect::new((width - FINISH_CHK_W) / 2, FINISH_CHK_Y, FINISH_CHK_W, FINISH_CHK_H)
+        // The checkbox group is measured at paint time because translations have
+        // different widths. Keep the hit area to the full centred row.
+        Rect::new(0, FINISH_CHK_Y, width, FINISH_CHK_H)
     }
 
     #[inline]
     pub fn finish_btn_rect(width: i32) -> Rect {
         Rect::new((width - FINISH_BTN_W) / 2, FINISH_BTN_Y, FINISH_BTN_W, FINISH_BTN_H)
+    }
+
+    #[inline]
+    pub fn language_rect(width: i32) -> Rect {
+        Rect::new(width - 76, 12, 64, 24)
     }
 }
 
@@ -275,6 +309,7 @@ pub struct InstallerApp {
     pub target_dir: PathBuf,
     pub installed_version: Option<String>,
     pub is_same_version: bool,
+    pub is_downgrade: bool,
     pub create_desktop_shortcut: bool,
     pub create_start_menu_shortcut: bool,
     pub launch_after_install: bool,
@@ -284,6 +319,7 @@ pub struct InstallerApp {
     pub fonts: AppFonts,
     pub hovered_btn: Option<ButtonId>,
     pub cancel_flag: Arc<AtomicBool>,
+    pub locale_idx: usize,
 }
 
 impl InstallerApp {
@@ -306,11 +342,18 @@ impl InstallerApp {
             false
         };
 
+        let is_downgrade = if let Some(ref cur) = installed_version {
+            crate::version::is_downgrade_or_prerelease(cur, INSTALLER_VERSION)
+        } else {
+            false
+        };
+
         Self {
             screen: Screen::Welcome,
             target_dir: default_target,
             installed_version,
             is_same_version,
+            is_downgrade,
             create_desktop_shortcut: true,
             create_start_menu_shortcut: true,
             launch_after_install: true,
@@ -320,6 +363,23 @@ impl InstallerApp {
             fonts: AppFonts::new(),
             hovered_btn: None,
             cancel_flag: Arc::new(AtomicBool::new(false)),
+            locale_idx: crate::i18n::LocaleStrings::default_system(),
+        }
+    }
+
+    pub fn locale(&self) -> &'static crate::i18n::LocaleStrings {
+        if self.locale_idx < crate::i18n::AVAILABLE_LOCALES.len() {
+            &crate::i18n::AVAILABLE_LOCALES[self.locale_idx]
+        } else if !crate::i18n::AVAILABLE_LOCALES.is_empty() {
+            &crate::i18n::AVAILABLE_LOCALES[0]
+        } else {
+            &crate::i18n::FALLBACK_LOCALE
+        }
+    }
+
+    pub fn cycle_locale(&mut self) {
+        if !crate::i18n::AVAILABLE_LOCALES.is_empty() {
+            self.locale_idx = (self.locale_idx + 1) % crate::i18n::AVAILABLE_LOCALES.len();
         }
     }
 
@@ -344,9 +404,12 @@ impl InstallerApp {
     fn render_welcome(&self, hdc: HDC, graphics: &GdiGraphics, width: i32, height: i32) {
         // --- 0. Бесшовный баннер в шапке (кадрируем исходник, отсекая нижний шильдик 350-400px) ---
         let banner_dst_h = 138;
-        if let Some(banner) = &self.banner_img {
-            // Исходник 1500x400: берем срез 0..340 по вертикали, где кнопка "Поставить звезду" кончается на y=259
-            banner.draw_part(graphics.raw(), 0, 0, width, banner_dst_h, 0, 0, 1500, 340);
+        graphics.fill_rect(0, 0, width, banner_dst_h, COLOR_SURFACE);
+        graphics.fill_rounded_rect(width - 172, -62, 208, 208, 104, 0x33273A50);
+        graphics.fill_rounded_rect(width - 126, -16, 116, 116, 58, 0x44273A50);
+        graphics.fill_rect(0, banner_dst_h - 2, width, 2, COLOR_ACCENT);
+        if let Some(logo) = &self.logo_img {
+            logo.draw(graphics.raw(), 32, 30, 76, 76);
         }
 
         // Мягкий градиентный переход (Liquid Fade-out) в цвет фона COLOR_BG (0xFF0E1217)
@@ -355,20 +418,36 @@ impl InstallerApp {
         graphics.fill_rect(0, banner_dst_h - 8, width, 8, 0xCC0E1217);
         graphics.fill_rect(0, banner_dst_h, width, 6, COLOR_BG);
 
-        // --- 1. Центр под баннером: чёткий заголовок oxDesktop и слоган ---
+        // --- 0.1 Языковая кнопка-переключатель в верхнем правом углу ---
         unsafe {
-            SelectObject(hdc, self.fonts.title);
+            SelectObject(hdc, self.fonts.heading);
             SetTextColor(hdc, argb_to_colorref(COLOR_TEXT_PRIMARY));
-            let mut r_title = Rect::new(0, 156, width, 26).to_win32_rect();
+            let mut r_title = Rect::new(130, 32, width - 220, 28).to_win32_rect();
             let title_str = to_wide_null("oxDesktop");
-            DrawTextW(hdc, title_str.as_ptr(), -1, &mut r_title, 0x00000001 | 0x00000020);
+            DrawTextW(hdc, title_str.as_ptr(), -1, &mut r_title, 0x00000000 | 0x00000004);
 
-            SelectObject(hdc, self.fonts.body);
+            SelectObject(hdc, self.fonts.small);
             SetTextColor(hdc, argb_to_colorref(COLOR_TEXT_SECONDARY));
-            let mut r_sub = Rect::new(0, 186, width, 20).to_win32_rect();
-            let sub_str = to_wide_null("Быстрый и безопасный клиент Telegram с обходом блокировок");
-            DrawTextW(hdc, sub_str.as_ptr(), -1, &mut r_sub, 0x00000001 | 0x00000020);
+            let mut r_sub = Rect::new(130, 64, width - 178, 18).to_win32_rect();
+            let sub_str = to_wide_null(self.locale().slogan);
+            DrawTextW(hdc, sub_str.as_ptr(), -1, &mut r_sub, 0x00000000 | 0x00000004 | 0x00008000);
+
+            SetTextColor(hdc, argb_to_colorref(COLOR_ACCENT));
+            let mut r_repo = Rect::new(130, 92, 260, 18).to_win32_rect();
+            let repo = to_wide_null("github.com/nanodevmc/oxDesktop  ↗");
+            DrawTextW(hdc, repo.as_ptr(), -1, &mut r_repo, 0x00000000 | 0x00000004);
         }
+
+        let lang_tag = format!("[ {} ]", self.locale().tag);
+        self.draw_button_ex(
+            hdc,
+            graphics,
+            ButtonId::Language,
+            Layout::language_rect(width),
+            &lang_tag,
+            false,
+            true,
+        );
 
         // --- 2. Поле выбора пути ---
         let form_w = FORM_W;
@@ -383,7 +462,7 @@ impl InstallerApp {
             SelectObject(hdc, self.fonts.small);
             SetTextColor(hdc, argb_to_colorref(COLOR_TEXT_MUTED));
             let mut r_lbl = Rect::new(form_x + 14, path_y + 11, 48, 18).to_win32_rect();
-            let lbl = to_wide_null("Папка:");
+            let lbl = to_wide_null(self.locale().folder);
             DrawTextW(hdc, lbl.as_ptr(), -1, &mut r_lbl, 0x00000000 | 0x00000004 | 0x00000020);
 
             SelectObject(hdc, self.fonts.body);
@@ -405,13 +484,13 @@ impl InstallerApp {
             graphics,
             ButtonId::Browse,
             Layout::browse_rect(width),
-            "Обзор...",
+            self.locale().browse,
             false,
             true,
         );
 
         // --- 3. Аккуратная информация о версиях (чистый текст в одну строку, ничего не обрезается) ---
-        let ver_y = 280;
+        let ver_y = 234;
         unsafe {
             SelectObject(hdc, self.fonts.small);
 
@@ -423,17 +502,22 @@ impl InstallerApp {
 
             SetTextColor(hdc, argb_to_colorref(COLOR_TEXT_MUTED));
             let mut r_cur = Rect::new(form_x + 4, ver_y, 140, 18).to_win32_rect();
-            let cur_w = to_wide_null(&format!("Текущая: {}", cur_val_str));
+            let cur_w = to_wide_null(&format!("{}{}", self.locale().current, cur_val_str));
             DrawTextW(hdc, cur_w.as_ptr(), -1, &mut r_cur, 0x00000000 | 0x00000004);
 
             let mut r_inst = Rect::new(form_x + 150, ver_y, 170, 18).to_win32_rect();
-            let inst_w = to_wide_null(&format!("Новая версия: {}", inst_val_str));
+            let inst_w = to_wide_null(&format!("{}{}", self.locale().new_version, inst_val_str));
             DrawTextW(hdc, inst_w.as_ptr(), -1, &mut r_inst, 0x00000000 | 0x00000004);
 
             if self.is_same_version {
                 SetTextColor(hdc, argb_to_colorref(COLOR_ACCENT));
                 let mut r_status = Rect::new(form_x + 330, ver_y, 190, 18).to_win32_rect();
-                let status_w = to_wide_null("✓ Уже установлено");
+                let status_w = to_wide_null(self.locale().installed);
+                DrawTextW(hdc, status_w.as_ptr(), -1, &mut r_status, 0x00000000 | 0x00000004);
+            } else if self.is_downgrade {
+                SetTextColor(hdc, 0x002B90E0);
+                let mut r_status = Rect::new(form_x + 330, ver_y, 190, 18).to_win32_rect();
+                let status_w = to_wide_null(self.locale().downgrade);
                 DrawTextW(hdc, status_w.as_ptr(), -1, &mut r_status, 0x00000000 | 0x00000004);
             }
         }
@@ -492,7 +576,7 @@ impl InstallerApp {
             graphics,
             ButtonId::Cancel,
             Layout::cancel_rect(width, height),
-            "Отмена",
+            self.locale().cancel,
             false,
         );
 
@@ -501,7 +585,7 @@ impl InstallerApp {
             graphics,
             ButtonId::Install,
             Layout::install_rect(width, height),
-            "Установить",
+            self.locale().install,
             true,
         );
     }
@@ -509,7 +593,7 @@ impl InstallerApp {
     fn render_installing(&self, hdc: HDC, graphics: &GdiGraphics, width: i32, _height: i32) {
         let logo_size = 72;
         let logo_x = (width - logo_size) / 2;
-        let logo_y = 55;
+        let logo_y = 84;
 
         if let Some(logo) = &self.logo_img {
             logo.draw(graphics.raw(), logo_x, logo_y, logo_size, logo_size);
@@ -519,12 +603,12 @@ impl InstallerApp {
             SelectObject(hdc, self.fonts.title);
             SetTextColor(hdc, argb_to_colorref(COLOR_TEXT_PRIMARY));
             let mut r_title = Rect::new(0, logo_y + logo_size + 18, width, 28).to_win32_rect();
-            let title_str = to_wide_null("Установка oxDesktop");
+            let title_str = to_wide_null(self.locale().title_installing);
             DrawTextW(hdc, title_str.as_ptr(), -1, &mut r_title, 0x00000001 | 0x00000020);
 
             SelectObject(hdc, self.fonts.body);
             SetTextColor(hdc, argb_to_colorref(COLOR_TEXT_SECONDARY));
-            let status_msg = format!("Распаковка файлов клиента... {}%", self.progress_percent);
+            let status_msg = format!("{} {}%", self.locale().unpacking, self.progress_percent);
             let mut r_sub = Rect::new(0, logo_y + logo_size + 50, width, 20).to_win32_rect();
             let sub_str = to_wide_null(&status_msg);
             DrawTextW(hdc, sub_str.as_ptr(), -1, &mut r_sub, 0x00000001 | 0x00000020);
@@ -533,7 +617,7 @@ impl InstallerApp {
         let bar_w = 380;
         let bar_h = 6;
         let bar_x = (width - bar_w) / 2;
-        let bar_y = 232;
+        let bar_y = 242;
 
         graphics.fill_rounded_rect(bar_x, bar_y, bar_w, bar_h, 3, COLOR_SURFACE);
         graphics.draw_rounded_rect(bar_x, bar_y, bar_w, bar_h, 3, COLOR_BORDER, 1.0);
@@ -547,7 +631,7 @@ impl InstallerApp {
     fn render_finished(&self, hdc: HDC, graphics: &GdiGraphics, width: i32, _height: i32) {
         let logo_size = 72;
         let logo_x = (width - logo_size) / 2;
-        let logo_y = 90;
+        let logo_y = 108;
 
         if let Some(logo) = &self.logo_img {
             logo.draw(graphics.raw(), logo_x, logo_y, logo_size, logo_size);
@@ -564,13 +648,13 @@ impl InstallerApp {
             SelectObject(hdc, self.fonts.title);
             SetTextColor(hdc, argb_to_colorref(COLOR_TEXT_PRIMARY));
             let mut r_title = Rect::new(0, logo_y + logo_size + 14, width, 28).to_win32_rect();
-            let title_str = to_wide_null("oxDesktop установлен");
+            let title_str = to_wide_null(self.locale().title_finished);
             DrawTextW(hdc, title_str.as_ptr(), -1, &mut r_title, 0x00000001 | 0x00000020);
 
             SelectObject(hdc, self.fonts.body);
             SetTextColor(hdc, argb_to_colorref(COLOR_TEXT_SECONDARY));
             let mut r_sub = Rect::new(0, logo_y + logo_size + 44, width, 20).to_win32_rect();
-            let sub_str = to_wide_null("Клиент успешно установлен в систему");
+            let sub_str = to_wide_null(self.locale().installed_sub);
             DrawTextW(hdc, sub_str.as_ptr(), -1, &mut r_sub, 0x00000001 | 0x00000020);
         }
 
@@ -580,7 +664,7 @@ impl InstallerApp {
             graphics,
             ButtonId::CheckLaunch,
             Layout::finish_chk_rect(width),
-            "Запустить oxDesktop сейчас",
+            self.locale().launch_now,
             self.launch_after_install,
         );
 
@@ -590,7 +674,7 @@ impl InstallerApp {
             graphics,
             ButtonId::Finish,
             Layout::finish_btn_rect(width),
-            "Готово",
+            self.locale().finish,
             true,
         );
     }
@@ -661,7 +745,21 @@ impl InstallerApp {
         checked: bool,
     ) {
         let box_size = 16;
-        let box_rect = Rect::new(rect.x, rect.y + 4, box_size, box_size);
+        let gap = 6;
+        let wide_txt = to_wide_null(text);
+        let mut text_size = SIZE { cx: 0, cy: 0 };
+        unsafe {
+            SelectObject(hdc, self.fonts.body);
+            GetTextExtentPoint32W(
+                hdc,
+                wide_txt.as_ptr(),
+                (wide_txt.len() - 1) as i32,
+                &mut text_size,
+            );
+        }
+        let group_w = box_size + gap + text_size.cx;
+        let group_x = rect.x + (rect.w - group_w).max(0) / 2;
+        let box_rect = Rect::new(group_x, rect.y + 4, box_size, box_size);
 
         if checked {
             graphics.fill_rounded_rect(box_rect.x, box_rect.y, box_rect.w, box_rect.h, 4, COLOR_ACCENT);
@@ -681,8 +779,7 @@ impl InstallerApp {
 
             SelectObject(hdc, self.fonts.body);
             SetTextColor(hdc, argb_to_colorref(COLOR_TEXT_PRIMARY));
-            let mut r_txt = Rect::new(rect.x + 22, rect.y, rect.w - 22, rect.h).to_win32_rect();
-            let wide_txt = to_wide_null(text);
+            let mut r_txt = Rect::new(group_x + box_size + gap, rect.y, text_size.cx, rect.h).to_win32_rect();
             DrawTextW(hdc, wide_txt.as_ptr(), -1, &mut r_txt, 0x00000000 | 0x00000004 | 0x00000020);
         }
     }
@@ -705,6 +802,27 @@ impl InstallerApp {
 
         match btn {
             ButtonId::Install => {
+                if let Some(ref installed) = self.installed_version {
+                    if crate::version::is_downgrade_or_prerelease(installed, INSTALLER_VERSION) {
+                        let title = self.locale().downgrade_title;
+                        let msg = self.locale().downgrade_msg;
+
+                        let title_wide = to_wide_null(title);
+                        let msg_wide = to_wide_null(msg);
+                        let ret = unsafe {
+                            MessageBoxW(
+                                hwnd,
+                                msg_wide.as_ptr(),
+                                title_wide.as_ptr(),
+                                MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2,
+                            )
+                        };
+                        if ret != IDYES {
+                            return false;
+                        }
+                    }
+                }
+
                 self.screen = Screen::Installing;
                 self.progress_percent = 0;
                 let options = InstallOptions {
@@ -772,7 +890,7 @@ impl InstallerApp {
                 }
                 false
             }
-            ButtonId::LinkGitHub => {
+            ButtonId::Banner | ButtonId::LinkGitHub => {
                 let op = to_wide_null("open");
                 let url = to_wide_null("https://github.com/nanodevmc/oxDesktop");
                 unsafe {
@@ -787,6 +905,13 @@ impl InstallerApp {
                 }
                 false
             }
+            ButtonId::Language => {
+                self.cycle_locale();
+                unsafe {
+                    InvalidateRect(hwnd, std::ptr::null(), 0);
+                }
+                true
+            }
         }
     }
 
@@ -796,6 +921,13 @@ impl InstallerApp {
 
         match self.screen {
             Screen::Welcome => {
+                // Языковая кнопка в правом верхнем углу
+                if Layout::language_rect(w).contains(x, y) {
+                    return Some(ButtonId::Language);
+                }
+                if Layout::banner_rect(w).contains(x, y) {
+                    return Some(ButtonId::Banner);
+                }
                 // Ссылки в левом нижнем углу (друг под другом)
                 if Layout::link_telegram_rect().contains(x, y) {
                     return Some(ButtonId::LinkTelegram);

@@ -16,6 +16,8 @@ constexpr auto kSaveDelay = crl::time(1000);
 		{ u"translate_button"_q, true },
 		{ u"translate_chats"_q, false },
 		{ u"translate_provider"_q, 0 },
+		{ u"ocr_enabled"_q, true },
+		{ u"ocr_show_button"_q, true },
 		{ u"translate_target"_q, QString() },
 		{ u"translate_follow_app"_q, false },
 		{ u"translate_skip"_q, QString() },
@@ -69,6 +71,8 @@ constexpr auto kSaveDelay = crl::time(1000);
 		{ u"feed_in_menu"_q, true },
 		{ u"feed_wide_posts"_q, true },
 		{ u"wide_posts_group"_q, true },
+		{ u"ox_md3_chats"_q, true },
+		{ u"ox_md3_glow"_q, true },
 		{ u"feed_unread_counter"_q, true },
 		{ u"feed_include_archived"_q, true },
 		{ u"feed_hidden"_q, QString() },
@@ -125,13 +129,16 @@ constexpr auto kSaveDelay = crl::time(1000);
 
 		{ u"md3_switches"_q, true },
 		{ u"md3_sliders"_q, true },
+		{ u"ox_md3_chats"_q, true },
+		{ u"ox_md3_glow"_q, true },
 		{ u"material_design"_q, true },
+		{ u"extera_5y_shown"_q, false },
 		{ u"custom_chat_themes"_q, true },
 		{ u"app_icon"_q, QString() },
 		{ u"app_icon_square"_q, false },
 		{ u"full_members"_q, true },
 		{ u"ws_proxy"_q, false },
-		{ u"ws_proxy_auto"_q, false },
+		{ u"ws_proxy_auto"_q, true },
 		{ u"ws_proxy_secret"_q, QString() },
 		{ u"ws_proxy_port"_q, 0 },
 		{ u"welcome_shown"_q, false },
@@ -176,19 +183,20 @@ constexpr auto kSaveDelay = crl::time(1000);
 		{ u"audio_looper_enabled"_q, true },
 		{ u"pitch_preserved_speed"_q, true },
 		{ u"ghost_mode"_q, true },
+		{ u"ghost_hide_online"_q, true },
 		{ u"ghost_hide_read_channels"_q, true },
 		{ u"ghost_hide_read_groups"_q, true },
 		{ u"ghost_hide_read_pms"_q, true },
 		{ u"ghost_hide_typing"_q, true },
 		{ u"anti_delete"_q, true },
-		{ u"deleted_mark_text"_q, u"[Удалено]"_q },
+		{ u"deleted_mark_text"_q, u"Удалено"_q },
 		{ u"deleted_mark_color"_q, u"#e53935"_q },
+		{ u"deleted_opacity"_q, 30 },
 		{ u"local_audio_player"_q, true },
 		{ u"custom_font_enabled"_q, false },
 		{ u"custom_font_family"_q, QString() },
 		{ u"custom_font_path"_q, QString() },
 		{ u"amoled_pure_black"_q, false },
-		{ u"neural_vault_enabled"_q, true },
 	};
 	return result;
 }
@@ -205,7 +213,7 @@ Config::Config()
 }
 
 void Config::setWorkingDir(const QString &path) {
-	_path = path + u"tdata/extera.json"_q;
+	_path = QDir(path).filePath(u"tdata/extera.json"_q);
 	_loaded = false;
 	_values = QJsonObject();
 	load();
@@ -256,7 +264,11 @@ void Config::set(const QString &key, QJsonValue value) {
 		return;
 	}
 	_values.insert(key, value);
-	_saveTimer.callOnce(kSaveDelay);
+	if (key.startsWith(u"plugins_"_q)) {
+		saveNow();
+	} else {
+		_saveTimer.callOnce(kSaveDelay);
+	}
 	_changes.fire_copy(key);
 }
 
@@ -349,12 +361,15 @@ void Config::reset() {
 	}
 }
 
-void Config::saveNow() {
+bool Config::saveNow() {
 	_saveTimer.cancel();
 	if (_path.isEmpty()) {
-		return;
+		return false;
 	}
 	// Rolling config backup rotation (keep up to 3 versions)
+	if (!QDir().mkpath(QFileInfo(path()).absolutePath())) {
+		return false;
+	}
 	const auto p = path();
 	if (QFile::exists(p)) {
 		const auto dir = QFileInfo(p).dir().absolutePath();
@@ -372,10 +387,13 @@ void Config::saveNow() {
 	}
 	auto file = QSaveFile(path());
 	if (!file.open(QIODevice::WriteOnly)) {
-		return;
+		return false;
 	}
-	file.write(QJsonDocument(_values).toJson(QJsonDocument::Indented));
-	file.commit();
+	const auto bytes = QJsonDocument(_values).toJson(QJsonDocument::Indented);
+	if (file.write(bytes) != bytes.size()) {
+		return false;
+	}
+	return file.commit();
 }
 
 bool IsBoolKey(const QString &key) {
@@ -390,7 +408,14 @@ void Set(const QString &key, QJsonValue value) {
 	Config::Instance().set(key, std::move(value));
 }
 
-bool Bool(const QString &key) {
+bool Bool(const QString &key, bool fallback) {
+	if (!Config::Instance().hasKey(key)) {
+		const auto &defaults = Defaults();
+		if (defaults.contains(key)) {
+			return defaults.value(key).toBool();
+		}
+		return fallback;
+	}
 	return Config::Instance().boolValue(key);
 }
 
@@ -406,14 +431,6 @@ int RecentStickersLimit(int serverLimit) {
 	return Bool(u"unlimited_recent_stickers"_q)
 		? std::max(serverLimit, 200)
 		: serverLimit;
-}
-
-bool NeuralVaultEnabled() {
-	return Bool(u"neural_vault_enabled"_q);
-}
-
-void SetNeuralVaultEnabled(bool enabled) {
-	Config::Instance().setBool(u"neural_vault_enabled"_q, enabled);
 }
 
 } // namespace Extera

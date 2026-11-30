@@ -4,6 +4,9 @@
 
 #include <QtCore/QJsonValue>
 #include <QtCore/QJsonObject>
+#include <QtGui/QColor>
+#include <optional>
+#include <vector>
 
 class History;
 class HistoryItem;
@@ -47,7 +50,7 @@ QJsonValue Call(
 [[nodiscard]] SendResult OnSendMessage(
 	not_null<History*> history,
 	const QString &text,
-	MsgId replyTo);
+	int64 replyTo);
 
 [[nodiscard]] std::vector<MenuItem> MenuItems(const QString &type);
 void ClickMenuItem(const QString &id, QJsonObject context);
@@ -62,5 +65,26 @@ void NotifyAppEvent(const QString &name);
 [[nodiscard]] rpl::producer<> listChanges();
 [[nodiscard]] rpl::producer<QString> settingsChanges();
 void notifyListChanged();
+
+struct UiOverride {
+	QString shape;
+	float64 widthScale = 1.0;
+	float64 heightScale = 1.0;
+	float64 cornerRadius = -1.0;
+	std::optional<QColor> bgColor;
+	std::optional<QColor> borderColor;
+	float64 borderWidth = -1.0;
+	int alpha = -1;
+	bool visible = true;
+};
+
+void SetUiOverride(
+	const QString &pluginId,
+	const QString &target,
+	const UiOverride &props);
+void ClearUiOverrides(
+	const QString &pluginId,
+	const QString &target = QString());
+[[nodiscard]] std::optional<UiOverride> GetUiOverride(const QString &target);
 
 } // namespace Extera::Plugins

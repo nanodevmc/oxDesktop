@@ -10,6 +10,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "settings/sections/settings_extera.h"
 
 #include "extera/extera_badges.h"
+#include "extera/extera_arrow_3d.h"
 #include "extera/extera_plugin_trust.h"
 
 #include "api/api_peer_colors.h"
@@ -72,6 +73,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "settings/settings_credits_graphics.h"
 #include "settings/sections/settings_information.h"
 #include "settings/sections/settings_premium.h"
+#include "ui/boxes/confirm_box.h"
 #include "ui/boxes/show_or_premium_box.h"
 #include "ui/color_contrast.h"
 #include "ui/controls/stars_rating.h"
@@ -83,6 +85,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/effects/outline_segments.h"
 #include "ui/effects/round_checkbox.h"
 #include "ui/empty_userpic.h"
+#include "ui/basic_click_handlers.h"
 #include "ui/layers/generic_box.h"
 #include "ui/painter.h"
 #include "ui/peer/video_userpic_player.h"
@@ -112,6 +115,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "styles/style_info.h"
 #include "styles/style_info_profile_top_bar.h"
 #include "styles/style_layers.h"
+#include "styles/style_boxes.h"
 #include "styles/style_menu_icons.h"
 
 #include <QtGui/QClipboard>
@@ -571,15 +575,43 @@ TopBar::TopBar(
 			const auto custom = Extera::BadgeCustomText(peer);
 			const auto name = peer->name();
 			const auto kind = Extera::BadgeKindFor(peer);
-			const auto exdToast = [weak](const QString &text) {
+			const auto oxdToast = [weak, peer](const QString &text) {
 				const auto controller = weak.get();
 				if (!controller) {
 					return;
 				}
-				controller->showToast({
-					.text = TextWithEntities{ text },
-					.duration = crl::time(4000),
-				});
+				const auto ours = Extera::IsOxDesktopBadge(peer);
+				const auto number = Extera::BadgeNumber(peer);
+				controller->show(Box([=](not_null<Ui::GenericBox*> box) {
+					box->setWidth(st::boxWideWidth);
+					box->setTitle(rpl::single(ours ? u"oxDesktop"_q : u"exteraGram"_q));
+					const auto hero = box->addRow(
+						object_ptr<Ui::FixedHeightWidget>(box, 160));
+					const auto model = Ui::CreateChild<Extera::Arrow3DWidget>(hero);
+					model->setSupporterNumber(number);
+					model->setAccentColor(st::windowBgActive->c, st::boxBg->c);
+					hero->widthValue() | rpl::on_next([=](int width) {
+						model->setGeometry((width - 160) / 2, 0, 160, 160);
+					}, hero->lifetime());
+					model->show();
+					box->addRow(object_ptr<Ui::FlatLabel>(
+						box,
+						rpl::single(text),
+						st::boxLabel));
+					box->addRow(object_ptr<Ui::FlatLabel>(
+						box,
+						(ours ? tr::lng_oxd_badge_notice() : tr::lng_extera_badge_notice()),
+						st::boxDividerLabel));
+					box->addLeftButton(tr::lng_oxd_support_title(), [=] {
+						box->closeBox();
+						UrlClickHandler::Open(ours
+							? u"https://t.me/oxsup_bot?start=support"_q
+							: u"https://t.me/exteraAuthBot?start=donate"_q);
+					});
+					box->addButton(tr::lng_close(), [=] {
+						box->closeBox();
+					});
+				}));
 			};
 			if (Extera::PluginTrust::IsTrustedChannel(peer)) {
 				controller->showToast({
@@ -592,59 +624,73 @@ TopBar::TopBar(
 				return;
 			}
 			if (!custom.isEmpty()) {
-				exdToast(custom);
+				const auto num = Extera::BadgeNumber(peer);
+				const auto title = num > 0
+					? (name + u" • #"_q + QString::number(num))
+					: name;
+				const auto ours = Extera::IsOxDesktopBadge(peer);
+				const auto role = (kind == Kind::OfficialChannel)
+					? (ours
+						? tr::lng_extera_badge_resource(tr::now, lt_name, name)
+						: tr::lng_extera_badge_extera_resource(tr::now, lt_name, name))
+					: (kind == Kind::Developer || kind == Kind::Owner)
+					? (ours
+						? tr::lng_extera_badge_developer(tr::now, lt_name, name)
+						: tr::lng_extera_badge_extera_developer(tr::now, lt_name, name))
+					: (kind == Kind::Supporter)
+					? (ours
+						? tr::lng_extera_badge_supporter(tr::now, lt_name, name)
+						: tr::lng_extera_badge_external_supporter(tr::now, lt_name, name))
+					: QString();
+				oxdToast(title + u"\n\n"_q
+					+ (role.isEmpty() ? QString() : role + u"\n\n"_q) + custom);
 				return;
 			}
 			switch (kind) {
 			case Kind::Owner:
-				exdToast(u"\u0421\u043E\u0437\u0434\u0430\u0442\u0435\u043B\u044C oxDesktop: "_q + name);
+				oxdToast(tr::lng_extera_badge_developer(tr::now, lt_name, name));
 				break;
 			case Kind::Porter:
-				exdToast(tr::lng_extera_badge_developer(
+				oxdToast(tr::lng_extera_badge_developer(
 					tr::now, lt_name, name));
 				break;
 			case Kind::PorterChannel:
-				exdToast(tr::lng_extera_badge_resource(
+				oxdToast(tr::lng_extera_badge_resource(
 					tr::now, lt_name, name));
 				break;
 			case Kind::Developer:
-				exdToast(tr::lng_extera_badge_extera_developer(
-					tr::now, lt_name, name));
+				oxdToast(Extera::IsOxDesktopBadge(peer)
+					? tr::lng_extera_badge_developer(tr::now, lt_name, name)
+					: tr::lng_extera_badge_extera_developer(tr::now, lt_name, name));
 				break;
 			case Kind::OfficialChannel:
-				exdToast(tr::lng_extera_badge_extera_resource(
-					tr::now, lt_name, name));
+				oxdToast(Extera::IsOxDesktopBadge(peer)
+					? tr::lng_extera_badge_resource(tr::now, lt_name, name)
+					: tr::lng_extera_badge_extera_resource(tr::now, lt_name, name));
 				break;
 			case Kind::Supporter: {
 				const auto num = Extera::BadgeNumber(peer);
-				if (num > 0) {
-					exdToast(name + u" — ExteraGram Supporter #"_q + QString::number(num));
-				} else {
-					exdToast(tr::lng_extera_badge_supporter(
-						tr::now, lt_name, name));
-				}
+				const auto role = Extera::IsOxDesktopBadge(peer)
+					? tr::lng_extera_badge_supporter(tr::now, lt_name, name)
+					: tr::lng_extera_badge_external_supporter(tr::now, lt_name, name);
+				oxdToast(role + (num > 0 ? u"\n#"_q + QString::number(num) : QString()));
 				break;
 			}
 			case Kind::Custom: {
 				const auto num = Extera::BadgeNumber(peer);
-				if (num > 0) {
-					exdToast(name + u" — ExteraGram Supporter #"_q + QString::number(num));
-				} else {
-					exdToast(
-						tr::lng_extera_badge_supporter(tr::now, lt_name, name));
-				}
+				oxdToast(name + (num > 0 ? u"\n#"_q + QString::number(num) : QString()));
 				break;
 			}
 			case Kind::Bughunter:
-				exdToast(tr::lng_oxd_badge_bughunter(
+				oxdToast(tr::lng_oxd_badge_bughunter(
 					tr::now, lt_name, name));
 				break;
 			case Kind::Helper:
-				exdToast(tr::lng_oxd_badge_helper(
+				oxdToast(tr::lng_oxd_badge_helper(
 					tr::now, lt_name, name));
 				break;
 			case Kind::Donor:
-				exdToast(tr::lng_oxd_badge_donor(
+				oxdToast(tr::lng_oxd_badge_donor(
 					tr::now, lt_name, name));
 				break;
 			case Kind::None:

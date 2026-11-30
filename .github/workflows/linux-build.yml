@@ -45,7 +45,22 @@ jobs:
           fetch-depth: 1
 
       - name: Checkout submodules (shallow & parallel)
-        run: git submodule update --init --recursive --depth 1 --jobs 8
+        run: |
+          git submodule update --init --recursive --depth 1 --jobs 8
+          python3 tools/patch_lib_ui.py
+
+      - name: Restore offline OCR cache
+        id: cache-ocr
+        uses: actions/cache@v4
+        with:
+          path: ocr_runtime
+          key: oxdesktop-ocr-v1-linux64-${{ hashFiles('tools/prepare_ocr.py') }}
+
+      - name: Prepare offline OCR runtime and models
+        if: steps.cache-ocr.outputs.cache-hit != 'true'
+        run: |
+          command -v 7z >/dev/null 2>&1 || (sudo apt-get update -o Acquire::Retries=3 && sudo apt-get install -y p7zip-full)
+          python3 tools/prepare_ocr.py --platform linux64 --out "${{ github.workspace }}/ocr_runtime"
 
       - name: Check for C++ core changes
         id: diff_check
@@ -55,13 +70,16 @@ jobs:
         run: |
           NEED_BUILD=true
           LAST_RUN=$(gh run list --workflow="Linux build" --status=success --limit=1 -R "$GH_REPO" --json databaseId,headSha --jq '.[0]' 2>/dev/null || echo "")
-          if [ -n "$LAST_RUN" ]; then
+          if [ -n "$LAST_RUN" ] && [ "$GITHUB_EVENT_NAME" != release ]; then
             LAST_SHA=$(echo "$LAST_RUN" | jq -r '.headSha')
             LAST_ID=$(echo "$LAST_RUN" | jq -r '.databaseId')
             echo "Last successful Linux build: Run $LAST_ID @ $LAST_SHA"
             git fetch --depth=50 origin main 2>/dev/null || true
-            RAW_DIFF=$(git diff --name-only "$LAST_SHA" HEAD -- Telegram/SourceFiles/ Telegram/build/ docker/ cmake/ CMakeLists.txt || true)
-            CPP_DIFF=$(echo "$RAW_DIFF" | grep -v '^Telegram/SourceFiles/extera/rust/' | grep -v '^Telegram/SourceFiles/extera/python/' | grep -v '\.md$' | grep -v '^$' || true)
+            if RAW_DIFF=$(git diff --name-only "$LAST_SHA" HEAD); then
+              CPP_DIFF=$(echo "$RAW_DIFF" | grep -v '^Telegram/SourceFiles/extera/rust/' | grep -v '^Telegram/SourceFiles/extera/python/' | grep -v '\.md$' | grep -v '^$' || true)
+            else
+              CPP_DIFF="Unable to compare the previous build"
+            fi
             if [ -z "$CPP_DIFF" ]; then
               echo "No C++ core changes detected between $LAST_SHA and HEAD!"
               echo "Fetching prebuilt Linux binary from run $LAST_ID..."
@@ -215,7 +233,7 @@ jobs:
 
       - name: Validate ccache size before save
         id: check_ccache
-        if: steps.diff_check.outputs.skip_cpp_build != 'true' && always()
+        if: always() && steps.diff_check.outputs.skip_cpp_build != 'true'
         run: |
           CURRENT_MB=0
           if [ -d ".ccache" ]; then
@@ -233,14 +251,14 @@ jobs:
           fi
 
       - name: Save Compiler cache (ccache)
-        if: steps.diff_check.outputs.skip_cpp_build != 'true' && always() && steps.check_ccache.outputs.should_save == 'true'
+        if: always() && steps.diff_check.outputs.skip_cpp_build != 'true' && steps.check_ccache.outputs.should_save == 'true'
         uses: actions/cache/save@v4
         with:
           path: .ccache
           key: ${{ runner.os }}-ccache-${{ github.sha }}-${{ github.run_id }}
 
       - name: Prune older ccache entries
-        if: steps.diff_check.outputs.skip_cpp_build != 'true' && always()
+        if: always() && steps.diff_check.outputs.skip_cpp_build != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -251,8 +269,14 @@ jobs:
           done
 
       - name: Build Native Rust Proxy
+        env:
+          CC_x86_64_unknown_linux_musl: musl-gcc
+          CARGO_TARGET_X86_64_UNKNOWN_LINUX_MUSL_LINKER: musl-gcc
         run: |
-          cargo build --release --manifest-path Telegram/SourceFiles/extera/rust/ox_ws_proxy/Cargo.toml
+          sudo apt-get update -o Acquire::Retries=3
+          sudo apt-get install -y musl-tools
+          rustup target add x86_64-unknown-linux-musl
+          cargo build --release --locked --target x86_64-unknown-linux-musl --manifest-path Telegram/SourceFiles/extera/rust/ox_ws_proxy/Cargo.toml
 
       - name: Package
         run: |
@@ -273,12 +297,17 @@ jobs:
           if [ "${{ steps.diff_check.outputs.skip_cpp_build }}" = "true" ] && [ -d "pkg/oxDesktop" ]; then
             echo "Fast packaging without Docker..."
             PKG="pkg/oxDesktop"
-            if [ -f Telegram/SourceFiles/extera/rust/ox_ws_proxy/target/release/ox_ws_proxy ]; then
-              cp Telegram/SourceFiles/extera/rust/ox_ws_proxy/target/release/ox_ws_proxy "$PKG/oxWsProxy"
+            if [ -f Telegram/SourceFiles/extera/rust/ox_ws_proxy/target/x86_64-unknown-linux-musl/release/ox_ws_proxy ]; then
+              cp Telegram/SourceFiles/extera/rust/ox_ws_proxy/target/x86_64-unknown-linux-musl/release/ox_ws_proxy "$PKG/oxWsProxy"
               chmod +x "$PKG/oxWsProxy"
             fi
+            rm -rf "$PKG/python/extera"
             mkdir -p "$PKG/python/extera"
             cp -r Telegram/SourceFiles/extera/python/. "$PKG/python/extera/"
+            if [ -d "ocr_runtime" ]; then
+              cp -r ocr_runtime "$PKG/ocr"
+              chmod +x "$PKG/ocr/RapidOcrOnnx" 2>/dev/null || true
+            fi
             chmod +x "$PKG/oxDesktop" "$PKG/oxDesktop-bin" 2>/dev/null || true
             GZIP="-9" tar -C pkg -czf "oxDesktop-linux-x64.$VERSION.tar.gz" oxDesktop
           else
@@ -294,8 +323,8 @@ jobs:
                 mkdir -p "$PKG/lib" "$PKG/python" "$PKG/python311/lib"
                 cp out/Release/Telegram "$PKG/oxDesktop-bin"
                 strip "$PKG/oxDesktop-bin"
-                if [ -f Telegram/SourceFiles/extera/rust/ox_ws_proxy/target/release/ox_ws_proxy ]; then
-                  cp Telegram/SourceFiles/extera/rust/ox_ws_proxy/target/release/ox_ws_proxy "$PKG/oxWsProxy"
+                if [ -f Telegram/SourceFiles/extera/rust/ox_ws_proxy/target/x86_64-unknown-linux-musl/release/ox_ws_proxy ]; then
+                  cp Telegram/SourceFiles/extera/rust/ox_ws_proxy/target/x86_64-unknown-linux-musl/release/ox_ws_proxy "$PKG/oxWsProxy"
                   chmod +x "$PKG/oxWsProxy"
                 fi
                 cp -L /usr/lib64/libpython3.11.so.1.0 "$PKG/lib/"
@@ -306,6 +335,10 @@ jobs:
                 ln -sf lib "$PKG/python311/lib64"
                 mkdir -p "$PKG/python/extera"
                 cp -r Telegram/SourceFiles/extera/python/. "$PKG/python/extera/"
+                if [ -d ocr_runtime ]; then
+                  cp -r ocr_runtime "$PKG/ocr"
+                  chmod +x "$PKG/ocr/RapidOcrOnnx" || true
+                fi
                 cp Telegram/SourceFiles/extera/oxDesktop-launcher.sh "$PKG/oxDesktop"
                 chmod +x "$PKG/oxDesktop" "$PKG/oxDesktop-bin"
                 GZIP="-9" tar -C pkg -czf "oxDesktop-linux-x64.$VERSION.tar.gz" oxDesktop
@@ -321,11 +354,68 @@ jobs:
           compression-level: 9
           retention-days: 7
 
+      - name: Upload Linux portable artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: oxDesktop-linux-portable
+          path: oxDesktop-linux-x64.*.tar.gz
+          compression-level: 9
+          retention-days: 7
+
+      - name: Package AppImage and custom installer
+        env:
+          CC_x86_64_unknown_linux_musl: musl-gcc
+          CARGO_TARGET_X86_64_UNKNOWN_LINUX_MUSL_LINKER: musl-gcc
+        run: |
+          set -euo pipefail
+          mkdir -p AppDir/usr/bin
+          cp -a pkg/oxDesktop/. AppDir/usr/bin/
+          cp tools/ox_installer/assets/delta_avatar.png AppDir/oxDesktop.png
+          cat > AppDir/oxDesktop.desktop <<'EOF'
+          [Desktop Entry]
+          Type=Application
+          Name=oxDesktop
+          Comment=Telegram desktop client
+          Exec=oxDesktop %u
+          Icon=oxDesktop
+          Categories=Network;InstantMessaging;Chat;
+          MimeType=x-scheme-handler/tg;
+          Terminal=false
+          EOF
+          cat > AppDir/AppRun <<'EOF'
+          #!/bin/sh
+          APPDIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+          exec "$APPDIR/usr/bin/oxDesktop" "$@"
+          EOF
+          chmod +x AppDir/AppRun
+          curl -fL --retry 3 -o appimagetool.AppImage https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage
+          chmod +x appimagetool.AppImage
+          ./appimagetool.AppImage --appimage-extract >/dev/null
+          ARCH=x86_64 ./squashfs-root/AppRun AppDir "oxDesktop-linux-x64.$VERSION.AppImage"
+          mkdir -p tools/ox_installer/payload
+          cp "oxDesktop-linux-x64.$VERSION.AppImage" tools/ox_installer/payload/oxDesktop.AppImage
+          printf '%s\n' "$VERSION" > tools/ox_installer/payload/version.txt
+          cargo build --release --locked --target x86_64-unknown-linux-musl --manifest-path tools/ox_installer/Cargo.toml
+          cp tools/ox_installer/target/x86_64-unknown-linux-musl/release/ox_installer "oxDesktop-setup-linux-x64.$VERSION"
+          chmod +x "oxDesktop-setup-linux-x64.$VERSION"
+
+      - name: Upload AppImage and installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: oxDesktop-linux-appimage
+          path: |
+            oxDesktop-linux-x64.*.AppImage
+            oxDesktop-setup-linux-x64.*
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+
       - name: Upload oxWsProxy Linux binary artifact
         uses: actions/upload-artifact@v4
         with:
           name: oxWsProxy-linux-x64
-          path: Telegram/SourceFiles/extera/rust/ox_ws_proxy/target/release/ox_ws_proxy
+          path: pkg/oxDesktop/oxWsProxy
+          if-no-files-found: error
           compression-level: 9
           retention-days: 7
 
@@ -438,6 +528,10 @@ jobs:
           COPIED_COUNT=0
           for shot in "${SHOTS[@]}"; do
             if [ -s "screenshots/$shot" ]; then
+              if ! file --brief --mime-type "screenshots/$shot" | grep -qx 'image/png'; then
+                echo "ABORT: screenshots/$shot is not a PNG image."
+                exit 1
+              fi
               cp -f "screenshots/$shot" "docs/screenshots/$shot"
               COPIED_COUNT=$((COPIED_COUNT + 1))
             fi
@@ -448,18 +542,18 @@ jobs:
             exit 0
           fi
 
-          # Safety check: stage ONLY docs/screenshots and discard any other changes in repo
-          git reset
-          git add docs/screenshots/*.png
-          git checkout -- .
-          git clean -fd -e docs/screenshots
+          # Safety check: stage ONLY the named screenshots. Do not reset, clean,
+          # or check out the workspace: a capture failure must never delete code.
+          for shot in "${SHOTS[@]}"; do
+            git add -- "docs/screenshots/$shot"
+          done
 
           STAGED_DIFF=$(git diff --name-only --cached)
           echo "Staged changes for commit:"
           echo "$STAGED_DIFF"
 
-          # Strict guard: ensure not a single non-screenshot file is touched
-          NON_SHOTS=$(echo "$STAGED_DIFF" | grep -v '^docs/screenshots/' || true)
+          # Strict guard: ensure no unlisted path is ever committed.
+          NON_SHOTS=$(echo "$STAGED_DIFF" | grep -Ev '^docs/screenshots/(appearance|chats|oxdesktop|plugins|settings)\.png$' || true)
           if [ -n "$NON_SHOTS" ]; then
             echo "ABORT: Non-screenshot files detected in staging! Refusing to commit."
             exit 0
@@ -469,8 +563,17 @@ jobs:
             git config --global user.name "github-actions[bot]"
             git config --global user.email "github-actions[bot]@users.noreply.github.com"
             git commit -m "docs(screenshots): auto-update demo screenshots [skip ci]"
-            git pull --rebase origin main || true
-            git push origin main
+            # Demo capture may touch runtime files outside the allow-list. Keep
+            # them out of the commit and out of the rebase worktree.
+            git stash push --include-untracked -m "ci screenshot runtime files" || true
+            if ! git pull --rebase origin main; then
+              echo "Could not rebase the screenshot-only commit; leaving the run green."
+              exit 0
+            fi
+            if ! git push origin main; then
+              echo "Could not push the screenshot-only commit; leaving the run green."
+              exit 0
+            fi
           else
             echo "Screenshots are identical to repository, no update needed."
           fi
@@ -479,5 +582,8 @@ jobs:
         if: github.event_name == 'release' && !startsWith(github.event.release.tag_name, 'ci-cache') && !contains(github.event.release.tag_name, 'cache')
         uses: softprops/action-gh-release@v2
         with:
-          files: oxDesktop-linux-x64.*.tar.gz
+          files: |
+            oxDesktop-linux-x64.*.tar.gz
+            oxDesktop-linux-x64.*.AppImage
+            oxDesktop-setup-linux-x64.*
           overwrite_files: true

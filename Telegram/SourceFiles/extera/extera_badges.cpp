@@ -1,5 +1,6 @@
 #include "extera/extera_badges.h"
 
+#include "extera/extera_ws_proxy.h"
 #include "data/data_changes.h"
 #include "data/data_peer.h"
 #include "data/data_session.h"
@@ -10,6 +11,7 @@
 
 #include <base/flat_set.h>
 #include <QtCore/QDir>
+#include <QtCore/QDateTime>
 #include <QtCore/QFile>
 #include <QtCore/QFileInfo>
 #include <QtCore/QJsonArray>
@@ -51,15 +53,29 @@ struct Profile {
 struct ProfilesState {
 	base::flat_map<uint64, Profile> items;
 	base::flat_set<uint64> requestedIds;
+	base::flat_map<uint64, qint64> nextProfileAttempt;
+	base::flat_map<PeerData*, Fn<void()>> peerWatchers;
 	std::vector<TrustedSource> trustedSources;
 	base::flat_set<QString> trustedHashes;
 	int64 lastSyncTimestamp = 0;
+	QByteArray badgesEtag;
+	QByteArray hashesEtag;
 	QNetworkAccessManager *manager = nullptr;
 };
 
 ProfilesState &State() {
 	static auto result = ProfilesState();
 	return result;
+}
+
+void NotifyBadgeChanges() {
+	auto callbacks = std::vector<Fn<void()>>();
+	for (const auto &[peer, notify] : State().peerWatchers) {
+		callbacks.push_back(notify);
+	}
+	for (const auto &notify : callbacks) {
+		notify();
+	}
 }
 
 [[nodiscard]] QString CachePath() {
@@ -90,11 +106,33 @@ bool ApplySingleProfile(const QJsonObject &obj) {
 		return false;
 	}
 	auto &state = State();
-	if (id == 6486689289ULL) {
-		return false;
+	const auto incomingType = obj.value(u"type"_q).toString().toUpper();
+	if (const auto i = state.items.find(id); i != state.items.end()
+		&& (incomingType == u"USER"_q || incomingType == u"CHAT"_q)
+		&& !i->second.type.isEmpty()
+		&& i->second.type.compare(u"USER"_q, Qt::CaseInsensitive) != 0
+		&& i->second.type.compare(u"CHAT"_q, Qt::CaseInsensitive) != 0) {
+		// A user can belong to both registries. Keep the oxDesktop role and number
+		// rather than replacing them with an unrelated ExteraGram profile.
+		return true;
 	}
 	if (state.items.contains(id) && state.items[id].status == u"OWNER"_q) {
-		return false;
+		auto &existing = state.items[id];
+		if (obj.contains(u"number"_q)) {
+			existing.number = obj.value(u"number"_q).toInt();
+		}
+		if (obj.contains(u"badge"_q)) {
+			const auto badgeObj = obj.value(u"badge"_q).toObject();
+			const auto docId = DocumentId(ReadId(badgeObj.value(u"documentId"_q)));
+			if (docId != 0) {
+				existing.badgeDocumentId = docId;
+			}
+			const auto text = badgeObj.value(u"text"_q).toString();
+			if (!text.isEmpty()) {
+				existing.badgeText = text;
+			}
+		}
+		return true;
 	}
 
 	Profile profile;
@@ -112,8 +150,7 @@ bool ApplySingleProfile(const QJsonObject &obj) {
 	if (profile.badgeDocumentId == 0) {
 		if (profile.status == u"SUPPORTER"_q
 			|| profile.type.compare(u"extera"_q, Qt::CaseInsensitive) == 0
-			|| profile.type.compare(u"arrows"_q, Qt::CaseInsensitive) == 0
-			|| profile.type.compare(u"user"_q, Qt::CaseInsensitive) == 0) {
+			|| profile.type.compare(u"arrows"_q, Qt::CaseInsensitive) == 0) {
 			profile.badgeDocumentId = kExteraArrowsEmoji;
 		}
 	}
@@ -186,6 +223,10 @@ bool ApplyProfiles(const QByteArray &bytes, bool incremental) {
 			return true;
 		} else if (rootObj.contains(u"profiles"_q)) {
 			array = rootObj.value(u"profiles"_q).toArray();
+		} else if (rootObj.contains(u"id"_q)
+			|| rootObj.contains(u"status"_q)
+			|| rootObj.contains(u"type"_q)) {
+			array.append(rootObj);
 		}
 	} else if (document.isArray()) {
 		array = document.array();
@@ -196,38 +237,7 @@ bool ApplyProfiles(const QByteArray &bytes, bool incremental) {
 	}
 
 	for (const auto &entry : array) {
-		const auto obj = entry.toObject();
-		const auto id = ReadId(obj.value(u"id"_q));
-		if (!id) {
-			continue;
-		}
-		if (id == 6486689289ULL) {
-			continue;
-		}
-		if (state.items.contains(id) && state.items[id].status == u"OWNER"_q) {
-			continue;
-		}
-		Profile profile;
-		profile.id = id;
-		profile.type = obj.value(u"type"_q).toString();
-		profile.status = obj.value(u"status"_q).toString().toUpper();
-		profile.number = obj.value(u"number"_q).toInt();
-		profile.canChangeBadge = obj.value(u"canChangeBadge"_q).toBool();
-		if (obj.contains(u"badge"_q)) {
-			const auto badgeObj = obj.value(u"badge"_q).toObject();
-			profile.badgeDocumentId = DocumentId(
-				ReadId(badgeObj.value(u"documentId"_q)));
-			profile.badgeText = badgeObj.value(u"text"_q).toString();
-		}
-		if (profile.badgeDocumentId == 0) {
-			if (profile.status == u"SUPPORTER"_q
-				|| profile.type.compare(u"extera"_q, Qt::CaseInsensitive) == 0
-				|| profile.type.compare(u"arrows"_q, Qt::CaseInsensitive) == 0
-				|| profile.type.compare(u"user"_q, Qt::CaseInsensitive) == 0) {
-				profile.badgeDocumentId = kExteraArrowsEmoji;
-			}
-		}
-		state.items[id] = std::move(profile);
+		ApplySingleProfile(entry.toObject());
 	}
 	return true;
 }
@@ -259,6 +269,16 @@ void SaveToCache() {
 	}
 }
 
+void ScheduleSaveToCache() {
+	static const auto timer = [] {
+		const auto result = new QTimer(qApp);
+		result->setSingleShot(true);
+		QObject::connect(result, &QTimer::timeout, [] { SaveToCache(); });
+		return result;
+	}();
+	timer->start(2000);
+}
+
 void ApplyTrustedHashes(const QByteArray &bytes) {
 	const auto doc = QJsonDocument::fromJson(bytes);
 	if (!doc.isObject()) {
@@ -274,76 +294,157 @@ void ApplyTrustedHashes(const QByteArray &bytes) {
 	}
 }
 
-void RefreshProfiles(QNetworkAccessManager *manager) {
-	const auto fetchUrl = [=](const QString &url, bool incremental) {
-		auto request = QNetworkRequest(QUrl(url));
-		request.setRawHeader("User-Agent", "oxDesktop/" APP_VERSION);
-		request.setRawHeader("Accept", "application/json");
-		request.setTransferTimeout(10000);
-		const auto reply = manager->get(request);
-		QObject::connect(reply, &QNetworkReply::finished, [=] {
-			reply->deleteLater();
-			if (reply->error() == QNetworkReply::NoError) {
-				const auto bytes = reply->readAll();
-				if (ApplyProfiles(bytes, incremental)) {
-					SaveToCache();
-				}
+template <typename OnData>
+void FetchJsonWithEtag(
+		not_null<QNetworkAccessManager*> manager,
+		const QString &url,
+		QByteArray *etagStorage,
+		OnData &&onData) {
+	auto request = QNetworkRequest(QUrl(url));
+	request.setRawHeader("User-Agent", "oxDesktop/" APP_VERSION);
+	request.setRawHeader("Accept", "application/json");
+	if (etagStorage && !etagStorage->isEmpty()) {
+		request.setRawHeader("If-None-Match", *etagStorage);
+	}
+	request.setTransferTimeout(10000);
+	const auto reply = manager->get(request);
+	QObject::connect(reply, &QNetworkReply::finished, [=, onData = std::forward<OnData>(onData)]() mutable {
+		reply->deleteLater();
+		const auto code = reply->attribute(
+			QNetworkRequest::HttpStatusCodeAttribute).toInt();
+		if (code == 304) {
+			return;
+		}
+		if (reply->error() == QNetworkReply::NoError) {
+			const auto etag = reply->rawHeader("ETag");
+			if (etagStorage && !etag.isEmpty()) {
+				*etagStorage = etag;
 			}
-		});
-	};
-	fetchUrl(u"https://raw.githubusercontent.com/nanodevmc/oxDesktop/main/badges.json"_q, false);
+			onData(reply->readAll());
+		}
+	});
+}
 
-	const auto fetchHashes = [=](const QString &url) {
-		auto request = QNetworkRequest(QUrl(url));
-		request.setRawHeader("User-Agent", "oxDesktop/" APP_VERSION);
-		request.setRawHeader("Accept", "application/json");
-		request.setTransferTimeout(10000);
-		const auto reply = manager->get(request);
-		QObject::connect(reply, &QNetworkReply::finished, [=] {
-			reply->deleteLater();
-			if (reply->error() == QNetworkReply::NoError) {
-				ApplyTrustedHashes(reply->readAll());
+void RefreshProfiles(QNetworkAccessManager *manager) {
+	Extera::WsProxy::ApplyHttpProxy(manager);
+	FetchJsonWithEtag(
+		manager,
+		u"https://raw.githubusercontent.com/nanodevmc/oxDesktop/main/badges.json"_q,
+		&State().badgesEtag,
+		[](const QByteArray &bytes) {
+			if (ApplyProfiles(bytes, false)) {
+				ScheduleSaveToCache();
+				NotifyBadgeChanges();
 			}
 		});
-	};
-	fetchHashes(u"https://raw.githubusercontent.com/nanodevmc/oxDesktop/main/trusted_hashes.json"_q);
+	FetchJsonWithEtag(
+		manager,
+		u"https://raw.githubusercontent.com/nanodevmc/oxDesktop/main/trusted_hashes.json"_q,
+		&State().hashesEtag,
+		[](const QByteArray &bytes) {
+			ApplyTrustedHashes(bytes);
+		});
+	FetchJsonWithEtag(
+		manager,
+		u"https://api.exteragram.app/api/v1/profiles"_q,
+		nullptr,
+		[](const QByteArray &bytes) {
+			if (ApplyProfiles(bytes, true)) {
+				ScheduleSaveToCache();
+				NotifyBadgeChanges();
+			}
+		});
 }
 
 void MaybeFetchProfile(not_null<PeerData*> peer) {
+	auto &state = State();
+	if (!state.peerWatchers.contains(peer.get())) {
+		const auto weak = base::make_weak(&peer->session());
+		const auto id = peer->id;
+		state.peerWatchers[peer.get()] = [weak, id] {
+			if (const auto session = weak.get()) {
+				if (const auto current = session->data().peerLoaded(id)) {
+					session->changes().peerUpdated(
+						current,
+						Data::PeerUpdate::Flag::EmojiStatus);
+				}
+			}
+		};
+		peer->session().lifetime().add([key = peer.get()] {
+			State().peerWatchers.erase(key);
+		});
+	}
 	if (!peer->isUser()) {
 		return;
 	}
 	const auto bare = BareId(peer);
-	if (!bare || bare == 6486689289ULL) {
+	if (!bare) {
 		return;
 	}
-	auto &state = State();
-	if (state.items.contains(bare) || state.requestedIds.contains(bare)) {
+	const auto existing = state.items.find(bare);
+	if (existing != state.items.end()
+		&& existing->second.status != u"NONE"_q
+		&& existing->second.status != u"API_ERROR"_q) {
+		return;
+	}
+	const auto now = QDateTime::currentSecsSinceEpoch();
+	const auto retry = state.nextProfileAttempt.find(bare);
+	if (state.requestedIds.contains(bare)
+		|| (retry != state.nextProfileAttempt.end() && retry->second > now)) {
 		return;
 	}
 	state.requestedIds.insert(bare);
 	if (!state.manager) {
 		state.manager = new QNetworkAccessManager(qApp);
 	}
+	Extera::WsProxy::ApplyHttpProxy(state.manager);
 	const auto url = u"https://api.exteragram.app/api/v1/profiles/"_q + QString::number(bare);
 	auto request = QNetworkRequest(QUrl(url));
 	request.setRawHeader("User-Agent", "oxDesktop/" APP_VERSION);
 	request.setRawHeader("Accept", "application/json");
 	request.setTransferTimeout(8000);
+	Extera::WsProxy::PrepareFrontedRequest(request);
 	const auto reply = state.manager->get(request);
-	const auto session = &peer->session();
-	QObject::connect(reply, &QNetworkReply::finished, [reply, peer, session] {
+	const auto weakSession = base::make_weak(&peer->session());
+	QObject::connect(reply, &QNetworkReply::finished, [reply, peer, weakSession, bare] {
 		reply->deleteLater();
+		auto &state = State();
+		state.requestedIds.erase(bare);
+		const auto httpCode = reply->attribute(
+			QNetworkRequest::HttpStatusCodeAttribute).toInt();
+		auto applied = false;
 		if (reply->error() == QNetworkReply::NoError) {
 			const auto bytes = reply->readAll();
-			if (ApplyProfiles(bytes, true)) {
-				SaveToCache();
-				crl::on_main(session, [peer, session] {
-					session->changes().peerUpdated(
-						peer,
-						Data::PeerUpdate::Flag::EmojiStatus);
-				});
+			if (!bytes.isEmpty() && ApplyProfiles(bytes, true)) {
+				ScheduleSaveToCache();
+				applied = true;
 			}
+		} else if (httpCode == 404) {
+			if (!state.items.contains(bare) || state.items[bare].status == u"API_ERROR"_q) {
+				Profile profile;
+				profile.id = bare;
+				profile.status = u"NONE"_q;
+				state.items[bare] = std::move(profile);
+			}
+			state.nextProfileAttempt[bare] = QDateTime::currentSecsSinceEpoch() + 3600;
+			applied = true;
+		}
+		if (!applied) {
+			state.nextProfileAttempt[bare] = QDateTime::currentSecsSinceEpoch() + 60;
+			if (!state.items.contains(bare)) {
+				Profile profile;
+				profile.id = bare;
+				profile.status = u"API_ERROR"_q;
+				profile.badgeText = u"Ошибка запроса API"_q;
+				state.items[bare] = std::move(profile);
+			}
+		}
+		if (const auto session = weakSession.get()) {
+			crl::on_main(session, [peer, session] {
+				session->changes().peerUpdated(
+					peer,
+					Data::PeerUpdate::Flag::EmojiStatus);
+			});
 		}
 	});
 }
@@ -372,6 +473,7 @@ void StartBadges() {
     { "id": 6296191170, "type": "developer", "number": 2, "text": "Второй в этой компании, друг разработчика oxDesktop." }
   ],
   "channels": [
+    { "id": 1571726392, "type": "extera", "text": "exteraGram — с 5-летием проекта!" },
     { "id": 4364437246, "type": "developer" },
     { "id": 4469639949, "type": "developer" }
   ],
@@ -428,9 +530,6 @@ BadgeKind BadgeKindFor(not_null<PeerData*> peer) {
 	if (profile.status == u"OWNER"_q) {
 		return BadgeKind::Owner;
 	}
-	if (profile.badgeDocumentId != 0) {
-		return BadgeKind::Custom;
-	}
 	if (profile.status == u"DEVELOPER"_q) {
 		return peer->isUser() ? BadgeKind::Developer : BadgeKind::OfficialChannel;
 	} else if (profile.status == u"PORTER"_q) {
@@ -444,7 +543,33 @@ BadgeKind BadgeKindFor(not_null<PeerData*> peer) {
 	} else if (profile.status == u"TRUSTED"_q) {
 		return BadgeKind::Trusted;
 	}
+	if (profile.badgeDocumentId != 0) {
+		return BadgeKind::Custom;
+	}
 	return BadgeKind::None;
+}
+
+bool BadgeApiError(not_null<PeerData*> peer) {
+	const auto bare = BareId(peer);
+	if (!bare) {
+		return false;
+	}
+	const auto &items = State().items;
+	const auto it = items.find(bare);
+	return (it != end(items)) && (it->second.status == u"API_ERROR"_q);
+}
+
+bool IsOxDesktopBadge(not_null<PeerData*> peer) {
+	const auto i = State().items.find(BareId(peer));
+	if (i == State().items.end()) {
+		return false;
+	}
+	// ExteraGram's API uses USER / CHAT; oxDesktop's registry uses role names.
+	const auto type = i->second.type.toLower();
+	return type == u"owner"_q || type == u"developer"_q
+		|| type == u"bughunter"_q || type == u"helper"_q
+		|| type == u"donor"_q || type == u"supporter"_q
+		|| type == u"trusted"_q || type == u"custom"_q;
 }
 
 DocumentId BadgeEmoji(not_null<PeerData*> peer) {
@@ -495,6 +620,9 @@ QString BadgeCustomText(not_null<PeerData*> peer) {
 			auto text = profile.badgeText;
 			return text.replace(u"**"_q, QString());
 		}
+	}
+	if (bare == 1571726392ULL) {
+		return u"exteraGram — с 5-летием проекта!"_q;
 	}
 	return QString();
 }
@@ -551,6 +679,71 @@ bool IsTrustedHash(const QString &sha256) {
 	}
 	const auto &state = State();
 	return state.trustedHashes.contains(sha256.toLower());
+}
+
+void RequestNowPlaying(
+		not_null<PeerData*> peer,
+		Fn<void(NowPlayingInfo)> done) {
+	if (!done) {
+		return;
+	}
+	const auto bare = peer->isUser() ? BareId(peer) : 0ULL;
+	if (!bare) {
+		done({});
+		return;
+	}
+	auto &state = State();
+	if (!state.manager) {
+		state.manager = new QNetworkAccessManager(qApp);
+	}
+	Extera::WsProxy::ApplyHttpProxy(state.manager);
+	auto request = QNetworkRequest(QUrl(
+		u"https://api.exteragram.app/api/v1/profiles/"_q
+		+ QString::number(bare)
+		+ u"/now-playing"_q));
+	request.setRawHeader("User-Agent", "oxDesktop/" APP_VERSION);
+	request.setRawHeader("Accept", "application/json");
+	request.setTransferTimeout(6000);
+	Extera::WsProxy::PrepareFrontedRequest(request);
+	const auto reply = state.manager->get(request);
+	QObject::connect(reply, &QNetworkReply::finished, [reply, done = std::move(done)] {
+		reply->deleteLater();
+		if (reply->error() != QNetworkReply::NoError) {
+			done({});
+			return;
+		}
+		const auto doc = QJsonDocument::fromJson(reply->readAll());
+		const auto obj = doc.object();
+		const auto playing = obj.value(u"is_playing"_q).toBool(
+			obj.value(u"playing"_q).toBool(true));
+		const auto track = obj.contains(u"track"_q)
+			? obj.value(u"track"_q).toObject()
+			: obj;
+		const auto title = track.value(u"name"_q).toString(
+			track.value(u"title"_q).toString());
+		auto artist = track.value(u"artist"_q).toString();
+		if (artist.isEmpty() && track.value(u"artists"_q).isArray()) {
+			QStringList list;
+			for (const auto &v : track.value(u"artists"_q).toArray()) {
+				const auto name = v.isObject()
+					? v.toObject().value(u"name"_q).toString()
+					: v.toString();
+				if (!name.isEmpty()) {
+					list.push_back(name);
+				}
+			}
+			artist = list.join(u", "_q);
+		}
+		if (!playing || title.isEmpty()) {
+			done({});
+			return;
+		}
+		done(NowPlayingInfo{
+			.playing = true,
+			.title = title,
+			.artist = artist,
+		});
+	});
 }
 
 } // namespace Extera

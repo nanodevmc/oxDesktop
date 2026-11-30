@@ -12,6 +12,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "extera/extera_shot.h"
 
 #include "extera/extera_config.h"
+#include "extera/extera_plugins.h"
 #include "core/version.h"
 #include <QtCore/QSysInfo>
 
@@ -234,7 +235,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 
 namespace {
 
-constexpr auto kExdQuoteMax = 1024;
+constexpr auto kOxdQuoteMax = 1024;
 
 constexpr auto kMessagesPerPageFirst = 30;
 constexpr auto kMessagesPerPage = 50;
@@ -335,7 +336,7 @@ HistoryWidget::HistoryWidget(
 , _forwardPanel(std::make_unique<ForwardPanel>([=] { updateField(); }))
 , _field(
 	this,
-	st::historyComposeField,
+	st::historyComposeFieldMd3,
 	Ui::InputField::Mode::MultiLine,
 	tr::lng_message_ph())
 , _richDraftPreview(std::make_unique<HistoryView::Controls::RichDraftPreview>(
@@ -2338,35 +2339,35 @@ bool HistoryWidget::suppressSendAction() const {
 			_field->getLastText()));
 }
 
-void HistoryWidget::updateExdMathGhost() {
+void HistoryWidget::updateOxdMathGhost() {
 	const auto value = Extera::InlineMathValue(_field->getLastText());
 	if (!value) {
-		if (_exdMathGhost) {
-			_exdMathGhost->hide(anim::type::normal);
+		if (_oxdMathGhost) {
+			_oxdMathGhost->hide(anim::type::normal);
 		}
 		return;
 	}
-	if (!_exdMathGhost) {
-		_exdMathGhost = base::make_unique_q<Ui::FadeWrap<Ui::RpWidget>>(
+	if (!_oxdMathGhost) {
+		_oxdMathGhost = base::make_unique_q<Ui::FadeWrap<Ui::RpWidget>>(
 			_field.data(),
 			object_ptr<Ui::RpWidget>(_field.data()));
-		_exdMathGhost->setAttribute(Qt::WA_TransparentForMouseEvents);
-		_exdMathGhost->hide(anim::type::instant);
-		const auto inner = _exdMathGhost->entity();
+		_oxdMathGhost->setAttribute(Qt::WA_TransparentForMouseEvents);
+		_oxdMathGhost->hide(anim::type::instant);
+		const auto inner = _oxdMathGhost->entity();
 		inner->paintRequest() | rpl::on_next([=] {
 			auto p = QPainter(inner);
 			const auto font = _field->rawTextEdit()->font();
 			const auto metrics = QFontMetrics(font);
 			p.setFont(font);
 			p.setPen(st::windowSubTextFg);
-			const auto text = inner->property("exd_text").toString();
+			const auto text = inner->property("oxd_text").toString();
 			const auto baseline = (inner->height() - metrics.height()) / 2
 				+ metrics.ascent();
 			p.drawText(0, baseline, text);
 		}, inner->lifetime());
 	}
-	const auto inner = _exdMathGhost->entity();
-	inner->setProperty("exd_text", *value);
+	const auto inner = _oxdMathGhost->entity();
+	inner->setProperty("oxd_text", *value);
 	const auto edit = _field->rawTextEdit();
 	const auto metrics = QFontMetrics(edit->font());
 	auto endCursor = edit->textCursor();
@@ -2378,17 +2379,17 @@ void HistoryWidget::updateExdMathGhost() {
 	inner->resize(
 		metrics.horizontalAdvance(*value) + style::ConvertScale(2),
 		rect.height());
-	_exdMathGhost->resize(inner->size());
-	_exdMathGhost->move(point.x() + style::ConvertScale(2), point.y());
+	_oxdMathGhost->resize(inner->size());
+	_oxdMathGhost->move(point.x() + style::ConvertScale(2), point.y());
 	inner->update();
-	_exdMathGhost->raise();
-	_exdMathGhost->show(anim::type::normal);
+	_oxdMathGhost->raise();
+	_oxdMathGhost->show(anim::type::normal);
 }
 
-void HistoryWidget::updateExdBugHelper() {
+void HistoryWidget::updateOxdBugHelper() {
 	if (!Extera::Bool(u"smart_bug_report_helper"_q) || !_field) {
-		if (_exdBugHelperPill) {
-			_exdBugHelperPill->hide(anim::type::normal);
+		if (_oxdBugHelperPill) {
+			_oxdBugHelperPill->hide(anim::type::normal);
 		}
 		return;
 	}
@@ -2409,16 +2410,16 @@ void HistoryWidget::updateExdBugHelper() {
 		}
 	}
 	if (!matches) {
-		if (_exdBugHelperPill) {
-			_exdBugHelperPill->hide(anim::type::normal);
+		if (_oxdBugHelperPill) {
+			_oxdBugHelperPill->hide(anim::type::normal);
 		}
 		return;
 	}
-	if (!_exdBugHelperPill) {
-		_exdBugHelperPill = base::make_unique_q<Ui::FadeWrap<Ui::RpWidget>>(
+	if (!_oxdBugHelperPill) {
+		_oxdBugHelperPill = base::make_unique_q<Ui::FadeWrap<Ui::RpWidget>>(
 			this,
 			object_ptr<Ui::RpWidget>(this));
-		const auto inner = _exdBugHelperPill->entity();
+		const auto inner = _oxdBugHelperPill->entity();
 		inner->setCursor(style::cur_pointer);
 		inner->paintRequest() | rpl::on_next([=] {
 			auto p = QPainter(inner);
@@ -2440,18 +2441,24 @@ void HistoryWidget::updateExdBugHelper() {
 			}
 		}, inner->lifetime());
 	}
-	const auto inner = _exdBugHelperPill->entity();
+	const auto inner = _oxdBugHelperPill->entity();
 	const auto width = st::semiboldFont->width(u"\u0412\u0441\u0442\u0430\u0432\u0438\u0442\u044C \u0442\u0435\u0445. \u0438\u043D\u0444\u043E\u0440\u043C\u0430\u0446\u0438\u044E"_q) + style::ConvertScale(24);
 	const auto height = style::ConvertScale(26);
-	inner->resize(width, height);
-	_exdBugHelperPill->resize(width, height);
+	if (inner->size() != QSize(width, height)) {
+		inner->resize(width, height);
+		_oxdBugHelperPill->resize(width, height);
+	}
 
 	const auto fieldTopLeft = _field->mapTo(this, QPoint(0, 0));
 	const auto pillX = fieldTopLeft.x() + style::ConvertScale(8);
 	const auto pillY = fieldTopLeft.y() - height - style::ConvertScale(4);
-	_exdBugHelperPill->move(pillX, pillY);
-	_exdBugHelperPill->raise();
-	_exdBugHelperPill->show(anim::type::normal);
+	if (_oxdBugHelperPill->pos() != QPoint(pillX, pillY)) {
+		_oxdBugHelperPill->move(pillX, pillY);
+	}
+	if (!_oxdBugHelperPill->toggled()) {
+		_oxdBugHelperPill->raise();
+		_oxdBugHelperPill->show(anim::type::normal);
+	}
 }
 
 void HistoryWidget::insertDiagnosticInfo() {
@@ -2468,8 +2475,8 @@ void HistoryWidget::insertDiagnosticInfo() {
 	const auto current = _field->getTextWithTags();
 	_field->setTextWithTags({ current.text + diag, current.tags });
 	_field->setCursorPosition(_field->getLastText().size());
-	if (_exdBugHelperPill) {
-		_exdBugHelperPill->hide(anim::type::instant);
+	if (_oxdBugHelperPill) {
+		_oxdBugHelperPill->hide(anim::type::instant);
 	}
 }
 
@@ -2523,8 +2530,8 @@ bool HistoryWidget::restorePreviousShadowDraft() {
 
 void HistoryWidget::fieldChanged() {
 	const auto original = _field->getLastText();
-	updateExdMathGhost();
-	updateExdBugHelper();
+	updateOxdMathGhost();
+	updateOxdBugHelper();
 	if (Extera::Bool(u"shadow_drafts_enabled"_q) && _peer) {
 		const auto now = crl::now();
 		auto &store = GetShadowDrafts();
@@ -6108,8 +6115,8 @@ void HistoryWidget::send(Api::SendOptions options) {
 		auto cursor = _field->textCursor();
 		cursor.movePosition(QTextCursor::End);
 		cursor.insertText(*value);
-		if (_exdMathGhost) {
-			_exdMathGhost->hide(anim::type::instant);
+		if (_oxdMathGhost) {
+			_oxdMathGhost->hide(anim::type::instant);
 		}
 	}
 	if (_editMsgId) {
@@ -7925,17 +7932,17 @@ void HistoryWidget::moveFieldControls() {
 	_fieldBarCancel->moveToRight(
 		0,
 		_field->y() - st::historySendPadding - _fieldBarCancel->height());
-	if (_exdCharsCounter) {
+	if (_oxdCharsCounter) {
 		const auto barTop = _fieldBarCancel->isHidden()
 			? (_field->y() - st::historySendPadding)
 			: _fieldBarCancel->y();
-		_exdCharsCounter->move(
+		_oxdCharsCounter->move(
 			std::max(
 				_attachToggle->x() + (_attachToggle->width()
-					- _exdCharsCounter->width()) / 2,
+					- _oxdCharsCounter->width()) / 2,
 				st::historySendPadding),
-			barTop - _exdCharsCounter->height() - st::historySendPadding);
-		_exdCharsCounter->raise();
+			barTop - _oxdCharsCounter->height() - st::historySendPadding);
+		_oxdCharsCounter->raise();
 	}
 	if (_inlineResults) {
 		_inlineResults->moveBottom(_field->y() - st::historySendPadding);
@@ -10664,9 +10671,9 @@ void HistoryWidget::checkCharsLimitation() {
 		: limits.messageLengthCurrent();
 	const auto count = _fieldCharsCountManager.count();
 	const auto remove = count - maxTextSize;
-	const auto hadCounter = (_exdCharsCounter != nullptr);
+	const auto hadCounter = (_oxdCharsCounter != nullptr);
 	if (remove > 0) {
-		_exdCharsCounter = nullptr;
+		_oxdCharsCounter = nullptr;
 		if (!_charsLimitation) {
 			_charsLimitation = base::make_unique_q<CharactersLimitLabel>(
 				this,
@@ -10677,28 +10684,28 @@ void HistoryWidget::checkCharsLimitation() {
 		_charsLimitation->setLeft(remove);
 	} else if (counter && count > 0) {
 		_charsLimitation = nullptr;
-		if (!_exdCharsCounter) {
-			_exdCharsCounter = base::make_unique_q<Ui::FlatLabel>(
+		if (!_oxdCharsCounter) {
+			_oxdCharsCounter = base::make_unique_q<Ui::FlatLabel>(
 				this,
 				st::exteraCharsCounter);
-			_exdCharsCounter->setAttribute(Qt::WA_TransparentForMouseEvents);
-			_exdCharsCounter->show();
-			_exdCharsCountShown = -1;
+			_oxdCharsCounter->setAttribute(Qt::WA_TransparentForMouseEvents);
+			_oxdCharsCounter->show();
+			_oxdCharsCountShown = -1;
 		}
 		const auto text = QString::number(count);
-		if (_exdCharsCountShown != count) {
-			_exdCharsCountShown = count;
-			_exdCharsCounter->setText(text);
-			_exdCharsCounter->resizeToNaturalWidth(
+		if (_oxdCharsCountShown != count) {
+			_oxdCharsCountShown = count;
+			_oxdCharsCounter->setText(text);
+			_oxdCharsCounter->resizeToNaturalWidth(
 				st::exteraCharsCounter.style.font->width(text) + 1);
 			updateFieldSize();
 			moveFieldControls();
 		}
 	} else {
 		_charsLimitation = nullptr;
-		_exdCharsCounter = nullptr;
+		_oxdCharsCounter = nullptr;
 	}
-	if (hadCounter && !_exdCharsCounter) {
+	if (hadCounter && !_oxdCharsCounter) {
 		updateFieldSize();
 		moveFieldControls();
 	}
@@ -10754,7 +10761,7 @@ void HistoryWidget::replyToMessage(
 		const auto text = item->originalText();
 		if (!text.empty()) {
 			const auto max = session().appConfig().quoteLengthMax();
-			fields.quote = Ui::Text::Mid(text, 0, max ? max : kExdQuoteMax);
+			fields.quote = Ui::Text::Mid(text, 0, max ? max : kOxdQuoteMax);
 			fields.quoteOffset = 0;
 		}
 	}
@@ -10814,6 +10821,8 @@ void HistoryWidget::processReply() {
 		return processCancel();
 #endif
 	} else if (!_processingReplyItem->isRegular()
+		&& !_processingReplyItem->hasFailed()
+		&& !_processingReplyItem->isSending()
 		&& !CanReplyToEphemeral(_processingReplyItem)) {
 		return processCancel();
 	} else if (const auto forum = _peer->forum()
@@ -10932,9 +10941,11 @@ void HistoryWidget::editMessage(
 	}
 
 	const auto editData = PrepareEditText(item);
+	const auto length = uint16(editData.text.size());
+	const auto position = EditFieldSelection(editData, { length, length }).from;
 	const auto cursor = MessageCursor {
-		int(editData.text.size()),
-		int(editData.text.size()),
+		position,
+		position,
 		Ui::kQFixedMax
 	};
 	const auto previewDraft = Data::WebPageDraft::FromItem(item);
@@ -10956,7 +10967,7 @@ void HistoryWidget::editMessage(
 	updateReplyToName();
 	updateControlsGeometry();
 	updateField();
-	SelectTextInFieldWithMargins(_field, selection);
+	SelectTextInFieldWithMargins(_field, EditFieldSelection(editData, selection));
 
 	saveDraftWithTextNow();
 	setInnerFocus();
@@ -11648,7 +11659,44 @@ void HistoryWidget::drawField(Painter &p, const QRect &rect) {
 	}
 	p.setInactive(
 		controller()->isGifPausedAtLeastFor(Window::GifPauseReason::Any));
-	p.fillRect(myrtlrect(0, backy, width(), backh), st::historyReplyBg);
+	const auto inputOverride = Extera::Plugins::GetUiOverride(u"chat.input_bar"_q);
+	const auto material = Extera::Bool(u"material_design"_q)
+		&& Extera::Bool(u"ox_md3_chats"_q, true)
+		&& !_field->isHidden();
+	if (!material) {
+		p.fillRect(myrtlrect(0, backy, width(), backh), st::historyReplyBg);
+		if (!_field->isHidden()) {
+			p.fillRect(_field->geometry(), st::historyComposeAreaBg);
+		}
+	} else if (backy < _field->y() - st::historySendPadding) {
+		const auto headerBottom = _field->y() - st::historySendPadding;
+		p.fillRect(myrtlrect(0, backy, width(), headerBottom - backy), st::historyReplyBg);
+	}
+	if (inputOverride || material) {
+		auto hq = PainterHighQualityEnabler(p);
+		const auto margin = style::ConvertScale(6);
+		const auto pill = material
+			? QRectF(margin, _field->y() - st::historySendPadding / 2.,
+				width() - 2 * margin, _field->height() + st::historySendPadding)
+			: QRectF(_field->x() - st::historySendPadding / 2.,
+				_field->y() - st::historySendPadding / 2.,
+				_field->width() + st::historySendPadding,
+				_field->height() + st::historySendPadding);
+		auto fill = (inputOverride && inputOverride->bgColor)
+			? *inputOverride->bgColor
+			: st::historyComposeAreaBg->c;
+		fill.setAlpha((inputOverride && inputOverride->alpha >= 0) ? inputOverride->alpha : 210);
+		auto border = (inputOverride && inputOverride->borderColor)
+			? *inputOverride->borderColor
+			: st::historyComposeIconFg->c;
+		border.setAlpha(Extera::Bool(u"ox_md3_glow"_q, true) ? 45 : 25);
+		const auto bw = (inputOverride && inputOverride->borderWidth >= 0.) ? inputOverride->borderWidth : 1.0;
+		const auto rad = (inputOverride && inputOverride->cornerRadius >= 0.)
+			? inputOverride->cornerRadius : (material ? std::min(pill.height() / 2., double(style::ConvertScale(28))) : 16.);
+		p.setPen(QPen(border, bw));
+		p.setBrush(fill);
+		p.drawRoundedRect(pill, rad, rad);
+	}
 
 	const auto media = (!_previewDrawPreview && drawMsgText)
 		? drawMsgText->media()
@@ -11764,12 +11812,10 @@ void HistoryWidget::drawField(Painter &p, const QRect &rect) {
 							Ui::DefaultImageSpoiler().frame(
 								_replySpoiler->index(now, pausedSpoiler)));
 					}
-					if (overEdit > 0.) {
-						p.setOpacity(overEdit);
-						p.fillRect(to, st::historyEditMediaBg);
-						st::historyEditMedia.paintInCenter(p, to);
-						p.setOpacity(1.);
-					}
+					HistoryView::MediaEditManager::PaintPreviewHover(
+						p,
+						to,
+						overEdit);
 					_mediaEditManager.paintCoverUpload(p, to);
 				}
 				replyLeft += st::historyReplyPreview + st::msgReplyBarSkip;

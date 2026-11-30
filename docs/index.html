@@ -89,7 +89,7 @@
       <p>Движок поддерживает два формата создания и распространения плагинов:</p>
       <ul>
         <li><strong>Однофайловые плагины (<code>.plugin</code>):</strong> идеальны для небольших и средних скриптов, команд и автоматизаций. Весь код и метаданные находятся внутри одного файла.</li>
-        <li><strong>Пакетные плагины (директория или архив <code>.exd</code>):</strong> для комплексных проектов с несколькими модулями, ресурсами, иконками и файлом <code>manifest.json</code>.</li>
+        <li><strong>Пакетные плагины (директория или архив <code>.oxd</code>):</strong> для комплексных проектов с несколькими модулями, ресурсами, иконками и файлом <code>manifest.json</code>.</li>
       </ul>
 
       <h2>Однофайловые плагины (.plugin)</h2>
@@ -125,8 +125,8 @@ def handle_message(message):
         <li><code>__requirements__</code> — список зависимостей из PyPI (устанавливаются автоматически).</li>
       </ul>
 
-      <h2>Пакетные плагины (папка или .exd)</h2>
-      <p>Для крупных проектов плагин организуется в виде папки внутри <code>tdata/plugins/&lt;plugin_id&gt;/</code> или упаковывается в архив <code>.exd</code>:</p>
+      <h2>Пакетные плагины (папка или .oxd)</h2>
+      <p>Для крупных проектов плагин организуется в виде папки внутри <code>tdata/plugins/&lt;plugin_id&gt;/</code> или упаковывается в архив <code>.oxd</code>:</p>
 
       <pre><code class="language-text">my_plugin/
 ├── manifest.json       # Описание, авторство, версия и права доступа
@@ -180,7 +180,7 @@ def handle_message(message):
           </div>
         </div>
         <div class="footer-meta">
-          <span>oxDesktop v7.4.3.3</span>
+          <span id="footer-version" class="footer-version"><a href="https://github.com/nanodevmc/oxDesktop/releases/tag/v7.4.4" target="_blank" rel="noopener noreferrer">oxDesktop v7.4.4</a></span>
           <span class="meta-dot">·</span>
           <span>oxDesktop SDK v1.0.0</span>
           <span class="meta-dot">·</span>

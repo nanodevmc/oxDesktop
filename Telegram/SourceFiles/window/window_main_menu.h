@@ -14,6 +14,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/unread_badge.h"
 #include "ui/controls/swipe_handler_data.h"
 #include "ui/layers/layer_widget.h"
+#include "styles/style_settings.h"
 
 namespace base {
 enum class EventFilterResult;
@@ -86,8 +87,13 @@ private:
 		not_null<QEvent*> e);
 
 	void drawName(Painter &p);
+	void updateMaterialMenuStyle();
+	[[nodiscard]] const style::SettingsButton &menuButtonStyle() const;
+
+	struct MdStyles;
 
 	const not_null<SessionController*> _controller;
+	std::unique_ptr<MdStyles> _mdStyles;
 	object_ptr<Ui::UserpicButton> _userpicButton;
 	Ui::Text::String _name;
 	int _nameVersion = 0;
@@ -95,7 +101,7 @@ private:
 	object_ptr<Ui::FlatLabel> _setEmojiStatus;
 	std::unique_ptr<Info::Profile::EmojiStatusPanel> _emojiStatusPanel;
 	std::unique_ptr<Info::Profile::Badge> _badge;
-	std::unique_ptr<Info::Profile::Badge> _exdBadge;
+	std::unique_ptr<Info::Profile::Badge> _oxdBadge;
 	object_ptr<ResetScaleButton> _resetScaleButton = { nullptr };
 	object_ptr<Ui::ScrollArea> _scroll;
 	not_null<Ui::VerticalLayout*> _inner;
