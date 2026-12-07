@@ -101,3 +101,8 @@ scratch/*
 *.bak
 /ocr_runtime/
 *.bak.*
+
+# Telegram bot workspace
+/bot/
+/bot/*
+
