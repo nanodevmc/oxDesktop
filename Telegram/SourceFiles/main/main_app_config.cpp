@@ -294,6 +294,22 @@ int AppConfig::storiesAlbumLimit() const {
 	return get<int>(u"stories_album_stories_limit"_q, 1000);
 }
 
+bool AppConfig::storiesPostingAvailable() const {
+	return get<QString>(u"stories_posting"_q, u"enabled"_q) != u"disabled"_q;
+}
+
+bool AppConfig::storiesPostingPremiumOnly() const {
+	return get<QString>(u"stories_posting"_q, u"enabled"_q) == u"premium"_q;
+}
+
+bool AppConfig::storiesEntitiesPremiumOnly() const {
+	return get<QString>(u"stories_entities"_q, u"premium"_q) == u"premium"_q;
+}
+
+bool AppConfig::storiesEntitiesAvailable() const {
+	return get<QString>(u"stories_entities"_q, u"premium"_q) != u"disabled"_q;
+}
+
 int AppConfig::groupCallMessageLengthLimit() const {
 	return get<int>(u"group_call_message_length_limit"_q, 128);
 }

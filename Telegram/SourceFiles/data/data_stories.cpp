@@ -6,6 +6,8 @@ For license and copyright information please follow this link:
 https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "data/data_stories.h"
+#include "data/data_story_drafts.h"
+#include "data/data_story_edit_sources.h"
 
 #include "base/unixtime.h"
 #include "apiwrap.h"
@@ -220,6 +222,20 @@ Stories::Stories(not_null<Session*> owner)
 Stories::~Stories() {
 	Expects(_pollingSettings.empty());
 	Expects(_pollingViews.empty());
+}
+
+StoryDrafts &Stories::drafts() {
+	if (!_drafts) {
+		_drafts = std::make_unique<StoryDrafts>(&session());
+	}
+	return *_drafts;
+}
+
+StoryEditSources &Stories::editSources() {
+	if (!_editSources) {
+		_editSources = std::make_unique<StoryEditSources>(&session());
+	}
+	return *_editSources;
 }
 
 void Stories::clear() {

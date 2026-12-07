@@ -6,6 +6,9 @@ For license and copyright information please follow this link:
 https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "main/main_session.h"
+#include "data/data_stories.h"
+#include "data/data_story_drafts.h"
+#include "data/data_story_edit_sources.h"
 
 #include "apiwrap.h"
 #include "api/api_peer_colors.h"
@@ -324,6 +327,8 @@ QByteArray Session::validTmpPassword() const {
 void Session::finishLogout() {
 	Wallet::CloseWallet(this);
 	unlockTerms();
+	data().stories().drafts().clear();
+	data().stories().editSources().clear();
 	data().clear();
 	data().clearLocalStorage();
 }
