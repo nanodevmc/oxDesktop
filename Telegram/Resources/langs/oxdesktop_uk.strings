@@ -1,16 +1,9 @@
-/* oxDesktop Custom Strings (English Source) */
-
 "lng_oxd_bot_block_delete" = "Заблокувати й видалити чат";
 "lng_oxd_plugin_show_file" = "Показати розташування файлу";
+"lng_oxd_ocr_extract" = "Розпізнати текст";
 "lng_oxd_quote_deleted_author" = "Додавати ім’я автора";
 "lng_oxd_quote_deleted_author_about" = "Додає ім’я відправника перед локально збереженим текстом видаленого повідомлення.";
-"lng_oxd_quote_deleted_text" = "Цитувати текст видаленого повідомлення";
-"lng_oxd_quote_deleted_text_about" = "Додає до 128 символів локально збереженого тексту як цитату у відповіді на видалене повідомлення. Вимкніть, щоб надіслати без цитати.";
 "lng_oxd_quote_deleted_quoted" = "Текст видаленого повідомлення додано як цитату; посилання на оригінал не надіслано.";
-
-
-
-"lng_oxd_ocr_extract" = "Розпізнати текст";
 
 "lng_oxd_md3_chats" = "Інтерфейс чатів";
 "lng_oxd_md3_glow" = "Світіння та напівпрозорість";
@@ -45,49 +38,6 @@
 "lng_oxd_plugins_sort_pinned" = "Спочатку закріплені";
 "lng_oxd_plugins_sort_name" = "За назвою (А–Я)";
 "lng_oxd_plugins_sort_enabled" = "Спочатку ввімкнені";
-"lng_oxd_plugin_safe_install_info" = "Плагін встановиться, але залишиться вимкненим, доки ввімкнено безпечний режим.";
-"lng_oxd_plugin_os_isolation_unavailable" = "Плагіни виконуються всередині процесу клієнта. Обмеження Python не є системною межею безпеки; ізоляція в окремому процесі поки недоступна.";
 "lng_oxd_plugin_unsupported_title" = "Деякі API плагінів не підтримуються";
 "lng_oxd_plugin_unsupported" = "Ці виклики API не реалізовані в настільній версії oxDesktop:";
-"lng_oxd_plugin_request_button" = "? Запросити підтримку";
-"lng_oxd_plugin_request_sent" = "Запит надіслано до @oxsup_bot.";
-"lng_oxd_plugin_request_failed" = "Не вдалося надіслати запит до @oxsup_bot.";
 "lng_oxd_plugin_dependencies" = "Буде встановлено під час увімкнення плагіна:";
-
-"lng_oxd_badge_status_label" = "Статус";
-"lng_oxd_badge_status_api_error" = "Помилка запиту API";
-"lng_oxd_badge_status_active" = "Активний";
-"lng_oxd_badge_status_team" = "Команда oxDesktop активна";
-"lng_oxd_badge_status_inactive" = "Неактивний";
-"lng_oxd_badge_now_playing" = "Зараз відтворюється";
-"lng_oxd_icon_packs" = "Набори іконок";
-"lng_oxd_icon_packs_import" = "Імпорт .icons-файлу";
-"lng_oxd_icon_packs_manage" = "Керування встановленими наборами";
-"lng_oxd_icon_packs_empty" = "Набори іконок не встановлено.";
-"lng_oxd_icon_packs_install_confirm" = "Встановити «{name}» від {author} (версія {version}) і активувати набір?";
-"lng_oxd_icon_packs_install_failed" = "Не вдалося встановити набір іконок: {error}";
-"lng_oxd_icon_packs_remove" = "Видалити {name}";
-"lng_oxd_icon_packs_remove_confirm" = "Видалити набір іконок «{name}»?";
-"lng_oxd_icon_packs_coverage" = "Набори застосовуються до вкладок і значків папок, панелі введення, шапок і профілів, дій у переглядачі медіа та деяких пунктів меню чату. Багато інших значків клієнта ще не замінюються.";
-
-/* Plugin safety messages */
-"lng_oxd_plugin_danger_title" = "Небезпечний плагін";
-"lng_oxd_plugin_danger_text" = "Код цього плагіна зашифровано або заплутано, тому перевірити його вміст неможливо. Такий плагін небезпечний, його встановлення заблоковано. Зверніться до розробника плагіна або oxDesktop.";
-"lng_oxd_force_anyway" = "Усе одно встановити";
-"lng_oxd_force_anyway_wait" = "Усе одно встановити ({seconds})";
-"lng_oxd_force_confirm_title" = "Встановити на власний ризик?";
-"lng_oxd_force_danger_text" = "Код цього плагіна зашифровано або заплутано, тому oxDesktop не може перевірити, що він робить. Встановлюйте його на власний ризик: він отримає доступ до вашого облікового запису й пристрою та може викрасти дані або сесію. Натискайте «ВСТАНОВИТИ», лише якщо довіряєте автору й розумієте наслідки.";
-"lng_oxd_force_unknown_text" = "Цей плагін не знайдено в довірених джерелах, тому oxDesktop не може підтвердити його справжність. Встановлюйте його на власний ризик: він отримає доступ до вашого облікового запису й пристрою та може викрасти дані або сесію. Натискайте «ВСТАНОВИТИ», лише якщо довіряєте автору й розумієте наслідки.";
-"lng_oxd_force_install" = "ВСТАНОВИТИ";
-"lng_oxd_force_install_wait" = "ВСТАНОВИТИ ({seconds})";
-"lng_oxd_force_cancel" = "Передумати";
-"lng_oxd_plugin_unknown_blocked" = "Цей плагін не знайдено в довірених джерелах. Встановлення плагінів із невідомих джерел вимкнено в налаштуваннях плагінів.";
-"lng_oxd_plugin_critical_threat" = "У цьому плагіні виявлено критичну загрозу безпеці. Його заблоковано. Перевірте вихідний код і звіт безпеки, перш ніж увімкнути його.";
-
-"lng_extera_plugins_compact" = "Компактний вигляд";
-"lng_extera_plugins_compact_about" = "Приховує описи плагінів у списку, залишаючи їхні назви та інші відомості.";
-"lng_extera_plugins_unknown" = "Невідомі джерела";
-"lng_extera_plugins_safe" = "Безпечний режим";
-"lng_oxd_safe_mode_blocked" = "Плагіни не можна ввімкнути, поки ввімкнено безпечний режим.";
-"lng_oxd_ws_proxy_auto" = "Автоматично вмикати обхід";
-"lng_oxd_ws_proxy_auto_about" = "Вмикати вбудований обхід, якщо пряме з’єднання не встановлено протягом вибраного часу очікування.";
