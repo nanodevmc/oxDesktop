@@ -1489,7 +1489,7 @@ void AddStreamerRow(SectionBuilder &builder) {
 	const auto label = Ui::CreateChild<Ui::FlatLabel>(
 		button,
 		tr::lng_extera_streamer_mode_about(),
-		st::exteraSubtitle);
+		st::exteraSubtitleOneLine);
 	label->setAttribute(Qt::WA_TransparentForMouseEvents);
 	const auto toggle = Ui::CreateChild<Ui::AbstractButton>(button);
 	const auto view = toggle->lifetime().make_state<Ui::ToggleView>(
