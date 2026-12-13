@@ -25,8 +25,15 @@ $archiveSource = $null
 $singleBlock = $archive -replace '\.mt\.7z$', '.7z'
 foreach ($source in $sources) {
   foreach ($candidate in @($archive, $singleBlock)) {
-    Get-ChildItem -Filter "$candidate.*" -File | Remove-Item -Force
-    $null = & gh release download ci-cache -R $source --pattern "$candidate.*" --dir . 2>&1
+    Get-ChildItem -Filter "$candidate.*" -File -ErrorAction SilentlyContinue |
+      Remove-Item -Force -ErrorAction SilentlyContinue
+    try {
+      $null = & gh release download ci-cache -R $source --pattern "$candidate.*" --dir . 2>&1
+    } catch {
+      # Missing release assets and optional fallback repositories are cache
+      # misses. Keep going so the Actions Cache path can still recover.
+      Write-Host "Release cache lookup failed for $candidate in ${source}: $_"
+    }
     if (Test-Path "$candidate.complete") {
       $archiveSource = if ($candidate -ne $archive) { 'release-single-block' } elseif ($source -eq $env:GH_REPO) { 'release' } else { "release:$source" }
       $archive = $candidate
@@ -39,7 +46,12 @@ foreach ($source in $sources) {
 }
 if (-not $archiveSource) {
   $archiveSource = 'release'
-  $known = @(& gh release view ci-cache -R $env:GH_REPO --json assets --jq '.assets[].name | select(endswith(".complete")) | select(startswith("oxDesktop-ThirdParty-win64-"))' 2>$null)
+  try {
+    $known = @(& gh release view ci-cache -R $env:GH_REPO --json assets --jq '.assets[].name | select(endswith(".complete")) | select(startswith("oxDesktop-ThirdParty-win64-"))' 2>$null)
+  } catch {
+    Write-Host "Could not list optional release cache assets: $_"
+    $known = @()
+  }
   Write-Host "ThirdParty archives in ${env:GH_REPO}: $(if ($known) { $known -join ', ' } else { 'none' })"
   Write-Host 'The key changes when Telegram/build/prepare, ThirdParty, lib_webrtc or cmake change; this run rebuilds and publishes it.'
 }
@@ -65,7 +77,8 @@ if ((Test-Path "$archive.001") -and (Test-Path "$archive.complete")) {
   7z x "$archive.001" -y -mmt=on | Out-Null
   if ($LASTEXITCODE -ne 0) { throw "Failed to extract ThirdParty cache" }
   Write-Host "Extracted in $([int]$sw.Elapsed.TotalSeconds) s."
-  Get-ChildItem -Filter "$archive.*" -File | Remove-Item -Force
+  Get-ChildItem -Filter "$archive.*" -File -ErrorAction SilentlyContinue |
+    Remove-Item -Force -ErrorAction SilentlyContinue
   $qtDir = Join-Path $env:GITHUB_WORKSPACE 'Libraries\win64\Qt-6.12.0'
   if (Test-Path $qtDir) {
     Get-ChildItem -Path "$qtDir\lib\cmake" -Filter "*Targets*.cmake" -Recurse | ForEach-Object {
