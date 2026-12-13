@@ -207,11 +207,25 @@ jobs:
         timeout-minutes: 30
         run: |
           $worker = Get-Process -Id ${{ steps.libs_release.outputs.worker }} -ErrorAction SilentlyContinue
-          if ($worker) { $worker.WaitForExit() }
-          Get-Content "$env:RUNNER_TEMP/ox-libs.log"
-          Get-Content "$env:RUNNER_TEMP/ox-libs.err"
+          if ($worker) {
+            $worker.WaitForExit()
+            Write-Host "ThirdParty restore worker exit code: $($worker.ExitCode)"
+          } else {
+            Write-Host 'ThirdParty restore worker already exited.'
+          }
+          if (Test-Path "$env:RUNNER_TEMP/ox-libs.log") {
+            Get-Content "$env:RUNNER_TEMP/ox-libs.log"
+          }
+          if (Test-Path "$env:RUNNER_TEMP/ox-libs.err") {
+            Get-Content "$env:RUNNER_TEMP/ox-libs.err"
+          }
           $result = "$env:RUNNER_TEMP/ox-libs.env.ready"
-          if (!(Test-Path $result)) { throw 'ThirdParty restore failed before publishing its result' }
+          if (!(Test-Path $result)) {
+            Write-Warning 'Release cache probe did not publish a result; continuing with the Actions Cache fallback.'
+            "LIBS_CACHE_HIT=false" >> $env:GITHUB_ENV
+            "LIBS_SOURCE=none" >> $env:GITHUB_ENV
+            exit 0
+          }
           Get-Content $result >> $env:GITHUB_ENV
 
       - name: Restore ThirdParty libraries (Actions Cache fallback)
