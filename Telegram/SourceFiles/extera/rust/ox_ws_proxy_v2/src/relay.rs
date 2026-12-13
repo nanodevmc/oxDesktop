@@ -12,6 +12,28 @@ use tokio::net::TcpStream;
 use tokio::sync::Mutex;
 use tokio_tungstenite::tungstenite::Message;
 
+// TCP EOF only closes the sender's half. Keep the pending read alive for
+// a final response, but never leave a disconnected session parked forever.
+async fn relay_until_close(
+    upload: impl std::future::Future<Output = bool>,
+    download: impl std::future::Future<Output = ()>,
+) -> bool {
+    tokio::pin!(download);
+    tokio::select! {
+        eof = upload => {
+            if eof {
+                let _ = tokio::time::timeout(Duration::from_secs(10), download).await;
+            }
+            false
+        }
+        _ = &mut download => true,
+    }
+}
+
+fn unanswered_request(backend_closed: bool, sent: u64, received: u64) -> bool {
+    backend_closed && sent != 0 && received == 0
+}
+
 pub async fn relay(
     client: TcpStream,
     peer: SocketAddr,
@@ -44,30 +66,30 @@ pub async fn relay(
             let up_counter = Arc::new(std::sync::atomic::AtomicU64::new(0));
             let down_counter = Arc::new(std::sync::atomic::AtomicU64::new(0));
             let (up_seen, down_seen) = (up_counter.clone(), down_counter.clone());
-            let backend_closed = tokio::select! {
-                up = async {
+            let backend_closed = relay_until_close(
+                async {
                     let mut transferred = 0u64;
                     let mut buf = vec![0u8; 64 * 1024];
                     loop { let n = match client_read.read(&mut buf).await {
-                        Ok(0) => { upload_logger.info(format!("[{peer}] client upload reached EOF" )).await; break; },
+                        Ok(0) => return tcp_write.shutdown().await.is_ok(),
                         Err(error) => { upload_logger.warn(format!("[{peer}] client upload read failed: {error}")).await; break; },
                         Ok(n) => n
                     };
-                        transferred += n as u64;
-                        up_seen.store(transferred, std::sync::atomic::Ordering::Relaxed);
                         let mut clear = buf[..n].to_vec(); handshake.decrypt_from_client.apply_keystream(&mut clear);
                         to_server.apply_keystream(&mut clear); if let Err(error) = tcp_write.write_all(&clear).await {
                             upload_logger.warn(format!("[{peer}] client-to-backend write failed: {error}")).await;
                             break;
                         }
+                        transferred += n as u64;
+                        up_seen.store(transferred, std::sync::atomic::Ordering::Relaxed);
                     }
-                    transferred
-                } => { let _ = up; false },
-                down = async {
+                    false
+                },
+                async {
                     let mut transferred = 0u64;
                     let mut buf = vec![0u8; 64 * 1024];
                     loop { let n = match tcp_read.read(&mut buf).await {
-                        Ok(0) => { download_logger.info(format!("[{peer}] backend upload reached EOF" )).await; break; },
+                        Ok(0) => { download_logger.info(format!("[{peer}] backend reached EOF" )).await; break; },
                         Err(error) => { download_logger.warn(format!("[{peer}] backend read failed: {error}")).await; break; },
                         Ok(n) => n
                     };
@@ -79,15 +101,14 @@ pub async fn relay(
                             break;
                         }
                     }
-                    transferred
-                } => { let _ = down; true },
-            };
+                },
+            ).await;
             up_bytes = up_counter.load(std::sync::atomic::Ordering::Relaxed);
             down_bytes = down_counter.load(std::sync::atomic::Ordering::Relaxed);
             // Telegram Desktop opens several connections and drops the
             // ones it does not need; only a close from Telegram's side with
             // nothing received says the route is blocked.
-            if down_bytes == 0 && backend_closed {
+            if unanswered_request(backend_closed, up_bytes, down_bytes) {
                 if let Some(address) = &backend.tcp_address {
                     logger.warn(format!(
                         "[{peer}] {} closed without any reply; {address} paused for 10 minutes",
@@ -153,13 +174,13 @@ async fn ws_relay(
             let res = tokio::select! { r = client_read.read(&mut buf) => r, _ = pulse.tick() => {
                 if let Err(error) = sink.lock().await.send(Message::Ping(Vec::new().into())).await {
                     upload_logger.warn(format!("[{peer}] {} websocket ping failed: {error}", backend_description)).await;
-                    break;
+                    return false;
                 }
                 continue;
             }};
             let n = match res {
                 Ok(0) => { upload_logger.info(format!("[{peer}] client upload reached EOF" )).await; break; },
-                Err(error) => { upload_logger.warn(format!("[{peer}] client upload read failed: {error}")).await; break; },
+                Err(error) => { upload_logger.warn(format!("[{peer}] client upload read failed: {error}")).await; return false; },
                 Ok(n) => n,
             };
             *up_bytes += n as u64;
@@ -175,16 +196,17 @@ async fn ws_relay(
                     .await
                 {
                     upload_logger.warn(format!("[{peer}] client-to-websocket write failed: {error}")).await;
-                    return;
+                    return false;
                 }
             }
         }
         for tail in splitter.flush() {
             if let Err(error) = sink.lock().await.send(Message::Binary(tail.into())).await {
                 upload_logger.warn(format!("[{peer}] websocket tail flush failed: {error}")).await;
-                break;
+                return false;
             }
         }
+        true
     };
     let download = async {
         while let Some(result) = source.next().await {
@@ -220,5 +242,64 @@ async fn ws_relay(
             }
         }
     };
-    tokio::select! { _ = upload => {}, _ = download => {} }
+    relay_until_close(upload, download).await;
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::protocol::Transport;
+    use tokio::net::TcpListener;
+
+    #[test]
+    fn idle_or_cancelled_connections_do_not_disable_a_route() {
+        assert!(!unanswered_request(true, 0, 0));
+        assert!(!unanswered_request(false, 128, 0));
+        assert!(!unanswered_request(true, 128, 64));
+        assert!(unanswered_request(true, 128, 0));
+    }
+
+    async fn pair() -> (TcpStream, TcpStream) {
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let (a, b) = tokio::join!(TcpStream::connect(listener.local_addr().unwrap()), listener.accept());
+        (a.unwrap(), b.unwrap().0)
+    }
+
+    #[tokio::test]
+    async fn tcp_half_close_preserves_delayed_reply() {
+        let (mut client, incoming) = pair().await;
+        let (outgoing, mut server) = pair().await;
+        let transport = Transport::Intermediate;
+        let keys = generate_relay_handshake(transport, 2);
+        let handshake = ClientHandshake {
+            dc_index: 2, dc_id: 2, is_media: false, transport,
+            decrypt_from_client: keys.encrypt_to_server,
+            encrypt_to_client: keys.decrypt_from_server,
+        };
+        let backend = BackendConn {
+            stream: BackendStream::Tcp(outgoing),
+            description: "loopback".into(), tcp_address: None,
+        };
+        let task = tokio::spawn(relay(incoming, client.local_addr().unwrap(),
+            handshake, backend, Logger::new(None)));
+        tokio::time::timeout(Duration::from_secs(3), async {
+            client.write_all(&[1; 16]).await.unwrap();
+            client.shutdown().await.unwrap();
+            let mut data = Vec::new();
+            server.read_to_end(&mut data).await.unwrap();
+            assert_eq!(data.len(), 64 + 16);
+            server.write_all(&[2; 32]).await.unwrap();
+            server.shutdown().await.unwrap();
+            data.clear();
+            client.read_to_end(&mut data).await.unwrap();
+            assert_eq!(data.len(), 32);
+            task.await.unwrap();
+        }).await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn upload_error_cancels_pending_read() {
+        let result = relay_until_close(async { false }, std::future::pending());
+        assert!(!tokio::time::timeout(Duration::from_secs(1), result).await.unwrap());
+    }
 }
