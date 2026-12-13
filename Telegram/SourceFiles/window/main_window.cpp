@@ -13,6 +13,10 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "window/window_peer_menu.h"
 #include "base/event_filter.h"
 
+#include <QtWidgets/QApplication>
+#include <QtWidgets/QLineEdit>
+#include <QtWidgets/QTextEdit>
+
 #include "api/api_updates.h"
 #include "apiwrap.h"
 #include "base/crc32hash.h"
@@ -501,6 +505,20 @@ MainWindow::MainWindow(not_null<Controller*> controller)
 
 	Shortcuts::Listen(this);
 
+	const auto showQuickSwitcher = [=] {
+		const auto controller = sessionController();
+		if (!controller) {
+			return false;
+		}
+		const auto weak = base::make_weak(controller);
+		Window::ShowChooseRecipientBox(controller, [=](not_null<Data::Thread*> thread) {
+			if (const auto strong = weak.get()) {
+				strong->showThread(thread);
+			}
+			return true;
+		}, tr::lng_oxd_hud_switcher());
+		return true;
+	};
 	base::install_event_filter(this, [=](not_null<QEvent*> e) {
 		if (e->type() == QEvent::KeyPress) {
 			const auto k = static_cast<QKeyEvent*>(e.get());
@@ -509,20 +527,49 @@ MainWindow::MainWindow(not_null<Controller*> controller)
 				&& (k->key() == Qt::Key_K);
 			const auto ctrlP = ((mod & (Qt::ControlModifier | Qt::ShiftModifier | Qt::AltModifier | Qt::MetaModifier)) == Qt::ControlModifier)
 				&& (k->key() == Qt::Key_P);
-			if ((ctrlShiftK || ctrlP) && Extera::Bool(u"hud_quick_switcher"_q)) {
-				if (const auto controller = sessionController()) {
-					const auto weak = base::make_weak(controller);
-					Window::ShowChooseRecipientBox(controller, [=](not_null<Data::Thread*> thread) {
-						if (const auto strong = weak.get()) {
-							strong->showThread(thread);
-						}
-						return true;
-					}, tr::lng_oxd_hud_switcher());
-					return base::EventFilterResult::Cancel;
-				}
+			if ((ctrlShiftK || ctrlP)
+				&& Extera::Bool(u"hud_quick_switcher"_q)
+				&& showQuickSwitcher()) {
+				return base::EventFilterResult::Cancel;
 			}
 		}
 		return base::EventFilterResult::Continue;
+	});
+	// Plain Ctrl+K, as the setting promises. The message field takes
+	// Ctrl+K for "add link" before the window sees it, so it is caught
+	// application-wide; with text selected in a field it stays "add link".
+	base::install_event_filter(this, qApp, [=](not_null<QEvent*> e) {
+		if (e->type() != QEvent::KeyPress || !isActiveWindow()) {
+			return base::EventFilterResult::Continue;
+		}
+		const auto k = static_cast<QKeyEvent*>(e.get());
+		const auto mod = k->modifiers()
+			& (Qt::ControlModifier
+				| Qt::ShiftModifier
+				| Qt::AltModifier
+				| Qt::MetaModifier);
+		if (k->key() != Qt::Key_K
+			|| mod != Qt::ControlModifier
+			|| k->isAutoRepeat()
+			|| !Extera::Bool(u"hud_quick_switcher"_q)) {
+			return base::EventFilterResult::Continue;
+		}
+		const auto focused = QApplication::focusWidget();
+		if (const auto edit = qobject_cast<QTextEdit*>(focused)) {
+			if (edit->textCursor().hasSelection()) {
+				return base::EventFilterResult::Continue;
+			}
+		} else if (const auto line = qobject_cast<QLineEdit*>(focused)) {
+			if (line->hasSelectedText()) {
+				return base::EventFilterResult::Continue;
+			}
+		}
+		if (focused && focused->window() != window()) {
+			return base::EventFilterResult::Continue;
+		}
+		return showQuickSwitcher()
+			? base::EventFilterResult::Cancel
+			: base::EventFilterResult::Continue;
 	});
 }
 
