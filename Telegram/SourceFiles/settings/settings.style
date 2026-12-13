@@ -159,6 +159,10 @@ exteraSubtitle: FlatLabel(defaultFlatLabel) {
 	}
 }
 exteraSubtitleSkip: 1px;
+// One line with an ellipsis: rows with a subtitle have a fixed height.
+exteraSubtitleOneLine: FlatLabel(exteraSubtitle) {
+	maxHeight: 18px;
+}
 exteraPreviewPadding: margins(16px, 8px, 16px, 8px);
 exteraPreviewAvatarHeight: 72px;
 exteraPreviewStickerHeight: 150px;
