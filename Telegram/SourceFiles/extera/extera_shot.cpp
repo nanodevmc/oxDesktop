@@ -136,14 +136,17 @@ void TakeMessagesShot(
 			validItems.push_back(item);
 		}
 	}
+	// Views keep a pointer to their delegate, so it must outlive them:
+	// declared before `rendered`, destroyed after it.
+	auto delegate = std::unique_ptr<MessageShotDelegate>();
 	auto rendered = std::vector<RenderedMessage>();
 	if (!validItems.empty()) {
-		auto delegate = MessageShotDelegate(
+		delegate = std::make_unique<MessageShotDelegate>(
 			controller,
 			validItems.front()->history());
 		rendered.reserve(validItems.size());
 		for (const auto item : validItems) {
-			rendered.push_back({ item, item->createView(&delegate) });
+			rendered.push_back({ item, item->createView(delegate.get()) });
 		}
 	}
 
