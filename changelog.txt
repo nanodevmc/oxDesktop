@@ -1,3 +1,21 @@
+7.5.1.1 (14.12.2026)
+
+Ru:
+- Исправлен вылет при открытии контекстного меню сообщения в «Избранном».
+- Ускорены проверка, установка и активация наборов иконок.
+- Исправлены пустые и оборванные ответы oxWsProxy после закрытия стороны клиента.
+- Ускорено восстановление кэша библиотек и инкрементальной сборки в Windows Actions.
+- Добавлен каталог проверенных источников плагинов; публикации открываются в клиенте и проходят штатную проверку перед установкой.
+- Выразительные контейнеры MD3 применяются к кнопкам настроек и отключаются отдельно; жидкое стекло панелей чата имеет собственный переключатель.
+
+En:
+- Fixed a crash when opening the context menu of a Saved Messages item.
+- Improved icon pack validation, installation, and activation speed.
+- Fixed dropped and empty oxWsProxy replies on half-closed connections.
+- Improved Windows Actions cache restoration.
+- Added a catalog of verified plugin sources; posts open in the client and use its existing install review.
+- Extended MD3 expressive surfaces to settings buttons with a separate toggle; chat liquid glass has its own switch.
+
 7.5.1 (10.12.2026)
 
 Ru:
@@ -79,18 +97,3 @@ En:
 - Fixed client startup and silent installer mode; versions now follow `version.txt`.
 - Improved reaction downloads and proxy routing; fixed GeoIP and a crash when disabling bypass.
 - Removed redundant controls from support and promo screens.
-
-
-7.5.1.1 (14.12.2026)
-
-Ru:
-- ????????? ????? ??? ???????? ???????????? ???? ????????? ? ???????????.
-- ???????? ????????, ????????? ? ????????? ??????? ??????.
-- ?????????? ?????? ? ?????? ?????? oxWsProxy ??? ?????????? ???????? ??????????.
-- ???????? ?????????????? ????? Windows Actions.
-
-En:
-- Fixed a crash when opening the context menu of a Saved Messages item.
-- Improved icon pack validation, installation, and activation speed.
-- Fixed dropped and empty oxWsProxy replies on half-closed connections.
-- Improved Windows Actions cache restoration.

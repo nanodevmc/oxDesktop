@@ -1,6 +1,7 @@
 #include "extera/extera_plugin_trust.h"
 
 #include "apiwrap.h"
+#include "base/flat_set.h"
 #include "extera/extera_badges.h"
 #include "data/data_channel.h"
 #include "data/data_document.h"
@@ -15,6 +16,8 @@
 
 namespace Extera::PluginTrust {
 namespace {
+
+base::flat_set<uint64> CatalogChannels;
 
 constexpr auto kChunk = 512 * 1024;
 constexpr auto kMaxSize = int64(8 * 1024 * 1024);
@@ -197,7 +200,21 @@ std::vector<uint64> TrustedChannels() {
 	for (const auto &source : Sources()) {
 		result.push_back(source.id);
 	}
+	for (const auto channel : CatalogChannels) {
+		if (channel && !ranges::contains(result, channel)) {
+			result.push_back(channel);
+		}
+	}
 	return result;
+}
+
+void SetCatalogTrustedChannels(const std::vector<uint64> &channels) {
+	CatalogChannels.clear();
+	for (const auto channel : channels) {
+		if (channel) {
+			CatalogChannels.emplace(channel);
+		}
+	}
 }
 
 DocumentId TrustedEmoji() {

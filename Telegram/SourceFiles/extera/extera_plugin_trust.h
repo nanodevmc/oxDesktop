@@ -1,5 +1,7 @@
 #pragma once
 
+#include <vector>
+
 class PeerData;
 
 namespace Main {
@@ -15,6 +17,7 @@ struct Source {
 
 [[nodiscard]] std::vector<Source> Sources();
 [[nodiscard]] std::vector<uint64> TrustedChannels();
+void SetCatalogTrustedChannels(const std::vector<uint64> &channels);
 [[nodiscard]] DocumentId TrustedEmoji();
 [[nodiscard]] bool IsTrustedChannel(not_null<PeerData*> peer);
 [[nodiscard]] QString Sha256(const QString &path);

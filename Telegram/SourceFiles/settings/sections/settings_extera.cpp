@@ -582,6 +582,8 @@ void PaintMaterialPreview(QPainter &p, QRect frame) {
 	const auto glow = Extera::Bool(u"ox_md3_glow"_q);
 	const auto sliderOn = Extera::Bool(u"md3_sliders"_q);
 	const auto switchesOn = Extera::Bool(u"md3_switches"_q);
+	const auto expressiveCards = Extera::Bool(
+		u"md3_expressive_cards"_q, true);
 	const auto panel = frame.adjusted(px(6), px(5), -px(6), -px(5));
 	const auto panelRadius = st::exteraPreviewBubble / 2;
 	const auto bubbleRadius = chats
@@ -676,7 +678,8 @@ void PaintMaterialPreview(QPainter &p, QRect frame) {
 	auto controlsSurface = st::windowBgOver->c;
 	controlsSurface.setAlpha(210);
 	p.setBrush(controlsSurface);
-	p.drawRoundedRect(controls, px(12), px(12));
+	const auto controlsRadius = expressiveCards ? px(12) : px(3);
+	p.drawRoundedRect(controls, controlsRadius, controlsRadius);
 
 	const auto switchWidth = px(41);
 	const auto switchHeight = px(19);

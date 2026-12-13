@@ -229,6 +229,8 @@ Application::Application()
 	Extera::Config::Instance().setWorkingDir(cWorkingDir());
 	Ui::SetMaterialSwitches(Extera::Bool(u"md3_switches"_q));
 	Ui::SetMaterialDesign(Extera::Bool(u"material_design"_q));
+	Ui::SetMaterialExpressiveCards(
+		Extera::Bool(u"md3_expressive_cards"_q, true));
 	Extera::Config::Instance().changes(
 	) | rpl::filter([](const QString &key) {
 		return key == u"local_premium_emoji"_q;
@@ -255,6 +257,11 @@ Application::Application()
 		u"material_design"_q
 	) | rpl::on_next([=](bool enabled) {
 		Ui::SetMaterialDesign(enabled);
+	}, _lifetime);
+	Extera::Config::Instance().boolChanges(
+		u"md3_expressive_cards"_q
+	) | rpl::on_next([](bool enabled) {
+		Ui::SetMaterialExpressiveCards(enabled);
 	}, _lifetime);
 	rpl::combine(
 		Extera::Config::Instance().intChanges(u"avatar_corners"_q),
