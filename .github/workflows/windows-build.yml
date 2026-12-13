@@ -576,6 +576,7 @@ jobs:
             -DCMAKE_MSVC_DEBUG_INFORMATION_FORMAT= ^
             -DCMAKE_POLICY_CMP0141=NEW
           cd /d "%GITHUB_WORKSPACE%\tdesktop\out"
+          type nul > "%RUNNER_TEMP%\ox-build-start" || exit /b 1
           rem -k 0: report every failing translation unit in one run; the step still fails.
           cmake --build . --config Release --target Telegram --parallel -- -k 0 || exit /b 1
 
@@ -624,17 +625,32 @@ jobs:
           path: .sccache
           key: windows-sccache-v2-${{ runner.os }}-${{ github.run_id }}-${{ github.run_attempt }}
 
+      - name: Decide whether to refresh the incremental tree
+        id: refresh_tree
+        if: steps.build.outcome == 'success' && steps.build_tree.outputs.cache-hit != 'true'
+        shell: pwsh
+        run: |
+          # A single shared style or header can invalidate hundreds of objects.
+          # Count actual compiler outputs, including dependencies of generated files.
+          $start = (Get-Item "$env:RUNNER_TEMP/ox-build-start").LastWriteTimeUtc
+          $objects = @(Get-ChildItem tdesktop/out -File -Recurse -Filter *.obj |
+            Where-Object { $_.LastWriteTimeUtc -ge $start }).Count
+          Write-Host "Compiled $objects objects in this run"
+          if ($objects -ge 20 -or '${{ steps.build_tree.outputs.cache-matched-key }}' -eq '' -or
+              '${{ steps.source_mtimes.outputs.changed }}' -eq '' -or
+              [int]'${{ steps.source_mtimes.outputs.changed }}' -gt 40) {
+            'save=true' >> $env:GITHUB_OUTPUT
+          }
+
       - name: Record source hashes for the next incremental build
-        # Saving the 1 GB tree takes ~3 minutes. A few changed files are
-        # cheaper to recompile next time from the older tree, so it is only
-        # saved after a cold build or once the drift grows past 40 files.
-        if: always() && steps.build.outcome == 'success' && steps.build_tree.outputs.cache-hit != 'true' && (steps.build_tree.outputs.cache-matched-key == '' || steps.source_mtimes.outputs.changed == '' || fromJSON(steps.source_mtimes.outputs.changed) > 40)
+        id: record_tree
+        if: steps.refresh_tree.outputs.save == 'true'
         continue-on-error: true
         shell: cmd
         run: python tdesktop\tools\ci_source_mtimes.py save tdesktop tdesktop\out\ox_src_manifest.json
 
       - name: Save incremental CMake build tree
-        if: always() && steps.build.outcome == 'success' && steps.build_tree.outputs.cache-hit != 'true' && (steps.build_tree.outputs.cache-matched-key == '' || steps.source_mtimes.outputs.changed == '' || fromJSON(steps.source_mtimes.outputs.changed) > 40)
+        if: steps.record_tree.outcome == 'success'
         continue-on-error: true
         uses: actions/cache/save@v4
         with:
