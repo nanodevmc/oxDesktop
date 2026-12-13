@@ -744,9 +744,9 @@
 "lng_oxd_ai_test_error" = "API verification failed! Check your key, URL, and model.";
 
 "lng_oxd_md3_chats" = "Chat Controls";
-"lng_oxd_md3_glow" = "Glow and Translucency";
+"lng_oxd_md3_glow" = "Liquid Glass and Glow";
 "lng_ox_md3_chats" = "Chat Controls";
-"lng_ox_md3_glow" = "Glow and Translucency";
+"lng_ox_md3_glow" = "Liquid Glass and Glow";
 "lng_oxd_ocr_title" = "Text Recognition";
 "lng_oxd_ocr_recognizing_local" = "Recognizing...";
 "lng_oxd_ocr_recognizing" = "Extracting text...";
@@ -786,6 +786,12 @@
 "lng_oxd_plugins_sort_pinned" = "Pinned first";
 "lng_oxd_plugins_sort_name" = "Name (A–Z)";
 "lng_oxd_plugins_sort_enabled" = "Enabled first";
+"lng_oxd_plugin_catalog" = "Plugin Catalog";
+"lng_oxd_plugin_catalog_about" = "Browse verified Telegram plugin repositories. Files from these channels use oxDesktop's normal plugin install review.";
+"lng_oxd_plugin_catalog_loading" = "Loading verified repositories…";
+"lng_oxd_plugin_catalog_loading_done" = "Choose a verified publisher to browse its plugin posts.";
+"lng_oxd_plugin_catalog_verified" = "Verified";
+"lng_oxd_plugin_catalog_failed" = "Could not load the catalog. Check your connection and try again.";
 "lng_oxd_plugin_unsupported_title" = "Some plugin APIs are unsupported";
 "lng_oxd_plugin_unsupported" = "These API calls are not implemented in the desktop version of oxDesktop:";
 "lng_oxd_plugin_isolated" = "Isolated: no access to your account or files";

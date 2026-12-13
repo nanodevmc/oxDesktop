@@ -87,6 +87,8 @@ void ShowPluginSettingsPage(
 
 namespace {
 
+constexpr auto kVerifiedPluginRepositories = "pPhOtEq00KhjYTc6";
+
 enum class ThreatLevel {
 	Danger,
 	Attention,
@@ -170,6 +172,87 @@ void ShowInput(
 		field->submits() | rpl::on_next(submit, field->lifetime());
 		box->addButton(tr::lng_settings_save(), submit);
 		box->addButton(tr::lng_cancel(), [=] { box->closeBox(); });
+	}));
+}
+
+void ShowPluginCatalog(
+		not_null<Window::SessionController*> controller) {
+	controller->show(Box([=](not_null<Ui::GenericBox*> box) {
+		box->setTitle(tr::lng_oxd_plugin_catalog());
+		box->addRow(object_ptr<Ui::FlatLabel>(
+			box,
+			tr::lng_oxd_plugin_catalog_about(),
+			st::exteraAbout), st::exteraAboutPadding);
+		const auto status = box->addRow(object_ptr<Ui::FlatLabel>(
+			box,
+			tr::lng_oxd_plugin_catalog_loading(),
+			st::exteraAbout), st::exteraAboutPadding);
+		const auto weakBox = base::make_weak(box);
+		const auto weakController = base::make_weak(controller);
+		controller->session().api().request(
+			MTPchatlists_CheckChatlistInvite(MTP_string(
+				QString::fromLatin1(kVerifiedPluginRepositories))))
+		.done(
+			[=](const MTPchatlists_ChatlistInvite &result) {
+				const auto strongBox = weakBox.get();
+				const auto strongController = weakController.get();
+				if (!strongBox || !strongController) {
+					return;
+				}
+				auto &owner = strongController->session().data();
+				auto peerList = std::vector<MTPPeer>();
+				result.match([&](const MTPDchatlists_chatlistInvite &data) {
+					owner.processUsers(data.vusers());
+					owner.processChats(data.vchats());
+					peerList.assign(
+						data.vpeers().v.begin(),
+						data.vpeers().v.end());
+				}, [&](const MTPDchatlists_chatlistInviteAlready &data) {
+					owner.processUsers(data.vusers());
+					owner.processChats(data.vchats());
+					peerList.assign(
+						data.valready_peers().v.begin(),
+						data.valready_peers().v.end());
+					peerList.insert(
+						peerList.end(),
+						data.vmissing_peers().v.begin(),
+						data.vmissing_peers().v.end());
+				});
+				if (peerList.empty()) {
+					status->setText(
+						tr::lng_oxd_plugin_catalog_failed(tr::now));
+					return;
+				}
+				status->setText(
+					tr::lng_oxd_plugin_catalog_loading_done(tr::now));
+				strongBox->addRow(object_ptr<Ui::FlatLabel>(
+					strongBox,
+					tr::lng_oxd_plugin_catalog_verified(),
+					st::exteraAbout), st::exteraAboutPadding);
+				auto trustedChannels = std::vector<uint64>();
+				for (const auto &mtpPeer : peerList) {
+					const auto peer = owner.peer(peerFromMTP(mtpPeer));
+					if (!peer->isChannel()) {
+						continue;
+					}
+					trustedChannels.push_back(uint64(
+						peerToChannel(peer->asChannel()->id).bare));
+					const auto row = strongBox->addRow(
+						object_ptr<Ui::SettingsButton>(
+							strongBox,
+							rpl::single(peer->name()),
+							st::settingsButtonNoIcon));
+					row->setClickedCallback([=] {
+						strongController->showPeerHistory(peer);
+					});
+				}
+				Extera::PluginTrust::SetCatalogTrustedChannels(
+					trustedChannels);
+			}).fail([=](const MTP::Error &) {
+				if (const auto strong = weakBox.get()) {
+					status->setText(tr::lng_oxd_plugin_catalog_failed(tr::now));
+				}
+			}).send();
 	}));
 }
 
@@ -1173,6 +1256,15 @@ void FillPluginsList(
 		// the containing settings section to recompute its natural width.
 		const auto availableWidth = container->width();
 		container->clear();
+		const auto catalog = container->add(
+			object_ptr<Ui::SettingsButton>(
+				container,
+				tr::lng_oxd_plugin_catalog(),
+				st::settingsButtonNoIcon));
+		catalog->setClickedCallback([=] {
+			ShowPluginCatalog(controller);
+		});
+		Ui::AddSkip(container, st::exteraPluginCardSkip);
 		auto list = Call(u"list"_q).toArray().toVariantList();
 		const auto pinned = PinnedPlugins();
 		const auto sortMode = std::clamp(

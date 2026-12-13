@@ -743,9 +743,9 @@
 "lng_oxd_ai_test_error" = "Ошибка проверки API! Проверьте ключ, URL и модель.";
 
 "lng_oxd_md3_chats" = "Интерфейс чатов";
-"lng_oxd_md3_glow" = "Свечение и полупрозрачность";
+"lng_oxd_md3_glow" = "Жидкое стекло и свечение";
 "lng_ox_md3_chats" = "Интерфейс чатов";
-"lng_ox_md3_glow" = "Свечение и полупрозрачность";
+"lng_ox_md3_glow" = "Жидкое стекло и свечение";
 "lng_oxd_ocr_title" = "Распознавание текста";
 "lng_oxd_ocr_recognizing_local" = "Распознавание...";
 "lng_oxd_ocr_recognizing" = "Распознавание текста...";
@@ -792,6 +792,12 @@
 "lng_oxd_plugins_sort_pinned" = "Сначала закреплённые";
 "lng_oxd_plugins_sort_name" = "По имени (А–Я)";
 "lng_oxd_plugins_sort_enabled" = "Сначала включённые";
+"lng_oxd_plugin_catalog" = "Каталог плагинов";
+"lng_oxd_plugin_catalog_about" = "Просматривайте проверенные источники плагинов в Telegram. Файлы из каналов каталога открываются в штатном окне проверки и установки oxDesktop.";
+"lng_oxd_plugin_catalog_loading" = "Загружаем проверенные источники…";
+"lng_oxd_plugin_catalog_loading_done" = "Выберите проверенный канал, чтобы посмотреть публикации с плагинами.";
+"lng_oxd_plugin_catalog_verified" = "Проверенные источники";
+"lng_oxd_plugin_catalog_failed" = "Не удалось загрузить каталог. Проверьте подключение и повторите попытку.";
 "lng_oxd_plugin_unsupported_title" = "Некоторые API плагина не поддерживаются";
 "lng_oxd_plugin_unsupported" = "Эти вызовы API не реализованы в десктопной версии oxDesktop:";
 "lng_oxd_plugin_isolated" = "Изолирован: нет доступа к аккаунту и файлам";
