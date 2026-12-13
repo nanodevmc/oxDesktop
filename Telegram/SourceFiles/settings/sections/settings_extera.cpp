@@ -2112,6 +2112,7 @@ void PartAppearance4(SectionBuilder &builder) {
 			tr::lng_extera_material,
 			{
 				{ u"md3_sliders"_q, &tr::lng_extera_md3_sliders },
+				{ u"md3_expressive_cards"_q, &tr::lng_extera_md3_containers },
 				{ u"md3_switches"_q, &tr::lng_extera_md3_switches },
 				{ u"ox_md3_chats"_q, &tr::lng_oxd_md3_chats },
 				{ u"ox_md3_glow"_q, &tr::lng_oxd_md3_glow },
@@ -2126,6 +2127,7 @@ void PartAppearance4(SectionBuilder &builder) {
 			{
 				u"material_design"_q,
 				u"md3_sliders"_q,
+				u"md3_expressive_cards"_q,
 				u"md3_switches"_q,
 				u"ox_md3_chats"_q,
 				u"ox_md3_glow"_q,

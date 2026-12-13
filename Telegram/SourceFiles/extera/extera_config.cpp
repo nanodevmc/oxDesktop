@@ -137,6 +137,7 @@ constexpr auto kSaveDelay = crl::time(1000);
 
 		{ u"md3_switches"_q, true },
 		{ u"md3_sliders"_q, true },
+		{ u"md3_expressive_cards"_q, true },
 		{ u"ox_md3_chats"_q, true },
 		{ u"ox_md3_glow"_q, true },
 		{ u"material_design"_q, true },
@@ -269,6 +270,7 @@ const PortableOption kPortableOptions[] = {
 	{ u"feed_unread_counter"_q },
 	{ u"ox_md3_chats"_q },
 	{ u"ox_md3_glow"_q },
+	{ u"md3_expressive_cards"_q },
 	{ u"sticker_size"_q, 4, 20 },
 	{ u"sticker_time"_q, 0, 2 },
 	{ u"unlimited_recent_stickers"_q },

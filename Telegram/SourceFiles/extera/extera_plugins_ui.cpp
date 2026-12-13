@@ -1354,7 +1354,8 @@ void FillPluginsList(
 			}, icon->lifetime());
 			const auto description = info.value(u"description"_q).toString();
 			if (!description.isEmpty() && !Bool(u"plugins_compact_view"_q)) {
-				if (Extera::Bool(u"material_design"_q)) {
+				if (Extera::Bool(u"material_design"_q)
+					&& Extera::Bool(u"md3_expressive_cards"_q, true)) {
 					AddFoldedDescription(card, id, description);
 				} else {
 					card->add(
