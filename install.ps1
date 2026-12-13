@@ -1,5 +1,4 @@
-﻿# Usage:
-#   irm https://raw.githubusercontent.com/nanodevmc/oxDesktop/main/install.ps1 | iex
+﻿#   irm https://raw.githubusercontent.com/nanodevmc/oxDesktop/main/install.ps1 | iex
 
 $ErrorActionPreference = 'Stop'
 
