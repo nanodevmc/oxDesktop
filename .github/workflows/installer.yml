@@ -11,7 +11,13 @@ on:
       - '.github/workflows/windows-build.yml'
       - '.github/workflows/linux-build.yml'
   pull_request:
-    paths: *inputs
+    paths:
+      - 'tools/ox_installer/**'
+      - 'install.ps1'
+      - 'install.sh'
+      - '.github/workflows/installer.yml'
+      - '.github/workflows/windows-build.yml'
+      - '.github/workflows/linux-build.yml'
   workflow_dispatch:
 
 permissions:
