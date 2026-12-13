@@ -49,10 +49,7 @@ constexpr auto kMaxImageCacheBytes = 64LL * 1024 * 1024;
 const auto kActivePacksKey = u"extera/icons/activePacks"_q;
 
 struct ZipEntry {
-	QString name;
-	quint64 compressed = 0;
-	quint64 uncompressed = 0;
-	bool directory = false;
+	unz64_file_pos position = {};
 };
 
 struct ParsedPack {
@@ -61,7 +58,16 @@ struct ParsedPack {
 };
 
 struct Archive {
-	QString path;
+	Archive() = default;
+	Archive(const Archive &) = delete;
+	Archive &operator=(const Archive &) = delete;
+	~Archive() {
+		if (zip) {
+			unzClose(zip);
+		}
+	}
+
+	unzFile zip = nullptr;
 	QMap<QString, ZipEntry> entries;
 	ParsedPack pack;
 };
@@ -226,7 +232,7 @@ bool SafeSvg(const QByteArray &svg) {
 		}
 	}
 	static const auto externalCss = QRegularExpression(
-		u"url\\(|@import\\b"_q,
+		u"url\\((?!#[A-Za-z0-9_.:-]+\\))|@import\\b"_q,
 		QRegularExpression::CaseInsensitiveOption);
 	return !externalCss.match(text).hasMatch();
 }
@@ -311,11 +317,10 @@ unzFile OpenZip(const QString &path) {
 
 bool ReadCurrentEntry(
 		unzFile zip,
-		const QString &name,
+		const ZipEntry &entry,
 		quint64 limit,
 		QByteArray *result) {
-	const auto nameBytes = name.toUtf8();
-	if (unzLocateFile(zip, nameBytes.constData(), 1) != UNZ_OK) {
+	if (unzGoToFilePos64(zip, &entry.position) != UNZ_OK) {
 		return false;
 	}
 	auto info = unz_file_info64();
@@ -430,7 +435,7 @@ bool BuildArchiveIndex(const QString &path, Archive *archive, QString *error) {
 		*error = ZipError(u"file is not a readable ZIP archive."_q);
 		return false;
 	}
-	const auto finish = gsl::finally([&] { unzClose(zip); });
+	archive->zip = zip;
 	auto global = unz_global_info64();
 	if (unzGetGlobalInfo64(zip, &global) != UNZ_OK
 		|| global.number_entry == 0
@@ -521,20 +526,22 @@ bool BuildArchiveIndex(const QString &path, Archive *archive, QString *error) {
 		}
 		archivePaths.insert(duplicateKey);
 		if (!directory) {
-			archive->entries.insert(duplicateKey, {
-				.name = safeName,
-				.compressed = info.compressed_size,
-				.uncompressed = info.uncompressed_size,
-			});
+			auto entry = ZipEntry();
+			if (unzGetFilePos64(zip, &entry.position) != UNZ_OK) {
+				*error = ZipError(u"archive entry position could not be read."_q);
+				return false;
+			}
+			archive->entries.insert(duplicateKey, entry);
 		}
 		status = unzGoToNextFile(zip);
 	}
-	if (!archive->entries.contains(QString::fromLatin1(kMetadataName))) {
+	const auto manifest = archive->entries.constFind(QString::fromLatin1(kMetadataName));
+	if (manifest == archive->entries.cend()) {
 		*error = ZipError(u"root metadata.json is missing."_q);
 		return false;
 	}
 	QByteArray metadata;
-	if (!ReadCurrentEntry(zip, QString::fromLatin1(kMetadataName), kMaxMetadataBytes, &metadata)
+	if (!ReadCurrentEntry(zip, manifest.value(), kMaxMetadataBytes, &metadata)
 		|| !ParseMetadata(metadata, &archive->pack, error)) {
 		if (error->isEmpty()) {
 			*error = ZipError(u"metadata.json could not be read."_q);
@@ -544,7 +551,7 @@ bool BuildArchiveIndex(const QString &path, Archive *archive, QString *error) {
 	auto validatedSvgPaths = QSet<QString>();
 	for (auto i = archive->pack.icons.cbegin(); i != archive->pack.icons.cend(); ++i) {
 		const auto entry = archive->entries.constFind(i.value().toCaseFolded());
-		if (entry == archive->entries.cend() || entry->directory) {
+		if (entry == archive->entries.cend()) {
 			*error = ZipError(u"an icon file referenced by metadata.json is missing."_q);
 			return false;
 		}
@@ -552,7 +559,7 @@ bool BuildArchiveIndex(const QString &path, Archive *archive, QString *error) {
 		if (QFileInfo(i.value()).suffix().compare(u"svg"_q, Qt::CaseInsensitive) == 0
 			&& !validatedSvgPaths.contains(svgPathKey)) {
 			QByteArray svg;
-			if (!ReadCurrentEntry(zip, i.value(), kMaxEntryUnpacked, &svg)
+			if (!ReadCurrentEntry(zip, entry.value(), kMaxEntryUnpacked, &svg)
 				|| !SafeSvg(svg)) {
 				*error = ZipError(u"SVG icons must not contain scripts, entities, or external resources."_q);
 				return false;
@@ -560,7 +567,6 @@ bool BuildArchiveIndex(const QString &path, Archive *archive, QString *error) {
 			validatedSvgPaths.insert(svgPathKey);
 		}
 	}
-	archive->path = fileInfo.absoluteFilePath();
 	return true;
 }
 
@@ -600,7 +606,7 @@ bool IsInstalled(const QString &id) {
 		&& !metadata.isSymLink();
 }
 
-bool LoadInstalledPack(const QString &id, ParsedPack *pack) {
+bool LoadInstalledPack(const QString &id, ParsedPack *pack, bool checkFiles = true) {
 	if (!IsInstalled(id)) {
 		return false;
 	}
@@ -612,9 +618,14 @@ bool LoadInstalledPack(const QString &id, ParsedPack *pack) {
 	if (!ParseMetadata(file.readAll(), pack, &error) || pack->info.id != id) {
 		return false;
 	}
+	// Resolve checks the canonical path on demand. Only destructive operations
+	// need to verify the whole existing installation up front.
+	if (!checkFiles) {
+		return true;
+	}
+	const auto root = QFileInfo(PackDirectory(id)).canonicalFilePath() + u'/';
 	for (auto i = pack->icons.cbegin(); i != pack->icons.cend(); ++i) {
 		const auto path = QFileInfo(QDir(PackDirectory(id)).filePath(i.value())).canonicalFilePath();
-		const auto root = QFileInfo(PackDirectory(id)).canonicalFilePath() + QDir::separator();
 		if (path.isEmpty() || !path.startsWith(root, Qt::CaseSensitive) || !QFileInfo(path).isFile()) {
 			return false;
 		}
@@ -631,7 +642,7 @@ void EnsureRegistry() {
 	const auto requested = settings.value(kActivePacksKey).toStringList();
 	for (const auto &id : requested) {
 		auto pack = ParsedPack();
-		if (!ValidPackId(id) || !LoadInstalledPack(id, &pack)) {
+		if (!ValidPackId(id) || !LoadInstalledPack(id, &pack, false)) {
 			continue;
 		}
 		for (auto i = pack.icons.cbegin(); i != pack.icons.cend(); ++i) {
@@ -649,9 +660,11 @@ void NotifyChanged() {
 	});
 }
 
-bool SaveEntry(unzFile zip, const QString &name, const QString &root) {
+bool SaveEntry(const Archive &archive, const QString &name, const QString &root) {
 	QByteArray bytes;
-	if (!ReadCurrentEntry(zip, name, kMaxEntryUnpacked, &bytes)) {
+	const auto entry = archive.entries.constFind(name.toCaseFolded());
+	if (entry == archive.entries.cend()
+		|| !ReadCurrentEntry(archive.zip, entry.value(), kMaxEntryUnpacked, &bytes)) {
 		return false;
 	}
 	const auto destination = QDir(root).filePath(name);
@@ -659,24 +672,21 @@ bool SaveEntry(unzFile zip, const QString &name, const QString &root) {
 	if (!QDir().mkpath(parent)) {
 		return false;
 	}
-	auto file = QSaveFile(destination);
-	if (!file.open(QIODevice::WriteOnly)
-		|| file.write(bytes) != bytes.size()
-		|| !file.commit()) {
-		return false;
-	}
-	return true;
+	// The entire staging directory is published by rename after extraction.
+	auto file = QFile(destination);
+	return file.open(QIODevice::WriteOnly | QIODevice::NewOnly)
+		&& file.write(bytes) == bytes.size()
+		&& file.flush();
 }
 
 bool ExtractPack(const Archive &archive, const QString &target, QString *error) {
-	auto zip = OpenZip(archive.path);
-	if (!zip) {
-		*error = ZipError(u"archive could not be reopened for installation."_q);
-		return false;
-	}
-	const auto finish = gsl::finally([&] { unzClose(zip); });
+	auto saved = QSet<QString>();
 	for (auto i = archive.pack.icons.cbegin(); i != archive.pack.icons.cend(); ++i) {
-		if (!SaveEntry(zip, i.value(), target)) {
+		if (saved.contains(i.value())) {
+			continue;
+		}
+		saved.insert(i.value());
+		if (!SaveEntry(archive, i.value(), target)) {
 			*error = ZipError(u"icon data could not be extracted safely."_q);
 			return false;
 		}
@@ -738,14 +748,9 @@ QImage DecodeIcon(const QString &path, QSize target) {
 }
 
 QStringList NormalizeActive(const QStringList &requested) {
-	const auto installed = Installed();
-	auto valid = QSet<QString>();
-	for (const auto &pack : installed) {
-		valid.insert(pack.id);
-	}
 	auto result = QStringList();
 	for (const auto &id : requested) {
-		if (valid.contains(id) && !result.contains(id)) {
+		if (ValidPackId(id) && !result.contains(id) && IsInstalled(id)) {
 			result.push_back(id);
 		}
 	}
@@ -818,7 +823,7 @@ std::vector<PackInfo> Installed() {
 	for (const auto &entry : directory.entryInfoList(
 			QDir::Dirs | QDir::NoDotAndDotDot | QDir::Hidden)) {
 		auto parsed = ParsedPack();
-		if (LoadInstalledPack(entry.fileName(), &parsed)) {
+		if (LoadInstalledPack(entry.fileName(), &parsed, false)) {
 			result.push_back(std::move(parsed.info));
 		}
 	}
@@ -916,7 +921,7 @@ QImage Resolve(const QString &resourceName, QSize targetSize) {
 		QDir(packRoot).filePath(resolved.relativePath)).canonicalFilePath();
 	if (packRoot.isEmpty()
 		|| path.isEmpty()
-		|| !path.startsWith(packRoot + QDir::separator(), Qt::CaseSensitive)
+		|| !path.startsWith(packRoot + u'/', Qt::CaseSensitive)
 		|| !QFileInfo(path).isFile()) {
 		return {};
 	}

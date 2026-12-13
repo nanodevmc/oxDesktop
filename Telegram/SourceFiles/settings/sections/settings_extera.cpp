@@ -1988,7 +1988,7 @@ void ShowIconPacksBox(not_null<Window::SessionController*> controller) {
 				rpl::single(label),
 				st::defaultSettingsButton));
 			toggle->toggleOn(rpl::single(active.contains(pack.id)));
-			toggle->toggledValue(
+			toggle->toggledChanges(
 			) | rpl::on_next([=](bool enabled) {
 				if (!Extera::IconPacks::SetPackActive(pack.id, enabled)) {
 					controller->showToast(tr::lng_oxd_icon_packs_install_failed(
