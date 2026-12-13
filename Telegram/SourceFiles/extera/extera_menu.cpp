@@ -369,7 +369,7 @@ void QuickRow::paintEvent(QPaintEvent *e) {
 void FillDetails(
 		not_null<Ui::PopupMenu*> menu,
 		not_null<HistoryItem*> item) {
-	const auto st = menu->st().menu;
+	const auto &st = menu->st().menu;
 
 	const auto add = [&](
 			const style::icon *icon,
