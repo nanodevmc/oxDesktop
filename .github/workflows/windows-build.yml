@@ -60,31 +60,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           path: tdesktop
-          fetch-depth: 0
-
-      - name: Checkout submodules (shallow & parallel)
-        shell: cmd
-        run: |
-          cd /d "%GITHUB_WORKSPACE%\tdesktop"
-          git submodule update --init --recursive --depth 1 --jobs 8
-          python tools/patch_qt_schannel.py
-
-      - name: Set up Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: "3.10"
-
-      - name: Restore offline OCR cache
-        id: cache-ocr
-        uses: actions/cache@v4
-        with:
-          path: ocr_runtime
-          key: oxdesktop-ocr-v1-win64-${{ hashFiles('tdesktop/tools/prepare_ocr.py') }}
-
-      - name: Prepare offline OCR runtime and models
-        if: steps.cache-ocr.outputs.cache-hit != 'true'
-        shell: cmd
-        run: python tdesktop\tools\prepare_ocr.py --platform win64 --out "%GITHUB_WORKSPACE%\ocr_runtime"
+          fetch-depth: 2
 
       - name: Check for C++ core changes
         id: diff_check
@@ -102,7 +78,11 @@ jobs:
               $lastSha = $lastRuns[0].headSha
               $lastRunId = $lastRuns[0].databaseId
               Write-Host "Last successful build: Run ID $lastRunId @ $lastSha"
-              git fetch --depth=50 origin main 2>$null
+              git cat-file -e "$lastSha^{commit}" 2>$null
+              if ($LASTEXITCODE -ne 0) {
+                git fetch --no-tags --no-recurse-submodules --depth=1 origin $lastSha
+                if ($LASTEXITCODE -ne 0) { throw "Cannot fetch previous build commit" }
+              }
               $rawDiff = git diff --name-only "$lastSha" HEAD
               if ($LASTEXITCODE -ne 0) { throw "Could not compare against $lastSha" }
               # Only source, build-configuration and resource changes require a
@@ -138,6 +118,7 @@ jobs:
             }
           } catch {
             Write-Host "Diff check warning: $_"
+            $global:LASTEXITCODE = 0
           }
           $cacheInputs = @(
             'Telegram/build/prepare',
@@ -167,99 +148,71 @@ jobs:
             "skip_cpp_build=true" >> $env:GITHUB_OUTPUT
           }
 
-      - name: Restore ThirdParty libraries from Release
+      - name: Start ThirdParty restore in parallel
         if: steps.diff_check.outputs.skip_cpp_build != 'true'
         id: libs_release
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
+          OX_LIBS_ARCHIVE: ${{ steps.diff_check.outputs.libs_cache_archive }}
+          OX_LIBS_KEY: ${{ steps.diff_check.outputs.libs_cache_key }}
         run: |
-          $archive = "${{ steps.diff_check.outputs.libs_cache_archive }}"
-          Write-Host "ThirdParty cache key: ${{ steps.diff_check.outputs.libs_cache_key }}"
-          # Own release first, then (in forks) the upstream release, then any
-          # repositories the owner trusts via the CI_CACHE_FALLBACK_REPOS
-          # variable (comma-separated owner/name). Their archives are prebuilt
-          # binaries, so only list repositories you trust.
-          $sources = @($env:GH_REPO)
-          if ($env:GH_REPO -ne $env:CI_CACHE_UPSTREAM) { $sources += $env:CI_CACHE_UPSTREAM }
-          $sources += @("$env:CI_CACHE_FALLBACK_REPOS".Split(',') | ForEach-Object { $_.Trim() } | Where-Object { $_ })
-          $sources = @($sources | Select-Object -Unique)
-          $archiveSource = $null
-          # Same key in the single-solid-block format of older workflows:
-          # used when the parallel one is not published yet, and then
-          # republished in the parallel format by the publish step.
-          $singleBlock = $archive -replace '\.mt\.7z$', '.7z'
-          foreach ($source in $sources) {
-            foreach ($candidate in @($archive, $singleBlock)) {
-              Get-ChildItem -Filter "$candidate.*" -File | Remove-Item -Force
-              $null = & gh release download ci-cache -R $source --pattern "$candidate.*" --dir . 2>&1
-              if (Test-Path "$candidate.complete") {
-                $archiveSource = if ($candidate -ne $archive) { 'release-single-block' } elseif ($source -eq $env:GH_REPO) { 'release' } else { "release:$source" }
-                $archive = $candidate
-                Write-Host "Found ThirdParty cache $candidate in $source."
-                break
-              }
-            }
-            if ($archiveSource) { break }
-            Write-Host "No ThirdParty cache for this key in $source."
-          }
-          if (-not $archiveSource) {
-            $archiveSource = 'release'
-            $known = @(& gh release view ci-cache -R $env:GH_REPO --json assets --jq '.assets[].name | select(endswith(".complete")) | select(startswith("oxDesktop-ThirdParty-win64-"))' 2>$null)
-            Write-Host "ThirdParty archives in ${env:GH_REPO}: $(if ($known) { $known -join ', ' } else { 'none' })"
-            Write-Host 'The key changes when Telegram/build/prepare, ThirdParty, lib_webrtc or cmake change; this run rebuilds and publishes it.'
-          }
-          $global:LASTEXITCODE = 0
-          if (-not ((Test-Path "$archive.001") -and (Test-Path "$archive.complete")) -and
-              "${{ steps.diff_check.outputs.libs_cache_key }}" -eq '0b12a1b55e96-374422e02d47-52636e86eaa4-ada205bf82f6-7ceca3019b47-3fcd4ae699e2') {
-            # One-time promotion: this exact input fingerprint is the v4
-            # archive produced by the preceding FFmpeg 8.1.4 run.
-            $legacyArchive = 'oxDesktop-ThirdParty-win64-v4.7z'
-            $null = & gh release download ci-cache -R $env:GH_REPO --pattern "$legacyArchive.*" --dir . 2>&1
-            $global:LASTEXITCODE = 0
-            if ((Test-Path "$legacyArchive.001") -and (Test-Path "$legacyArchive.complete")) {
-              $archive = $legacyArchive
-              $archiveSource = 'legacy-release'
-            }
-          }
-          if ((Test-Path "$archive.001") -and (Test-Path "$archive.complete")) {
-            $expectedVolumes = [int](Get-Content "$archive.complete" -Raw).Trim()
-            $volumes = @(Get-ChildItem -Filter "$archive.*" -File | Where-Object { $_.Extension -match '^\.\d{3}$' })
-            if ($volumes.Count -ne $expectedVolumes) { throw "ThirdParty cache is missing volumes" }
-            Write-Host "Found prebuilt libraries in release! Extracting..."
-            $sw = [Diagnostics.Stopwatch]::StartNew()
-            7z x "$archive.001" -y -mmt=on | Out-Null
-            if ($LASTEXITCODE -ne 0) { throw "Failed to extract ThirdParty cache" }
-            Write-Host "Extracted in $([int]$sw.Elapsed.TotalSeconds) s."
-            Get-ChildItem -Filter "$archive.*" -File | Remove-Item -Force
-            $qtDir = Join-Path $env:GITHUB_WORKSPACE 'Libraries\win64\Qt-6.12.0'
-            if (Test-Path $qtDir) {
-              Get-ChildItem -Path "$qtDir\lib\cmake" -Filter "*Targets*.cmake" -Recurse | ForEach-Object {
-                $content = Get-Content $_.FullName -Raw
-                $patterns = @('\$\{_IMPORT_PREFIX\}\/([^"]+\.obj)', '((?:lib|plugins)[^"]*?objects-[^"]+\.obj)')
-                foreach ($pat in $patterns) {
-                  $matches = [regex]::Matches($content, $pat)
-                  foreach ($m in $matches) {
-                    $rel = if ($m.Groups.Count -gt 1) { $m.Groups[1].Value } else { $m.Value }
-                    $relPath = $rel.Replace('/', '\').TrimStart('\')
-                    $fullPath = Join-Path $qtDir $relPath
-                    if (-not (Test-Path $fullPath)) {
-                      throw "ThirdParty cache is incomplete: missing $relPath"
-                    }
-                  }
-                }
-              }
-            }
-            "LIBS_CACHE_HIT=true" >> $env:GITHUB_ENV
-            "LIBS_SOURCE=$archiveSource" >> $env:GITHUB_ENV
-          } else {
-            Write-Host "Prebuilt libraries not found in release, will use Actions Cache fallback."
-            Get-ChildItem -Filter "$archive.*" -File | Remove-Item -Force
-            "LIBS_CACHE_HIT=false" >> $env:GITHUB_ENV
-            "LIBS_SOURCE=none" >> $env:GITHUB_ENV
-          }
-          exit 0
+          $worker = Start-Process -FilePath (Get-Command pwsh).Source -WindowStyle Hidden -PassThru `
+            -ArgumentList '-NoProfile -NonInteractive -File tdesktop/tools/ci_restore_windows_libs.ps1' `
+            -WorkingDirectory $env:GITHUB_WORKSPACE `
+            -RedirectStandardOutput "$env:RUNNER_TEMP/ox-libs.log" `
+            -RedirectStandardError "$env:RUNNER_TEMP/ox-libs.err"
+          "worker=$($worker.Id)" >> $env:GITHUB_OUTPUT
+
+      - name: Restore incremental CMake build tree
+        if: steps.diff_check.outputs.skip_cpp_build != 'true'
+        id: build_tree
+        uses: actions/cache/restore@v4
+        with:
+          # Ninja tracks source dependencies inside out/. Restoring it lets a
+          # changed C++ file rebuild only itself and its dependants.
+          path: tdesktop/out
+          key: windows-cmake-tree-v1-${{ runner.os }}-${{ github.sha }}
+          restore-keys: |
+            windows-cmake-tree-v1-${{ runner.os }}-
+
+      - name: Checkout submodules (shallow & parallel)
+        shell: cmd
+        run: |
+          cd /d "%GITHUB_WORKSPACE%\tdesktop"
+          git submodule update --init --recursive --depth 1 --jobs 8 || exit /b 1
+          python tools/patch_qt_schannel.py
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Restore offline OCR cache
+        id: cache-ocr
+        uses: actions/cache@v4
+        with:
+          path: ocr_runtime
+          key: oxdesktop-ocr-v1-win64-${{ hashFiles('tdesktop/tools/prepare_ocr.py') }}
+
+      - name: Prepare offline OCR runtime and models
+        if: steps.cache-ocr.outputs.cache-hit != 'true'
+        shell: cmd
+        run: python tdesktop\tools\prepare_ocr.py --platform win64 --out "%GITHUB_WORKSPACE%\ocr_runtime"
+
+      - name: Wait for ThirdParty libraries
+        if: steps.diff_check.outputs.skip_cpp_build != 'true'
+        shell: pwsh
+        timeout-minutes: 30
+        run: |
+          $worker = Get-Process -Id ${{ steps.libs_release.outputs.worker }} -ErrorAction SilentlyContinue
+          if ($worker) { $worker.WaitForExit() }
+          Get-Content "$env:RUNNER_TEMP/ox-libs.log"
+          Get-Content "$env:RUNNER_TEMP/ox-libs.err"
+          $result = "$env:RUNNER_TEMP/ox-libs.env.ready"
+          if (!(Test-Path $result)) { throw 'ThirdParty restore failed before publishing its result' }
+          Get-Content $result >> $env:GITHUB_ENV
 
       - name: Restore ThirdParty libraries (Actions Cache fallback)
         if: steps.diff_check.outputs.skip_cpp_build != 'true' && env.LIBS_CACHE_HIT != 'true'
@@ -474,18 +427,6 @@ jobs:
         if: steps.diff_check.outputs.skip_cpp_build != 'true'
         id: sccache
         uses: mozilla-actions/sccache-action@v0.0.11
-
-      - name: Restore incremental CMake build tree
-        if: steps.diff_check.outputs.skip_cpp_build != 'true'
-        id: build_tree
-        uses: actions/cache/restore@v4
-        with:
-          # Ninja tracks source dependencies inside out/. Restoring it lets a
-          # changed C++ file rebuild only itself and its dependants.
-          path: tdesktop/out
-          key: windows-cmake-tree-v1-${{ runner.os }}-${{ github.sha }}
-          restore-keys: |
-            windows-cmake-tree-v1-${{ runner.os }}-
 
       - name: Restore Compiler cache (sccache)
         # With a restored Ninja tree only changed files compile, so the
