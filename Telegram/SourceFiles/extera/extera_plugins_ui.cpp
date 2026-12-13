@@ -4,6 +4,7 @@
 #include "apiwrap.h"
 #include "api/api_common.h"
 #include "boxes/sticker_set_box.h"
+#include "data/data_channel.h"
 #include "data/data_document.h"
 #include "data/data_document_media.h"
 #include "data/data_file_origin.h"
