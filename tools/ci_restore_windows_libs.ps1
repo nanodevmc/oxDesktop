@@ -2,6 +2,11 @@
 # Publish both variables atomically. The launching step's GITHUB_ENV expires
 # as soon as it exits, so only the joining step may update the runner.
 $ErrorActionPreference = 'Stop'
+# A missing cache release is an expected cache miss. PowerShell 7.4+ can turn
+# non-zero native command exits into terminating errors when the preference is
+# enabled; keep `gh release download/view` failures on the explicit fallback
+# path below instead of aborting before it publishes LIBS_CACHE_HIT=false.
+$PSNativeCommandUseErrorActionPreference = $false
 $result = Join-Path $env:RUNNER_TEMP 'ox-libs.env'
 $archive = "$env:OX_LIBS_ARCHIVE"
 Write-Host "ThirdParty cache key: $env:OX_LIBS_KEY"
