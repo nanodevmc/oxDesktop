@@ -169,6 +169,7 @@ constexpr auto kSaveDelay = crl::time(1000);
 		{ u"ai_chat_streaming"_q, true },
 		{ u"ai_chat_temperature"_q, 10 },
 		{ u"plugins_enabled"_q, true },
+		{ u"plugins_icon_packs_active"_q, QString() },
 		{ u"plugins_pinned"_q, QString() },
 		{ u"plugins_sort_mode"_q, 0 },
 		{ u"plugins_developer_mode"_q, false },
@@ -482,6 +483,25 @@ void Config::set(const QString &key, QJsonValue value) {
 		_saveTimer.callOnce(kSaveDelay);
 	}
 	_changes.fire_copy(key);
+}
+
+bool Config::setNow(const QString &key, QJsonValue value) {
+	load();
+	if (const auto i = _index.constFind(key)
+		; i != _index.constEnd() && *i == value) {
+		return true;
+	}
+	const auto previous = _values.value(key);
+	_values.insert(key, value);
+	_index.insert(key, value);
+	if (!saveNow()) {
+		_values.insert(key, previous);
+		_index.insert(key, previous);
+		_saveTimer.callOnce(kSaveDelay);
+		return false;
+	}
+	_changes.fire_copy(key);
+	return true;
 }
 
 bool Config::boolValue(const QString &key) const {
