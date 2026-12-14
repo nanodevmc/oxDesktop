@@ -14,6 +14,7 @@
 
 "lng_oxd_md3_chats" = "Інтерфейс чатів";
 "lng_oxd_md3_glow" = "Світіння та напівпрозорість";
+"lng_oxd_md3_glow_blur_percent" = "Сила розмиття скла";
 "lng_ox_md3_chats" = "Інтерфейс чатів";
 "lng_ox_md3_glow" = "Світіння та напівпрозорість";
 "lng_oxd_ocr_title" = "Розпізнавання тексту";

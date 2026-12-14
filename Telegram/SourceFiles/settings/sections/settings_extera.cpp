@@ -2089,6 +2089,17 @@ void PartAppearance4(SectionBuilder &builder) {
 				{ u"ox_md3_chats"_q, &tr::lng_oxd_md3_chats },
 				{ u"ox_md3_glow"_q, &tr::lng_oxd_md3_glow },
 			});
+		auto blurPercentValues = std::vector<int>();
+		for (auto value = 0; value <= 100; value += 5) {
+			blurPercentValues.push_back(value);
+		}
+		AddSlider(
+			builder,
+			u"ox_md3_glow_blur_percent"_q,
+			tr::lng_oxd_md3_glow_blur_percent,
+			std::move(blurPercentValues),
+			{},
+			[](int value) { return QString::number(value) + u"%"_q; });
 		AddLivePreview(
 			builder,
 			[] {
@@ -2103,6 +2114,7 @@ void PartAppearance4(SectionBuilder &builder) {
 				u"md3_switches"_q,
 				u"ox_md3_chats"_q,
 				u"ox_md3_glow"_q,
+				u"ox_md3_glow_blur_percent"_q,
 			});
 		AddToggle(
 			builder,

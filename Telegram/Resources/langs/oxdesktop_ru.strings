@@ -744,6 +744,7 @@
 
 "lng_oxd_md3_chats" = "Интерфейс чатов";
 "lng_oxd_md3_glow" = "Свечение и полупрозрачность";
+"lng_oxd_md3_glow_blur_percent" = "Сила размытия стекла";
 "lng_ox_md3_chats" = "Интерфейс чатов";
 "lng_ox_md3_glow" = "Свечение и полупрозрачность";
 "lng_oxd_ocr_title" = "Распознавание текста";
