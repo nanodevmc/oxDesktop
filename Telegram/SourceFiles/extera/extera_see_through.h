@@ -35,6 +35,18 @@ inline void PaintSeeThroughBand(
 	if (target.isEmpty() || source.isEmpty()) {
 		return;
 	}
+	const auto percent = std::clamp(
+		Int(u"ox_md3_glow_blur_percent"_q, 35), 0, 100);
+	if (percent == 0) {
+		auto image = QImage(
+			target.size(),
+			QImage::Format_ARGB32_Premultiplied);
+		image.fill(Qt::transparent);
+		auto q = QPainter(&image);
+		list->render(&q, QPoint(), QRegion(source), QWidget::DrawChildren);
+		p.drawImage(target, image);
+		return;
+	}
 	// The band is blurred anyway: render and blur it at a quarter of its
 	// size and scale it back up. That is 16x fewer pixels to paint and blur
 	// on every scroll frame (x4 more on HiDPI), with no visible difference.
@@ -63,13 +75,9 @@ inline void PaintSeeThroughBand(
 	}
 	const auto crop = QRect(QPoint(pad, pad), small);
 	const auto sharp = image.copy(crop);
-	const auto percent = std::clamp(
-		Int(u"ox_md3_glow_blur_percent"_q, 35), 0, 100);
-	auto blurred = (percent > 0)
-		? Images::BlurLargeImage(
-			std::move(image),
-			std::max(style::ConvertScale(6) * percent / 100 / kDown, 1))
-		: std::move(image);
+	auto blurred = Images::BlurLargeImage(
+		std::move(image),
+		std::max(style::ConvertScale(6) * percent / 100 / kDown, 1));
 	auto original = sharp;
 	blurred = blurred.copy(crop);
 	// Gradually blend the blur out as the band gets farther from its bar.
