@@ -202,7 +202,8 @@ RUN <<EOF
 git init patches
 cd patches
 git remote add origin https://github.com/desktop-app/patches.git
-git fetch --depth=1 origin 9fe617ab53d7699e9f7d39c6f6f4104b1b48e50b
+# Keep the Docker patch set aligned with the repository's ThirdParty/patches gitlink.
+git fetch --depth=1 origin 76c76d462a1942d6fc82d7c41ead032b2719890e
 git reset --hard FETCH_HEAD
 rm -rf .git
 EOF
@@ -921,9 +922,9 @@ git clone -b v$QT --depth=1 https://github.com/qt/qt5.git
 cd qt5
 git submodule update --init --recursive --depth=1 \
 	qtbase qtdeclarative qtwayland qtimageformats qtsvg qtshadertools
-find $PWD/../patches/qtbase_$QT -type f -print0 | sort -z | xargs -r0 git -C qtbase apply
-find $PWD/../patches/qtsvg_$QT -type f -print0 | sort -z | xargs -r0 git -C qtsvg apply
-find $PWD/../patches/qtwayland_$QT -type f -print0 | sort -z | xargs -r0 git -C qtwayland apply
+find $PWD/../patches/qtbase_$QT -type f -print0 | sort -z | xargs -r0 -n1 git -C qtbase apply
+find $PWD/../patches/qtsvg_$QT -type f -print0 | sort -z | xargs -r0 -n1 git -C qtsvg apply
+find $PWD/../patches/qtwayland_$QT -type f -print0 | sort -z | xargs -r0 -n1 git -C qtwayland apply
 cmake -B build . \
 	-DCMAKE_INSTALL_PREFIX=/usr/local \
 	-DBUILD_SHARED_LIBS=OFF \
