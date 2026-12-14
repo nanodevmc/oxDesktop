@@ -320,7 +320,7 @@ void ShowPluginRepository(
 					if (const auto owner = weakController.get()) {
 						owner->showPeerHistory(
 							peer,
-							SectionShow::Way::Forward,
+							Window::SectionShow::Way::Forward,
 							item.messageId);
 					}
 					if (const auto layer = weakBox.get()) {
@@ -339,6 +339,7 @@ void ShowPluginRepository(
 			}
 			status->setText(tr::lng_oxd_plugin_catalog_count(
 				tr::now,
+				lt_count,
 				int(items->size())));
 		};
 		search->changes() | rpl::on_next([=] {
@@ -381,14 +382,14 @@ void ShowPluginRepository(
 					pageSize = int(data.vmessages().v.size());
 					*messagesLoaded += pageSize;
 					for (const auto &message : data.vmessages().v) {
-						message.match([&](const MTPDmessage &fields) {
-							oldestMessageId = fields.vid().v;
-							const auto media = fields.vmedia();
+						message.match([&](const MTPDmessage &messageFields) {
+							oldestMessageId = messageFields.vid().v;
+							const auto media = messageFields.vmedia();
 							if (!media) {
 								return;
 							}
-							media->match([&](const MTPDmessageMediaDocument &fields) {
-								const auto document = fields.vdocument();
+							media->match([&](const MTPDmessageMediaDocument &mediaFields) {
+								const auto document = mediaFields.vdocument();
 								if (!document) {
 									return;
 								}
@@ -404,9 +405,9 @@ void ShowPluginRepository(
 								}.contains(suffix)) {
 									return;
 								}
-								const auto caption = qs(fields.vmessage()).trimmed();
+								const auto caption = qs(messageFields.vmessage()).trimmed();
 								items->push_back({
-									.messageId = fields.vid().v,
+									.messageId = messageFields.vid().v,
 									.name = QFileInfo(filename).completeBaseName(),
 									.description = caption,
 								});
