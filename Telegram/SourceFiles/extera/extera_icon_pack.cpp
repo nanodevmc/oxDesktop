@@ -563,23 +563,11 @@ bool BuildArchiveIndex(const QString &path, Archive *archive, QString *error) {
 		}
 		return false;
 	}
-	auto validatedSvgPaths = QSet<QString>();
 	for (auto i = archive->pack.icons.cbegin(); i != archive->pack.icons.cend(); ++i) {
 		const auto entry = archive->entries.constFind(i.value().toCaseFolded());
 		if (entry == archive->entries.cend()) {
 			*error = ZipError(u"an icon file referenced by metadata.json is missing."_q);
 			return false;
-		}
-		const auto svgPathKey = i.value().toCaseFolded();
-		if (QFileInfo(i.value()).suffix().compare(u"svg"_q, Qt::CaseInsensitive) == 0
-			&& !validatedSvgPaths.contains(svgPathKey)) {
-			QByteArray svg;
-			if (!ReadCurrentEntry(zip, entry.value(), kMaxEntryUnpacked, &svg)
-				|| !SafeSvg(svg)) {
-				*error = ZipError(u"SVG icons must not contain scripts, entities, or external resources."_q);
-				return false;
-			}
-			validatedSvgPaths.insert(svgPathKey);
 		}
 	}
 	return true;
@@ -679,6 +667,10 @@ bool SaveEntry(const Archive &archive, const QString &name, const QString &root)
 	const auto entry = archive.entries.constFind(name.toCaseFolded());
 	if (entry == archive.entries.cend()
 		|| !ReadCurrentEntry(archive.zip, entry.value(), kMaxEntryUnpacked, &bytes)) {
+		return false;
+	}
+	if (QFileInfo(name).suffix().compare(u"svg"_q, Qt::CaseInsensitive) == 0
+		&& !SafeSvg(bytes)) {
 		return false;
 	}
 	const auto destination = QDir(root).filePath(name);

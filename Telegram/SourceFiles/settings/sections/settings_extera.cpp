@@ -1891,9 +1891,8 @@ void ImportIconPack(not_null<Window::SessionController*> controller) {
 							close();
 							crl::async([=] {
 								auto installed = Extera::IconPacks::Install(path);
-								if (installed) {
-									Extera::IconPacks::SetPackActive(installed.pack.id, true);
-								}
+								const auto activationFailed = installed
+									&& !Extera::IconPacks::SetPackActive(installed.pack.id, true);
 								crl::on_main(controller, [=, installed = std::move(installed)]() mutable {
 									if (!installed) {
 										controller->showToast(tr::lng_oxd_icon_packs_install_failed(
@@ -1902,6 +1901,12 @@ void ImportIconPack(not_null<Window::SessionController*> controller) {
 											installed.error));
 									} else {
 										ShowIconPacksBox(controller);
+										if (activationFailed) {
+											controller->showToast(tr::lng_oxd_icon_packs_install_failed(
+												tr::now,
+												lt_error,
+												u"Pack installed, but could not be activated."_q));
+										}
 									}
 								});
 							});
@@ -1969,7 +1974,13 @@ void ShowIconPacksBox(not_null<Window::SessionController*> controller) {
 						rpl::single(pack.name)),
 					.confirmed = [=](Fn<void()> close) {
 						close();
-						Extera::IconPacks::Remove(pack.id);
+						if (!Extera::IconPacks::Remove(pack.id)) {
+							controller->showToast(tr::lng_oxd_icon_packs_install_failed(
+								tr::now,
+								lt_error,
+								u"Could not remove the icon pack."_q));
+							return;
+						}
 						box->closeBox();
 						ShowIconPacksBox(controller);
 					},
