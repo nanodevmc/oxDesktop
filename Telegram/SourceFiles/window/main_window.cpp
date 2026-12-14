@@ -962,9 +962,17 @@ QRect MainWindow::countInitialGeometry(WindowPosition position) {
 
 void MainWindow::firstShow() {
 	updateMinimumSize();
-	const auto position = initialPosition();
+	auto position = initialPosition();
+	if (isPrimary()) {
+		// Keep the main client window maximized on startup for a larger
+		// workspace. Secondary windows still restore their saved geometry.
+		position.maximized = 1;
+	}
 	_ownPosition.maximized = position.maximized ? 1 : 0;
 	if (initGeometryFromSystem()) {
+		if (position.maximized) {
+			setWindowState(Qt::WindowMaximized);
+		}
 		show();
 		const auto inner = body()->mapToGlobal(body()->rect());
 		rememberOwnGeometry(inner);
@@ -981,6 +989,9 @@ void MainWindow::firstShow() {
 	setGeometry(geometry);
 	rememberOwnBodyMargins(geometry);
 	show();
+	if (position.maximized) {
+		setWindowState(Qt::WindowMaximized);
+	}
 	if (NativeFrameEnabled()) {
 		// Frame margins counted before show() can be another screen's.
 		InvokeQueued(this, [=] { correctFirstGeometry(); });
