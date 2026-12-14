@@ -954,7 +954,6 @@ void PaintGesturesPreview(
 
 void ShowBadgeInfoBox(not_null<Window::SessionController*> controller) {
 	controller->show(Box([=](not_null<Ui::GenericBox*> box) {
-		box->setStyle(st::exteraInstallBox);
 		box->setWidth(st::boxWideWidth);
 		box->setTitle(tr::lng_oxd_badge_title());
 		box->addTopButton(st::boxTitleClose, [=] { box->closeBox(); });
@@ -976,42 +975,28 @@ void ShowBadgeInfoBox(not_null<Window::SessionController*> controller) {
 					? tr::lng_oxd_badge_status_active(tr::now)
 					: tr::lng_oxd_badge_status_inactive(tr::now)));
 
-		constexpr auto kHeaderHeight = 164;
-		constexpr auto kModelSize = 96;
+		constexpr auto kHeaderHeight = 108;
 		const auto header = box->addRow(
 			object_ptr<Ui::FixedHeightWidget>(box, kHeaderHeight),
 			style::margins(16, 2, 16, 2));
 
-		const auto title = tr::lng_oxd_badge_get(tr::now);
-		const auto status = tr::lng_oxd_badge_status_label(tr::now)
-			+ u": "_q
-			+ badgeStatusStr;
 		const auto arrowWidget = Ui::CreateChild<Extera::Arrow3DWidget>(header);
 		arrowWidget->setModel(Extera::Arrow3DWidget::Model::OxDelta);
 		arrowWidget->setSupporterNumber(
 			(selfNumber > 0) ? selfNumber : (isTeam ? 1 : 0));
-		header->widthValue() | rpl::on_next([=](int width) {
-			arrowWidget->setGeometry(
-				(width - kModelSize) / 2,
-				4,
-				kModelSize,
-				kModelSize);
-		}, header->lifetime());
+		arrowWidget->setGeometry(6, (kHeaderHeight - 96) / 2, 96, 96);
 		arrowWidget->show();
 
 		header->paintRequest() | rpl::on_next([=] {
 			auto p = QPainter(header);
 			auto hq = PainterHighQualityEnabler(p);
-			const auto width = header->width();
-			const auto textWidth = std::max(0, width - 32);
-			const auto textRect = QRect(16, 104, textWidth, 24);
-			const auto statusRect = QRect(16, 130, textWidth, 24);
+			[[maybe_unused]] const auto w = header->width();
+			const auto h = header->height();
+			const auto textX = 112;
+			const auto centerY = h / 2;
 			p.setFont(st::semiboldFont);
 			p.setPen(st::windowActiveTextFg->c);
-			p.drawText(
-				textRect,
-				Qt::AlignCenter,
-				st::semiboldFont->elided(title, textRect.width()));
+			p.drawText(textX, centerY - 6, tr::lng_oxd_badge_get(tr::now));
 
 			p.setFont(st::normalFont);
 			p.setPen(apiError
@@ -1020,16 +1005,18 @@ void ShowBadgeInfoBox(not_null<Window::SessionController*> controller) {
 					? st::boxTextFgGood->c
 					: st::attentionButtonFg->c));
 			p.drawText(
-				statusRect,
-				Qt::AlignCenter,
-				st::normalFont->elided(status, statusRect.width()));
+				textX,
+				centerY + 18,
+				tr::lng_oxd_badge_status_label(tr::now)
+					+ u": "_q
+					+ badgeStatusStr);
 		}, header->lifetime());
 
 		box->addRow(
 			object_ptr<Ui::FlatLabel>(
 				box,
 				tr::lng_oxd_badge_support_about(),
-				st::exteraBadgeCenteredLabel),
+				st::boxLabel),
 			style::margins(16, 2, 16, 6));
 
 		const auto card = box->addRow(
@@ -1050,31 +1037,26 @@ void ShowBadgeInfoBox(not_null<Window::SessionController*> controller) {
 				const QString &desc) {
 			const auto item = card->add(
 				object_ptr<Ui::VerticalLayout>(card),
-				style::margins(14, 8, 14, 8));
-			const auto iconRow = item->add(
-				object_ptr<Ui::FixedHeightWidget>(item, icon->height()),
-				style::margins(0, 0, 0, 4));
-			iconRow->paintRequest() | rpl::on_next([=] {
-				auto p = QPainter(iconRow);
-				icon->paint(
-					p,
-					(iconRow->width() - icon->width()) / 2,
-					0,
-					iconRow->width(),
-					st::windowActiveTextFg->c);
-			}, iconRow->lifetime());
+				style::margins(14, 5, 14, 5));
 			item->add(
 				object_ptr<Ui::FlatLabel>(
 					item,
 					rpl::single(title),
-					st::exteraBadgeCenteredTitle),
-				style::margins(0, 0, 0, 2));
+					st::boxTitle),
+				style::margins(28, 0, 0, 2));
 			item->add(
 				object_ptr<Ui::FlatLabel>(
 					item,
 					rpl::single(desc),
-					st::exteraBadgeCenteredLabel),
-				style::margins(0, 0, 0, 0));
+					st::boxLabel),
+				style::margins(28, 0, 0, 0));
+			const auto iconWidget = Ui::CreateChild<Ui::RpWidget>(item);
+			iconWidget->resize(icon->width(), icon->height());
+			iconWidget->paintRequest() | rpl::on_next([=] {
+				auto p = QPainter(iconWidget);
+				icon->paint(p, 0, 0, iconWidget->width(), st::windowActiveTextFg->c);
+			}, iconWidget->lifetime());
+			iconWidget->moveToLeft(0, 2);
 		};
 
 		addPerk(
@@ -1096,7 +1078,7 @@ void ShowBadgeInfoBox(not_null<Window::SessionController*> controller) {
 			object_ptr<Ui::FlatLabel>(
 				box,
 				rpl::single(QString()),
-				st::exteraBadgeCenteredSubtitle),
+				st::exteraSubtitle),
 			style::margins(16, 4, 16, 4));
 		nowPlayingLabel->hide();
 		const auto boxWeak = QPointer<Ui::GenericBox>(box.get());
@@ -1116,38 +1098,14 @@ void ShowBadgeInfoBox(not_null<Window::SessionController*> controller) {
 			labelWeak->show();
 		});
 
-		// Full-width buttons, centred like the rest of the box.
-		const auto action = box->addRow(
-			object_ptr<Ui::RoundButton>(
-				box,
-				(isPurchased
-					? tr::lng_oxd_badge_details()
-					: tr::lng_oxd_badge_buy_in_bot()),
-				st::exteraInstallButton),
-			st::exteraInstallButtonMargin);
-		const auto close = box->addRow(
-			object_ptr<Ui::RoundButton>(
-				box,
-				tr::lng_close(),
-				st::exteraInstallCancel),
-			st::exteraInstallCancelMargin);
-		for (const auto button : { action, close }) {
-			button->setFullRadius(true);
-			button->setTextTransform(
-				Ui::RoundButtonTextTransform::NoTransform);
-		}
-		action->setClickedCallback([=] {
-			UrlClickHandler::Open(isPurchased
-				? u"https://t.me/oxsup_bot?start=support"_q
-				: u"https://t.me/oxsup_bot?start=buy"_q);
-		});
-		close->setClickedCallback([=] { box->closeBox(); });
-		box->widthValue() | rpl::on_next([=](int width) {
-			const auto margin = st::exteraInstallButtonMargin;
-			action->setFullWidth(width - margin.left() - margin.right());
-			const auto cancel = st::exteraInstallCancelMargin;
-			close->setFullWidth(width - cancel.left() - cancel.right());
-		}, action->lifetime());
+		box->addButton(
+			isPurchased ? tr::lng_oxd_badge_details() : tr::lng_oxd_badge_buy_in_bot(),
+			[=] {
+				UrlClickHandler::Open(isPurchased
+					? u"https://t.me/oxsup_bot?start=support"_q
+					: u"https://t.me/oxsup_bot?start=buy"_q);
+			});
+		box->addButton(tr::lng_close(), [=] { box->closeBox(); });
 	}));
 }
 
