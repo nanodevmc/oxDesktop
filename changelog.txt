@@ -1,6 +1,7 @@
 7.5.1.1 (14.12.2026)
 
 Ru:
+- Главное окно клиента теперь открывается развёрнутым на весь экран.
 - Исправлен вылет при открытии контекстного меню сообщения в «Избранном».
 - Ускорены проверка, установка и активация наборов иконок.
 - Исправлены пустые и оборванные ответы oxWsProxy после закрытия стороны клиента.
@@ -9,6 +10,7 @@ Ru:
 - Выразительные контейнеры MD3 применяются к кнопкам настроек и отключаются отдельно; жидкое стекло панелей чата имеет собственный переключатель.
 
 En:
+- The main client window now opens maximized.
 - Fixed a crash when opening the context menu of a Saved Messages item.
 - Improved icon pack validation, installation, and activation speed.
 - Fixed dropped and empty oxWsProxy replies on half-closed connections.
