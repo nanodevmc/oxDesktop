@@ -10,6 +10,8 @@
 #include <QtGui/QPainter>
 #include <QtWidgets/QWidget>
 
+#include <algorithm>
+
 namespace Extera {
 
 // MD3 "Glow and Translucency": the chat bars (header, pinned / bot bars,
@@ -28,7 +30,8 @@ inline void PaintSeeThroughBand(
 		QPainter &p,
 		not_null<QWidget*> list,
 		QRect target,
-		QRect source) {
+		QRect source,
+		bool strongerAtBottom) {
 	if (target.isEmpty() || source.isEmpty()) {
 		return;
 	}
@@ -39,18 +42,60 @@ inline void PaintSeeThroughBand(
 	const auto small = QSize(
 		std::max((target.width() + kDown - 1) / kDown, 1),
 		std::max((target.height() + kDown - 1) / kDown, 1));
-	auto image = QImage(small, QImage::Format_ARGB32_Premultiplied);
+	const auto pad = std::max(style::ConvertScale(8) / kDown, 2);
+	auto image = QImage(
+		small + QSize(2 * pad, 2 * pad),
+		QImage::Format_ARGB32_Premultiplied);
 	image.fill(Qt::transparent);
 	{
 		auto q = QPainter(&image);
 		q.scale(1. / kDown, 1. / kDown);
-		list->render(&q, QPoint(), QRegion(source), QWidget::DrawChildren);
+		const auto logicalPad = pad * kDown;
+		list->render(
+			&q,
+			QPoint(logicalPad, logicalPad),
+			QRegion(source.adjusted(
+				-logicalPad,
+				-logicalPad,
+				logicalPad,
+				logicalPad)),
+			QWidget::DrawChildren);
 	}
-	image = Images::BlurLargeImage(
-		std::move(image),
-		std::max(style::ConvertScale(6) / kDown, 1));
+	const auto crop = QRect(QPoint(pad, pad), small);
+	const auto sharp = image.copy(crop);
+	const auto percent = std::clamp(
+		Int(u"ox_md3_glow_blur_percent"_q, 35), 0, 100);
+	auto blurred = (percent > 0)
+		? Images::BlurLargeImage(
+			std::move(image),
+			std::max(style::ConvertScale(6) * percent / 100 / kDown, 1))
+		: std::move(image);
+	auto original = sharp;
+	blurred = blurred.copy(crop);
+	// Gradually blend the blur out as the band gets farther from its bar.
+	// This also softens the rectangular edge where the rendered band ends.
+	const auto height = original.height();
+	for (auto y = 0; y != height; ++y) {
+		const auto progress = (height <= 1)
+			? 1.
+			: (strongerAtBottom
+				? double(y) / (height - 1)
+				: double(height - 1 - y) / (height - 1));
+		const auto strength = (percent / 100.) * progress;
+		const auto sharp = reinterpret_cast<const QRgb*>(original.constScanLine(y));
+		auto result = reinterpret_cast<QRgb*>(blurred.scanLine(y));
+		for (auto x = 0; x != original.width(); ++x) {
+			const auto a = sharp[x];
+			const auto b = result[x];
+			result[x] = qRgba(
+				qRound(qRed(a) * (1. - strength) + qRed(b) * strength),
+				qRound(qGreen(a) * (1. - strength) + qGreen(b) * strength),
+				qRound(qBlue(a) * (1. - strength) + qBlue(b) * strength),
+				qRound(qAlpha(a) * (1. - strength) + qAlpha(b) * strength));
+		}
+	}
 	auto hq = PainterHighQualityEnabler(p);
-	p.drawImage(QRect(target.topLeft(), target.size()), image);
+	p.drawImage(QRect(target.topLeft(), target.size()), blurred);
 }
 
 // Paints the parts of `list` scrolled above and below `viewport` (the scroll
@@ -63,20 +108,21 @@ inline void PaintSeeThroughBands(
 		int width,
 		int height,
 		QRect clip) {
-	const auto band = [&](QRect target) {
+	const auto band = [&](QRect target, bool strongerAtBottom) {
 		target = target.intersected(clip);
 		PaintSeeThroughBand(
 			p,
 			list,
 			target,
-			target.translated(-viewport.x(), scrollTop - viewport.y()));
+			target.translated(-viewport.x(), scrollTop - viewport.y()),
+			strongerAtBottom);
 	};
-	band(QRect(0, 0, width, viewport.y()));
+	band(QRect(0, 0, width, viewport.y()), true);
 	band(QRect(
 		0,
 		viewport.y() + viewport.height(),
 		width,
-		height - viewport.y() - viewport.height()));
+		height - viewport.y() - viewport.height()), false);
 }
 
 } // namespace Extera

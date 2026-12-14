@@ -10159,6 +10159,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 "lng_extera_md3_sliders" = "Slider Style";
 "lng_oxd_md3_chats" = "Chat Controls";
 "lng_oxd_md3_glow" = "Liquid Glass and Glow";
+"lng_oxd_md3_glow_blur_percent" = "Glass blur strength";
 "lng_ox_md3_chats" = "Chat Controls";
 "lng_ox_md3_glow" = "Liquid Glass and Glow";
 "lng_extera_custom_themes" = "Custom Themes in Chats";
