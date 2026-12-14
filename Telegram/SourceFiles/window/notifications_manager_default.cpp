@@ -1352,10 +1352,12 @@ void HideAllButton::leaveEventHook(QEvent *e) {
 
 void HideAllButton::mousePressEvent(QMouseEvent *e) {
 	_mouseDown = true;
+	update();
 }
 
 void HideAllButton::mouseReleaseEvent(QMouseEvent *e) {
 	auto mouseDown = base::take(_mouseDown);
+	update();
 	if (mouseDown && _mouseOver) {
 		manager()->clearAll();
 	}
@@ -1370,6 +1372,16 @@ void HideAllButton::paintEvent(QPaintEvent *e) {
 	p.fillRect(0, height() - st::notifyBorderWidth, width(), st::notifyBorderWidth, st::notifyBorder);
 	p.fillRect(0, st::notifyBorderWidth, st::notifyBorderWidth, height() - 2 * st::notifyBorderWidth, st::notifyBorder);
 	p.fillRect(width() - st::notifyBorderWidth, st::notifyBorderWidth, st::notifyBorderWidth, height() - 2 * st::notifyBorderWidth, st::notifyBorder);
+	Ui::PaintMaterialStateLayer(
+		p,
+		rect().marginsRemoved(QMargins(
+			st::notifyBorderWidth,
+			st::notifyBorderWidth,
+			st::notifyBorderWidth,
+			st::notifyBorderWidth)),
+		_mouseOver,
+		_mouseDown,
+		height() / 2);
 
 	p.setFont(st::defaultLinkButton.font);
 	p.setPen(_mouseOver ? st::lightButtonFgOver : st::lightButtonFg);
