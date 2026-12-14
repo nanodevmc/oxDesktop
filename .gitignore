@@ -75,12 +75,17 @@ settings.local.json
 
 # Generated changelog page (built by CI, deployed to GitHub Pages)
 /docs/changelog/
+docs/tiktok
+docs/tiktok/*
 /tests/test_extera_plugins
 bin/
 
 /scripts/
 PROJECT_STATE.md
 CHANGELOG_POST.md
+TODO.md
+TEST_READY.md
+TEST_INFRA.md
 
 builds/
 BUILD_LOG.md
@@ -110,6 +115,8 @@ scratch/*
 /exteragram/ 
 # github.com/AyuGram/AyuGramDesktop
 /ayugramdesktop/
+# Local Extera plugin sources
+/ElyxPlugins/
 # github.com/Flowseal/tg-ws-proxy
 /tg-ws-proxy-upstream/
 

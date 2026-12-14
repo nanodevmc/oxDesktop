@@ -45,6 +45,40 @@ foreach ($source in $sources) {
   Write-Host "No ThirdParty cache for this key in $source."
 }
 if (-not $archiveSource) {
+  # A whole-tree fingerprint changes when any dependency input changes. Do not
+  # turn that into a cold build of every dependency: restore the most recent
+  # compatible win64 archive as a seed. prepare.py stores and checks an
+  # independent content key for each library, so it rebuilds only stale stages.
+  foreach ($source in $sources) {
+    $releaseJson = & gh release view ci-cache -R $source --json assets 2>$null
+    if ($LASTEXITCODE -ne 0) { continue }
+    $releaseAssets = $releaseJson | ConvertFrom-Json
+    $previousAssets = @($releaseAssets.assets |
+      Where-Object { $_.name -like 'oxDesktop-ThirdParty-win64-*.mt.7z.complete' } |
+      ForEach-Object { $_.name })
+    foreach ($complete in ($previousAssets | Sort-Object -Descending)) {
+      $candidate = $complete -replace '\.complete$', ''
+      if ($candidate -eq $env:OX_LIBS_ARCHIVE) { continue }
+      Get-ChildItem -Filter "$candidate.*" -File -ErrorAction SilentlyContinue |
+        Remove-Item -Force -ErrorAction SilentlyContinue
+      try {
+        $null = & gh release download ci-cache -R $source --pattern "$candidate.*" --dir . 2>&1
+      } catch {
+        Write-Host "Previous-key cache lookup failed for $candidate in ${source}: $_"
+      }
+      if ((Test-Path "$candidate.001") -and (Test-Path "$candidate.complete")) {
+        $archive = $candidate
+        $archiveSource = "release-previous:$source"
+        Write-Host "Using previous ThirdParty archive $candidate from $source as an incremental seed."
+        break
+      }
+      Get-ChildItem -Filter "$candidate.*" -File -ErrorAction SilentlyContinue |
+        Remove-Item -Force -ErrorAction SilentlyContinue
+    }
+    if ($archiveSource) { break }
+  }
+}
+if (-not $archiveSource) {
   $archiveSource = 'release'
   try {
     $known = @(& gh release view ci-cache -R $env:GH_REPO --json assets --jq '.assets[].name | select(endswith(".complete")) | select(startswith("oxDesktop-ThirdParty-win64-"))' 2>$null)
