@@ -205,6 +205,14 @@ class Plugin(BasePlugin):
 
         del_res = json.loads(extera_host.dispatch("delete", json.dumps({"id": "test_plug"})))
         assert del_res["ok"]
+        # _init() enables faulthandler against this test's temporary plugin
+        # directory. Close the process-wide stream before TemporaryDirectory
+        # removes it; Windows refuses to delete an open file.
+        import faulthandler
+        faulthandler.disable()
+        if extera_host._fault_log is not None:
+            extera_host._fault_log.close()
+            extera_host._fault_log = None
     print("  -> PASSED")
 
 
@@ -588,13 +596,18 @@ class ArchivePlugin(BasePlugin):
         self._val = my_helper.secret()
 """
         with zipfile.ZipFile(p_path, "w") as zf:
+            zf.writestr("refmap.json", json.dumps({
+                "main": "plugin.py",
+                "metainfo": "metadata.json",
+            }))
             zf.writestr("metadata.json", json.dumps(meta))
             zf.writestr("my_helper.py", py_helper)
             zf.writestr("plugin.py", py_main)
 
         m = metadata_parser.read_metadata(p_path)
         assert m["id"] == "archived_test_plugin"
-        assert m["is_archive"] is True
+        assert m["format"] == "elyx"
+        assert m["elyx"]["layout"]["main"].endswith("plugin.py")
         
         record = extera_host.Record(p_path, m)
         extera_host._records[record.id] = record
