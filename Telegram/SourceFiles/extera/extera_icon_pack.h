@@ -29,8 +29,8 @@ struct OperationResult {
 	}
 };
 
-// Parses and validates a compatible ExteraGram .icons archive without
-// installing it. Use this before showing an install confirmation.
+// Reads pack metadata and archive structure for the install confirmation.
+// Install performs SVG safety validation before publishing any pack files.
 [[nodiscard]] OperationResult Inspect(const QString &archivePath);
 
 // Installs the archive into the application's private data directory.
