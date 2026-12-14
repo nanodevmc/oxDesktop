@@ -42,8 +42,10 @@ inline void PaintSeeThroughBand(
 			target.size(),
 			QImage::Format_ARGB32_Premultiplied);
 		image.fill(Qt::transparent);
-		auto q = QPainter(&image);
-		list->render(&q, QPoint(), QRegion(source), QWidget::DrawChildren);
+		{
+			auto q = QPainter(&image);
+			list->render(&q, QPoint(), QRegion(source), QWidget::DrawChildren);
+		}
 		p.drawImage(target, image);
 		return;
 	}
