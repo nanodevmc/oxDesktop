@@ -10435,6 +10435,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 "lng_oxd_plugin_catalog_loading_done" = "Choose a verified publisher to browse its plugin posts.";
 "lng_oxd_plugin_catalog_verified" = "Verified";
 "lng_oxd_plugin_catalog_failed" = "Could not load the catalog. Check your connection and try again.";
+"lng_oxd_plugin_catalog_count#one" = "{count} plugin";
+"lng_oxd_plugin_catalog_count#other" = "{count} plugins";
 "lng_oxd_plugin_unsupported_title" = "Some plugin APIs are unsupported";
 "lng_oxd_plugin_unsupported" = "These API calls are not implemented in the desktop version of oxDesktop:";
 "lng_oxd_plugin_isolated" = "Isolated: no access to your account or files";

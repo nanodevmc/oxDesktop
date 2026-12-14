@@ -76,6 +76,7 @@
 #include <QtCore/QJsonObject>
 #include <QtCore/QJsonValue>
 #include <QtCore/QTimer>
+#include <functional>
 #include <memory>
 
 namespace Extera::Plugins {
@@ -89,6 +90,10 @@ void ShowPluginSettingsPage(
 namespace {
 
 constexpr auto kVerifiedPluginRepositories = "pPhOtEq00KhjYTc6";
+
+void ShowPluginRepository(
+	not_null<Window::SessionController*> controller,
+	not_null<PeerData*> peer);
 
 enum class ThreatLevel {
 	Danger,
@@ -244,7 +249,11 @@ void ShowPluginCatalog(
 							rpl::single(peer->name()),
 							st::settingsButtonNoIcon));
 					row->setClickedCallback([=] {
-						strongController->showPeerHistory(peer);
+						if (peer->isChannel()) {
+							ShowPluginRepository(strongController, peer);
+						} else {
+							strongController->showPeerHistory(peer);
+						}
 					});
 				}
 				Extera::PluginTrust::SetCatalogTrustedChannels(
@@ -254,6 +263,173 @@ void ShowPluginCatalog(
 					status->setText(tr::lng_oxd_plugin_catalog_failed(tr::now));
 				}
 			}).send();
+	}));
+}
+
+struct CatalogPost final {
+	MsgId messageId = 0;
+	QString name;
+	QString description;
+};
+
+void ShowPluginRepository(
+		not_null<Window::SessionController*> controller,
+		not_null<PeerData*> peer) {
+	controller->show(Box([=](not_null<Ui::GenericBox*> box) {
+		box->setTitle(rpl::single(peer->name()));
+		box->setWidth(st::boxWideWidth);
+		const auto content = box->verticalLayout();
+		const auto search = content->add(
+			object_ptr<Ui::InputField>(
+				content,
+				st::defaultInputField,
+				Ui::InputField::Mode::SingleLine,
+				rpl::single(QString()),
+				QString()));
+		const auto status = content->add(
+			object_ptr<Ui::FlatLabel>(
+				content,
+				tr::lng_oxd_plugin_catalog_loading(),
+				st::exteraAbout),
+			st::exteraAboutPadding);
+		const auto list = content->add(
+			object_ptr<Ui::VerticalLayout>(content));
+		const auto items = std::make_shared<std::vector<CatalogPost>>();
+		const auto weakBox = base::make_weak(box);
+		const auto weakController = base::make_weak(controller);
+		const auto render = [=](QString query) {
+			const auto strongBox = weakBox.get();
+			const auto strongController = weakController.get();
+			if (!strongBox || !strongController) {
+				return;
+			}
+			list->clear();
+			query = query.trimmed();
+			for (const auto &item : *items) {
+				if (!query.isEmpty()
+					&& !item.name.contains(query, Qt::CaseInsensitive)
+					&& !item.description.contains(query, Qt::CaseInsensitive)) {
+					continue;
+				}
+				const auto row = list->add(
+					object_ptr<Ui::SettingsButton>(
+						list,
+						rpl::single(item.name),
+						st::settingsButtonNoIcon));
+				row->setClickedCallback([=] {
+					if (const auto owner = weakController.get()) {
+						owner->showPeerHistory(
+							peer,
+							SectionShow::Way::Forward,
+							item.messageId);
+					}
+					if (const auto layer = weakBox.get()) {
+						layer->closeBox();
+					}
+				});
+				if (!item.description.isEmpty()) {
+					list->add(
+						object_ptr<Ui::FlatLabel>(
+							list,
+							rpl::single(item.description),
+							st::exteraSubtitle),
+						st::exteraPluginMetaPadding);
+				}
+				Ui::AddSkip(list, st::exteraPluginCardSkip);
+			}
+			status->setText(tr::lng_oxd_plugin_catalog_count(
+				tr::now,
+				int(items->size())));
+		};
+		search->changes() | rpl::on_next([=] {
+			render(search->getLastText());
+		}, box->lifetime());
+		box->addButton(tr::lng_close(), [=] { box->closeBox(); });
+		const auto loadPage = std::make_shared<std::function<void(MsgId)>>();
+		const auto weakLoadPage = std::weak_ptr(loadPage);
+		const auto messagesLoaded = std::make_shared<int>(0);
+		*loadPage = [=](MsgId offsetId) {
+			if (!weakBox.get() || !weakController.get()) {
+				return;
+			}
+			const auto keepAlive = weakLoadPage.lock();
+			if (!keepAlive) {
+				return;
+			}
+			controller->session().api().request(MTPmessages_GetHistory(
+				peer->asChannel()->input(),
+				MTP_int(offsetId),
+				MTP_int(0),
+				MTP_int(0),
+				MTP_int(100),
+				MTP_int(0),
+				MTP_int(0),
+				MTP_long(0)
+			)).done([=](const MTPmessages_Messages &result) {
+				const auto strongBox = weakBox.get();
+				const auto strongController = weakController.get();
+				if (!strongBox || !strongController) {
+					return;
+				}
+				auto &owner = strongController->session().data();
+				auto oldestMessageId = MsgId(0);
+				auto pageSize = 0;
+				result.match([](const MTPDmessages_messagesNotModified &) {
+				}, [&](const auto &data) {
+					owner.processUsers(data.vusers());
+					owner.processChats(data.vchats());
+					pageSize = int(data.vmessages().v.size());
+					*messagesLoaded += pageSize;
+					for (const auto &message : data.vmessages().v) {
+						message.match([&](const MTPDmessage &fields) {
+							oldestMessageId = fields.vid().v;
+							const auto media = fields.vmedia();
+							if (!media) {
+								return;
+							}
+							media->match([&](const MTPDmessageMediaDocument &fields) {
+								const auto document = fields.vdocument();
+								if (!document) {
+									return;
+								}
+								const auto data = owner.processDocument(*document);
+								const auto filename = data->filename();
+								const auto suffix = QFileInfo(filename)
+									.suffix().toLower();
+								if (!QStringList{
+										u"plugin"_q,
+										u"elyx"_q,
+										u"eaf"_q,
+										u"py"_q,
+								}.contains(suffix)) {
+									return;
+								}
+								const auto caption = qs(fields.vmessage()).trimmed();
+								items->push_back({
+									.messageId = fields.vid().v,
+									.name = QFileInfo(filename).completeBaseName(),
+									.description = caption,
+								});
+							}, [](const auto &) {
+							});
+						}, [](const auto &) {
+						});
+					}
+				});
+				render(search->getLastText());
+				if (pageSize == 100
+					&& oldestMessageId > 0
+					&& oldestMessageId != offsetId
+					&& *messagesLoaded < 2000) {
+					(*keepAlive)(oldestMessageId);
+				}
+			}).fail([=](const MTP::Error &) {
+				if (const auto strongBox = weakBox.get()) {
+					status->setText(tr::lng_oxd_plugin_catalog_failed(tr::now));
+				}
+			}).send();
+		};
+		(*loadPage)(0);
 	}));
 }
 

@@ -156,7 +156,7 @@ pub fn generate_relay_handshake(transport: Transport, dc_index: i16) -> RelayHan
         .expect("32-byte key and 16-byte IV have valid lengths");
     let mut decrypt_key_iv = random[SKIP_LEN..SKIP_LEN + KEY_LEN + IV_LEN].to_vec();
     decrypt_key_iv.reverse();
-    let mut decrypt_from_server =
+    let decrypt_from_server =
         Aes256Ctr::new_from_slices(&decrypt_key_iv[..KEY_LEN], &decrypt_key_iv[KEY_LEN..])
             .expect("32-byte key and 16-byte IV have valid lengths");
 

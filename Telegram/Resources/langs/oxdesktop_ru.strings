@@ -798,6 +798,10 @@
 "lng_oxd_plugin_catalog_loading_done" = "Выберите проверенный канал, чтобы посмотреть публикации с плагинами.";
 "lng_oxd_plugin_catalog_verified" = "Проверенные источники";
 "lng_oxd_plugin_catalog_failed" = "Не удалось загрузить каталог. Проверьте подключение и повторите попытку.";
+"lng_oxd_plugin_catalog_count#one" = "{count} плагин";
+"lng_oxd_plugin_catalog_count#few" = "{count} плагина";
+"lng_oxd_plugin_catalog_count#many" = "{count} плагинов";
+"lng_oxd_plugin_catalog_count#other" = "{count} плагинов";
 "lng_oxd_plugin_unsupported_title" = "Некоторые API плагина не поддерживаются";
 "lng_oxd_plugin_unsupported" = "Эти вызовы API не реализованы в десктопной версии oxDesktop:";
 "lng_oxd_plugin_isolated" = "Изолирован: нет доступа к аккаунту и файлам";
