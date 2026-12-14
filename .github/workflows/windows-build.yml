@@ -151,6 +151,8 @@ jobs:
       - name: Start ThirdParty restore in parallel
         if: steps.diff_check.outputs.skip_cpp_build != 'true'
         id: libs_release
+        background: true
+        continue-on-error: true
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
@@ -158,12 +160,8 @@ jobs:
           OX_LIBS_ARCHIVE: ${{ steps.diff_check.outputs.libs_cache_archive }}
           OX_LIBS_KEY: ${{ steps.diff_check.outputs.libs_cache_key }}
         run: |
-          $worker = Start-Process -FilePath (Get-Command pwsh).Source -WindowStyle Hidden -PassThru `
-            -ArgumentList '-NoProfile -NonInteractive -File tdesktop/tools/ci_restore_windows_libs.ps1' `
-            -WorkingDirectory $env:GITHUB_WORKSPACE `
-            -RedirectStandardOutput "$env:RUNNER_TEMP/ox-libs.log" `
-            -RedirectStandardError "$env:RUNNER_TEMP/ox-libs.err"
-          "worker=$($worker.Id)" >> $env:GITHUB_OUTPUT
+          & 'tdesktop/tools/ci_restore_windows_libs.ps1'
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Restore incremental CMake build tree
         if: steps.diff_check.outputs.skip_cpp_build != 'true'
@@ -202,31 +200,20 @@ jobs:
         run: python tdesktop\tools\prepare_ocr.py --platform win64 --out "%GITHUB_WORKSPACE%\ocr_runtime"
 
       - name: Wait for ThirdParty libraries
+        wait: libs_release
+
+      - name: Publish ThirdParty restore result
         if: steps.diff_check.outputs.skip_cpp_build != 'true'
         shell: pwsh
-        timeout-minutes: 30
         run: |
-          $worker = Get-Process -Id ${{ steps.libs_release.outputs.worker }} -ErrorAction SilentlyContinue
-          if ($worker) {
-            $worker.WaitForExit()
-            Write-Host "ThirdParty restore worker exit code: $($worker.ExitCode)"
-          } else {
-            Write-Host 'ThirdParty restore worker already exited.'
-          }
-          if (Test-Path "$env:RUNNER_TEMP/ox-libs.log") {
-            Get-Content "$env:RUNNER_TEMP/ox-libs.log"
-          }
-          if (Test-Path "$env:RUNNER_TEMP/ox-libs.err") {
-            Get-Content "$env:RUNNER_TEMP/ox-libs.err"
-          }
           $result = "$env:RUNNER_TEMP/ox-libs.env.ready"
           if (!(Test-Path $result)) {
             Write-Warning 'Release cache probe did not publish a result; continuing with the Actions Cache fallback.'
             "LIBS_CACHE_HIT=false" >> $env:GITHUB_ENV
             "LIBS_SOURCE=none" >> $env:GITHUB_ENV
-            exit 0
+          } else {
+            Get-Content $result >> $env:GITHUB_ENV
           }
-          Get-Content $result >> $env:GITHUB_ENV
 
       - name: Restore ThirdParty libraries (Actions Cache fallback)
         if: steps.diff_check.outputs.skip_cpp_build != 'true' && env.LIBS_CACHE_HIT != 'true'
