@@ -2,6 +2,7 @@
 
 #include "base/algorithm.h"
 #include "core/application.h"
+#include "extera/extera_config.h"
 
 #include <QtCore/QDir>
 #include <QtCore/QFile>
@@ -93,6 +94,20 @@ rpl::event_stream<> PackChanges;
 QString PacksDirectory() {
 	return QStandardPaths::writableLocation(
 		QStandardPaths::AppDataLocation) + u"/icon_packs"_q;
+}
+
+QString EncodeActivePacks(const QStringList &ids) {
+	return u"v1:"_q + ids.join(QLatin1Char(','));
+}
+
+QStringList DecodeActivePacks(const QString &value) {
+	if (!value.startsWith(u"v1:"_q)) {
+		return {};
+	}
+	const auto encoded = value.mid(3);
+	return encoded.isEmpty()
+		? QStringList()
+		: encoded.split(QLatin1Char(','), Qt::SkipEmptyParts);
 }
 
 bool ValidPackId(const QString &id) {
@@ -638,8 +653,7 @@ void EnsureRegistry() {
 		return;
 	}
 	ActiveResourceFiles.clear();
-	QSettings settings;
-	const auto requested = settings.value(kActivePacksKey).toStringList();
+	const auto requested = ActivePacks();
 	for (const auto &id : requested) {
 		auto pack = ParsedPack();
 		if (!ValidPackId(id) || !LoadInstalledPack(id, &pack, false)) {
@@ -832,9 +846,20 @@ std::vector<PackInfo> Installed() {
 }
 
 QStringList ActivePacks() {
+	auto &config = Extera::Config::Instance();
+	const auto stored = config.stringValue(u"plugins_icon_packs_active"_q);
+	if (stored.startsWith(u"v1:"_q)) {
+		return NormalizeActive(DecodeActivePacks(stored));
+	}
+	// Migrate the old QSettings value once. A version prefix distinguishes an
+	// intentionally empty active list from a profile that has not migrated yet.
 	QSettings settings;
-	const auto saved = settings.value(kActivePacksKey).toStringList();
-	return NormalizeActive(saved);
+	const auto legacy = NormalizeActive(
+		settings.value(kActivePacksKey).toStringList());
+	config.setNow(
+		u"plugins_icon_packs_active"_q,
+		EncodeActivePacks(legacy));
+	return legacy;
 }
 
 bool SetActivePacks(QStringList ids) {
@@ -842,10 +867,9 @@ bool SetActivePacks(QStringList ids) {
 	if (active.size() != ids.size()) {
 		return false;
 	}
-	QSettings settings;
-	settings.setValue(kActivePacksKey, active);
-	settings.sync();
-	if (settings.status() != QSettings::NoError) {
+	if (!Extera::Config::Instance().setNow(
+			u"plugins_icon_packs_active"_q,
+			EncodeActivePacks(active))) {
 		return false;
 	}
 	ClearCache();

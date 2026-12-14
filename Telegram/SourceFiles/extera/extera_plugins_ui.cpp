@@ -395,14 +395,17 @@ void ShowPluginRepository(
 								}
 								const auto data = owner.processDocument(*document);
 								const auto filename = data->filename();
+								const auto lowerName = filename.toLower();
 								const auto suffix = QFileInfo(filename)
 									.suffix().toLower();
 								if (!QStringList{
 										u"plugin"_q,
-										u"elyx"_q,
-										u"eaf"_q,
-										u"py"_q,
-								}.contains(suffix)) {
+									u"elyx"_q,
+									u"eaf"_q,
+									u"py"_q,
+								}.contains(suffix)
+									&& !lowerName.endsWith(u".elyx.zip"_q)
+									&& !lowerName.endsWith(u".eaf.zip"_q)) {
 									return;
 								}
 								const auto caption = qs(messageFields.vmessage()).trimmed();
