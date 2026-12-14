@@ -118,6 +118,7 @@ private:
 	QByteArray _bytes;
 	QByteArray _videoThumbnailBytes;
 	Flags _flags;
+	bool _stickerLoading = false;
 
 };
 

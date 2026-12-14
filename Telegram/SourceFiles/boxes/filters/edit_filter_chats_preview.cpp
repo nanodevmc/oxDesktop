@@ -99,7 +99,7 @@ int FilterChatsPreview::resizeGetHeight(int newWidth) {
 }
 
 void FilterChatsPreview::paintEvent(QPaintEvent *e) {
-	auto p = Painter(this);
+	auto p = QPainter(this);
 	auto top = 0;
 	const auto &st = st::windowFilterSmallItem;
 	const auto iconLeft = st.photoPosition.x();
@@ -117,7 +117,8 @@ void FilterChatsPreview::paintEvent(QPaintEvent *e) {
 			st.photoSize);
 
 		p.setPen(st::contactsNameFg);
-		p.drawTextLeft(
+		Ui::DrawTextLeft(
+			p,
 			nameLeft,
 			top + nameTop,
 			width(),
@@ -154,7 +155,8 @@ void FilterChatsPreview::paintEvent(QPaintEvent *e) {
 					st.photoSize);
 			}
 			p.setPen(st::contactsNameFg);
-			p.drawTextLeft(
+			Ui::DrawTextLeft(
+				p,
 				nameLeft,
 				top + nameTop,
 				width(),

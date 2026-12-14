@@ -16,6 +16,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/rp_widget.h"
 #include "ui/unread_badge.h"
 
+class QPainter;
+
 namespace base {
 enum class EventFilterResult;
 } // namespace base
@@ -86,7 +88,7 @@ private:
 	[[nodiscard]] base::EventFilterResult redirectToInnerChecked(
 		not_null<QEvent*> e);
 
-	void drawName(Painter &p);
+	void drawName(QPainter &p);
 	void updateMaterialMenuStyle();
 	[[nodiscard]] const style::SettingsButton &menuButtonStyle() const;
 
