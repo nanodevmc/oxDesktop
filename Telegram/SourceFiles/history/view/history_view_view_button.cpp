@@ -17,6 +17,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "iv/iv_instance.h"
 #include "lang/lang_keys.h"
 #include "main/main_session.h"
+#include "ui/abstract_button.h"
 #include "ui/effects/ripple_animation.h"
 #include "ui/painter.h"
 #include "window/window_session_controller.h"
@@ -228,9 +229,17 @@ void ViewButton::draw(
 	const auto cache = context.outbg
 		? stm->replyCache[st->colorPatternIndex(_inner->colorIndex)].get()
 		: st->coloredReplyCache(selected, _inner->colorIndex).get();
+	const auto over = ClickHandler::showAsActive(_inner->link);
+	const auto down = ClickHandler::showAsPressed(_inner->link);
 	if (_inner->kind == Kind::RichMessage) {
 		Ui::Text::ValidateQuotePaintCache(*cache, st::historyPagePreview);
 		Ui::Text::FillQuotePaint(p, r, *cache, st::historyPagePreview);
+		Ui::PaintMaterialStateLayer(
+			p,
+			r,
+			over,
+			down,
+			st::historyPagePreview.radius);
 		if (_inner->ripple) {
 			_inner->ripple->paint(p, r.left(), r.top(), r.width(), &cache->bg);
 			if (_inner->ripple->empty()) {
@@ -268,6 +277,7 @@ void ViewButton::draw(
 		p.setPen(Qt::NoPen);
 		p.setBrush(cache->bg);
 		p.drawRoundedRect(r, radius, radius);
+		Ui::PaintMaterialStateLayer(p, r, over, down, radius);
 
 		p.setPen(cache->icon);
 		_inner->text.drawElided(
