@@ -20,6 +20,7 @@ En:
 - Improved Windows Actions cache restoration.
 - Added a catalog of verified plugin sources; posts open in the client and use its existing install review.
 - Extended MD3 expressive surfaces to settings buttons with a separate toggle; chat liquid glass has its own switch.
+- Synced 305 upstream tdesktop commits from v7.5.1 through v7.5.3, including News, voice and crash fixes.
 
 - Added 0–100% control for chat Liquid Glass blur, with the effect fading farther from chat bars.
 - Extended MD3 expressive states to client interface buttons.

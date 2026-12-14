@@ -12,7 +12,6 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "base/platform/base_platform_info.h"
 #include "core/launcher.h"
 
-#include <iterator>
 #include <signal.h>
 #include <new>
 #include <mutex>

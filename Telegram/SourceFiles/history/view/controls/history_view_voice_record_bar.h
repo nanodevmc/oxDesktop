@@ -9,6 +9,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 
 #include "api/api_common.h"
 #include "base/timer.h"
+#include "base/weak_ptr.h"
 #include "history/view/controls/compose_controls_common.h"
 #include "media/audio/media_audio_capture_common.h"
 #include "ui/controls/round_video_recorder.h"
@@ -95,6 +96,7 @@ public:
 	void hideAnimated();
 	void hideFast();
 	void dismiss();
+	void discardPendingResults();
 	void clearListenState();
 	void discardRecognition();
 
@@ -221,6 +223,8 @@ private:
 	bool _resumeFromTrimmedListen = false;
 	rpl::variable<bool> _paused;
 	std::shared_ptr<bool> _deleted;
+	base::has_weak_ptr _resultGuard;
+	PeerData *_recordingPeer = nullptr;
 
 	base::Timer _startTimer;
 

@@ -9,7 +9,6 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "extera/extera_see_through.h"
 
 #include "apiwrap.h"
-#include "base/binary_guard.h"
 #include "base/call_delayed.h"
 #include "base/invoke_queued.h"
 #include "boxes/peers/edit_peer_requests_box.h"
