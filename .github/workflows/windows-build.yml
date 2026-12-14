@@ -64,6 +64,7 @@ jobs:
 
       - name: Check for C++ core changes
         id: diff_check
+        background: true
         working-directory: tdesktop
         shell: pwsh
         env:
@@ -148,6 +149,23 @@ jobs:
             "skip_cpp_build=true" >> $env:GITHUB_OUTPUT
           }
 
+      - name: Set up Python
+        id: setup_python
+        uses: actions/setup-python@v5
+        background: true
+        with:
+          python-version: "3.11"
+
+      - name: Checkout submodules (shallow & parallel)
+        shell: cmd
+        run: |
+          cd /d "%GITHUB_WORKSPACE%\tdesktop"
+          git submodule update --init --recursive --depth 1 --jobs 8 || exit /b 1
+          python tools/patch_qt_schannel.py
+
+      - name: Wait for parallel preparation
+        wait: [diff_check, setup_python]
+
       - name: Start ThirdParty restore in parallel
         if: steps.diff_check.outputs.skip_cpp_build != 'true'
         id: libs_release
@@ -166,6 +184,7 @@ jobs:
       - name: Restore incremental CMake build tree
         if: steps.diff_check.outputs.skip_cpp_build != 'true'
         id: build_tree
+        background: true
         uses: actions/cache/restore@v4
         with:
           # Ninja tracks source dependencies inside out/. Restoring it lets a
@@ -174,18 +193,6 @@ jobs:
           key: windows-cmake-tree-v1-${{ runner.os }}-${{ github.sha }}
           restore-keys: |
             windows-cmake-tree-v1-${{ runner.os }}-
-
-      - name: Checkout submodules (shallow & parallel)
-        shell: cmd
-        run: |
-          cd /d "%GITHUB_WORKSPACE%\tdesktop"
-          git submodule update --init --recursive --depth 1 --jobs 8 || exit /b 1
-          python tools/patch_qt_schannel.py
-
-      - name: Set up Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: "3.11"
 
       - name: Restore offline OCR cache
         id: cache-ocr
@@ -428,6 +435,9 @@ jobs:
         if: steps.diff_check.outputs.skip_cpp_build != 'true'
         id: sccache
         uses: mozilla-actions/sccache-action@v0.0.11
+
+      - name: Wait for incremental CMake build tree
+        wait-all:
 
       - name: Restore Compiler cache (sccache)
         # With a restored Ninja tree only changed files compile, so the

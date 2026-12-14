@@ -9,6 +9,9 @@ Ru:
 - Добавлен каталог проверенных источников плагинов; публикации открываются в клиенте и проходят штатную проверку перед установкой.
 - Выразительные контейнеры MD3 применяются к кнопкам настроек и отключаются отдельно; жидкое стекло панелей чата имеет собственный переключатель.
 
+- Добавлена настройка силы размытия Liquid Glass (0–100%), эффект плавно ослабевает дальше от панелей чата.
+- Расширены expressive-состояния MD3 для кнопок интерфейса клиента.
+
 En:
 - The main client window now opens maximized.
 - Fixed a crash when opening the context menu of a Saved Messages item.
@@ -17,6 +20,9 @@ En:
 - Improved Windows Actions cache restoration.
 - Added a catalog of verified plugin sources; posts open in the client and use its existing install review.
 - Extended MD3 expressive surfaces to settings buttons with a separate toggle; chat liquid glass has its own switch.
+
+- Added 0–100% control for chat Liquid Glass blur, with the effect fading farther from chat bars.
+- Extended MD3 expressive states to client interface buttons.
 
 7.5.1 (10.12.2026)
 
