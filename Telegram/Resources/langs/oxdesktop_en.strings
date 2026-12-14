@@ -745,6 +745,7 @@
 
 "lng_oxd_md3_chats" = "Chat Controls";
 "lng_oxd_md3_glow" = "Liquid Glass and Glow";
+"lng_oxd_md3_glow_blur_percent" = "Glass blur strength";
 "lng_ox_md3_chats" = "Chat Controls";
 "lng_ox_md3_glow" = "Liquid Glass and Glow";
 "lng_oxd_ocr_title" = "Text Recognition";
