@@ -436,8 +436,7 @@ void FieldHeader::init() {
 
 	paintRequest(
 	) | rpl::on_next([=] {
-		Painter p(this);
-		p.setInactive(_show->paused(Window::GifPauseReason::Any));
+		QPainter p(this);
 		const auto material = Extera::Bool(u"material_design"_q)
 			&& Extera::Bool(u"ox_md3_chats"_q, true);
 		if (!material) {

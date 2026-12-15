@@ -12198,7 +12198,7 @@ void HistoryWidget::updateField() {
 	rtlupdate(0, fieldAreaTop, width(), height() - fieldAreaTop);
 }
 
-void HistoryWidget::drawField(Painter &p, const QRect &rect) {
+void HistoryWidget::drawField(QPainter &p, const QRect &rect) {
 	_repaintFieldScheduled = false;
 
 	auto backy = _field->y() - st::historySendPadding;
@@ -12214,8 +12214,6 @@ void HistoryWidget::drawField(Painter &p, const QRect &rect) {
 		backy -= st::historyReplyHeight;
 		backh += st::historyReplyHeight;
 	}
-	p.setInactive(
-		controller()->isGifPausedAtLeastFor(Window::GifPauseReason::Any));
 	const auto inputOverride = Extera::Plugins::GetUiOverride(u"chat.input_bar"_q);
 	const auto material = Extera::Bool(u"material_design"_q)
 		&& Extera::Bool(u"ox_md3_chats"_q, true)
@@ -12692,7 +12690,7 @@ void HistoryWidget::paintEvent(QPaintEvent *e) {
 		this,
 		e->rect());
 
-	auto p = Painter(this);
+	auto p = QPainter(this);
 	const auto clip = e->rect();
 	if (_list && seeThroughBars()) {
 		// MD3 "Glow and Translucency": the top bars and the composer float

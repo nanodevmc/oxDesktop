@@ -416,16 +416,15 @@ Ui::RpWidget *SectionBuilder::add(
 			result = w.widget.data();
 			wctx.container->add(std::move(w.widget), w.margin, w.align);
 
-				if (auto entry = search ? search() : SearchEntry()) {
-					if (!entry.id.isEmpty()) {
-						AddCopyLinkMenu(result, wctx.controller, entry.id);
-					}
-					if (wctx.highlights) {
-						wctx.highlights->push_back({
-							std::move(entry.id),
-							{ result, std::move(w.highlight) },
-						});
-					}
+			if (auto entry = search ? search() : SearchEntry()) {
+				if (!entry.id.isEmpty()) {
+					AddCopyLinkMenu(result, wctx.controller, entry.id);
+				}
+				if (wctx.highlights) {
+					wctx.highlights->push_back({
+						std::move(entry.id),
+						{ result, std::move(w.highlight) },
+					});
 				}
 			}
 		}, [&](const SearchContext &sctx) {

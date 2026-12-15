@@ -67,7 +67,7 @@ protected:
 			Ui::IconButton::paintEvent(event);
 			return;
 		}
-		Painter painter(this);
+		QPainter painter(this);
 		paintRipple(painter, style.rippleAreaPosition);
 		painter.drawImage(target, image);
 	}

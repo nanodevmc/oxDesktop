@@ -197,7 +197,7 @@ void TakeMessagesShot(
 	contentImage.setDevicePixelRatio(ratio);
 	contentImage.fill(Qt::transparent);
 	{
-		Painter p(&contentImage);
+		QPainter p(&contentImage);
 		p.setRenderHint(QPainter::Antialiasing);
 		p.setRenderHint(QPainter::SmoothPixmapTransform);
 		p.setRenderHint(QPainter::TextAntialiasing);
@@ -257,7 +257,7 @@ void TakeMessagesShot(
 	finalImage.fill(Qt::transparent);
 
 	{
-		Painter p(&finalImage);
+		QPainter p(&finalImage);
 		p.setRenderHint(QPainter::Antialiasing);
 		p.setRenderHint(QPainter::SmoothPixmapTransform);
 		p.setRenderHint(QPainter::TextAntialiasing);
