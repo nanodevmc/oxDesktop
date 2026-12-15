@@ -12199,6 +12199,8 @@ void HistoryWidget::updateField() {
 }
 
 void HistoryWidget::drawField(QPainter &p, const QRect &rect) {
+	const auto paused = controller()->isGifPausedAtLeastFor(
+		Window::GifPauseReason::Any);
 	_repaintFieldScheduled = false;
 
 	auto backy = _field->y() - st::historySendPadding;
@@ -12706,7 +12708,12 @@ void HistoryWidget::paintEvent(QPaintEvent *e) {
 			const auto source = band.translated(
 				-viewport.x(),
 				scrollTop - viewport.y());
-			Extera::PaintSeeThroughBand(p, _list.data(), band, source);
+		Extera::PaintSeeThroughBand(
+			p,
+			_list.data(),
+			band,
+			source,
+			band.bottom() <= viewport.y());
 		};
 		paintBand(QRect(0, 0, width(), viewport.y()));
 		paintBand(QRect(
