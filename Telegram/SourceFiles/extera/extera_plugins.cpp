@@ -51,6 +51,7 @@
 #include <string>
 #include <deque>
 #include <thread>
+#include <QtCore/QMutex>
 #include <QtCore/QTimer>
 #include <QtCore/QDir>
 #include <QtCore/QFile>
@@ -125,6 +126,8 @@ std::atomic<crl::time> CallStarted = 0;
 std::atomic<crl::time> UiHeartbeat = 0;
 std::atomic<bool> HangReported = false;
 std::atomic<bool> WatchdogRunning = false;
+std::atomic<int> PluginCallsInFlight = 0;
+QMutex PluginCallMarkerMutex;
 
 State &Instance() {
 	static auto result = State();
@@ -438,6 +441,10 @@ private:
 
 [[nodiscard]] QString HangMarkerPath() {
 	return DataPath() + u"plugin_hang.lock"_q;
+}
+
+[[nodiscard]] QString PluginCallMarkerPath() {
+	return DataPath() + u"plugin_call.lock"_q;
 }
 
 void ShowAutoSafeModeBox(bool hang = false) {
@@ -1790,9 +1797,28 @@ void StartNow() {
 		return;
 	}
 	QDir().mkpath(DataPath() + u"plugins"_q);
-	if (QFile::exists(HangMarkerPath())) {
-		QFile::remove(HangMarkerPath());
+	const auto hadHangMarker = QFile::exists(HangMarkerPath());
+	const auto hadPluginCallMarker = QFile::exists(PluginCallMarkerPath());
+	auto interruptedMethod = QString();
+	if (hadPluginCallMarker) {
+		auto marker = QFile(PluginCallMarkerPath());
+		if (marker.open(QIODevice::ReadOnly)) {
+			interruptedMethod = QString::fromUtf8(marker.readAll()).left(64);
+		}
+	}
+	QFile::remove(HangMarkerPath());
+	QFile::remove(PluginCallMarkerPath());
+	if (hadHangMarker) {
 		EnterAutoSafeMode(true);
+	} else if (hadPluginCallMarker) {
+		// A Python call was still on the stack when the previous process died.
+		// This also catches immediate native stack overflows that finish before
+		// the hang watchdog can write its marker.
+		LOG(("Plugins Error: previous process ended during Python call '%1'")
+			.arg(interruptedMethod.isEmpty()
+				? u"unknown"_q
+				: interruptedMethod));
+		EnterAutoSafeMode(false);
 	}
 	if (QFile::exists(StartMarkerPath())
 		&& !Extera::Bool(u"plugins_safe_mode"_q)
@@ -1865,6 +1891,10 @@ void Shutdown() {
 	WatchdogRunning = false;
 	state.started = false;
 	QFile::remove(StartMarkerPath());
+	QMutexLocker lock(&PluginCallMarkerMutex);
+	if (!PluginCallsInFlight.load()) {
+		QFile::remove(PluginCallMarkerPath());
+	}
 }
 
 QJsonValue Call(const QString &method, const QJsonObject &args) {
@@ -1880,6 +1910,21 @@ QJsonValue Call(const QString &method, const QJsonObject &args) {
 	}
 	const auto payload = QJsonDocument(args).toJson(QJsonDocument::Compact);
 	auto response = QString();
+	{
+		QMutexLocker lock(&PluginCallMarkerMutex);
+		if (!PluginCallsInFlight.fetch_add(1)) {
+			auto marker = QFile(PluginCallMarkerPath());
+			if (marker.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
+				marker.write(method.toUtf8());
+			}
+		}
+	}
+	const auto callMarker = gsl::finally([=] {
+		QMutexLocker lock(&PluginCallMarkerMutex);
+		if (PluginCallsInFlight.fetch_sub(1) == 1) {
+			QFile::remove(PluginCallMarkerPath());
+		}
+	});
 	const auto outer = (CallStarted.load() == 0);
 	if (outer) {
 		CallStarted = crl::now();
