@@ -190,9 +190,9 @@ jobs:
           # Ninja tracks source dependencies inside out/. Restoring it lets a
           # changed C++ file rebuild only itself and its dependants.
           path: tdesktop/out
-          key: windows-cmake-tree-v1-${{ runner.os }}-${{ github.sha }}
+          key: windows-cmake-tree-v2-${{ runner.os }}-${{ hashFiles('tdesktop/Telegram/build/qt_version.py') }}-${{ steps.diff_check.outputs.libs_cache_key }}-${{ github.sha }}
           restore-keys: |
-            windows-cmake-tree-v1-${{ runner.os }}-
+            windows-cmake-tree-v2-${{ runner.os }}-${{ hashFiles('tdesktop/Telegram/build/qt_version.py') }}-${{ steps.diff_check.outputs.libs_cache_key }}-
 
       - name: Restore offline OCR cache
         id: cache-ocr
@@ -607,7 +607,7 @@ jobs:
         uses: actions/cache/save@v4
         with:
           path: tdesktop/out
-          key: windows-cmake-tree-v1-${{ runner.os }}-${{ github.sha }}
+          key: windows-cmake-tree-v2-${{ runner.os }}-${{ hashFiles('tdesktop/Telegram/build/qt_version.py') }}-${{ steps.diff_check.outputs.libs_cache_key }}-${{ github.sha }}
 
       - name: Package
         shell: pwsh
