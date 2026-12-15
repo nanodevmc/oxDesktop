@@ -159,7 +159,7 @@ int PaintRightButtonImpl(QPainter &p, const PaintContext &context) {
 }
 
 void PaintMd3RowBackground(
-		Painter &p,
+		QPainter &p,
 		QRect geometry,
 		const QBrush &bg,
 		const PaintContext &context) {
@@ -620,7 +620,7 @@ void PaintDialogDate(
 }
 
 void PaintStreamerOverlay(
-		Painter &p,
+		QPainter &p,
 		const PaintContext &context,
 		bool avatar,
 		bool name) {
@@ -665,7 +665,7 @@ void PaintStreamerOverlay(
 }
 
 void PaintStreamerRow(
-		Painter &p,
+		QPainter &p,
 		int height,
 		const PaintContext &context) {
 	const auto bg = context.active

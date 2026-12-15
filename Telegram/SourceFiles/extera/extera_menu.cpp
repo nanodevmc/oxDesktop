@@ -108,7 +108,7 @@ int DetailAction::contentHeight() const {
 }
 
 void DetailAction::paintEvent(QPaintEvent *e) {
-	auto p = Painter(this);
+	auto p = QPainter(this);
 	const auto selected = isSelected();
 	p.fillRect(rect(), selected ? _st.itemBgOver : _st.itemBg);
 	RippleButton::paintRipple(p, 0, 0);

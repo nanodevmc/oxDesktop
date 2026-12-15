@@ -612,7 +612,7 @@ void TopBarWidget::paintEvent(QPaintEvent *e) {
 	const auto topOverride = Extera::Plugins::GetUiOverride(u"chat.top_bar"_q);
 	const auto materialChat = Extera::Bool(u"material_design"_q)
 		&& Extera::Bool(u"ox_md3_chats"_q, true);
-	Painter p(this);
+	QPainter p(this);
 
 	const auto selectedButtonsTop = countSelectedButtonsTop(
 		_selectedShown.value(showSelectedActions() ? 1. : 0.));

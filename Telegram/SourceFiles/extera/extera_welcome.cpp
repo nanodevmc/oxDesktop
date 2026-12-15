@@ -462,7 +462,7 @@ void ShowSponsorBox(
 			if (!current) {
 				return;
 			}
-			Painter p(avatarRow);
+			QPainter p(avatarRow);
 			const auto size = 72;
 			const auto x = (avatarRow->width() - size) / 2;
 			const auto y = (avatarRow->height() - size) / 2;
