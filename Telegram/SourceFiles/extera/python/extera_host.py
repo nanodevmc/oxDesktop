@@ -36,7 +36,10 @@ _safe_mode = False
 _unknown_allowed = False
 _trusted_cache = None
 _observers = {}
-_plugin_stack = []
+_plugin_context_state = threading.local()
+_MAX_PLUGIN_CONTEXT_DEPTH = 32
+_PLUGIN_RECURSION_LIMIT = min(sys.getrecursionlimit(), 1000)
+_original_setrecursionlimit = sys.setrecursionlimit
 
 # Full isolation of every plugin remains unavailable. Verified Linux/Windows
 # worker policies provide containment only for plugins admitted to the narrow
@@ -82,19 +85,45 @@ def _security_text(key, **kwargs):
 
 
 def current_plugin_id():
-    return _plugin_stack[-1] if _plugin_stack else None
+    stack = getattr(_plugin_context_state, "stack", None)
+    return stack[-1] if stack else None
 
 
 @contextlib.contextmanager
 def _plugin_context(plugin_id):
-    _plugin_stack.append(plugin_id)
+    stack = getattr(_plugin_context_state, "stack", None)
+    if stack is None:
+        stack = _plugin_context_state.stack = []
+    if len(stack) >= _MAX_PLUGIN_CONTEXT_DEPTH:
+        raise RecursionError(
+            "plugin callback nesting exceeded the safety limit (%d)"
+            % _MAX_PLUGIN_CONTEXT_DEPTH)
+    stack.append(plugin_id)
     try:
         yield
     finally:
-        _plugin_stack.pop()
+        stack.pop()
 
 def is_in_plugin_context():
-    return bool(_plugin_stack)
+    stack = getattr(_plugin_context_state, "stack", None)
+    return bool(stack)
+
+
+def _guard_plugin_recursion_limit(limit):
+    if (is_in_plugin_context()
+            and isinstance(limit, int)
+            and limit > _PLUGIN_RECURSION_LIMIT):
+        raise PermissionError(
+            "plugins cannot raise Python's recursion limit above %d"
+            % _PLUGIN_RECURSION_LIMIT)
+    return _original_setrecursionlimit(limit)
+
+
+# A plugin that raises CPython's recursion limit can turn a recoverable
+# RecursionError into STATUS_STACK_OVERFLOW in the embedded Windows runtime.
+# Keep the host default while plugin code is running; outside plugin callbacks
+# the normal interpreter API is unchanged.
+sys.setrecursionlimit = _guard_plugin_recursion_limit
 
 
 def note_unsupported_api(api_name):
@@ -313,13 +342,11 @@ def import_settings(plugin_id, data, reload_settings=True):
     record = _records.get(plugin_id)
     instance = record.instance if record else None
     if instance is not None:
-        _plugin_context(plugin_id).__enter__()
         try:
-            instance.import_settings(data or {}, reload_settings)
+            with _plugin_context(plugin_id):
+                instance.import_settings(data or {}, reload_settings)
         except Exception:
             log(f"[{plugin_id}] import_settings failed:\n{traceback.format_exc(limit=4)}")
-        finally:
-            _plugin_stack.pop()
     else:
         import plugin_settings
         plugin_settings.invalidate(plugin_id)
