@@ -124,7 +124,8 @@ void DetailAction::paintEvent(QPaintEvent *e) {
 	auto top = _st.itemPadding.top();
 	p.setFont(_st.itemStyle.font);
 	p.setPen(selected ? _st.itemFgOver : _st.itemFg);
-	p.drawTextLeft(
+	Ui::DrawTextLeft(
+		p,
 		left,
 		top,
 		width(),
@@ -132,7 +133,8 @@ void DetailAction::paintEvent(QPaintEvent *e) {
 	top += _st.itemStyle.font->height;
 	p.setFont(st::normalFont);
 	p.setPen(selected ? _st.itemFgShortcutOver : _st.itemFgShortcut);
-	p.drawTextLeft(
+	Ui::DrawTextLeft(
+		p,
 		left,
 		top,
 		width(),

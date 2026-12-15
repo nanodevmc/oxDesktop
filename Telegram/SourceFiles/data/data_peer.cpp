@@ -49,6 +49,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "storage/storage_shared_media.h"
 #include "ui/chat/chat_style.h"
 #include "ui/empty_userpic.h"
+#include "ui/painter.h"
 #include "ui/ui_utility.h"
 #include "ui/unread_badge.h"
 #include "window/main_window.h" // Window::LogoNoMargin.

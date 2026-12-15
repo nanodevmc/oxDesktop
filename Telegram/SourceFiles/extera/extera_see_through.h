@@ -36,7 +36,11 @@ inline void PaintSeeThroughBand(
 		return;
 	}
 	const auto percent = std::clamp(
-		Int(u"ox_md3_glow_blur_percent"_q, 35), 0, 100);
+		HasKey(u"ox_md3_glow_blur_percent"_q)
+			? Int(u"ox_md3_glow_blur_percent"_q)
+			: 35,
+		0,
+		100);
 	if (percent == 0) {
 		auto image = QImage(
 			target.size(),

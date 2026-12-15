@@ -437,6 +437,7 @@ void FieldHeader::init() {
 	paintRequest(
 	) | rpl::on_next([=] {
 		QPainter p(this);
+		const auto paused = _show->paused(Window::GifPauseReason::Any);
 		const auto material = Extera::Bool(u"material_design"_q)
 			&& Extera::Bool(u"ox_md3_chats"_q, true);
 		if (!material) {
@@ -3811,12 +3812,12 @@ void ComposeControls::fieldChanged() {
 	if (_draftWriter.take(draftBinding(), false)) {
 		registerDraftSource();
 	}
-	const auto key = draftKeyCurrent();
-	if (key
-		&& (key == _draftHeldByRecording)
+	const auto heldKey = draftKeyCurrent();
+	if (heldKey
+		&& (heldKey == _draftHeldByRecording)
 		&& !_voiceRecordBar->isActive()) {
 		_draftHeldByRecording = Data::DraftKey::None();
-		_history->clearDraft(key);
+		_history->clearDraft(heldKey);
 	}
 	_saveDraftText = true;
 	saveDraft(true);
