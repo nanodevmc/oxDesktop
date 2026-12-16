@@ -41,6 +41,7 @@
 #include "ui/layers/generic_box.h"
 #include "ui/vertical_list.h"
 #include "ui/widgets/buttons.h"
+#include "ui/widgets/checkbox.h"
 #include "ui/widgets/continuous_sliders.h"
 #include "ui/widgets/fields/input_field.h"
 #include "ui/text/text_utilities.h"
@@ -72,6 +73,7 @@
 #include <QtGui/QCursor>
 #include <QtSvg/QSvgRenderer>
 #include <QtGui/QPainterPath>
+#include <QtGui/QLinearGradient>
 #include <QtCore/QFileInfo>
 #include <QtCore/QJsonObject>
 #include <QtCore/QJsonValue>
@@ -1541,14 +1543,32 @@ void FillPluginsList(
 					card->rect(),
 					st::exteraPluginCardRadius,
 					st::exteraPluginCardRadius);
-				auto outline = st::windowBgRipple->c;
-				outline.setAlpha(72);
-				p.setBrush(Qt::NoBrush);
-				p.setPen(QPen(outline, style::ConvertScaleExact(1.)));
-				p.drawRoundedRect(
-					QRectF(card->rect()).adjusted(.5, .5, -.5, -.5),
-					st::exteraPluginCardRadius,
-					st::exteraPluginCardRadius);
+				if (Ui::MaterialDesign() && Ui::MaterialSettings()) {
+					auto tint = st::windowActiveTextFg->c;
+					tint.setAlpha(active ? 32 : 14);
+					auto clear = tint;
+					clear.setAlpha(0);
+					auto gradient = QLinearGradient(
+						card->rect().topLeft(),
+						card->rect().bottomRight());
+					gradient.setColorAt(0., tint);
+					gradient.setColorAt(1., clear);
+					p.setBrush(gradient);
+					p.setPen(Qt::NoPen);
+					p.drawRoundedRect(
+						card->rect(),
+						st::exteraPluginCardRadius,
+						st::exteraPluginCardRadius);
+				} else {
+					auto outline = st::windowBgRipple->c;
+					outline.setAlpha(72);
+					p.setBrush(Qt::NoBrush);
+					p.setPen(QPen(outline, style::ConvertScaleExact(1.)));
+					p.drawRoundedRect(
+						QRectF(card->rect()).adjusted(.5, .5, -.5, -.5),
+						st::exteraPluginCardRadius,
+						st::exteraPluginCardRadius);
+				}
 				if (active) {
 					auto accent = st::windowActiveTextFg->c;
 					accent.setAlpha(190);

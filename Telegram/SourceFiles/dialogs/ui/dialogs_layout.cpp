@@ -40,6 +40,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/text/text_utilities.h"
 #include "ui/empty_userpic.h"
 #include "ui/painter.h"
+#include "ui/widgets/checkbox.h"
 #include "ui/power_saving.h"
 #include "ui/rect.h"
 #include "ui/unread_badge.h"
@@ -163,39 +164,40 @@ void PaintMd3RowBackground(
 		QRect geometry,
 		const QBrush &bg,
 		const PaintContext &context) {
-	if (!::Extera::Bool(u"material_design"_q) || geometry.height() <= 16) {
+	if (!::Ui::MaterialDesign() || !::Ui::MaterialChatList() || geometry.height() <= 16) {
 		p.fillRect(geometry, bg);
 		return;
 	}
 	p.fillRect(geometry, context.currentBg);
-	if (context.active || context.selected) {
-		auto hq = PainterHighQualityEnabler(p);
-		const auto marginX = float64(
-			style::ConvertScale(context.narrow ? 4 : 7));
-		const auto marginY = float64(style::ConvertScale(2));
-		const auto pillRect = QRectF(geometry).adjusted(
-			marginX,
-			marginY,
-			-marginX,
-			-marginY);
-		const auto radius = std::min(
-			float64(style::ConvertScale(context.narrow ? 12 : 15)),
-			pillRect.height() / 2.0);
-		p.setBrush(bg);
-		if (context.active) {
-			p.setPen(QPen(
-				anim::with_alpha(st::dialogsNameFgActive->c, 0.16),
-				1.0));
-		} else {
-			p.setPen(QPen(
-				anim::with_alpha(st::dialogsNameFgOver->c, 0.08),
-				1.0));
-		}
-		p.drawRoundedRect(
-			pillRect.adjusted(0.5, 0.5, -0.5, -0.5),
-			radius,
-			radius);
+	if (!context.active && !context.selected) {
+		return;
 	}
+	auto hq = PainterHighQualityEnabler(p);
+	const auto inset = st::dialogsMaterialRowInset;
+	const auto horizontal = context.narrow ? inset.left() / 2. : inset.left();
+	const auto card = QRectF(geometry).adjusted(
+		horizontal,
+		inset.top(),
+		-horizontal,
+		-inset.bottom());
+	const auto radius = context.active ? card.height() / 2. : card.height() / 3.;
+	p.save();
+	p.setPen(Qt::NoPen);
+	p.setBrush(bg);
+	p.drawRoundedRect(card, radius, radius);
+	if (context.active) {
+		const auto marker = st::dialogsMaterialMarker;
+		const auto height = std::min(marker.height(), int(card.height()));
+		const auto x = style::RightToLeft()
+			? card.right() + horizontal / 4.
+			: card.left() - marker.width() - horizontal / 4.;
+		p.setBrush(anim::with_alpha(st::dialogsNameFgActive->c, 0.7));
+		p.drawRoundedRect(
+			QRectF(x, card.center().y() - height / 2., marker.width(), height),
+			marker.width() / 2.,
+			marker.width() / 2.);
+	}
+	p.restore();
 }
 
 QRect PaintMd3UnreadBadge(

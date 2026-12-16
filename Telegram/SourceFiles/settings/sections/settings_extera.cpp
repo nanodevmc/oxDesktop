@@ -2166,6 +2166,21 @@ void PartAppearance4(SectionBuilder &builder) {
 				{ u"ox_md3_chats"_q, &tr::lng_oxd_md3_chats },
 				{ u"ox_md3_glow"_q, &tr::lng_oxd_md3_glow },
 			});
+		AddSwitchGroup(
+			builder,
+			u"md3_surfaces"_q,
+			tr::lng_extera_md3_surfaces,
+			{
+				{ u"md3_settings_catalog"_q, &tr::lng_extera_md3_settings_catalog },
+				{ u"md3_chat_list"_q, &tr::lng_extera_md3_chat_list },
+				{ u"md3_profile_gifts"_q, &tr::lng_extera_md3_profile_gifts },
+				{ u"md3_menus_media"_q, &tr::lng_extera_md3_menus_media },
+			});
+		AddToggle(builder, u"monet_colors"_q, tr::lng_extera_monet());
+		AddToggle(
+			builder,
+			u"monet_theme_accent"_q,
+			tr::lng_extera_monet_theme_accent());
 		auto blurPercentValues = std::vector<int>();
 		for (auto value = 0; value <= 100; value += 5) {
 			blurPercentValues.push_back(value);
