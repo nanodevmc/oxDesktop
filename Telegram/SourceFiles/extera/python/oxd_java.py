@@ -97,11 +97,11 @@ class JavaObject(metaclass=_LenientJavaMeta):
 
     @hybridmethod
     def getDeclaredMethod(target, name, *args):
-        return _missing("%s.%s" % (_java_name_of(target), name))
+        return _class_ref(target).getDeclaredMethod(name, *args)
 
     @hybridmethod
     def getMethod(target, name, *args):
-        return _missing("%s.%s" % (_java_name_of(target), name))
+        return _class_ref(target).getMethod(name, *args)
 
     @hybridmethod
     def getDeclaredField(target, name):
@@ -588,6 +588,43 @@ class NoSuchMethodException(ReflectiveOperationException):
 
 class NoSuchFieldException(ReflectiveOperationException):
     _java_name = "java.lang.NoSuchFieldException"
+
+
+class ClassLoader(JavaObject):
+    _java_name = "java.lang.ClassLoader"
+
+    def __init__(self, parent=None):
+        self._parent = parent
+
+    def getParent(self):
+        return self._parent
+
+    def loadClass(self, name, resolve=False):
+        import _compat
+        import android_api
+
+        name = str(name)
+        if self._parent is not None:
+            try:
+                return self._parent.loadClass(name)
+            except _compat.ClassNotFoundException:
+                pass
+        found = lookup(name)
+        if found is not None:
+            return android_api.ClassRef(name, found)
+        if android_api.known(name):
+            return android_api.ClassRef(name)
+        raise _compat.ClassNotFoundException(name)
+
+
+class DexClassLoader(ClassLoader):
+    _java_name = "dalvik.system.DexClassLoader"
+
+    def __init__(self, dexPath, optimizedDirectory=None, librarySearchPath=None, parent=None):
+        super().__init__(parent)
+        self.dexPath = str(dexPath or "")
+        self.optimizedDirectory = optimizedDirectory
+        self.librarySearchPath = librarySearchPath
 
 
 class Class(JavaObject):
@@ -1956,7 +1993,8 @@ def _register(*classes):
 
 _register(Object, Runnable, Integer, Long, Short, Byte, Float, Double, Boolean, Character, String,
           StringBuilder, System, Thread, Math, Class, ArrayList, HashMap, HashSet, Locale, Date,
-          Random, UUID, Collections, Arrays, File, Calendar, ByteOrder, ByteBuffer, Color, _BuildVersion,
+          Random, UUID, Collections, Arrays, File, Calendar, ByteOrder, ByteBuffer, Color, ClassLoader,
+          DexClassLoader, _BuildVersion,
           _BuildCodes, Build, Looper, Handler, Bundle, SystemClock, TypedValue, MotionEvent, Log,
           Base64, TextUtils, UserObject, ChatObject, BuildVars, FileLog, Utilities, LocaleController,
           MessageObject, Objects, ReflectiveOperationException, NoSuchMethodException, NoSuchFieldException)
@@ -2195,7 +2233,7 @@ def _ensure_reflection(cls, name):
         "getCanonicalName": lambda *a: name.replace("$", "."),
         "getSuperclass": lambda *a: ref().getSuperclass(),
         "getClass": lambda *a: ref(),
-        "getClassLoader": lambda *a: _missing("ClassLoader"),
+        "getClassLoader": lambda *a: ClassLoader(),
         "isInstance": lambda value=None, *a: isinstance(value, cls),
     }
     for value in defaults.values():

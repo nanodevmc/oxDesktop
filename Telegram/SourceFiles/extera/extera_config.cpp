@@ -646,6 +646,7 @@ bool Config::saveNow() {
 	}
 	// Rolling config backup rotation (keep up to 3 versions)
 	if (!QDir().mkpath(QFileInfo(path()).absolutePath())) {
+		LOG(("Extera: Could not create config directory for %1").arg(path()));
 		return false;
 	}
 	const auto p = path();
@@ -670,13 +671,15 @@ bool Config::saveNow() {
 	}
 	auto file = QSaveFile(path());
 	if (!file.open(QIODevice::WriteOnly)) {
+		LOG(("Extera: Could not open config %1: %2").arg(path(), file.errorString()));
 		return false;
 	}
 	const auto bytes = QJsonDocument(_values).toJson(QJsonDocument::Indented);
-	if (file.write(bytes) != bytes.size()) {
+	if (file.write(bytes) != bytes.size() || !file.commit()) {
+		LOG(("Extera: Could not save config %1: %2").arg(path(), file.errorString()));
 		return false;
 	}
-	return file.commit();
+	return true;
 }
 
 bool IsBoolKey(const QString &key) {

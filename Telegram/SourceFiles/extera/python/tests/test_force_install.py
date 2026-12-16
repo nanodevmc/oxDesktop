@@ -147,12 +147,11 @@ class ForcedInstallTests(unittest.TestCase):
         record = self.record()
         self._run_requirements(record, ["bs4"], [["bs4: network down"]])
         self.assertFalse(record.requirements_done)
-        self.assertIn("Requirements installation failed", record.error or "")
+        self.assertIn("bs4: network down", record.error or "")
 
         self._run_requirements(record, ["bs4"], [[]])
         self.assertTrue(record.requirements_done)
-        self.assertNotIn(
-            "Requirements installation failed", record.error or "")
+        self.assertNotIn("bs4: network down", record.error or "")
 
 
 if __name__ == "__main__":

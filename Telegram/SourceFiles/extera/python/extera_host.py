@@ -459,11 +459,12 @@ class Record:
         # "compat" when this ordinary plugin runs in the isolated worker.
         self.worker_mode = None
         self.isolation_reasons = None
+        self.isolation_blocked = False
         self.worker_peers = set()
         self.worker_sent = []
 
     def info(self):
-        enabled = is_enabled(self.id)
+        enabled = is_enabled(self.id) and not self.isolation_blocked
         worker_running = (
             self.worker is not None and self.worker.process.poll() is None)
         return {
@@ -559,6 +560,8 @@ class _PluginModuleFinder(importlib.abc.MetaPathFinder):
         record = _records.get(fullname)
         if record is None or getattr(record, "elyx", False):
             return None
+        if _auto_isolation:
+            raise ImportError("Plugin imports into the client are disabled during isolation")
         target_path = record.path
         import zipfile
         import tempfile
@@ -731,6 +734,7 @@ def _instantiate(record):
 
 def _activate(record):
     record.error = None
+    record.isolation_blocked = False
     blocked = _blocked_reason(record)
     if blocked:
         record.error = blocked
@@ -740,14 +744,11 @@ def _activate(record):
     if isolation == "worker-v1":
         _activate_isolated_worker(record)
         return
-    if not isolation:
-        compatible = _auto_isolation_compatible(record)
-        if compatible and _auto_isolation:
-            _activate_isolated_worker(record, mode="compat")
-            return
-        if compatible:
-            record.isolation_reasons = [
-                _text("ox_py_auto_isolation_disabled")]
+    if not isolation and _auto_isolation:
+        _activate_isolated_worker(record, mode="compat")
+        return
+    if not isolation and _auto_isolation_compatible(record):
+        record.isolation_reasons = [_text("ox_py_auto_isolation_disabled")]
     if isolation:
         record.error = _text("ox_py_isolation_unsupported", mode=str(isolation))
         _set_enabled_state(record.id, False)
@@ -877,6 +878,14 @@ def _compat_workers(hook):
 
 
 def _activate_isolated_worker(record, mode="v1"):
+    def reject(error):
+        if mode == "compat" and _auto_isolation:
+            record.isolation_blocked = True
+            record.isolation_reasons = [error]
+            record.error = error
+        else:
+            _reject_worker_activation(record, error)
+
     if sys.platform.startswith("linux"):
         runtime_verified = LINUX_PLUGIN_WORKER_RUNTIME_VERIFIED
         platform_name = "Linux"
@@ -884,13 +893,11 @@ def _activate_isolated_worker(record, mode="v1"):
         runtime_verified = WINDOWS_PLUGIN_WORKER_RUNTIME_VERIFIED
         platform_name = "Windows"
     else:
-        _reject_worker_activation(
-            record,
+        reject(
             "Isolated worker plugins are currently unsupported on this platform.")
         return
     if not runtime_verified:
-        _reject_worker_activation(
-            record,
+        reject(
             _text("ox_py_isolation_runtime_unverified", platform=platform_name))
         return
     if _safe_mode:
@@ -899,12 +906,10 @@ def _activate_isolated_worker(record, mode="v1"):
     expected = ".plugin" if mode == "compat" else ".py"
     if (record.elyx or record.meta.get("is_archive")
             or not record.path.lower().endswith(expected)):
-        _reject_worker_activation(
-            record, "Worker API v1 supports only standalone .py plugins.")
+        reject("The isolated worker supports only standalone " + expected + " plugins.")
         return
     if record.meta.get("requirements"):
-        _reject_worker_activation(
-            record, "Worker API v1 does not support external requirements yet.")
+        reject("External requirements are not supported in isolated workers.")
         return
     if record.worker_starting or record.worker_thread is not None:
         return
@@ -1031,20 +1036,14 @@ def _worker_finished(record, worker, failure, clean_exit, stop):
     record.worker_thread = None
     record.worker_stop = None
     record.worker_starting = False
-    if failure and worker is None and record.worker_mode == "compat" and not was_stopping:
-        # A compatible plugin was routed here specifically to keep it outside
-        # the client process. Never downgrade to in-process execution when
-        # OS policy setup fails: that would silently remove the requested
-        # security boundary.
-        record.worker_mode = None
+    if failure and not was_stopping:
+        record.error = failure
         record.isolation_reasons = [failure]
-        record.error = failure
-        _set_enabled_state(record.id, False)
-        log("plugin %s disabled because its OS worker could not start: %s"
-            % (record.id, failure))
-    elif failure:
-        record.error = failure
-        _set_enabled_state(record.id, False)
+        if record.worker_mode == "compat" and _auto_isolation:
+            record.isolation_blocked = True
+        else:
+            _set_enabled_state(record.id, False)
+        record.worker_mode = None
         log("plugin %s worker stopped: %s" % (record.id, failure))
     elif was_stopping:
         # A normal shutdown response is still a cancellation when the host
@@ -1120,6 +1119,7 @@ def _install_requirements(record, requirements):
                     pass
                 return
             record.requirements_done = True
+            record.error = None
             if _records.get(record.id) is record and is_enabled(record.id) and not _safe_mode:
                 _activate(record)
             try:
@@ -1160,6 +1160,7 @@ def _deactivate(record):
     _clear_plugin(record.id)
     record.instance = None
     record.module = None
+    record.library = False
     if record.elyx:
         import oxd_elyx
         oxd_elyx.unload(record.id)
@@ -1932,6 +1933,8 @@ def _set_enabled(args):
         _activate(record)
     else:
         _deactivate(record)
+        record.isolation_blocked = False
+        record.error = None
     return record.info()
 
 
@@ -2197,13 +2200,15 @@ def _set_auto_isolation(args):
     if enabled == _auto_isolation:
         return [r.info() for r in _records.values()]
     _auto_isolation = enabled
-    # The disabled-setting explanation shares the public status field with
-    # classifier failures. Clear only that synthetic explanation so a plugin
-    # restarted after enabling isolation is classified again.
-    disabled_reason = _text("ox_py_auto_isolation_disabled")
-    for record in _records.values():
-        if record.isolation_reasons == [disabled_reason]:
-            record.isolation_reasons = None
+    records = list(_records.values())
+    for record in records:
+        if is_enabled(record.id):
+            _deactivate(record)
+    for record in records:
+        record.isolation_reasons = None
+        record.isolation_blocked = False
+        if is_enabled(record.id) and not _safe_mode and record.worker_thread is None:
+            _activate(record)
     return [r.info() for r in _records.values()]
 
 

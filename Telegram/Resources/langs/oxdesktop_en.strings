@@ -413,6 +413,10 @@
 "lng_oxd_auto_update_install" = "Download and Install";
 "lng_oxd_auto_update_download" = "Download and notify to confirm install";
 "lng_oxd_auto_update_off" = "Off";
+"lng_oxd_auto_update_confirm" = "Notify to confirm download and installation";
+"lng_oxd_update_confirm_download" = "An update is available. Download it now?";
+"lng_oxd_update_confirm_install" = "The update is ready. Install it now?";
+"lng_oxd_support_bot_badge" = "@oxSup_bot is the official bot for support and oxDesktop client services.";
 "lng_oxd_bot_login_link" = "Log in as a bot";
 "lng_oxd_bot_login_desc" = "Enter the token from @BotFather. You will chat as the bot with people who write to it. Chats appear once someone writes to the bot; bots can't see earlier history.";
 "lng_oxd_bot_login_token" = "Bot token";
@@ -801,8 +805,8 @@
 "lng_oxd_plugin_isolated_about" = "This plugin runs in a separate sandboxed process (Windows AppContainer / Linux namespaces). It cannot read your chats, files or session and cannot use the network. It only gets what oxDesktop passes to it: the messages it hooks, its own settings, notifications, and sending text to chats it was shown (up to 20 messages a minute).";
 "lng_oxd_plugin_not_isolated" = "Runs without isolation";
 "lng_oxd_plugin_not_isolated_about" = "This plugin needs APIs that the sandbox cannot provide, so it runs inside oxDesktop with the same rights as the client: it can read your chats, files and session. Keep it only if you trust its author.\n\nWhy it is not isolated:";
-"lng_oxd_plugins_auto_isolation" = "Isolate compatible plugins";
-"lng_oxd_plugins_auto_isolation_about" = "When enabled, oxDesktop attempts to run compatible plugins in an OS sandbox. Until the platform security checks pass, those plugins are disabled instead of falling back to in-process execution. Incompatible plugins remain unisolated. Applies after restarting the plugin or client.";
+"lng_oxd_plugins_auto_isolation" = "Isolate plugins";
+"lng_oxd_plugins_auto_isolation_about" = "When enabled, plugins run only in isolated processes. Unsupported plugins will not start. Restart the client to terminate previously in-process plugin code.";
 "lng_oxd_plugin_request_button" = "Request support";
 "lng_oxd_plugin_request_sent" = "Request sent to @oxsup_bot.";
 "lng_oxd_plugin_request_failed" = "Couldn't send the request to @oxsup_bot.";
@@ -816,6 +820,7 @@
 "lng_oxd_icon_packs_manage" = "Manage installed packs";
 "lng_oxd_icon_packs_empty" = "No icon packs installed.";
 "lng_oxd_icon_packs_install_confirm" = "Install {name} by {author} (version {version}) and activate it?";
+"lng_oxd_icon_packs_partial" = "Some icons are missing and will be skipped.";
 "lng_oxd_icon_packs_install_failed" = "Could not install the icon pack: {error}";
 "lng_oxd_icon_packs_remove" = "Remove {name}";
 "lng_oxd_icon_packs_remove_confirm" = "Remove the icon pack {name}?";

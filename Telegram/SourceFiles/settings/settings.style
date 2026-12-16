@@ -970,6 +970,7 @@ exteraInstallCardMargin: margins(16px, 16px, 16px, 0px);
 exteraInstallCardPadding: margins(16px, 12px, 16px, 14px);
 exteraInstallCardRadius: 16px;
 exteraInstallDescription: FlatLabel(defaultFlatLabel) {
+	align: align(center);
 	minWidth: 200px;
 	style: TextStyle(defaultTextStyle) {
 		font: font(14px);
@@ -1076,6 +1077,14 @@ exteraStreamerPadding: 14px;
 exteraStreamerPhoto: 42px;
 exteraStreamerLineSkip: 6px;
 exteraPluginCardRadius: 16px;
+exteraSearchJump: IconButton(defaultIconButton) {
+	width: 36px;
+	height: 36px;
+	icon: icon {{ "menu/forward", menuIconColor }};
+	iconOver: icon {{ "menu/forward", menuIconColor }};
+	rippleAreaPosition: point(0px, 0px);
+	rippleAreaSize: 36px;
+}
 exteraPluginAction: IconButton(defaultIconButton) {
 	width: 44px;
 	height: 44px;

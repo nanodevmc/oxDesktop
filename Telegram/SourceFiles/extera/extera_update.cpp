@@ -24,6 +24,8 @@
 #include <QtNetwork/QNetworkReply>
 #include <QtNetwork/QNetworkRequest>
 
+#include "ui/boxes/confirm_box.h"
+#include "window/window_controller.h"
 #include "ui/layers/generic_box.h"
 #include "ui/widgets/labels.h"
 #include "ui/widgets/buttons.h"
@@ -205,6 +207,8 @@ void Download(bool confirmed) {
 		state.downloadedHash = hash;
 		if (confirmed || Extera::Int(u"auto_update"_q) == 0) {
 			RunInstaller(path);
+		} else if (Extera::Int(u"auto_update"_q) == 3) {
+			Install();
 		}
 	});
 }
@@ -375,6 +379,8 @@ void Check(Fn<void(CheckResult)> done = nullptr) {
 			const auto mode = Extera::Int(u"auto_update"_q);
 			if (mode == 0 || mode == 1) {
 				Download(false);
+			} else if (mode == 3) {
+				Install();
 			}
 		}
 		if (done) {
@@ -602,6 +608,21 @@ void ShowUpdateBox(not_null<Window::SessionController*> controller) {
 void Install() {
 	auto &state = Instance();
 	if (Installed() && !state.assetUrl.isEmpty()) {
+		if (Extera::Int(u"auto_update"_q) == 3) {
+			const auto window = Core::App().activeWindow();
+			if (!window || state.downloading) {
+				return;
+			}
+			const auto downloaded = !state.downloaded.isEmpty()
+				&& QFile::exists(state.downloaded);
+			window->show(Ui::MakeConfirmBox({
+				.text = downloaded
+					? tr::lng_oxd_update_confirm_install()
+					: tr::lng_oxd_update_confirm_download(),
+				.confirmed = [=] { Download(downloaded); },
+			}));
+			return;
+		}
 		Download(true);
 	} else {
 		OpenRelease();

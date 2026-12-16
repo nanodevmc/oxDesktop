@@ -88,7 +88,7 @@ struct HighlightArgs {
 	bool scroll = true;
 	crl::time showDelay = 400;
 	crl::time showDuration = 600;
-	crl::time shownDuration = 400;
+	crl::time shownDuration = 800;
 	crl::time hideDuration = 600;
 };
 

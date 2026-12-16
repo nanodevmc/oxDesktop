@@ -1904,7 +1904,7 @@ void SetupDefaultThemes(
 	};
 	const auto group = std::make_shared<Ui::RadioenumGroup<Type>>(chosen());
 
-	const auto apply = [=](const Scheme &scheme) {
+	const auto apply = [=](const Scheme &scheme, bool preserveWallpaper = false) {
 		const auto isNight = [](const Scheme &scheme) {
 			const auto type = scheme.type;
 			return (type != Type::DayBlue) && (type != Type::Default);
@@ -1917,7 +1917,7 @@ void SetupDefaultThemes(
 			}
 		};
 		if (IsNightMode() == isNight(scheme)) {
-			ApplyDefaultWithPath(scheme.path);
+			ApplyDefaultWithPath(scheme.path, preserveWallpaper);
 			keep();
 		} else {
 			Window::Theme::ToggleNightModeWithConfirmation(
@@ -2018,7 +2018,7 @@ void SetupDefaultThemes(
 		const auto type = chosen();
 		const auto scheme = ranges::find(kSchemesList, type, &Scheme::type);
 		if (scheme != end(kSchemesList)) {
-			apply(*scheme);
+			apply(*scheme, true);
 		}
 	}, container->lifetime());
 
@@ -2114,7 +2114,7 @@ void SetupDefaultThemes(
 		if (changed) {
 			Local::writeSettings();
 		}
-		apply(*scheme);
+		apply(*scheme, true);
 	}, container->lifetime());
 
 	Ui::AddSkip(container);

@@ -219,6 +219,7 @@ giftBoxStickerUniqueTop: 32px;
 giftBoxSmallStickerTop: 16px;
 giftBoxStickerTopByStars: -4px;
 giftBoxStickerSize: size(80px, 80px);
+giftBoxStickerLarge: size(96px, 96px);
 giftBoxStickerTiny: size(48px, 48px);
 giftBoxSelectSkip: 5px;
 giftBoxUserpicSize: 24px;

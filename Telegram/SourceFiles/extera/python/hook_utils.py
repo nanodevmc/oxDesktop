@@ -20,7 +20,10 @@ def find_class(name: str) -> Any:
 
 
 def _as_class(obj):
-    return obj
+    import android_api
+    if isinstance(obj, android_api.ClassRef):
+        return obj._class
+    return obj if isinstance(obj, type) else None
 
 
 def get_private_field(obj: Any, name: str) -> Any:
@@ -93,14 +96,16 @@ class HookUtils:
         if not clazz:
             return None
         import oxd_java
-        return oxd_java.ShimMethod(clazz, method_name)
+        target = _as_class(clazz)
+        return oxd_java.ShimMethod(target, method_name) if target else None
 
     @classmethod
     def find_method_by_args(cls, clazz: Any, method_name: str, python_arg_types: List[Any]) -> Any:
         if not clazz:
             return None
         import oxd_java
-        return oxd_java.ShimMethod(clazz, method_name)
+        target = _as_class(clazz)
+        return oxd_java.ShimMethod(target, method_name) if target else None
 
     @classmethod
     def hook(
@@ -127,8 +132,12 @@ class HookUtils:
         if handler is None and (before or after):
             handler = base_plugin.BaseHook(None, before=before, after=after)
 
-        target_cls = getattr(method_or_constructor, "_class", None) or getattr(method_or_constructor, "declaringClass", None)
-        target_name = getattr(method_or_constructor, "_name", None) or getattr(method_or_constructor, "name", None)
+        target_cls = _as_class(getattr(method_or_constructor, "_cls", None)
+                               or getattr(method_or_constructor, "_class", None)
+                               or getattr(method_or_constructor, "declaringClass", None))
+        target_name = (getattr(method_or_constructor, "_method", None)
+                       or getattr(method_or_constructor, "_name", None)
+                       or getattr(method_or_constructor, "name", None))
 
         if not target_cls or not target_name:
             if isinstance(method_or_constructor, str):

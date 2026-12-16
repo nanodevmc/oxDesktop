@@ -256,9 +256,15 @@ QImage Render(int size, const QString &id, bool square) {
 	const auto i = ranges::find(variants, id, &Variant::id);
 	const auto &variant = (i != end(variants)) ? *i : variants.front();
 
+	if (size <= 0) {
+		return {};
+	}
 	auto result = QImage(
 		QSize(size, size),
 		QImage::Format_ARGB32_Premultiplied);
+	if (result.isNull()) {
+		return {};
+	}
 	result.fill(Qt::transparent);
 
 	auto glyph = Glyph(variant.glyph).scaled(
@@ -266,7 +272,7 @@ QImage Render(int size, const QString &id, bool square) {
 		size,
 		Qt::IgnoreAspectRatio,
 		Qt::SmoothTransformation);
-	{
+	if (!glyph.isNull()) {
 		auto p = QPainter(&glyph);
 		p.setCompositionMode(QPainter::CompositionMode_SourceIn);
 		p.fillRect(glyph.rect(), variant.fg);

@@ -1200,15 +1200,18 @@ void ChatBackground::restoreAdjustableColors() {
 	}
 }
 
-void ChatBackground::setTestingTheme(Instance &&theme) {
+void ChatBackground::setTestingTheme(Instance &&theme, bool preserveWallpaper) {
 	style::main_palette::apply(theme.palette);
 	saveAdjustableColors();
 
-	auto switchToThemeBackground = !theme.background.isNull()
-		|| Data::IsThemeWallPaper(_paper)
-		|| (Data::IsDefaultWallPaper(_paper)
-			&& !nightMode()
-			&& _themeObject.pathAbsolute.isEmpty());
+	const auto customWallpaper = !Data::IsThemeWallPaper(_paper)
+		&& !Data::IsDefaultWallPaper(_paper);
+	const auto switchToThemeBackground = !(preserveWallpaper && customWallpaper)
+		&& (!theme.background.isNull()
+			|| Data::IsThemeWallPaper(_paper)
+			|| (Data::IsDefaultWallPaper(_paper)
+				&& !nightMode()
+				&& _themeObject.pathAbsolute.isEmpty()));
 	if (AreTestingTheme() && _editingTheme.has_value()) {
 		// Grab current background image if it is not already custom
 		// Use prepared pixmap, not original image, because we're
@@ -1232,12 +1235,17 @@ void ChatBackground::setTestingTheme(Instance &&theme) {
 	_updates.fire({ BackgroundUpdate::Type::TestingTheme, tile() });
 }
 
-void ChatBackground::setTestingDefaultTheme() {
+void ChatBackground::setTestingDefaultTheme(bool preserveWallpaper) {
 	applyDefaultThemeAccentColorizer();
 
-	saveForRevert();
-	set(Data::details::TestingDefaultWallPaper());
-	setTile(false);
+	if (preserveWallpaper && !Data::IsThemeWallPaper(_paper)
+		&& !Data::IsDefaultWallPaper(_paper)) {
+		set(_paper, std::move(_original));
+	} else {
+		saveForRevert();
+		set(Data::details::TestingDefaultWallPaper());
+		setTile(false);
+	}
 	_updates.fire({ BackgroundUpdate::Type::TestingTheme, tile() });
 }
 
@@ -1475,27 +1483,27 @@ bool Apply(
 	return false;
 }
 
-bool Apply(std::unique_ptr<Preview> preview) {
+bool Apply(std::unique_ptr<Preview> preview, bool preserveWallpaper) {
 	GlobalApplying.data.object = std::move(preview->object);
 	GlobalApplying.data.cache = std::move(preview->instance.cached);
 	if (GlobalApplying.paletteForRevert.isEmpty()) {
 		GlobalApplying.paletteForRevert = style::main_palette::save();
 	}
-	Background()->setTestingTheme(std::move(preview->instance));
+	Background()->setTestingTheme(std::move(preview->instance), preserveWallpaper);
 	return true;
 }
 
-void ApplyDefaultWithPath(const QString &themePath) {
+void ApplyDefaultWithPath(const QString &themePath, bool preserveWallpaper) {
 	if (!themePath.isEmpty()) {
 		if (auto preview = PreviewFromFile(QByteArray(), themePath, {})) {
-			Apply(std::move(preview));
+			Apply(std::move(preview), preserveWallpaper);
 		}
 	} else {
 		GlobalApplying.data = Saved();
 		if (GlobalApplying.paletteForRevert.isEmpty()) {
 			GlobalApplying.paletteForRevert = style::main_palette::save();
 		}
-		Background()->setTestingDefaultTheme();
+		Background()->setTestingDefaultTheme(preserveWallpaper);
 	}
 }
 
