@@ -134,10 +134,6 @@ jobs:
           # little next to the tool cache, Android SDK and .NET.
           large-packages: false
 
-      - name: Set up Docker Buildx
-        if: steps.diff_check.outputs.skip_cpp_build != 'true'
-        uses: docker/setup-buildx-action@v3
-
       - name: Restore Docker environment from Release
         if: steps.diff_check.outputs.skip_cpp_build != 'true'
         id: docker_release
@@ -164,15 +160,8 @@ jobs:
 
       - name: Libraries
         if: steps.diff_check.outputs.skip_cpp_build != 'true' && env.DOCKER_CACHE_HIT != 'true'
-        uses: docker/build-push-action@v6
-        with:
-          context: Telegram/build/docker/centos_env
-          load: true
-          tags: ${{ env.IMAGE_TAG }}
-          cache-from: type=gha,scope=docker-centos
+        run: docker build --tag "$IMAGE_TAG" Telegram/build/docker/centos_env
 
-      # Every layer from the GitHub Actions cache finishes in seconds: the
-      # image already exists there, so exporting and uploading it is skipped.
       - name: Measure libraries build
         if: steps.diff_check.outputs.skip_cpp_build != 'true' && env.DOCKER_CACHE_HIT != 'true'
         run: |
