@@ -110,13 +110,13 @@ QStringList DecodeActivePacks(const QString &value) {
 		: encoded.split(QLatin1Char(','), Qt::SkipEmptyParts);
 }
 
+bool SafeRelativePath(const QString &path);
+
 bool ValidPackId(const QString &id) {
-	static const auto pattern = QRegularExpression(
-		u"^[A-Za-z0-9_.-]{1,128}$"_q);
-	return pattern.match(id).hasMatch()
-		&& id != u"."_q
-		&& id != u".."_q
-		&& !id.contains(u".."_q);
+	return id.size() <= 128
+		&& !id.contains(u'/')
+		&& !id.contains(u',')
+		&& SafeRelativePath(id);
 }
 
 bool ValidResourceName(const QString &name) {
@@ -170,6 +170,46 @@ bool SupportedImagePath(const QString &path) {
 		|| (suffix == u"svg"_q);
 }
 
+QByteArray WithoutJsonComments(const QByteArray &bytes) {
+	auto result = QByteArray();
+	auto quoted = false;
+	auto line = false;
+	auto block = false;
+	for (auto i = 0; i < bytes.size(); ++i) {
+		const auto c = bytes[i];
+		const auto next = (i + 1 < bytes.size()) ? bytes[i + 1] : '\0';
+		if (line) {
+			if (c == '\n' || c == '\r') {
+				line = false;
+				result += c;
+			}
+		} else if (block) {
+			if (c == '*' && next == '/') {
+				block = false;
+				++i;
+			}
+		} else if (quoted) {
+			result += c;
+			if (c == '\\' && i + 1 < bytes.size()) {
+				result += bytes[++i];
+			} else if (c == '"') {
+				quoted = false;
+			}
+		} else if (c == '"') {
+			quoted = true;
+			result += c;
+		} else if (c == '/' && (next == '/' || next == '*')) {
+			line = (next == '/');
+			block = !line;
+			result += ' ';
+			++i;
+		} else {
+			result += c;
+		}
+	}
+	return block ? QByteArray() : result;
+}
+
 bool HasUniqueJsonObjectKeys(const QByteArray &json) {
 	struct Container final {
 		bool object = false;
@@ -220,6 +260,17 @@ bool HasUniqueJsonObjectKeys(const QByteArray &json) {
 		}
 	}
 	return containers.empty();
+}
+
+QByteArray NormalizeSvg(const QByteArray &bytes) {
+	if (!bytes.contains("<!DOCTYPE")) {
+		return bytes;
+	}
+	static const auto standard = QRegularExpression(
+		u"<!DOCTYPE\\s+svg\\s+PUBLIC\\s+[\"']-//W3C//DTD SVG 1\\.1//EN[\"']\\s+[\"']http://www\\.w3\\.org/Graphics/SVG/1\\.1/DTD/svg11\\.dtd[\"']\\s*>"_q);
+	auto text = QString::fromUtf8(bytes);
+	text.remove(standard);
+	return text.toUtf8();
 }
 
 bool SafeSvg(const QByteArray &svg) {
@@ -384,12 +435,13 @@ bool ParseMetadata(const QByteArray &bytes, ParsedPack *parsed, QString *error) 
 		*error = ZipError(u"metadata.json is missing, empty, or too large."_q);
 		return false;
 	}
-	if (!HasUniqueJsonObjectKeys(bytes)) {
+	const auto json = WithoutJsonComments(bytes);
+	if (json.isEmpty() || !HasUniqueJsonObjectKeys(json)) {
 		*error = ZipError(u"metadata.json contains duplicate keys or malformed strings."_q);
 		return false;
 	}
 	auto parseError = QJsonParseError();
-	const auto document = QJsonDocument::fromJson(bytes, &parseError);
+	const auto document = QJsonDocument::fromJson(json, &parseError);
 	if (parseError.error != QJsonParseError::NoError || !document.isObject()) {
 		*error = ZipError(u"metadata.json is not a valid JSON object."_q);
 		return false;
@@ -420,6 +472,7 @@ bool ParseMetadata(const QByteArray &bytes, ParsedPack *parsed, QString *error) 
 		return false;
 	}
 	auto resourceNames = QSet<QString>();
+	auto paths = QHash<QString, QString>();
 	for (auto i = icons.begin(); i != icons.end(); ++i) {
 		const auto name = i.key();
 		const auto path = i.value().toString();
@@ -431,7 +484,11 @@ bool ParseMetadata(const QByteArray &bytes, ParsedPack *parsed, QString *error) 
 			return false;
 		}
 		resourceNames.insert(name.toCaseFolded());
-		parsed->icons.insert(name, path);
+		const auto normalized = path.toCaseFolded();
+		if (!paths.contains(normalized)) {
+			paths.insert(normalized, path);
+		}
+		parsed->icons.insert(name, paths.value(normalized));
 	}
 	parsed->info.resources = parsed->icons.keys();
 	return true;
@@ -563,13 +620,20 @@ bool BuildArchiveIndex(const QString &path, Archive *archive, QString *error) {
 		}
 		return false;
 	}
-	for (auto i = archive->pack.icons.cbegin(); i != archive->pack.icons.cend(); ++i) {
+	for (auto i = archive->pack.icons.begin(); i != archive->pack.icons.end();) {
 		const auto entry = archive->entries.constFind(i.value().toCaseFolded());
 		if (entry == archive->entries.cend()) {
-			*error = ZipError(u"an icon file referenced by metadata.json is missing."_q);
-			return false;
+			i = archive->pack.icons.erase(i);
+			++archive->pack.info.skipped;
+		} else {
+			++i;
 		}
 	}
+	if (archive->pack.icons.isEmpty()) {
+		*error = ZipError(u"no icon files referenced by metadata.json were found."_q);
+		return false;
+	}
+	archive->pack.info.resources = archive->pack.icons.keys();
 	return true;
 }
 
@@ -648,8 +712,9 @@ void EnsureRegistry() {
 			continue;
 		}
 		for (auto i = pack.icons.cbegin(); i != pack.icons.cend(); ++i) {
-			if (!ActiveResourceFiles.contains(i.key())) {
-				ActiveResourceFiles.insert(i.key(), { id, i.value() });
+			const auto key = i.key().toCaseFolded();
+			if (!ActiveResourceFiles.contains(key)) {
+				ActiveResourceFiles.insert(key, { id, i.value() });
 			}
 		}
 	}
@@ -669,9 +734,11 @@ bool SaveEntry(const Archive &archive, const QString &name, const QString &root)
 		|| !ReadCurrentEntry(archive.zip, entry.value(), kMaxEntryUnpacked, &bytes)) {
 		return false;
 	}
-	if (QFileInfo(name).suffix().compare(u"svg"_q, Qt::CaseInsensitive) == 0
-		&& !SafeSvg(bytes)) {
-		return false;
+	if (QFileInfo(name).suffix().compare(u"svg"_q, Qt::CaseInsensitive) == 0) {
+		bytes = NormalizeSvg(bytes);
+		if (!SafeSvg(bytes)) {
+			return false;
+		}
 	}
 	const auto destination = QDir(root).filePath(name);
 	const auto parent = QFileInfo(destination).absolutePath();
@@ -725,7 +792,7 @@ QImage DecodeIcon(const QString &path, QSize target) {
 			|| file.size() > kMaxEntryUnpacked) {
 			return {};
 		}
-		const auto bytes = file.readAll();
+		const auto bytes = NormalizeSvg(file.readAll());
 		if (!SafeSvg(bytes)) {
 			return {};
 		}
@@ -915,18 +982,19 @@ QImage Resolve(const QString &resourceName, QSize targetSize) {
 	if (!ValidResourceName(resourceName)) {
 		return {};
 	}
+	const auto key = resourceName.toCaseFolded();
 	const auto cacheSize = targetSize.isEmpty() ? QSize(96, 96) : targetSize;
 	RegistryEntry resolved;
 	{
 		const auto lock = QMutexLocker(&CacheMutex);
 		EnsureRegistry();
 		const auto cached = ranges::find_if(ImageCache, [&](const CacheEntry &entry) {
-			return entry.resourceName == resourceName && entry.size == cacheSize;
+			return entry.resourceName == key && entry.size == cacheSize;
 		});
 		if (cached != ImageCache.cend()) {
 			return cached->image;
 		}
-		const auto found = ActiveResourceFiles.constFind(resourceName);
+		const auto found = ActiveResourceFiles.constFind(key);
 		if (found == ActiveResourceFiles.cend()) {
 			return {};
 		}
@@ -957,7 +1025,7 @@ QImage Resolve(const QString &resourceName, QSize targetSize) {
 			imageCacheBytes -= ImageCache.front().image.sizeInBytes();
 			ImageCache.removeFirst();
 		}
-		ImageCache.push_back({ resolved.packId, resourceName, cacheSize, image });
+		ImageCache.push_back({ resolved.packId, key, cacheSize, image });
 	}
 	return image;
 }

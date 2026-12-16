@@ -689,7 +689,8 @@ TopBar::TopBar(
 
 					const auto card = box->addRow(
 						object_ptr<Ui::VerticalLayout>(box),
-						st::exteraInstallCardMargin);
+						st::exteraInstallCardMargin,
+						style::al_justify);
 					card->paintRequest() | rpl::on_next([=] {
 						auto p = QPainter(card);
 						auto hq = PainterHighQualityEnabler(p);
@@ -703,9 +704,13 @@ TopBar::TopBar(
 					card->add(
 						object_ptr<Ui::FlatLabel>(
 							card,
-							rpl::single(text),
+							rpl::single(peer->username().compare(
+								u"oxsup_bot"_q, Qt::CaseInsensitive) == 0
+								? tr::lng_oxd_support_bot_badge(tr::now)
+								: text),
 							st::exteraInstallDescription),
-						st::exteraInstallCardPadding);
+						st::exteraInstallCardPadding,
+						style::al_justify);
 					box->addRow(
 						object_ptr<Ui::FlatLabel>(
 							box,

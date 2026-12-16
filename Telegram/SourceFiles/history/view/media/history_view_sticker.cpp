@@ -6,6 +6,7 @@ For license and copyright information please follow this link:
 https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "history/view/media/history_view_sticker.h"
+#include "extera/extera_see_through_paint.h"
 
 #include "extera/extera_config.h"
 
@@ -402,6 +403,7 @@ void Sticker::paintAnimationFrame(
 		|| (!lastFrame && (_frameIndex != 0 || !_oncePlayed));
 	if (!paused
 		&& switchToNext
+		&& !Extera::RenderingSeeThroughBand
 		&& _player->markFrameShown()
 		&& playOnce
 		&& !_oncePlayed) {

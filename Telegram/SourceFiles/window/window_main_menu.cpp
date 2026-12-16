@@ -566,10 +566,25 @@ MainMenu::MainMenu(
 		}
 	});
 
-	_footer->heightValue(
-	) | rpl::on_next([=] {
-		_telegram->moveToLeft(st::mainMenuFooterLeft, _footer->height() - st::mainMenuTelegramBottom - _telegram->height());
-		_version->moveToLeft(st::mainMenuFooterLeft, _footer->height() - st::mainMenuVersionBottom - _version->height());
+	_footer->widthValue(
+	) | rpl::on_next([=](int width) {
+		_version->resizeToWidth(std::max(width - 2 * st::mainMenuFooterLeft, 0));
+	}, _footer->lifetime());
+
+	rpl::combine(
+		_footer->heightValue(),
+		_version->heightValue()
+	) | rpl::on_next([=](int height, int versionHeight) {
+		const auto telegramBottom = std::max(
+			st::mainMenuTelegramBottom,
+			st::mainMenuVersionBottom + versionHeight + st::mainMenuSkip);
+		_telegram->moveToLeft(
+			st::mainMenuFooterLeft,
+			height - telegramBottom - _telegram->height());
+		_version->moveToLeft(
+			st::mainMenuFooterLeft,
+			height - st::mainMenuVersionBottom - versionHeight);
+		updateInnerControlsGeometry();
 	}, _footer->lifetime());
 
 	rpl::combine(
@@ -599,6 +614,9 @@ MainMenu::MainMenu(
 		.append(QChar(8211))
 		.append(QChar(' '))
 		.append(tr::link(tr::lng_menu_about(tr::now), 2))); // Link 2.
+	_version->resizeToWidth(std::max(
+		_footer->width() - 2 * st::mainMenuFooterLeft,
+		0));
 	_version->setLink(
 		1,
 		std::make_shared<LambdaClickHandler>([=] {
@@ -1234,7 +1252,10 @@ void MainMenu::updateInnerControlsGeometry() {
 	const auto available = height() - st::mainMenuCoverHeight - contentHeight;
 	const auto footerHeight = std::max(
 		available,
-		st::mainMenuFooterHeightMin);
+		std::max(
+			st::mainMenuFooterHeightMin,
+			st::mainMenuVersionBottom + _version->height()
+				+ _telegram->height() + 2 * st::mainMenuSkip));
 	if (_footer->height() != footerHeight) {
 		_footer->resize(_footer->width(), footerHeight);
 	}

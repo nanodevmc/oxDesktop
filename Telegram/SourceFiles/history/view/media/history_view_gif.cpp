@@ -6,6 +6,7 @@ For license and copyright information please follow this link:
 https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "history/view/media/history_view_gif.h"
+#include "extera/extera_see_through_paint.h"
 
 #include "extera/extera_config.h"
 #include "data/data_peer.h"
@@ -769,7 +770,7 @@ void Gif::draw(QPainter &p, const PaintContext &context) const {
 			if (_seeking) {
 				_seekLastFrame = frame.image;
 			}
-			if (!paused) {
+			if (!paused && !Extera::RenderingSeeThroughBand) {
 				streamed->markFrameShown();
 			}
 		}
@@ -1888,7 +1889,7 @@ void Gif::drawGrouped(
 			p.drawImage(geometry, streamed->frame(request));
 			const auto paused = context.paused
 				|| (autoplayUnderCursor() && !underCursor(!_smallGroupPart));
-			if (!paused) {
+			if (!paused && !Extera::RenderingSeeThroughBand) {
 				streamed->markFrameShown();
 			}
 		}

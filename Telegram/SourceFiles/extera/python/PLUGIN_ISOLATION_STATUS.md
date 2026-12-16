@@ -77,48 +77,22 @@ or duplicate shutdown commands. The worker process close itself is idempotent
 under the IPC lock. Runtime activation is gated per platform and currently
 disabled; environment variables cannot enable an unverified worker.
 
-## Automatic isolation of ordinary plugins (compat mode)
+## Isolation of ordinary plugins
 
-Opt-in `worker-v1` is supported only after the platform gate passes. Ordinary
-`.plugin` files can be routed to the compat worker when automatic isolation is
-enabled and they use only what its restricted API can serve:
+When isolation is enabled, ordinary plugins are routed to the compat worker.
+The client never retries them in-process if the worker cannot start or an API
+is unavailable. Plugin enablement preferences are retained when isolation
+blocks startup, so switching isolation off can restore the previous state.
 
-- `isolation_classifier.py` parses the plugin (AST, no execution) and accepts
-  it only if every import is pure standard library or the SDK subset below,
-  it defines a `BasePlugin` subclass, adds no request hooks other than
-  `updateNewMessage`, does not override `pre_request_hook` /
-  `post_request_hook` / `on_updates_hook`, and uses no Java bridge, menu
-  items, method hooks, `eval`/`exec` or async code. Archives and plugins with
-  external requirements stay in-process. Anything unknown keeps the plugin
-  in-process (and marked) rather than isolating a plugin that would break.
-- Accepted plugins run in the same AppContainer + Job (Windows) / bwrap +
-  seccomp (Linux) worker as `worker-v1`, but in `compat` mode: the worker
-  stays alive while the plugin is enabled and `isolated_compat.py` provides
-  `BasePlugin`, `HookResult`, `ui.settings`, `ui.bulletin`, and the
-  `android_utils` / `client_utils` functions listed in the classifier.
-- The broker sends events (`send_message`, `update`, `app_event`,
-  `settings`, `setting_changed`, `setting_click`); the worker answers each
-  with one `event_result`. A send hook that does not answer in 2 s, or any
-  event in 5 s, tears the worker down.
-- Two capabilities are added for compat workers only: `ui.toast` (512 chars)
-  and `messages.send` (plain text, 4096 chars). The host accepts a send only
-  to dialogs the plugin was shown in an event and at most 20 per minute.
-- Compat workers have no lifetime or total-request cap; requests are
-  rate-limited (100/s, 3000/min) instead. Memory stays under the 1 GiB Job
-  limit on Windows and the existing rlimits on Linux.
-- If the OS cannot start the worker at all (no bubblewrap, AppContainer API
-  refused), the plugin is disabled with the failure reason; it is never run
-  in-process as a fallback.
-- Every plugin card shows "Isolated" or "Runs without isolation" with the
-  classifier's reasons. The versioned `plugins_auto_isolation_v2` setting is
-  off by default until the
-  runtime checks pass. Turning it on never allows a compatible plugin to fall
-  back to in-process execution if worker startup fails.
+The compat SDK currently supports lifecycle, logging, settings, toasts,
+plain-text sends and selected message events. Java hooks, arbitrary UI,
+external requirements, archives and library sharing remain unsupported.
+Requests outside the broker's allowlist fail explicitly. Platform runtime
+gates remain disabled until the packaged-client checks pass.
 
-`tools/plugin_isolation_tests/harness.py` runs a compat plugin in the real
-sandbox: boundary probes from inside `on_plugin_load`, send hook default /
-cancel / modify, settings rows and change callback, update -> toast + send,
-and a send to an unknown dialog that must be refused.
+Switching the setting stops and restarts enabled plugins. Plugins previously
+executed in-process may have created independent threads, so restart the
+client after enabling isolation to discard that earlier runtime.
 
 ## Platform implementation status
 
@@ -281,9 +255,9 @@ would recreate the same authority across IPC and defeat the isolation.
    arbitrary URLs, or generic filesystem/network calls.
 3. Treat legacy Java/Android APIs, UI construction, arbitrary hooks, and
    synchronous callbacks as unsupported in the isolated worker until they
-   have safe broker equivalents. Plugins that require them cannot be reported
-   as isolated; if they remain available through the legacy runtime, show an
-   explicit in-process warning.
+   have safe broker equivalents. Plugins that require them cannot run while
+   isolation is enabled. Show an explicit in-process warning when isolation
+   is disabled.
 4. On Windows, create the worker with an AppContainer/lowbox identity,
    deny network capability by default, grant only the minimum read access to
    runtime files and a per-plugin writable data directory, and place it in a

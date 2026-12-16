@@ -2,10 +2,12 @@
 
 #include "base/basic_types.h"
 #include "extera/extera_config.h"
+#include "extera/extera_see_through_paint.h"
 #include "ui/style/style_core.h"
 #include "ui/image/image_prepare.h"
 #include "ui/painter.h"
 
+#include <QtCore/QScopedValueRollback>
 #include <QtGui/QImage>
 #include <QtGui/QPainter>
 #include <QtWidgets/QWidget>
@@ -23,6 +25,8 @@ namespace Extera {
 		&& Bool(u"ox_md3_glow"_q, true);
 }
 
+inline constexpr auto kSeeThroughDownsample = 4;
+
 // Paints the `source` part of `list` (in its own coordinates) blurred into
 // `target` of the painter's device. The list is rendered into an image, not
 // through the active painter, so it is safe inside a paintEvent.
@@ -31,7 +35,8 @@ inline void PaintSeeThroughBand(
 		not_null<QWidget*> list,
 		QRect target,
 		QRect source,
-		bool strongerAtBottom) {
+		bool strongerAtBottom,
+		QRect band) {
 	if (target.isEmpty() || source.isEmpty()) {
 		return;
 	}
@@ -41,6 +46,7 @@ inline void PaintSeeThroughBand(
 			: 35,
 		0,
 		100);
+	const auto rendering = QScopedValueRollback<bool>(RenderingSeeThroughBand, true);
 	if (percent == 0) {
 		auto image = QImage(
 			target.size(),
@@ -56,7 +62,7 @@ inline void PaintSeeThroughBand(
 	// The band is blurred anyway: render and blur it at a quarter of its
 	// size and scale it back up. That is 16x fewer pixels to paint and blur
 	// on every scroll frame (x4 more on HiDPI), with no visible difference.
-	constexpr auto kDown = 4;
+	constexpr auto kDown = kSeeThroughDownsample;
 	const auto small = QSize(
 		std::max((target.width() + kDown - 1) / kDown, 1),
 		std::max((target.height() + kDown - 1) / kDown, 1));
@@ -90,11 +96,12 @@ inline void PaintSeeThroughBand(
 	// This also softens the rectangular edge where the rendered band ends.
 	const auto height = original.height();
 	for (auto y = 0; y != height; ++y) {
-		const auto progress = (height <= 1)
-			? 1.
-			: (strongerAtBottom
-				? double(y) / (height - 1)
-				: double(height - 1 - y) / (height - 1));
+		const auto position = std::clamp(
+			double(target.y() - band.y() + y * kDown)
+					/ std::max(band.height() - 1, 1),
+			0.,
+			1.);
+		const auto progress = strongerAtBottom ? position : 1. - position;
 		const auto strength = (percent / 100.) * progress;
 		const auto sharp = reinterpret_cast<const QRgb*>(original.constScanLine(y));
 		auto result = reinterpret_cast<QRgb*>(blurred.scanLine(y));
@@ -122,21 +129,35 @@ inline void PaintSeeThroughBands(
 		int width,
 		int height,
 		QRect clip) {
+	p.save();
+	p.setClipRect(clip, Qt::IntersectClip);
 	const auto band = [&](QRect target, bool strongerAtBottom) {
-		target = target.intersected(clip);
+		if (!target.intersects(clip)) {
+			return;
+		}
+		auto visible = target;
+		const auto clipped = target.intersected(clip);
+		const auto first = (clipped.top() - target.top()) / kSeeThroughDownsample;
+		const auto last = (clipped.bottom() - target.top()) / kSeeThroughDownsample;
+		visible.setTop(target.top() + first * kSeeThroughDownsample);
+		visible.setBottom(std::min(
+			target.bottom(),
+			target.top() + (last + 1) * kSeeThroughDownsample - 1));
 		PaintSeeThroughBand(
 			p,
 			list,
-			target,
-			target.translated(-viewport.x(), scrollTop - viewport.y()),
-			strongerAtBottom);
+			visible,
+			visible.translated(-viewport.x(), scrollTop - viewport.y()),
+			strongerAtBottom,
+			target);
 	};
-	band(QRect(0, 0, width, viewport.y()), true);
+	band(QRect(0, 0, width, viewport.y()), false);
 	band(QRect(
 		0,
 		viewport.y() + viewport.height(),
 		width,
-		height - viewport.y() - viewport.height()), false);
+		height - viewport.y() - viewport.height()), true);
+	p.restore();
 }
 
 } // namespace Extera

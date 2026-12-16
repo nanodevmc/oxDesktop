@@ -45,10 +45,12 @@
 #include "main/main_session_settings.h"
 #include "settings/sections/settings_main.h"
 #include "settings/settings_builder.h"
+#include "settings/settings_experimental.h"
 #include "spellcheck/spellcheck_types.h"
 #include "settings/settings_common.h"
 #include "settings/settings_common_session.h"
 #include "ui/basic_click_handlers.h"
+#include "ui/image/image_prepare.h"
 #include "ui/boxes/confirm_box.h"
 #include "ui/boxes/single_choice_box.h"
 #include "ui/layers/generic_box.h"
@@ -188,6 +190,9 @@ void AddChoice(
 				texts.push_back(optionText(i));
 			}
 			controller->show(Box([=](not_null<Ui::GenericBox*> box) {
+				if (key == u"auto_update"_q) {
+					box->setWidth(st::boxWideWidth);
+				}
 				SingleChoiceBox(box, {
 					.title = title(),
 					.options = texts,
@@ -571,6 +576,73 @@ void PaintTextBars(
 			line / 2.,
 			line / 2.);
 	}
+}
+
+void PaintGlassPreview(QPainter &p, QRect frame) {
+	const auto area = QRect(QPoint(), frame.size());
+	if (area.isEmpty()) {
+		return;
+	}
+	const auto skip = st::exteraPreviewSkip;
+	const auto bar = QRect(0, 0, area.width(), skip * 2 + st::exteraPreviewLine);
+	const auto radius = st::exteraPreviewBubble / 2;
+	auto image = QImage(area.size(), QImage::Format_ARGB32_Premultiplied);
+	if (image.isNull()) {
+		return;
+	}
+	image.fill(st::windowBg->c);
+	{
+		auto q = QPainter(&image);
+		auto hq = PainterHighQualityEnabler(q);
+		q.setPen(Qt::NoPen);
+		for (auto i = 0; i != 3; ++i) {
+			const auto bubble = QRect(
+				(i % 2) ? skip : area.width() / 4,
+				skip + i * (st::exteraPreviewBubble / 2),
+				area.width() * 2 / 3,
+				st::exteraPreviewBubble / 2);
+			q.setBrush((i % 2) ? st::windowBgOver->c : st::activeButtonBg->c);
+			q.drawRoundedRect(bubble, radius, radius);
+			PaintTextBars(q, bubble.adjusted(skip, 0, -skip, 0),
+				st::windowSubTextFg, 2);
+		}
+	}
+	const auto glass = Extera::Bool(u"material_design"_q)
+		&& Extera::Bool(u"ox_md3_chats"_q, true)
+		&& Extera::Bool(u"ox_md3_glow"_q, true);
+	const auto percent = std::clamp(
+		Extera::Int(u"ox_md3_glow_blur_percent"_q), 0, 100);
+	if (glass && percent > 0) {
+		auto blurred = Images::BlurLargeImage(
+			image.copy(),
+			std::max(style::ConvertScale(6) * percent / 100, 1));
+		auto mask = QPainter(&blurred);
+		auto fade = QLinearGradient(bar.bottomLeft(), area.bottomLeft());
+		auto opaque = QColor(Qt::white);
+		opaque.setAlpha(255 * percent / 100);
+		fade.setColorAt(0., opaque);
+		fade.setColorAt(1., QColor(255, 255, 255, 0));
+		mask.setCompositionMode(QPainter::CompositionMode_DestinationIn);
+		mask.fillRect(area, fade);
+		mask.end();
+		auto q = QPainter(&image);
+		q.drawImage(area, blurred);
+	}
+	{
+		auto q = QPainter(&image);
+		auto hq = PainterHighQualityEnabler(q);
+		q.setPen(Qt::NoPen);
+		auto surface = st::windowBgOver->c;
+		if (glass) {
+			surface.setAlpha(215);
+		}
+		q.setBrush(surface);
+		const auto pill = bar.adjusted(skip, skip / 2, -skip, -skip / 2);
+		q.drawRoundedRect(pill, pill.height() / 2., pill.height() / 2.);
+		PaintTextBars(q, pill.adjusted(skip, 0, -skip, 0),
+			st::windowSubTextFg, 2);
+	}
+	p.drawImage(frame.topLeft(), image);
 }
 
 void PaintMaterialPreview(QPainter &p, QRect frame) {
@@ -1116,7 +1188,7 @@ void ShowAppIconBox(not_null<Window::SessionController*> controller) {
 		box->addTopButton(st::boxTitleClose, [=] { box->closeBox(); });
 		const auto variants = Extera::AppIcon::Variants();
 		const auto count = int(variants.size());
-		const auto titleFor = [&](int index) {
+		const auto titleFor = [=](int index) {
 			return (index >= 0 && index < count) ? variants[index].title : QString();
 		};
 		const auto currentId = Extera::String(u"app_icon"_q);
@@ -1886,13 +1958,14 @@ void ImportIconPack(not_null<Window::SessionController*> controller) {
 							lt_author,
 							pack.author,
 							lt_version,
-							pack.version),
+							pack.version)
+							+ (pack.skipped
+								? u"\n\n"_q + tr::lng_oxd_icon_packs_partial(tr::now)
+								: QString()),
 						.confirmed = [=](Fn<void()> close) {
 							close();
 							crl::async([=] {
 								auto installed = Extera::IconPacks::Install(path);
-								const auto activationFailed = installed
-									&& !Extera::IconPacks::SetPackActive(installed.pack.id, true);
 								crl::on_main(controller, [=, installed = std::move(installed)]() mutable {
 									if (!installed) {
 										controller->showToast(tr::lng_oxd_icon_packs_install_failed(
@@ -1900,6 +1973,7 @@ void ImportIconPack(not_null<Window::SessionController*> controller) {
 											lt_error,
 											installed.error));
 									} else {
+										const auto activationFailed = !Extera::IconPacks::SetPackActive(installed.pack.id, true);
 										ShowIconPacksBox(controller);
 										if (activationFailed) {
 											controller->showToast(tr::lng_oxd_icon_packs_install_failed(
@@ -1961,6 +2035,8 @@ void ShowIconPacksBox(not_null<Window::SessionController*> controller) {
 						tr::now,
 						lt_error,
 						u"Could not save the active icon pack list."_q));
+					box->closeBox();
+					ShowIconPacksBox(controller);
 				}
 			}, toggle->lifetime());
 			const auto remove = box->addRow(object_ptr<Ui::SettingsButton>(
@@ -1998,13 +2074,8 @@ void PartAppearance3(SectionBuilder &builder) {
 	[[maybe_unused]] const auto controller = builder.controller();
 
 	builder.addSkip();
+	builder.addSubsectionTitle(tr::lng_oxd_icon_packs());
 	builder.card([&] {
-		builder.addButton({
-			.id = u"extera/app_icon"_q,
-			.title = tr::lng_extera_app_icon(),
-			.icon = { &st::exteraIconAppearance },
-			.onClick = [=] { ShowAppIconBox(controller); },
-		});
 		builder.addButton({
 			.id = u"extera/icon_packs_import"_q,
 			.title = tr::lng_oxd_icon_packs_import(),
@@ -2029,6 +2100,12 @@ void PartAppearance4(SectionBuilder &builder) {
 	builder.addSubsectionTitle(tr::lng_extera_appearance());
 	builder.card([&] {
 		const auto settings = &Core::App().settings();
+		builder.addButton({
+			.id = u"extera/app_icon"_q,
+			.title = tr::lng_extera_app_icon(),
+			.icon = { &st::exteraIconAppearance },
+			.onClick = [=] { ShowAppIconBox(controller); },
+		});
 		builder.addButton({
 			.id = u"extera/custom_font_pick"_q,
 			.title = tr::lng_oxd_custom_font_choose(),
@@ -2112,6 +2189,19 @@ void PartAppearance4(SectionBuilder &builder) {
 				u"md3_sliders"_q,
 				u"md3_expressive_cards"_q,
 				u"md3_switches"_q,
+				u"ox_md3_chats"_q,
+				u"ox_md3_glow"_q,
+				u"ox_md3_glow_blur_percent"_q,
+			});
+		AddLivePreview(
+			builder,
+			[] {
+				return st::exteraPreviewBubble * 2
+					+ st::exteraPreviewSkip * 4;
+			},
+			PaintGlassPreview,
+			{
+				u"material_design"_q,
 				u"ox_md3_chats"_q,
 				u"ox_md3_glow"_q,
 				u"ox_md3_glow_blur_percent"_q,
@@ -2783,6 +2873,7 @@ void PartOther2(SectionBuilder &builder) {
 				&tr::lng_oxd_auto_update_install,
 				&tr::lng_oxd_auto_update_download,
 				&tr::lng_oxd_auto_update_off,
+				&tr::lng_oxd_auto_update_confirm,
 			});
 	});
 	builder.addDivider();
@@ -3195,12 +3286,29 @@ void FillSearchResults(
 			st::exteraSubtitle);
 		path->setAttribute(Qt::WA_TransparentForMouseEvents);
 		path->show();
+		const auto jump = Ui::CreateChild<Ui::IconButton>(
+			button, st::exteraSearchJump);
+		jump->setToolTip(tr::lng_open_link(tr::now));
+		jump->setClickedCallback([=] {
+			crl::on_main(controller, [=] {
+				controller->setHighlightControlId(entry.id);
+				showOther(entry.section);
+			});
+		});
+		jump->show();
 		button->widthValue(
 		) | rpl::on_next([=, &st](int width) {
-			const auto available = width
+			const auto toggleWidth = toggle
+				? (st.toggleSkip + st.toggle.diameter * 2)
+				: 0;
+			jump->moveToRight(
+				st.padding.right() + toggleWidth,
+				(button->height() - jump->height()) / 2);
+			const auto available = std::max(0, width
 				- st.padding.left()
 				- st.padding.right()
-				- (toggle ? (st.toggleSkip + st.toggle.diameter * 2) : 0);
+				- toggleWidth
+				- jump->width());
 			title->resizeToWidth(available);
 			path->resizeToWidth(available);
 			title->moveToLeft(st.padding.left(), st.padding.top());
@@ -4106,6 +4214,13 @@ void BuildOther(SectionBuilder &builder) {
 	}
 	builder.addSubsectionTitle(tr::lng_oxd_project_information());
 	AddAbout(builder, tr::lng_oxd_project_information_about());
+	builder.card([&] {
+		builder.addSectionButton({
+			.title = tr::lng_settings_experimental(),
+			.targetSection = Experimental::Id(),
+			.icon = { &st::menuIconExperimental },
+		});
+	});
 	PartMain2(builder);
 }
 

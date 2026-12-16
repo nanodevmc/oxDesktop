@@ -1480,6 +1480,8 @@ void GiftButton::paint(QPainter &p, float64 craftProgress) {
 QSize GiftButton::stickerSize() const {
 	return (_mode == Mode::CraftPreview)
 		? st::giftBoxStickerTiny
+		: (_mode == Mode::Minimal)
+		? st::giftBoxStickerLarge
 		: st::giftBoxStickerSize;
 }
 

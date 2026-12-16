@@ -12700,27 +12700,14 @@ void HistoryWidget::paintEvent(QPaintEvent *e) {
 		// keep showing through them, as in the mobile client.
 		const auto viewport = _scroll->geometry();
 		const auto scrollTop = _scroll->scrollTop();
-		const auto paintBand = [&](QRect band) {
-			band = band.intersected(clip);
-			if (band.isEmpty()) {
-				return;
-			}
-			const auto source = band.translated(
-				-viewport.x(),
-				scrollTop - viewport.y());
-		Extera::PaintSeeThroughBand(
+		Extera::PaintSeeThroughBands(
 			p,
 			_list.data(),
-			band,
-			source,
-			band.bottom() <= viewport.y());
-		};
-		paintBand(QRect(0, 0, width(), viewport.y()));
-		paintBand(QRect(
-			0,
-			viewport.y() + viewport.height(),
+			viewport,
+			scrollTop,
 			width(),
-			height() - viewport.y() - viewport.height()));
+			height(),
+			clip);
 	}
 	if (_list) {
 		const auto restrictionHidden = fieldOrDisabledShown()

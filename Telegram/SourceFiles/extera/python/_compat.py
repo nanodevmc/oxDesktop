@@ -367,8 +367,11 @@ def _plugin_files_dir(kind: str = "files") -> Any:
     except Exception:
         pid = None
 
-    if kind == "cache":
+    if kind in ("cache", "code_cache"):
         resolved_path = file_utils.get_plugin_cache_dir(pid) if pid else None
+        if resolved_path and kind == "code_cache":
+            resolved_path = os.path.join(resolved_path, "code_cache")
+            os.makedirs(resolved_path, exist_ok=True)
     else:
         resolved_path = file_utils.get_plugin_dir(pid) if pid else None
 
@@ -517,6 +520,9 @@ class _Context(Stub):
     def getCacheDir(self, *args: Any) -> Any:
         return _plugin_files_dir("cache")
 
+    def getCodeCacheDir(self, *args: Any) -> Any:
+        return _plugin_files_dir("code_cache")
+
     def getExternalCacheDir(self, *args: Any) -> Any:
         return _plugin_files_dir("cache")
 
@@ -527,14 +533,8 @@ class _Context(Stub):
         return "org.oxdesktop.messenger"
 
     def getClassLoader(self) -> Any:
-        class _ClassLoader:
-            def loadClass(self, name: str) -> Any:
-                import hook_utils
-                target = hook_utils.find_class(str(name))
-                if target is not None and not isinstance(target, Missing):
-                    return target
-                raise ClassNotFoundException(str(name))
-        return _ClassLoader()
+        import oxd_java
+        return oxd_java.ClassLoader()
 
     def getParentActivity(self) -> "_Context":
         return self

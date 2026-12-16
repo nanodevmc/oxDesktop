@@ -6,6 +6,7 @@ For license and copyright information please follow this link:
 https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "history/view/media/history_view_photo.h"
+#include "extera/extera_see_through_paint.h"
 
 #include "extera/extera_config.h"
 
@@ -785,7 +786,7 @@ bool Photo::paintUserpicFrame(
 		} else {
 			_streamed->frozenFrame = QImage();
 			p.drawImage(rect, _streamed->instance.frame(request));
-			if (markFrameShown) {
+			if (markFrameShown && !Extera::RenderingSeeThroughBand) {
 				_streamed->instance.markFrameShown();
 			}
 		}

@@ -5,6 +5,7 @@ Run with the client's embedded Python (3.11) or any Python 3.8+:
     python tests/test_requirements_fixes.py
 """
 
+import hashlib
 import io
 import json
 import os
@@ -110,8 +111,11 @@ class RequirementsInstallerTests(unittest.TestCase):
         requirements_installer._target = None
 
     def add_package(self, dist, version="1.0.0", requires=()):
-        self.packages[dist] = make_pypi_json(dist, version, requires)
-        self.wheels[dist.replace("-", "_")] = make_wheel(dist, version)
+        wheel = make_wheel(dist, version)
+        package = make_pypi_json(dist, version, requires)
+        package["urls"][0]["digests"] = {"sha256": hashlib.sha256(wheel).hexdigest()}
+        self.packages[dist] = package
+        self.wheels[dist.replace("-", "_")] = wheel
 
     def entries(self):
         return sorted(os.listdir(self.target))

@@ -18,6 +18,7 @@ struct PackInfo {
 	QString author;
 	QString version;
 	QStringList resources;
+	int skipped = 0;
 };
 
 struct OperationResult {
