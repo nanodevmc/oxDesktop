@@ -11,6 +11,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/effects/ripple_animation.h"
 #include "ui/text/text_utilities.h"
 #include "ui/widgets/menu/menu_item_base.h"
+#include "ui/widgets/checkbox.h"
 #include "ui/widgets/buttons.h"
 #include "ui/widgets/popup_menu.h"
 #include "ui/widgets/shadow.h"
@@ -18,10 +19,20 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/painter.h"
 
 #include "styles/style_dialogs.h"
+#include "styles/style_dialogs_layout.h"
 #include "styles/style_window.h"
 
 namespace Dialogs {
 namespace {
+
+void PaintMaterialSearchSurface(QPainter &p, QRect rect, QColor color) {
+	auto hq = PainterHighQualityEnabler(p);
+	const auto card = rect.marginsRemoved(st::dialogsMaterialRowInset);
+	color.setAlphaF(0.08);
+	p.setPen(Qt::NoPen);
+	p.setBrush(color);
+	p.drawRoundedRect(card, card.height() / 2., card.height() / 2.);
+}
 
 class Action final : public Ui::Menu::ItemBase {
 public:
@@ -128,11 +139,21 @@ void Action::resolveMinWidth() {
 void Action::paint(QPainter &p) {
 	const auto enabled = isEnabled();
 	const auto selected = isSelected();
-	if (selected && _st.itemBgOver->c.alpha() < 255) {
+	if (Ui::MaterialDesign() && Ui::MaterialChatList()) {
 		p.fillRect(0, 0, width(), _height, _st.itemBg);
+		if (selected || _checked) {
+			PaintMaterialSearchSurface(
+				p,
+				QRect(0, 0, width(), _height),
+				_st.itemFgOver->c);
+		}
+	} else {
+		if (selected && _st.itemBgOver->c.alpha() < 255) {
+			p.fillRect(0, 0, width(), _height, _st.itemBg);
+		}
+		const auto &bg = selected ? _st.itemBgOver : _st.itemBg;
+		p.fillRect(0, 0, width(), _height, bg);
 	}
-	const auto &bg = selected ? _st.itemBgOver : _st.itemBg;
-	p.fillRect(0, 0, width(), _height, bg);
 	if (enabled) {
 		paintRipple(p, 0, 0);
 	}
@@ -345,6 +366,9 @@ void ChatSearchIn::paintEvent(QPaintEvent *e) {
 	auto p = QPainter(this);
 	const auto top = QRect(0, 0, width(), st::searchedBarHeight);
 	p.fillRect(top, st::searchedBarBg);
+	if (Ui::MaterialDesign() && Ui::MaterialChatList()) {
+		PaintMaterialSearchSurface(p, top, st::searchedBarFg->c);
+	}
 	p.fillRect(rect().translated(0, st::searchedBarHeight), st::dialogsBg);
 
 	p.setFont(st::searchedBarFont);

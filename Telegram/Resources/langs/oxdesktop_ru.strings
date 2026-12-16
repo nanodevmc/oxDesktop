@@ -16,7 +16,8 @@
 "lng_extera_crowdin" = "Перевод";
 "lng_extera_badge_developer" = "{name} — разработчик oxDesktop.";
 "lng_extera_badge_resource" = "{name} — официальный ресурс oxDesktop.";
-"lng_extera_monet" = "Цвета Monet из системного акцента";
+"lng_extera_monet" = "Цвета Material You";
+"lng_extera_monet_theme_accent" = "Использовать акцент текущей темы для Material You";
 "lng_extera_port_developer" = "Разработчик";
 "lng_extera_translate_messages" = "Перевод сообщений";
 "lng_extera_translate_button" = "Кнопка «Перевести»";
@@ -206,6 +207,11 @@
 "lng_extera_restart_required" = "Изменение вступит в силу после перезапуска.";
 "lng_extera_restart" = "Перезапустить";
 "lng_extera_md3_containers" = "Контейнеры в настройках";
+"lng_extera_md3_surfaces" = "Поверхности MD3";
+"lng_extera_md3_settings_catalog" = "Настройки и каталог плагинов";
+"lng_extera_md3_chat_list" = "Список чатов и поиск";
+"lng_extera_md3_profile_gifts" = "Профили и подарки";
+"lng_extera_md3_menus_media" = "Меню и медиа";
 "lng_extera_md3_switches" = "Стиль переключателей";
 "lng_extera_custom_themes" = "Собственные темы чатов";
 "lng_extera_custom_themes_about" = "В каждом чате будет тема, выбранная для него.";

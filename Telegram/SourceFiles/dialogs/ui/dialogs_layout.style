@@ -110,3 +110,5 @@ dialogsMuteIcon: ThreeStateIcon {
 	active: icon{{ "dialogs/dialogs_mute", dialogsUnreadBgMutedActive }};
 }
 dialogsMuteIconSkip: 4px;
+dialogsMaterialRowInset: margins(8px, 2px, 8px, 2px);
+dialogsMaterialMarker: size(3px, 24px);

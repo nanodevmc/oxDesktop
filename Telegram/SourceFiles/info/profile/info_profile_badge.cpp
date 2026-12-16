@@ -23,6 +23,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/text/text_custom_emoji.h"
 #include "ui/painter.h"
 #include "ui/widgets/buttons.h"
+#include "ui/widgets/checkbox.h"
 #include "ui/power_saving.h"
 #include "ui/text/text_custom_emoji.h"
 #include "main/main_session.h"
@@ -31,6 +32,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "styles/style_info.h"
 
 #include <QtGui/QPainter>
+#include <QtGui/QLinearGradient>
 
 namespace Info::Profile {
 namespace {
@@ -141,8 +143,17 @@ void Badge::setContent(Content content) {
 			auto background = color;
 			background.setAlphaF(0.16);
 			p.setPen(Qt::NoPen);
-			p.setBrush(background);
 			const auto rect = badge->rect();
+			if (Ui::MaterialDesign() && Ui::MaterialProfiles()) {
+				auto clear = background;
+				clear.setAlpha(0);
+				auto gradient = QLinearGradient(rect.topLeft(), rect.bottomRight());
+				gradient.setColorAt(0., background);
+				gradient.setColorAt(1., clear);
+				p.setBrush(gradient);
+			} else {
+				p.setBrush(background);
+			}
 			p.drawRoundedRect(rect, rect.height() / 2., rect.height() / 2.);
 			p.setPen(color);
 			p.setFont(font);

@@ -7,6 +7,10 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "media/view/media_view_overlay_widget.h"
 
+#include "ui/widgets/checkbox.h"
+
+#include <QtGui/QLinearGradient>
+
 #include "extera/extera_config.h"
 #include "extera/extera_ocr.h"
 
@@ -465,10 +469,10 @@ protected:
 			auto hq = PainterHighQualityEnabler(p);
 			p.setPen(Qt::NoPen);
 			p.setBrush((over || down) ? st.textBgOver : st.textBg);
-			p.drawRoundedRect(
-				rect(),
-				st::mediaviewCaptionRadius,
-				st::mediaviewCaptionRadius);
+			const auto radius = (Ui::MaterialDesign() && Ui::MaterialMenus())
+				? rect().height() / 2.
+				: float64(st::mediaviewCaptionRadius);
+			p.drawRoundedRect(rect(), radius, radius);
 		}
 
 		Ui::RippleButton::paintRipple(p, 0, 0);
@@ -7812,12 +7816,24 @@ void OverlayWidget::paintCaptionContent(
 		}
 	} else {
 		p.setOpacity(opacity);
-		p.setBrush(st::mediaviewCaptionBg);
 		p.setPen(Qt::NoPen);
-		p.drawRoundedRect(
-			outer,
-			st::mediaviewCaptionRadius,
-			st::mediaviewCaptionRadius);
+		if (Ui::MaterialDesign() && Ui::MaterialMenus()) {
+			const auto base = st::mediaviewCaptionBg->c;
+			auto gradient = QLinearGradient(outer.topLeft(), outer.bottomRight());
+			gradient.setColorAt(0., base);
+			gradient.setColorAt(1., base.darker(115));
+			p.setBrush(gradient);
+			const auto radius = std::min(
+				st::mediaviewCaptionRadius * 2,
+				outer.height() / 2);
+			p.drawRoundedRect(outer, radius, radius);
+		} else {
+			p.setBrush(st::mediaviewCaptionBg);
+			p.drawRoundedRect(
+				outer,
+				st::mediaviewCaptionRadius,
+				st::mediaviewCaptionRadius);
+		}
 	}
 	if (inner.intersects(clip)) {
 		p.setPen(st::mediaviewCaptionFg);

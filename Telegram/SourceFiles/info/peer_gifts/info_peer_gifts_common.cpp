@@ -33,6 +33,9 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/text/format_values.h"
 #include "ui/text/text_utilities.h"
 #include "ui/widgets/buttons.h"
+#include "ui/widgets/checkbox.h"
+
+#include <QtGui/QLinearGradient>
 #include "ui/dynamic_image.h"
 #include "ui/dynamic_thumbnails.h"
 #include "ui/painter.h"
@@ -733,6 +736,19 @@ void GiftButton::paintBackground(QPainter &p, const QImage &background) {
 	Ui::PaintGiftCardBackground(p, background, rect().marginsRemoved(removed));
 
 	auto hq = PainterHighQualityEnabler(p);
+	if (Ui::MaterialDesign() && Ui::MaterialProfiles()) {
+		auto tint = st::windowActiveTextFg->c;
+		tint.setAlpha(18);
+		auto clear = tint;
+		clear.setAlpha(0);
+		const auto card = rect().marginsRemoved(removed);
+		auto gradient = QLinearGradient(card.topLeft(), card.bottomRight());
+		gradient.setColorAt(0., tint);
+		gradient.setColorAt(1., clear);
+		p.setPen(Qt::NoPen);
+		p.setBrush(gradient);
+		p.drawRoundedRect(card, st::giftBoxGiftRadius, st::giftBoxGiftRadius);
+	}
 	const auto progress = (_selectionMode == GiftSelectionMode::Border)
 		? _selectedAnimation.value(_selected ? 1. : 0.)
 		: 0.;

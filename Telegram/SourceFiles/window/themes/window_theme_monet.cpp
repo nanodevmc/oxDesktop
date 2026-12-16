@@ -2,7 +2,8 @@
 oxDesktop: Monet colours. Licensed under GPLv3, like the rest of the project.
 
 The whole palette is rebuilt from one seed colour, the way Material You does it:
-  1. the seed is the system accent (Windows 10/11, macOS and Linux desktops report
+  1. the seed is the theme accent when selected, or the system accent
+     (Windows 10/11, macOS and Linux desktops report
      it through Qt; on Linux a matugen palette can be handed over instead);
   2. Material 3 "tonal spot" palettes are made from it (tone = CIELAB L*, so the
      tones match Material's; hue and chroma are kept per palette);
@@ -309,7 +310,17 @@ constexpr auto kWhiteZ = 1.08883;
 	return color;
 }
 
-[[nodiscard]] std::optional<Roles> CurrentRoles(bool dark) {
+[[nodiscard]] QColor ColorOf(const QByteArray &palette, QLatin1String name);
+
+[[nodiscard]] std::optional<Roles> CurrentRoles(
+		bool dark,
+		const QByteArray &base) {
+	if (Extera::Bool(u"monet_theme_accent"_q)) {
+		const auto seed = ColorOf(base, QLatin1String("windowActiveTextFg"));
+		if (seed.isValid() && ToLabLch(seed).c >= 8.) {
+			return RolesFromSeed(seed, dark);
+		}
+	}
 	if (auto roles = MatugenRoles(dark)) {
 		return roles;
 	} else if (const auto seed = SystemSeed()) {
@@ -636,6 +647,11 @@ void Monet::start() {
 	) | rpl::on_next([=] {
 		refresh();
 	}, _lifetime);
+	Extera::Config::Instance().boolChanges(
+		u"monet_theme_accent"_q
+	) | rpl::on_next([=] {
+		refresh();
+	}, _lifetime);
 }
 
 void Monet::capture() {
@@ -651,7 +667,7 @@ void Monet::refresh() {
 		return;
 	}
 	const auto dark = IsDark(_base);
-	const auto roles = CurrentRoles(dark);
+	const auto roles = CurrentRoles(dark, _base);
 	if (!roles) {
 		restore();
 		return;

@@ -9593,7 +9593,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 "lng_extera_badge_developer" = "{name} is the developer of oxDesktop.";
 "lng_extera_badge_resource" = "{name} is an official oxDesktop resource.";
 "lng_extera_port" = "oxDesktop";
-"lng_extera_monet" = "Monet colors from system accent";
+"lng_extera_monet" = "Material You colors";
+"lng_extera_monet_theme_accent" = "Use current theme accent for Material You";
 "lng_extera_port_developer" = "Developer";
 "lng_extera_translate_messages" = "Translate Messages";
 "lng_extera_translate_button" = "Show Translate Button";
@@ -10254,6 +10255,11 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 "lng_extera_restart" = "Restart";
 "lng_extera_material" = "Material Design 3";
 "lng_extera_md3_containers" = "Settings Containers";
+"lng_extera_md3_surfaces" = "MD3 surfaces";
+"lng_extera_md3_settings_catalog" = "Settings and plugin catalog";
+"lng_extera_md3_chat_list" = "Chat list and search";
+"lng_extera_md3_profile_gifts" = "Profiles and gifts";
+"lng_extera_md3_menus_media" = "Menus and media";
 "lng_extera_md3_switches" = "Switch Style";
 "lng_extera_md3_sliders" = "Slider Style";
 "lng_oxd_md3_chats" = "Chat Controls";

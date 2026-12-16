@@ -118,6 +118,9 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/color_contrast.h"
 #include "ui/empty_userpic.h"
 #include "ui/painter.h"
+#include "ui/widgets/checkbox.h"
+
+#include <QtGui/QLinearGradient>
 #include "ui/rect.h"
 #include "ui/top_background_gradient.h"
 #include "ui/ui_utility.h"
@@ -393,6 +396,23 @@ Ui::RpWidget *SetupTabBarBackground(
 			inner->rect() + QMargins(0, 0, 0, radius),
 			radius,
 			radius);
+		if (Ui::MaterialDesign() && Ui::MaterialProfiles()) {
+			auto tint = st::windowActiveTextFg->c;
+			tint.setAlpha(20);
+			auto clear = tint;
+			clear.setAlpha(0);
+			auto gradient = QLinearGradient(
+				inner->rect().topLeft(),
+				inner->rect().bottomRight());
+			gradient.setColorAt(0., tint);
+			gradient.setColorAt(1., clear);
+			p.setBrush(gradient);
+			p.drawRoundedRect(
+				inner->rect() + QMargins(0, 0, 0, radius),
+				radius,
+				radius);
+			return;
+		}
 		const auto line = st::lineWidth;
 		p.fillRect(
 			0,
