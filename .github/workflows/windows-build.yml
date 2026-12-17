@@ -670,11 +670,15 @@ jobs:
             Copy-Item (Join-Path $release 'modules') $portable -Recurse -Force
           }
           if (Test-Path (Join-Path $release 'Updater.exe')) { Copy-Item (Join-Path $release 'Updater.exe') $portable -Force }
-          $cl = Join-Path $env:GITHUB_WORKSPACE 'tdesktop\changelog.txt'
-          if (Test-Path $cl) {
-            Copy-Item $cl $release -Force
-            Copy-Item $cl $portable -Force
+          foreach ($metadata in @('version.txt', 'changelog.txt')) {
+            $source = Join-Path $env:GITHUB_WORKSPACE "tdesktop\$metadata"
+            if (-not (Test-Path -LiteralPath $source -PathType Leaf) -or
+                (Get-Item -LiteralPath $source).Length -eq 0) {
+              throw "Required package metadata is missing or empty: $source"
+            }
+            Copy-Item -LiteralPath $source -Destination $portable -Force
           }
+          Copy-Item -LiteralPath (Join-Path $portable 'changelog.txt') -Destination $release -Force
           $portableZip = "oxDesktop-portable-x64.$packageVersion.zip"
           python tdesktop/tools/check_windows_python_runtime.py $portable
           if ($LASTEXITCODE -ne 0) { throw 'Packaged Python activation-context check failed.' }
