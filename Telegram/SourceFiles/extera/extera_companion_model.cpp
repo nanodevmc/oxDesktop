@@ -4,6 +4,7 @@
 
 #include <QtGui/QMatrix4x4>
 #include <QtGui/QPainter>
+#include <QtGui/QPen>
 #include <QtGui/QPolygonF>
 #include <algorithm>
 #include <cmath>
@@ -12,8 +13,8 @@ namespace Extera {
 namespace {
 
 constexpr auto kPi = 3.14159265f;
-constexpr auto kSegments = 16;
-constexpr auto kRings = 10;
+constexpr auto kSegments = 20;
+constexpr auto kRings = 12;
 
 struct Species {
 	uint32 primary;
@@ -135,9 +136,9 @@ void CompanionModel::setAppearance(CompanionAppearance appearance) {
 	const auto &spec = kSpecies[appearance.model];
 	const auto custom = appearance.customColor >= 0 && appearance.customColor <= 0xffffff;
 	const auto fabric = custom ? Color(appearance.customColor) : Color(kPalettes[appearance.palette]);
-	const auto primary = custom ? fabric : Color(spec.primary);
-	const auto light = custom ? Blend(fabric, QColor(255, 244, 224), .65f) : Color(spec.light);
-	const auto accent = custom ? Blend(fabric, QColor(36, 31, 40), .60f) : Color(spec.accent);
+	const auto primary = Blend(Color(spec.primary), fabric, custom ? .8f : .45f);
+	const auto light = Blend(Color(spec.light), fabric, custom ? .4f : .22f);
+	const auto accent = Blend(Color(spec.accent), fabric, .25f);
 	const auto trim = Blend(fabric, QColor(255, 230, 177), .55f);
 	const auto dark = QColor(42, 37, 46);
 	const auto pink = QColor(222, 130, 142);
@@ -309,21 +310,22 @@ void CompanionModel::setAppearance(CompanionAppearance appearance) {
 
 	switch (appearance.outfit) {
 	case 1:
-		ellipsoid({0, -.04f, .04f}, {.40f, .13f, .32f}, fabric, body);
-		ellipsoid({.23f, -.26f, .33f}, {.12f, .27f, .07f}, fabric, body, 15);
-		ellipsoid({.26f, -.44f, .34f}, {.11f, .04f, .07f}, trim, body);
+		ellipsoid({0, -.10f, .16f}, {.42f, .13f, .32f}, fabric, body);
+		ellipsoid({.22f, -.32f, .39f}, {.13f, .28f, .08f}, fabric, body, 15);
+		ellipsoid({.25f, -.53f, .42f}, {.11f, .04f, .07f}, trim, body);
 		break;
 	case 2:
-		ellipsoid({0, -.42f, -.01f}, {.45f, .40f, .35f}, fabric, body);
-		ellipsoid({0, -.39f, .31f}, {.14f, .34f, .07f}, light, body);
+		ellipsoid({0, -.42f, .07f}, {.46f, .47f, .35f}, fabric, body);
+		ellipsoid({0, -.39f, .41f}, {.14f, .34f, .07f}, light, body);
 		for (auto i = 0; i != 3; ++i) {
-			ellipsoid({.14f, -.25f - i * .15f, .37f}, {.045f, .045f, .04f},
+			ellipsoid({.19f, -.25f - i * .15f, .41f}, {.045f, .045f, .04f},
 				trim, body);
 		}
 		break;
 	case 3:
-		cone({0, -.88f, -.20f}, {0, -.02f, -.05f}, .63f, .27f, fabric, body);
-		ellipsoid({0, -.04f, .24f}, {.20f, .08f, .10f}, trim, body);
+		cone({0, -.88f, -.10f}, {0, -.02f, .04f}, .63f, .27f, fabric, body);
+		ellipsoid({0, -.42f, .34f}, {.34f, .40f, .10f}, fabric, body);
+		ellipsoid({0, -.04f, .30f}, {.20f, .08f, .10f}, trim, body);
 		break;
 	case 4:
 		ellipsoid({0, .83f, .02f}, {.31f, .09f, .27f}, trim, head);
@@ -504,6 +506,7 @@ void CompanionModel::paint(
 	p.setPen(Qt::NoPen);
 	for (const auto &face : faces) {
 		p.setBrush(face.color);
+		p.setPen(QPen(face.color, .65));
 		p.drawPolygon(face.polygon);
 	}
 	p.restore();

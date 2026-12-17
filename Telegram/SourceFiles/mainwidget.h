@@ -138,6 +138,7 @@ public:
 	void checkActivation();
 
 	[[nodiscard]] PeerData *peer() const;
+	[[nodiscard]] HistoryWidget *pluginHistoryWidget() const;
 	[[nodiscard]] Ui::ChatTheme *customChatTheme() const;
 
 	int backgroundFromY() const;

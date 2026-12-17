@@ -16,6 +16,7 @@ public:
 	JumpDownButton(QWidget *parent, const style::TwoIconButton &st);
 
 	void setUnreadCount(int unreadCount);
+	void setPluginStyleTarget(const QString &target) { _pluginStyleTarget = target; }
 	[[nodiscard]] int unreadCount() const {
 		return _unreadCount;
 	}
@@ -30,6 +31,7 @@ private:
 	const style::TwoIconButton &_st;
 
 	int _unreadCount = 0;
+	QString _pluginStyleTarget;
 
 };
 

@@ -2685,6 +2685,9 @@ bool HistoryWidget::restorePreviousShadowDraft() {
 
 void HistoryWidget::fieldChanged() {
 	const auto original = _field->getLastText();
+	if (_peer) {
+		Extera::Plugins::NotifyChatInput(Extera::Plugins::DialogId(_peer), u"changed"_q, u"after"_q, original);
+	}
 	updateOxdMathGhost();
 	updateOxdBugHelper();
 	if (_draftHeldByRecording && !_voiceRecordBar->isActive()) {
@@ -6444,7 +6447,40 @@ void HistoryWidget::sendVoice(const VoiceToSend &data) {
 	}
 }
 
+void HistoryWidget::pluginInputAction(
+		const QString &action,
+		const QString &text,
+		int64 message) {
+	if (action == u"set_text"_q) {
+		setFieldText({ text });
+	} else if (action == u"hint"_q) {
+		_field->setPlaceholder(rpl::single(text));
+	} else if (action == u"focus"_q) {
+		_field->setFocusFast();
+	} else if (action == u"check"_q) {
+		updateSendButtonType();
+	} else if (action == u"send"_q) {
+		send(Api::SendOptions(), false);
+	} else if (action == u"edit"_q && _peer && message > 0) {
+		const auto item = session().data().message(FullMsgId(_peer->id, MsgId(message)));
+		if (item) {
+			editMessage(item, TextSelection());
+		}
+	}
+}
+
 void HistoryWidget::send(Api::SendOptions options, bool withAiStyle) {
+	const auto dialog = _peer ? Extera::Plugins::DialogId(_peer) : 0;
+	if (dialog) {
+		Extera::Plugins::NotifyChatInput(dialog, u"sendMessage"_q, u"before"_q);
+		Extera::Plugins::NotifyChatInput(dialog, u"sendMessageInternal"_q, u"before"_q);
+	}
+	const auto pluginGuard = gsl::finally([=] {
+		if (dialog) {
+			Extera::Plugins::NotifyChatInput(dialog, u"sendMessageInternal"_q, u"after"_q);
+			Extera::Plugins::NotifyChatInput(dialog, u"sendMessage"_q, u"after"_q);
+		}
+	});
 	if (!_history || (withAiStyle && _aiRewrite->cancelActive())) {
 		return;
 	}
@@ -8461,6 +8497,15 @@ void HistoryWidget::fieldFocused() {
 }
 
 void HistoryWidget::updateFieldPlaceholder() {
+	const auto dialog = _peer ? Extera::Plugins::DialogId(_peer) : 0;
+	if (dialog) {
+		Extera::Plugins::NotifyChatInput(dialog, u"updateFieldHint"_q, u"before"_q);
+	}
+	const auto pluginGuard = gsl::finally([=] {
+		if (dialog) {
+			Extera::Plugins::NotifyChatInput(dialog, u"updateFieldHint"_q, u"after"_q);
+		}
+	});
 	_voiceRecordBar->setPauseInsteadSend(_history
 		&& _history->peer->starsPerMessageChecked() > 0);
 
@@ -11245,6 +11290,15 @@ void HistoryWidget::setFieldText(
 		const TextWithTags &textWithTags,
 		TextUpdateEvents events,
 		FieldHistoryAction fieldHistoryAction) {
+	const auto dialog = _peer ? Extera::Plugins::DialogId(_peer) : 0;
+	if (dialog) {
+		Extera::Plugins::NotifyChatInput(dialog, u"setFieldText"_q, u"before"_q);
+	}
+	const auto pluginGuard = gsl::finally([=] {
+		if (dialog) {
+			Extera::Plugins::NotifyChatInput(dialog, u"setFieldText"_q, u"after"_q);
+		}
+	});
 	_textUpdateEvents = events;
 	_field->setTextWithTags(textWithTags, fieldHistoryAction);
 	auto cursor = _field->textCursor();
@@ -11452,6 +11506,16 @@ void HistoryWidget::setReplyFieldsFromProcessing() {
 void HistoryWidget::editMessage(
 		not_null<HistoryItem*> item,
 		const TextSelection &selection) {
+	const auto dialog = _peer ? Extera::Plugins::DialogId(_peer) : 0;
+	const auto message = QString::number(item->id.bare);
+	if (dialog) {
+		Extera::Plugins::NotifyChatInput(dialog, u"setEditingMessageObject"_q, u"before"_q, message);
+	}
+	const auto pluginGuard = gsl::finally([=] {
+		if (dialog) {
+			Extera::Plugins::NotifyChatInput(dialog, u"setEditingMessageObject"_q, u"after"_q, message);
+		}
+	});
 	if (Iv::Editor::ActivateEditWindowFor(&session(), item->fullId())) {
 		return;
 	}

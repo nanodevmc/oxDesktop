@@ -70,7 +70,7 @@ def _class_ref(target):
 
 class _LenientJavaMeta(type):
     def __getattr__(cls, item):
-        if item.startswith("__") and item.endswith("__"):
+        if item.startswith("_"):
             raise AttributeError(item)
         import _compat
         return _compat.lenient(getattr(cls, "_java_name", cls.__name__), item)
@@ -2056,6 +2056,7 @@ class ShimMethod:
 
 _SHIM_HOOKS = {}
 _SHIM_ORIGINALS = {}
+_INHERITED_METHOD = object()
 
 _HOOK_TLS = threading.local()
 _BLOCKED_HOOK_PATTERNS = (
@@ -2074,7 +2075,7 @@ _SHIM_COUNTER = [0]
 
 
 def shim_method(cls, name):
-    if not isinstance(cls, type) or not name or name.startswith("_"):
+    if not isinstance(cls, type) or not name or (name.startswith("_") and name != "__init__"):
         return None
     import inspect
     try:
@@ -2093,7 +2094,7 @@ def _shim_dispatch(cls, name):
     raw = inspect.getattr_static(cls, name)
     kind = "static" if isinstance(raw, staticmethod) else "class" if isinstance(raw, classmethod) else "method"
     original = raw.__func__ if kind != "method" else raw
-    _SHIM_ORIGINALS[(cls, name)] = raw
+    _SHIM_ORIGINALS[(cls, name)] = cls.__dict__.get(name, _INHERITED_METHOD)
     method = ShimMethod(cls, name)
 
     def call(*args, **kwargs):
@@ -2105,7 +2106,7 @@ def _shim_dispatch(cls, name):
             if kind == "method":
                 return original(args[0] if args else None, *(args[1:] if len(args) > 1 else ()), **kwargs)
             elif kind == "class":
-                return original(cls, *args, **kwargs)
+                return original(*args, **kwargs)
             else:
                 return original(*args, **kwargs)
 
@@ -2121,10 +2122,14 @@ def _shim_dispatch(cls, name):
         if kind == "method":
             this, params = (args[0] if args else None), list(args[1:])
         else:
-            this, params = None, list(args)
-        entries = sorted(_SHIM_HOOKS.get((cls, name), ()), key=lambda e: -e["priority"])
+            this, params = None, list(args[1:] if kind == "class" else args)
+        entries = sorted((entry for entry in _SHIM_HOOKS.get((cls, name), ())
+                          if entry["parameter_count"] in (None, len(params) + len(kwargs))),
+                         key=lambda e: -e["priority"])
         param = base_plugin.VirtualParam(params, this, method)
+        called = []
         for entry in entries:
+            called.append(entry)
             before = getattr(entry["handler"], "before_hooked_method", None)
             replace = getattr(entry["handler"], "replace_hooked_method", None)
             try:
@@ -2138,13 +2143,16 @@ def _shim_dispatch(cls, name):
             if param.returnEarly:
                 break
         if not param.returnEarly:
-            if kind == "method":
-                param._result = original(this, *param.args, **kwargs)
-            elif kind == "class":
-                param._result = original(cls, *param.args, **kwargs)
-            else:
-                param._result = original(*param.args, **kwargs)
-        for entry in entries:
+            try:
+                if kind == "method":
+                    param._result = original(this, *param.args, **kwargs)
+                elif kind == "class":
+                    param._result = original(args[0], *param.args, **kwargs)
+                else:
+                    param._result = original(*param.args, **kwargs)
+            except Exception as error:
+                param._throwable = error
+        for entry in reversed(called):
             after = getattr(entry["handler"], "after_hooked_method", None)
             if callable(after):
                 try:
@@ -2160,12 +2168,14 @@ def _shim_dispatch(cls, name):
     if kind == "static":
         setattr(cls, name, staticmethod(call))
     elif kind == "class":
-        setattr(cls, name, staticmethod(call))
+        setattr(cls, name, classmethod(call))
     else:
         setattr(cls, name, call)
 
 
-def hook_shim(cls, name, plugin_id, handler, priority=50):
+def hook_shim(cls, name, plugin_id, handler, priority=50, parameter_count=None):
+    if name == "<init>":
+        name = "__init__"
     if _is_hook_target_blocked(cls, name):
         import extera_host
         extera_host.log(f"[oxDesktop Security Shield] Blocked sensitive hook attempt on {cls}.{name} by plugin '{plugin_id}'")
@@ -2178,7 +2188,11 @@ def hook_shim(cls, name, plugin_id, handler, priority=50):
     _SHIM_COUNTER[0] += 1
     hook_id = "oxd_shim_%d" % _SHIM_COUNTER[0]
     _SHIM_HOOKS.setdefault(key, []).append({
-        "id": hook_id, "plugin": plugin_id, "handler": handler, "priority": int(priority or 0)})
+        "id": hook_id, "plugin": plugin_id, "handler": handler, "priority": int(priority or 0),
+        "parameter_count": parameter_count})
+    if getattr(cls, "_chat_input_shim", False):
+        import chat_input_compat
+        chat_input_compat.update_hook_events()
     return hook_id
 
 
@@ -2190,7 +2204,11 @@ def _restore(key):
     if not _SHIM_HOOKS.get(key) and key in _SHIM_ORIGINALS:
         _SHIM_HOOKS.pop(key, None)
         try:
-            setattr(key[0], key[1], _SHIM_ORIGINALS.pop(key))
+            original = _SHIM_ORIGINALS.pop(key)
+            if original is _INHERITED_METHOD:
+                delattr(key[0], key[1])
+            else:
+                setattr(key[0], key[1], original)
         except Exception:
             pass
 
@@ -2200,6 +2218,8 @@ def unhook_shim(hook_id=None, plugin_id=None):
         _SHIM_HOOKS[key] = [e for e in _SHIM_HOOKS[key]
                             if not ((hook_id and e["id"] == hook_id) or (plugin_id and e["plugin"] == plugin_id))]
         _restore(key)
+    import chat_input_compat
+    chat_input_compat.update_hook_events()
 
 
 def _ensure_reflection(cls, name):
@@ -2294,7 +2314,9 @@ def lookup(name):
 
 
 def install(shims):
+    import chat_input_compat
     import tgnet_bridge
+    chat_input_compat.install(shims)
     import android_api
     for _fragment in ("ChatActivity", "ProfileActivity", "DialogsActivity"):
         _cls = getattr(tgnet_bridge, _fragment)

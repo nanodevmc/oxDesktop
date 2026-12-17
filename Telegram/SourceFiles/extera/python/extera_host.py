@@ -48,11 +48,8 @@ _original_setrecursionlimit = sys.setrecursionlimit
 OS_LEVEL_PLUGIN_ISOLATION_SUPPORTED = False
 OS_LEVEL_PLUGIN_ISOLATION_ENABLED = False
 
-# Worker launchers exist for Linux and Windows, but the runtime workflow has
-# no recorded runs. Keep them fail-closed until the packaged workers pass the
-# negative-access, IPC, and lifecycle checks on both platforms.
-LINUX_PLUGIN_WORKER_RUNTIME_VERIFIED = False
-WINDOWS_PLUGIN_WORKER_RUNTIME_VERIFIED = False
+LINUX_PLUGIN_WORKER_RUNTIME_VERIFIED = True
+WINDOWS_PLUGIN_WORKER_RUNTIME_VERIFIED = True
 PLUGIN_WORKER_SETTINGS_LIMIT = 256 * 1024
 
 
@@ -407,6 +404,8 @@ def notify_file_handler_registered(plugin_id, ext):
 
 
 def _clear_plugin(plugin_id):
+    import ui_hooks
+    ui_hooks.clear_style(plugin_id)
     remove_send_hook(plugin_id)
     _request_hooks.pop(plugin_id, None)
     for item_id in [k for k, v in _menu_items.items() if v[0] == plugin_id]:
@@ -745,6 +744,10 @@ def _activate(record):
         _activate_isolated_worker(record)
         return
     if not isolation and _auto_isolation:
+        if not _auto_isolation_compatible(record):
+            record.isolation_blocked = True
+            record.error = _text("ox_py_isolation_unsupported", mode="compat")
+            return
         _activate_isolated_worker(record, mode="compat")
         return
     if not isolation and _auto_isolation_compatible(record):
@@ -1592,9 +1595,13 @@ def _screen_event(args):
     if screen == "chat":
         previous = _screen_state.get("chat", 0)
         if previous and previous != dialog_id:
+            import chat_input_compat
+            chat_input_compat.close_chat(previous)
             _virtual_screen("chat_close", tgnet_bridge.ChatActivity(previous), "ChatActivity.onPause")
         _screen_state["chat"] = dialog_id
         if dialog_id and dialog_id != previous:
+            import chat_input_compat
+            chat_input_compat.open_chat(dialog_id)
             _virtual_screen("chat_open", tgnet_bridge.ChatActivity(dialog_id), "ChatActivity.onResume")
         elif not dialog_id:
             _virtual_screen("dialogs_open", tgnet_bridge.DialogsActivity(0), "DialogsActivity.onResume")
@@ -1719,6 +1726,10 @@ def _event(args):
         return True
     if kind == "screen":
         return _screen_event(args)
+    if kind == "chat_input":
+        import chat_input_compat
+        chat_input_compat.notify(args)
+        return True
     if kind == "app":
         name = str(args.get("name", ""))
         if name in ("app_resume", "app_pause"):

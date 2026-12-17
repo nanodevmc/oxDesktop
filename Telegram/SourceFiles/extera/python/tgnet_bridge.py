@@ -353,6 +353,14 @@ class ChatActivity(_Instance):
         super().__init__(0)
         self._dialog_id = int(dialog_id or 0)
 
+    def getChatActivityEnterView(self):
+        import chat_input_compat
+        return chat_input_compat.enter_view(self._dialog_id)
+
+    def getChatActivityEnterView(self):
+        import chat_input_compat
+        return chat_input_compat.enter_view(self._dialog_id)
+
     def getDialogId(self):
         return self._dialog_id
 

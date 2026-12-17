@@ -145,7 +145,12 @@ class HookUtils:
                 target_cls = getattr(xposed_hook, "__class__", object)
 
         if target_cls and target_name:
-            hook_id = oxd_java.hook_shim(target_cls, str(target_name), plugin_id, handler, priority or 50)
+            import android_api
+            count = (len(method_or_constructor._param_names)
+                     if isinstance(method_or_constructor, android_api.JavaConstructor) else None)
+            hook_id = oxd_java.hook_shim(
+                target_cls, str(target_name), plugin_id, handler, priority or 50,
+                parameter_count=count)
             return base_plugin.UnhookId(hook_id)
         return None
 

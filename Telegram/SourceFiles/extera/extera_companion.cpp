@@ -3,7 +3,10 @@
 #include "extera/extera_companion_model.h"
 #include "extera/extera_badges.h"
 #include "extera/extera_config.h"
+#include "apiwrap.h"
+#include "base/random.h"
 #include "base/weak_ptr.h"
+#include "data/data_session.h"
 #include "data/data_peer.h"
 #include "data/data_user.h"
 #include "lang/lang_keys.h"
@@ -186,7 +189,7 @@ private:
 			return;
 		}
 		const auto id = PeerIdValue(_peer);
-		const auto url = u"https://raw.githubusercontent.com/nanodevmc/oxDesktop/companion-data/companions/%1.json"_q
+		const auto url = u"https://raw.githubusercontent.com/nanodevmc/oxDesktop/main/companions/%1.json"_q
 			.arg(id);
 		auto request = QNetworkRequest(QUrl(url));
 		request.setRawHeader("Accept", "application/json");
@@ -532,76 +535,68 @@ bool HasBadgeCompanion(PeerData *peer) {
 		&& BadgeKindFor(peer) != BadgeKind::None;
 }
 
-Ui::RpWidget *CreateBadgeCompanion(
-		Ui::RpWidget *parent,
+void SetupBadgeCompanionCard(
+		Ui::RpWidget *widget,
 		Window::SessionController *controller,
 		PeerData *peer) {
-	const auto widget = Ui::CreateChild<Ui::FixedHeightWidget>(
-		parent,
-		st::companionHeaderSize);
-	widget->setFixedWidth(st::companionHeaderSize);
+	struct Card {
+		CompanionModel model;
+		CompanionAppearance appearance;
+		QElapsedTimer clock;
+		QTimer *timer = nullptr;
+	};
+	const auto card = widget->lifetime().make_state<Card>();
+	card->clock.start();
+	card->timer = new QTimer(widget);
+	QObject::connect(card->timer, &QTimer::timeout, widget, [=] {
+		widget->update();
+	});
+	const auto rebuild = [=](CompanionAppearance value) {
+		card->appearance = value;
+		card->model.setAppearance(value);
+		if (value.motion && widget->isVisible()) {
+			card->timer->start(kFrameInterval);
+		} else {
+			card->timer->stop();
+		}
+		widget->update();
+	};
+	rebuild(CompanionForBadge(BadgeKindFor(peer)));
+	new CompanionFeed(widget, peer, rebuild);
 	widget->setFocusPolicy(Qt::StrongFocus);
 	widget->setCursor(style::cur_pointer);
 	widget->setAccessibleName(tr::lng_oxd_companion_title(tr::now));
-	struct HeaderAnimation {
-		QElapsedTimer clock;
-		QTimer *timer = nullptr;
-		bool motion = false;
-	};
-	const auto animation = widget->lifetime().make_state<HeaderAnimation>();
-	animation->clock.start();
-	animation->timer = new QTimer(widget);
-	QObject::connect(animation->timer, &QTimer::timeout, widget, [=] {
-		widget->update();
-	});
-	const auto image = widget->lifetime().make_state<QImage>();
-	const auto model = widget->lifetime().make_state<CompanionModel>();
-	const auto rebuild = [=](CompanionAppearance value) {
-		model->setAppearance(value);
-		animation->motion = value.motion;
-		if (value.motion && widget->isVisible()) {
-			animation->timer->start(kFrameInterval);
-		} else {
-			animation->timer->stop();
-		}
-		const auto size = st::companionHeaderSize;
-		const auto ratio = widget->devicePixelRatioF();
-		*image = QImage(
-			QSize(std::ceil(size * ratio), std::ceil(size * ratio)),
-			QImage::Format_ARGB32_Premultiplied);
-		image->setDevicePixelRatio(ratio);
-		image->fill(Qt::transparent);
-		auto p = QPainter(image);
-		model->paint(p, QRectF(0, 0, size, size), -1, 0, 0);
-		widget->update();
-	};
-	if (HasBadgeCompanion(peer)) {
-		rebuild(CompanionForBadge(BadgeKindFor(peer)));
-	}
-	new CompanionFeed(widget, peer, rebuild);
 	widget->paintRequest() | rpl::on_next([=] {
 		auto p = QPainter(widget);
 		p.setRenderHint(QPainter::Antialiasing);
+		const auto rect = QRectF(widget->rect());
+		auto gradient = QLinearGradient(rect.topLeft(), rect.bottomRight());
+		gradient.setColorAt(0, st::windowBgOver->c);
+		gradient.setColorAt(1, st::boxBg->c);
 		p.setPen(Qt::NoPen);
-		p.setBrush(st::windowBgOver);
-		p.drawEllipse(widget->rect());
-		p.save();
-		if (animation->motion) {
-			const auto phase = animation->clock.elapsed() / 1000.f;
-			const auto center = QRectF(widget->rect()).center();
-			p.translate(center + QPointF(0, std::sin(phase * 2.8f) * widget->height() * .025f));
-			p.rotate(std::sin(phase * 2.1f) * 4);
-			p.translate(-center);
-		}
-		p.drawImage(QPointF(0, 0), *image);
-		p.restore();
+		p.setBrush(gradient);
+		p.drawRoundedRect(rect, st::companionRadius, st::companionRadius);
+		const auto modelWidth = std::min(rect.height() * 1.4, rect.width() * .48);
+		const auto modelRect = QRectF(rect.right() - modelWidth, rect.top(),
+			modelWidth, rect.height());
+		const auto textRect = QRectF(rect.left() + st::companionPadding.left(),
+			rect.top(), std::max(0., rect.width() - modelWidth
+				- st::companionPadding.left()), rect.height());
+		p.setPen(st::windowFg->c);
+		p.setFont(st::semiboldFont);
+		p.drawText(textRect, Qt::AlignVCenter | Qt::AlignLeft,
+			st::semiboldFont->elided(tr::lng_oxd_companion_title(tr::now),
+				int(textRect.width())));
+		card->model.paint(p, modelRect,
+			card->appearance.motion ? card->clock.elapsed() / 1000.f : -1,
+			0, 0);
 	}, widget->lifetime());
 	const auto weak = base::make_weak(controller);
 	widget->events() | rpl::on_next([=](not_null<QEvent*> event) {
-		if (event->type() == QEvent::Show && animation->motion) {
-			animation->timer->start(kFrameInterval);
+		if (event->type() == QEvent::Show && card->appearance.motion) {
+			card->timer->start(kFrameInterval);
 		} else if (event->type() == QEvent::Hide) {
-			animation->timer->stop();
+			card->timer->stop();
 		}
 		const auto click = event->type() == QEvent::MouseButtonRelease
 			&& static_cast<QMouseEvent*>(event.get())->button() == Qt::LeftButton
@@ -616,7 +611,6 @@ Ui::RpWidget *CreateBadgeCompanion(
 			}
 		}
 	}, widget->lifetime());
-	return widget;
 }
 
 void ShowBadgeCompanion(Window::SessionController *controller, PeerData *peer) {
@@ -748,7 +742,7 @@ void ShowCompanionSettings(Window::SessionController *controller) {
 				editor->grid->update();
 			}
 		});
-		box->addButton(tr::lng_oxd_companion_publish(), [=] {
+		box->addButton(tr::lng_settings_save(), [=] {
 			const auto value = editor->preview.appearance;
 			const auto current = BadgeKindFor(self.get());
 			if (current != kind || !CompanionAllowed(current, value)) {
@@ -758,11 +752,58 @@ void ShowCompanionSettings(Window::SessionController *controller) {
 				}
 				return;
 			}
-			const auto link = u"https://t.me/oxsup_bot?start=%1"_q.arg(Payload(value));
+			const auto controller = weak.get();
+			if (!controller) {
+				return;
+			}
+			const auto payload = Payload(value);
+			const auto send = [weak, payload] {
+				const auto controller = weak.get();
+				if (!controller) {
+					return;
+				}
+				const auto session = &controller->session();
+				const auto bot = session->data().peerByUsername(u"oxsup_bot"_q);
+				if (!bot || !bot->asUser() || !bot->asUser()->isBot()) {
+					return;
+				}
+				session->api().request(MTPmessages_StartBot(
+					bot->asUser()->inputUser(),
+					MTP_inputPeerEmpty(),
+					MTP_long(base::RandomValue<uint64>()),
+					MTP_string(payload)
+				)).done([=](const MTPUpdates &result) {
+					session->api().applyUpdates(result);
+				}).fail([weak](const MTP::Error &error) {
+					if (const auto controller = weak.get()) {
+						controller->showToast(error.type());
+					}
+				}).send();
+			};
+			const auto session = &controller->session();
+			if (session->data().peerByUsername(u"oxsup_bot"_q)) {
+				send();
+			} else {
+				session->api().request(MTPcontacts_ResolveUsername(
+					MTP_flags(0),
+					MTP_string("oxsup_bot"),
+					MTP_string()
+				)).done([=](const MTPcontacts_ResolvedPeer &result) {
+					if (const auto controller = weak.get()) {
+						controller->session().data().processUsers(result.data().vusers());
+						controller->session().data().processChats(result.data().vchats());
+						send();
+					}
+				}).fail([=] {
+					if (const auto controller = weak.get()) {
+						controller->showToast(tr::lng_username_not_found(
+							tr::now, lt_user, u"oxsup_bot"_q));
+					}
+				}).send();
+			}
 			box->closeBox();
-			UrlClickHandler::Open(link);
 		});
-		box->addButton(tr::lng_cancel(), [=] { box->closeBox(); });
+		box->addLeftButton(tr::lng_cancel(), [=] { box->closeBox(); });
 	}));
 }
 

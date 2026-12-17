@@ -547,11 +547,6 @@ TopBar::TopBar(
 		broadcast->updateFull();
 	}
 	const auto controller = descriptor.controller;
-	if (_source == Source::Profile && _peer->isUser() && !_savedMessages) {
-		_companion = Extera::CreateBadgeCompanion(this, controller.get(), _peer.get());
-		_companion->hide();
-	}
-
 	if (_peer->isMegagroup() || _peer->isChat()) {
 		_statusLabel->setMembersLinkCallback([=, peer = _peer] {
 			const auto topic = _key.topic();
@@ -589,10 +584,6 @@ TopBar::TopBar(
 	_title->setSelectable(true);
 
 	auto badgeUpdates = rpl::producer<rpl::empty_value>();
-	badgeUpdates = rpl::merge(
-		std::move(badgeUpdates),
-		Extera::Config::Instance().boolChanges(u"companion_visible"_q)
-			| rpl::to_empty);
 	if (_badge) {
 		badgeUpdates = rpl::merge(
 			std::move(badgeUpdates),
@@ -2556,11 +2547,6 @@ void TopBar::updateTitlePosition(float64 progressCurrent) {
 		titleMostLeft,
 		rect::m::sum::h(st::boxRowPadding),
 		progressCurrent);
-	const auto companion = _companion && progressCurrent > .65
-		&& Extera::HasBadgeCompanion(_peer.get());
-	if (_companion) {
-		_companion->setVisible(companion);
-	}
 	const auto verifiedWidget = _verified ? _verified->widget() : nullptr;
 	const auto badgeWidget = _badge ? _badge->widget() : nullptr;
 	const auto botVerifyWidget = _botVerify ? _botVerify->widget() : nullptr;
@@ -2579,9 +2565,6 @@ void TopBar::updateTitlePosition(float64 progressCurrent) {
 	}
 	if (verifiedWidget && badgeWidget) {
 		badgesWidth += style::ConvertScale(4);
-	}
-	if (companion) {
-		badgesWidth += _companion->width() + st::infoVerifiedCheckPosition.x();
 	}
 	const auto titleWidth = width()
 		- interpolatedPadding
@@ -2615,9 +2598,6 @@ void TopBar::updateTitlePosition(float64 progressCurrent) {
 		totalElementsWidth += st::infoVerifiedCheckPosition.x();
 	}
 	totalElementsWidth += botVerifySkip;
-	if (companion) {
-		totalElementsWidth += _companion->width() + st::infoVerifiedCheckPosition.x();
-	}
 
 	auto titleLeft = anim::interpolate(
 		titleMostLeft,
@@ -2646,14 +2626,7 @@ void TopBar::updateTitlePosition(float64 progressCurrent) {
 			badgeTop,
 			badgeBottom);
 	}
-	if (companion) {
-		const auto verifiedWidth = verifiedWidget ? verifiedWidget->width() : 0;
-		const auto badgeWidth = badgeWidget ? badgeWidget->width() : 0;
-		const auto gap = (verifiedWidth && badgeWidth) ? style::ConvertScale(4) : 0;
-		_companion->move(
-			badgeLeft + badgeWidth + verifiedWidth + gap + st::infoVerifiedCheckPosition.x(),
-			badgeTop + (_title->height() - _companion->height()) / 2);
-	}
+
 }
 
 void TopBar::updateStatusPosition(float64 progressCurrent) {

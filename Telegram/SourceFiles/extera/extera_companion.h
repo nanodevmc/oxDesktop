@@ -13,8 +13,8 @@ class SessionController;
 namespace Extera {
 
 [[nodiscard]] bool HasBadgeCompanion(PeerData *peer);
-[[nodiscard]] Ui::RpWidget *CreateBadgeCompanion(
-	Ui::RpWidget *parent,
+void SetupBadgeCompanionCard(
+	Ui::RpWidget *widget,
 	Window::SessionController *controller,
 	PeerData *peer);
 void ShowBadgeCompanion(Window::SessionController *controller, PeerData *peer);

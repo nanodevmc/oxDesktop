@@ -14,6 +14,8 @@ fake.plugins_changed = lambda: None
 fake.run_on_main = lambda callback, delay: callback()
 fake.settings_changed = lambda plugin_id: None
 fake.toast = lambda message: None
+fake.chat_input_events = lambda enabled: None
+fake.clear_ui_override = lambda plugin, target: None
 sys.modules.setdefault("_extera", fake)
 
 import extera_host
@@ -22,6 +24,89 @@ import oxd_java
 
 
 class JavaSdkTests(unittest.TestCase):
+    def test_constructor_hooks_match_overloads(self):
+        import android_api
+        import base_plugin
+
+        class Example(oxd_java.JavaObject):
+            def __init__(self, *values):
+                self.values = values
+
+        owner = android_api.ClassRef("test.Example", Example)
+        plugin = base_plugin.BasePlugin()
+        plugin._extera_attach("test")
+        seen = []
+        hook = plugin.hook_method(android_api.JavaConstructor(owner, ["int"]),
+                                  after=lambda param: seen.append(param.thisObject.values))
+        all_hooks = plugin.hook_all_constructors(
+            owner, after=lambda param: seen.append("all"))
+        try:
+            Example(1)
+            Example(1, 2)
+            self.assertEqual(seen, ["all", (1,), "all"])
+        finally:
+            hook.unhook()
+            all_hooks.unhook()
+
+    def test_reflected_method_hook_and_inherited_descriptors(self):
+        import android_api
+        import base_plugin
+
+        class Parent(oxd_java.JavaObject):
+            @classmethod
+            def identify(cls, value):
+                return cls.__name__, value
+
+            @staticmethod
+            def double(value):
+                return value * 2
+
+        class Child(Parent):
+            pass
+
+        class Derived(Child):
+            pass
+
+        plugin = base_plugin.BasePlugin()
+        plugin._extera_attach("test")
+        owner = android_api.ClassRef("test.Child", Child)
+        method = android_api.JavaMethod(owner, ["identify", 9, "Object", ["int"]])
+        seen = []
+        hook = plugin.hook_method(method, after=lambda param: seen.append(param.args[:]))
+        self.assertIsNotNone(hook)
+        try:
+            self.assertEqual(Derived.identify(3), ("Derived", 3))
+            self.assertEqual(seen, [[3]])
+        finally:
+            hook.unhook()
+        self.assertNotIn("identify", Child.__dict__)
+        static_hook = plugin.hook_method(
+            android_api.JavaMethod(owner, ["double", 9, "int", ["int"]]),
+            before=lambda param: param.args.__setitem__(0, 4))
+        try:
+            self.assertEqual(Child.double(2), 8)
+        finally:
+            static_hook.unhook()
+        self.assertNotIn("double", Child.__dict__)
+
+    def test_hook_exception_can_be_replaced(self):
+        class Example(oxd_java.JavaObject):
+            def fail(self):
+                raise ValueError("failure")
+
+        class Recover:
+            def after_hooked_method(self, param):
+                self.error = param.getThrowable()
+                param.setResult(42)
+
+        handler = Recover()
+        hook = oxd_java.hook_shim(Example, "fail", "test", handler)
+        try:
+            self.assertEqual(Example().fail(), 42)
+            self.assertIsInstance(handler.error, ValueError)
+        finally:
+            oxd_java.unhook_shim(hook_id=hook)
+
     def test_code_cache_is_a_file(self):
         import _compat
         file = _compat._Context("test").getCodeCacheDir()
@@ -67,7 +152,11 @@ class JavaSdkTests(unittest.TestCase):
 class IsolationRoutingTests(unittest.TestCase):
     def test_enabled_isolation_never_instantiates_in_process(self):
         record = extera_host.Record("test.plugin", {"id": "test"})
-        with patch.object(extera_host, "_auto_isolation", True),                 patch.object(extera_host, "_blocked_reason", return_value=None),                 patch.object(extera_host, "_activate_isolated_worker") as worker,                 patch.object(extera_host, "_instantiate") as instantiate:
+        with patch.object(extera_host, "_auto_isolation", True), \
+                patch.object(extera_host, "_blocked_reason", return_value=None), \
+                patch.object(extera_host, "_auto_isolation_compatible", return_value=True), \
+                patch.object(extera_host, "_activate_isolated_worker") as worker, \
+                patch.object(extera_host, "_instantiate") as instantiate:
             extera_host._activate(record)
         worker.assert_called_once_with(record, mode="compat")
         instantiate.assert_not_called()
