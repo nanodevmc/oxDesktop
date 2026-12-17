@@ -6,6 +6,7 @@ import json
 import os
 from pathlib import Path
 import re
+import runpy
 import shutil
 import subprocess
 import tempfile
@@ -15,8 +16,9 @@ import uuid
 
 
 PARTS = 20
+FORMAT = 2
 PREFIX = "oxDesktop-ThirdParty-win64-"
-EXCLUDED = (".pdb", ".zip", ".tar.gz", ".tgz", ".7z", ".crate")
+EXCLUDED = (".pdb", ".ilk", ".zip", ".tar.gz", ".tgz", ".7z", ".crate")
 UPLOADS = threading.Semaphore(4)
 
 
@@ -53,16 +55,31 @@ def retry(action):
 
 def download(repo, asset, path, expected=None):
     def run():
-        with path.open("wb") as stream:
-            command(["gh", "api",
-                     f"repos/{repo}/releases/assets/{asset['id']}",
-                     "-H", "Accept: application/octet-stream"],
-                    stdout=stream, stderr=subprocess.PIPE, timeout=1200)
-        if path.stat().st_size != asset["size"]:
-            raise ValueError(f"Incomplete asset {asset['name']}")
         digest = asset.get("digest") or ""
         expected_digest = expected or (digest[7:] if digest.startswith("sha256:") else None)
-        if expected_digest and sha256(path) != expected_digest:
+        hasher = hashlib.sha256()
+        with tempfile.TemporaryFile() as errors, path.open("wb") as stream:
+            with subprocess.Popen(
+                    ["gh", "api", f"repos/{repo}/releases/assets/{asset['id']}",
+                     "-H", "Accept: application/octet-stream"],
+                    stdout=subprocess.PIPE, stderr=errors) as process:
+                timeout = threading.Timer(1200, process.kill)
+                timeout.start()
+                try:
+                    while chunk := process.stdout.read(1024 * 1024):
+                        stream.write(chunk)
+                        hasher.update(chunk)
+                    if process.wait():
+                        errors.seek(0)
+                        raise subprocess.CalledProcessError(
+                            process.returncode, process.args, stderr=errors.read(2000))
+                finally:
+                    timeout.cancel()
+                    if process.poll() is None:
+                        process.kill()
+        if path.stat().st_size != asset["size"]:
+            raise ValueError(f"Incomplete asset {asset['name']}")
+        if expected_digest and hasher.hexdigest() != expected_digest:
             raise ValueError(f"Invalid digest for {asset['name']}")
     retry(run)
 
@@ -82,10 +99,10 @@ def extract(archive, destination, threads):
         raise ValueError(f"7z extraction failed: {result.stderr[-2000:]!r}")
 
 
-def manifest_name(archive):
+def manifest_name(archive, version=None):
     if not re.fullmatch(re.escape(PREFIX) + r"[0-9a-f-]+\.mt\.7z", archive):
         raise ValueError("Invalid cache archive name")
-    return archive.removesuffix(".mt.7z") + ".parts-v1.json"
+    return archive.removesuffix(".mt.7z") + f".parts-v{version or FORMAT}.json"
 
 
 def read_manifest(repo, name, available, directory):
@@ -95,13 +112,17 @@ def read_manifest(repo, name, available, directory):
     path = directory / "manifest.json"
     download(repo, asset, path)
     data = json.loads(path.read_text(encoding="utf-8"))
-    base = name.removesuffix(".parts-v1.json")
     if not isinstance(data, dict):
         raise ValueError("Invalid cache manifest")
+    match = re.fullmatch(r"(.+)\.parts-v([12])\.json", name)
+    if not match:
+        raise ValueError("Invalid cache manifest name")
+    base, version = match[1], int(match[2])
     parts = data.get("parts")
-    if data.get("format") != 1 or not isinstance(parts, list) or len(parts) != PARTS:
+    if data.get("format") != version or not isinstance(parts, list) or len(parts) != PARTS:
         raise ValueError("Invalid cache manifest")
-    pattern = re.compile(re.escape(base) + r"\.parts-v1-([0-9a-f]{32})-(\d{2})\.7z")
+    pattern = re.compile(
+        re.escape(base) + rf"\.parts-v{version}-([0-9a-f]{{32}})-(\d{{2}})\.7z")
     indices = set()
     generations = set()
     for part in parts:
@@ -194,16 +215,20 @@ def restore():
             print(f"Cache release unavailable in {repo}: {error}", flush=True)
 
     candidates = []
-    for name, kind in ((exact, "parts"), (archive + ".complete", "legacy"),
-                       (archive.replace(".mt.7z", ".7z") + ".complete", "legacy")):
-        candidates.extend((repo, name, kind, True, available)
+    previous_format = manifest_name(archive, 1)
+    for name, kind, current in ((exact, "parts", True),
+                       (previous_format, "parts", False),
+                       (archive + ".complete", "legacy", False),
+                       (archive.replace(".mt.7z", ".7z") + ".complete", "legacy", False)):
+        candidates.extend((repo, name, kind, current, available)
                           for repo, available in releases if name in available)
     previous = []
     for repo, available in releases:
         for name, asset in available.items():
             if not name.startswith(PREFIX):
                 continue
-            if name.endswith(".parts-v1.json") and name != exact:
+            if (name.endswith((".parts-v1.json", ".parts-v2.json"))
+                    and name not in (exact, previous_format)):
                 previous.append((asset["updated_at"], repo, name, "parts", available))
             elif name.endswith(".7z.complete") and name not in (
                     archive + ".complete", archive.replace(".mt.7z", ".7z") + ".complete"):
@@ -238,6 +263,11 @@ def write_result(hit, source):
 
 
 def partition(workspace):
+    config = runpy.run_path(str(
+        Path(__file__).resolve().parents[1] / "Telegram/build/qt_version.py"))
+    if not config["resolve"]("x64"):
+        raise ValueError("Unsupported Qt version")
+    qt = os.environ["QT"]
     files = []
     for root in ("Libraries", "ThirdParty"):
         start = workspace / root
@@ -245,11 +275,19 @@ def partition(workspace):
             raise ValueError(f"Missing cache directory {root}")
         for folder, dirs, names in os.walk(start, followlinks=False):
             dirs[:] = [name for name in dirs if name != ".git"]
+            if root == "Libraries" and Path(folder) == start / "win64":
+                dirs[:] = [name for name in dirs
+                           if not (match := re.fullmatch(
+                               r"qt[_-](\d+(?:\.\d+){1,2})", name, re.IGNORECASE))
+                           or match[1] == qt]
             kept = [name for name in names if name != ".git"
                     and not name.lower().endswith(EXCLUDED)]
             for name in kept:
                 path = Path(folder) / name
-                files.append((path.stat().st_size, path.relative_to(workspace).as_posix()))
+                size = path.stat().st_size
+                if name.lower().endswith(".pch") and size > 1024 * 1024:
+                    continue
+                files.append((size, path.relative_to(workspace).as_posix()))
             if not any(Path(folder).iterdir()):
                 files.append((0, Path(folder).relative_to(workspace).as_posix()))
     if len(files) < PARTS:
@@ -295,12 +333,12 @@ def publish():
             print("Replacing incomplete partitioned cache.", flush=True)
     groups = partition(workspace)
     generation = uuid.uuid4().hex
-    base = marker.removesuffix(".parts-v1.json")
+    base = marker.removesuffix(f".parts-v{FORMAT}.json")
     with tempfile.TemporaryDirectory(prefix=".ox-publish-", dir=workspace) as temp:
         directory = Path(temp)
 
         def pack(index):
-            name = f"{base}.parts-v1-{generation}-{index + 1:02}.7z"
+            name = f"{base}.parts-v{FORMAT}-{generation}-{index + 1:02}.7z"
             path = directory / name
             listing = directory / f"files-{index}.txt"
             listing.write_text("\n".join(groups[index]) + "\n", encoding="utf-8")
@@ -323,14 +361,18 @@ def publish():
         with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
             parts = list(pool.map(pack, range(PARTS)))
         path = directory / marker
-        path.write_text(json.dumps({"format": 1, "parts": parts}), encoding="utf-8")
+        path.write_text(json.dumps({"format": FORMAT, "parts": parts}), encoding="utf-8")
         upload(repo, path)
     print(f"Published {PARTS} independent cache archives.", flush=True)
 
 
 def cleanup():
     repo = os.environ["GH_REPO"]
-    marker = manifest_name(os.environ["OX_LIBS_ARCHIVE"])
+    archive = os.environ["OX_LIBS_ARCHIVE"]
+    marker = manifest_name(archive)
+    if os.environ.get("LIBS_SOURCE") != "parts":
+        print("Waiting for a successful restore of the new cache.", flush=True)
+        return
     available = assets(repo)
     if marker not in available:
         print("No partitioned cache in this repository; skipping cleanup.", flush=True)
@@ -345,6 +387,14 @@ def cleanup():
              f"repos/{repo}/releases/assets/{asset['id']}"],
             capture_output=True, timeout=120))
         print(f"Removed obsolete cache asset {name}", flush=True)
+
+    previous_marker = manifest_name(archive, 1)
+    if previous_marker in available:
+        with tempfile.TemporaryDirectory() as temp:
+            previous = read_manifest(repo, previous_marker, available, Path(temp))
+        delete(previous_marker)
+        for part in previous:
+            delete(part["name"])
 
     legacy = re.compile(re.escape(PREFIX) + r"[0-9a-f-]+(?:\.mt)?\.7z\.complete")
     for name in sorted(available):

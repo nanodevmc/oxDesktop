@@ -15,8 +15,9 @@ class CachePartsTest(unittest.TestCase):
             self.skipTest("7z is unavailable")
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
-            source, target, release = (root / name for name in ("source", "target", "release"))
-            for directory in (source, target, release):
+            source, target, final, release = (root / name for name in
+                                              ("source", "target", "final", "release"))
+            for directory in (source, target, final, release):
                 directory.mkdir()
             expected = {}
             for index in range(80):
@@ -26,6 +27,11 @@ class CachePartsTest(unittest.TestCase):
                 expected[name] = bytes([index]) * (index + 1)
                 path.write_bytes(expected[name])
             (source / "Libraries" / "ignored.pdb").write_bytes(b"debug")
+            (source / "Libraries" / "ignored.pch").write_bytes(bytes(1024 * 1024 + 1))
+            (source / "Libraries" / "ignored.ilk").write_bytes(b"incremental")
+            old_qt = source / "Libraries" / "win64" / "qt_0.0.0"
+            old_qt.mkdir(parents=True)
+            (old_qt / "old.lib").write_bytes(b"old")
             available = {}
 
             def upload(repo, path):
@@ -55,16 +61,24 @@ class CachePartsTest(unittest.TestCase):
                   patch.object(parts, "assets", return_value=available),
                   patch.object(parts, "upload", side_effect=upload),
                   patch.object(parts, "download", side_effect=download)):
-                parts.publish()
+                with patch.object(parts, "FORMAT", 1):
+                    parts.publish()
                 self.assertEqual(len(available), parts.PARTS + 1)
                 os.environ["GITHUB_WORKSPACE"] = str(target)
+                parts.restore()
+                self.assertIn("LIBS_SOURCE=parts-previous",
+                              (root / "ox-libs.env.ready").read_text(encoding="utf-8"))
+                os.environ["GITHUB_WORKSPACE"] = str(source)
+                parts.publish()
+                os.environ["GITHUB_WORKSPACE"] = str(final)
                 parts.restore()
             self.assertEqual(
                 (root / "ox-libs.env.ready").read_text(encoding="utf-8").splitlines(),
                 ["LIBS_CACHE_HIT=true", "LIBS_SOURCE=parts"])
             for name, contents in expected.items():
-                self.assertEqual((target / name).read_bytes(), contents)
-            self.assertFalse((target / "Libraries" / "ignored.pdb").exists())
+                self.assertEqual((final / name).read_bytes(), contents)
+            for name in ("ignored.pdb", "ignored.pch", "ignored.ilk", "win64/qt_0.0.0"):
+                self.assertFalse((final / "Libraries" / name).exists())
 
     def test_invalid_key(self):
         with self.assertRaises(ValueError):
@@ -81,14 +95,15 @@ class CachePartsTest(unittest.TestCase):
             "oxDesktop-Cargo-win64-v1.7z": {"id": 5},
             "oxDesktop-centos-env-abcdef0123456789.tar.zst": {"id": 6},
         }
-        with (patch.dict(os.environ, {"GH_REPO": "test/repo", "OX_LIBS_ARCHIVE": archive}),
+        env = {"GH_REPO": "test/repo", "OX_LIBS_ARCHIVE": archive, "LIBS_SOURCE": "parts"}
+        with (patch.dict(os.environ, env),
               patch.object(parts, "assets", return_value=available),
               patch.object(parts, "read_manifest", side_effect=ValueError),
               patch.object(parts, "command") as command):
             with self.assertRaises(ValueError):
                 parts.cleanup()
             command.assert_not_called()
-        with (patch.dict(os.environ, {"GH_REPO": "test/repo", "OX_LIBS_ARCHIVE": archive}),
+        with (patch.dict(os.environ, env),
               patch.object(parts, "assets", return_value=available),
               patch.object(parts, "read_manifest"),
               patch.object(parts, "command") as command):

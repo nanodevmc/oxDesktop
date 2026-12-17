@@ -324,18 +324,6 @@ jobs:
           python tdesktop/tools/ci_windows_libs_parts.py publish
           if ($LASTEXITCODE -ne 0) { throw 'Failed to publish ThirdParty cache parts' }
 
-      - name: Remove superseded ThirdParty cache volumes
-        if: steps.diff_check.outputs.restore_libs == 'true' && success()
-        continue-on-error: true
-        shell: pwsh
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-          OX_LIBS_ARCHIVE: ${{ steps.diff_check.outputs.libs_cache_archive }}
-        run: |
-          python tdesktop/tools/ci_windows_libs_parts.py cleanup
-          if ($LASTEXITCODE -ne 0) { throw 'ThirdParty cache cleanup failed' }
-
       # Plugin engine links against an embedded Python 3.11, expected at
       # Libraries/win64/python311 with include/, libs/python311.lib and embed/.
       - name: Restore embedded Python 3.11 cache
@@ -503,6 +491,18 @@ jobs:
           type nul > "%RUNNER_TEMP%\ox-build-start" || exit /b 1
           rem -k 0: report every failing translation unit in one run; the step still fails.
           cmake --build . --config Release --target Telegram --parallel -- -k 0 || exit /b 1
+
+      - name: Remove superseded ThirdParty cache volumes
+        if: steps.diff_check.outputs.restore_libs == 'true' && steps.build.outcome == 'success' && success()
+        continue-on-error: true
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          OX_LIBS_ARCHIVE: ${{ steps.diff_check.outputs.libs_cache_archive }}
+        run: |
+          python tdesktop/tools/ci_windows_libs_parts.py cleanup
+          if ($LASTEXITCODE -ne 0) { throw 'ThirdParty cache cleanup failed' }
 
       - name: Report sccache statistics and flush
         if: always() && steps.diff_check.outputs.skip_cpp_build != 'true' && steps.sccache.outcome == 'success'
