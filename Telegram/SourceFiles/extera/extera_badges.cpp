@@ -567,6 +567,13 @@ void StartBadges() {
 	timer->start(kRefreshInterval);
 }
 
+void RefreshBadgeRegistry() {
+	if (!State().manager) {
+		State().manager = new QNetworkAccessManager(qApp);
+	}
+	RefreshProfiles(State().manager);
+}
+
 BadgeKind BadgeKindFor(not_null<PeerData*> peer) {
 	const auto bare = BareId(peer);
 	if (!bare) {
@@ -586,7 +593,8 @@ BadgeKind BadgeKindFor(not_null<PeerData*> peer) {
 		return BadgeKind::Developer;
 	} else if (profile.status == u"OFFICIAL"_q) {
 		return BadgeKind::Official;
-	} else if (profile.status == u"SUPPORTER"_q) {
+	} else if (profile.status == u"EXTERA"_q
+		|| profile.status == u"SUPPORTER"_q) {
 		// ExteraGram's API models regular supporters as a USER profile with
 		// status=SUPPORTER and may omit an explicit badge document. Keep the
 		// default supporter badge visible in that case.

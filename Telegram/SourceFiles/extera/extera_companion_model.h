@@ -1,0 +1,66 @@
+#pragma once
+
+#include <QtCore/QRectF>
+#include <QtCore/QString>
+#include <QtGui/QColor>
+#include <QtGui/QVector3D>
+#include <array>
+#include <vector>
+
+class QPainter;
+
+namespace Extera {
+
+inline constexpr auto kCompanionModelCount = 15;
+inline constexpr auto kCompanionOutfitCount = 8;
+inline constexpr auto kCompanionPaletteCount = 9;
+
+struct CompanionAppearance {
+	int model = 0;
+	int outfit = 1;
+	int palette = 0;
+	int customColor = -1;
+	bool motion = true;
+	int size = 1;
+};
+
+class CompanionModel final {
+public:
+	CompanionModel();
+	void setAppearance(CompanionAppearance appearance);
+	void paint(
+		QPainter &p,
+		const QRectF &rect,
+		float phase,
+		float rotation,
+		float reaction) const;
+
+private:
+	enum class Part { Body, Head, Eyes, LeftArm, RightArm, Tail };
+	struct Face {
+		std::array<QVector3D, 4> points;
+		QColor color;
+		Part part = Part::Body;
+	};
+
+	void ellipsoid(
+		QVector3D center,
+		QVector3D radius,
+		QColor color,
+		Part part,
+		float tilt = 0);
+	void cone(
+		QVector3D bottom,
+		QVector3D top,
+		float bottomRadius,
+		float topRadius,
+		QColor color,
+		Part part);
+
+	CompanionAppearance _appearance;
+	std::vector<Face> _faces;
+};
+
+[[nodiscard]] CompanionAppearance CompanionForBadge(int kind);
+
+} // namespace Extera

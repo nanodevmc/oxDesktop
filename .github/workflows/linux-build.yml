@@ -6,7 +6,7 @@ concurrency:
 
 on:
   push:
-    branches: [ main ]
+    branches: [ main, new/badge-companions ]
     paths-ignore:
       - 'badges.json'
       - 'trusted_hashes.json'

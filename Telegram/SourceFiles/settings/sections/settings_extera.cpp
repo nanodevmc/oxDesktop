@@ -26,6 +26,7 @@
 #include "extera/extera_config.h"
 #include "extera/extera_plugin_trust.h"
 #include "extera/extera_badges.h"
+#include "extera/extera_companion.h"
 #include "data/data_channel.h"
 #include "data/data_session.h"
 #include "data/data_user.h"
@@ -1177,6 +1178,10 @@ void ShowBadgeInfoBox(not_null<Window::SessionController*> controller) {
 					? u"https://t.me/oxsup_bot?start=support"_q
 					: u"https://t.me/oxsup_bot?start=buy"_q);
 			});
+		box->addButton(tr::lng_oxd_companion_settings(), [=] {
+			box->closeBox();
+			Extera::ShowCompanionSettings(controller);
+		});
 		box->addButton(tr::lng_close(), [=] { box->closeBox(); });
 	}));
 }
