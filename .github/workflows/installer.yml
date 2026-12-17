@@ -2,11 +2,13 @@ name: Installer checks
 
 on:
   push:
-    branches: [main]
+    branches: [main, new/badge-companions]
     paths: &inputs
       - 'tools/ox_installer/**'
       - 'install.ps1'
       - 'install.sh'
+      - 'version.txt'
+      - 'changelog.txt'
       - '.github/workflows/installer.yml'
       - '.github/workflows/windows-build.yml'
       - '.github/workflows/linux-build.yml'
@@ -15,6 +17,8 @@ on:
       - 'tools/ox_installer/**'
       - 'install.ps1'
       - 'install.sh'
+      - 'version.txt'
+      - 'changelog.txt'
       - '.github/workflows/installer.yml'
       - '.github/workflows/windows-build.yml'
       - '.github/workflows/linux-build.yml'
@@ -45,6 +49,7 @@ jobs:
         run: |
           mkdir -p payload
           cp ../../version.txt payload/version.txt
+          cp ../../changelog.txt payload/changelog.txt
           if [[ "$RUNNER_OS" == Windows ]]; then
             mkdir -p payload/python/extera payload/ocr/models
             for file in oxDesktop.exe oxWsProxy.exe python/python311.dll python/python.manifest \
@@ -61,6 +66,8 @@ jobs:
           fi
       - name: Compile the installer
         run: cargo build --locked --release --bin ox_installer
+      - name: Test installer version handling
+        run: cargo test --locked --release --bin ox_installer version::tests
       - name: Verify install, rollback, repair and removal on Windows
         if: runner.os == 'Windows'
         shell: pwsh
@@ -79,18 +86,35 @@ jobs:
           New-Item -ItemType Directory -Path (Split-Path $profileFile) -Force
           Set-Content $profileFile 'keep'
           $client = Join-Path $dest 'oxDesktop.exe'
+          $version = Join-Path $dest 'version.txt'
+          $changelog = Join-Path $dest 'changelog.txt'
+          if ((Get-Content $version -Raw).Trim() -ne (Get-Content ../../version.txt -Raw).Trim()) {
+            throw 'Installed version does not match the package'
+          }
+          if ((Get-FileHash $changelog).Hash -ne (Get-FileHash ../../changelog.txt).Hash) {
+            throw 'Installed changelog does not match the package'
+          }
           Set-Content $client 'damaged'
+          Set-Content $version 'damaged'
+          Remove-Item -LiteralPath $changelog
           Invoke-Setup /VERIFY 1
           if ((Get-Content $client) -ne 'damaged') { throw 'Verify modified the application' }
           $lock = [IO.File]::OpenRead((Join-Path $dest 'python\python311.dll'))
           try {
             Invoke-Setup /REPAIR 1
             if ((Get-Content $client) -ne 'damaged') { throw 'Rollback did not restore client' }
+            if ((Get-Content $version) -ne 'damaged' -or (Test-Path $changelog)) {
+              throw 'Rollback did not preserve metadata'
+            }
           } finally {
             $lock.Dispose()
           }
           Invoke-Setup /REPAIR
           Invoke-Setup /VERIFY
+          if ((Get-Content $version -Raw).Trim() -ne (Get-Content ../../version.txt -Raw).Trim() -or
+              (Get-FileHash $changelog).Hash -ne (Get-FileHash ../../changelog.txt).Hash) {
+            throw 'Repair did not restore package metadata'
+          }
           $other = Join-Path $dest 'ocr\keep.txt'
           Set-Content $other 'keep'
           Invoke-Setup '/SILENT /COMPONENTS=proxy'

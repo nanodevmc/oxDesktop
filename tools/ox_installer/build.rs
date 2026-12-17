@@ -42,7 +42,8 @@ fn main() {
     // Debug builds may be used for layout previews without a release package.
     if env::var("PROFILE").as_deref() == Ok("release") {
         let required: &[&str] = match env::var("CARGO_CFG_TARGET_OS").unwrap().as_str() {
-            "windows" => &["oxDesktop.exe", "uninstall.exe", "python/python311.dll",
+            "windows" => &["oxDesktop.exe", "uninstall.exe", "version.txt", "changelog.txt",
+                "python/python311.dll",
                 "python/python.manifest", "python/python311.zip", "python/extera/extera_host.py",
                 "oxWsProxy.exe", "ocr/RapidOcrOnnx.exe", "ocr/models/det.onnx",
                 "ocr/models/cls.onnx", "ocr/models/cyr_rec.onnx", "ocr/models/latin_rec.onnx",
