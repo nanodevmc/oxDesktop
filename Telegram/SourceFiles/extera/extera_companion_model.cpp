@@ -1,0 +1,512 @@
+#include "extera/extera_companion_model.h"
+
+#include "extera/extera_badges.h"
+
+#include <QtGui/QMatrix4x4>
+#include <QtGui/QPainter>
+#include <QtGui/QPolygonF>
+#include <algorithm>
+#include <cmath>
+
+namespace Extera {
+namespace {
+
+constexpr auto kPi = 3.14159265f;
+constexpr auto kSegments = 12;
+constexpr auto kRings = 8;
+
+struct Species {
+	uint32 primary;
+	uint32 light;
+	uint32 accent;
+	float width;
+	float height;
+};
+
+constexpr Species kSpecies[] = {
+	{ 0xe78438, 0xffddaa, 0x633d30, 0.53f, 0.51f },
+	{ 0x8596ac, 0xebe0cb, 0x44495c, 0.51f, 0.49f },
+	{ 0xd9a5c1, 0xffdfdf, 0x8c597e, 0.49f, 0.50f },
+	{ 0xa66c46, 0xf2cda2, 0x62402f, 0.57f, 0.54f },
+	{ 0xeee9e0, 0xfff9ed, 0x3e4351, 0.55f, 0.52f },
+	{ 0x75889e, 0xd8dce2, 0x465269, 0.55f, 0.53f },
+	{ 0xb77b4f, 0xffdaae, 0x724737, 0.53f, 0.50f },
+	{ 0x938271, 0xded3ba, 0x493f3b, 0.54f, 0.51f },
+	{ 0x9e704d, 0xf2d5a5, 0x654331, 0.51f, 0.49f },
+	{ 0x8b83ae, 0xf5dfbf, 0x53476e, 0.56f, 0.54f },
+	{ 0x587ca3, 0xe7f3fa, 0xe19a39, 0.52f, 0.53f },
+	{ 0x6da84e, 0xd9e9a1, 0x477441, 0.55f, 0.48f },
+	{ 0x569b84, 0xc3e6ae, 0x437367, 0.55f, 0.53f },
+	{ 0xe7a1bb, 0xffd9dc, 0xad5f88, 0.53f, 0.51f },
+	{ 0xad805c, 0xe8c49b, 0x745342, 0.59f, 0.49f },
+};
+static_assert(std::size(kSpecies) == kCompanionModelCount);
+
+constexpr uint32 kPalettes[] = {
+	0x5189dc, 0xe86545, 0x48ae8c, 0x3e8ecb, 0x9272d3,
+	0xdf6e9a, 0x518d57, 0x596887, 0xe5ac43,
+};
+static_assert(std::size(kPalettes) == kCompanionPaletteCount);
+
+QColor Color(uint32 rgb) {
+	return QColor::fromRgb(rgb);
+}
+
+QColor Blend(QColor a, QColor b, float amount) {
+	const auto mix = [=](int x, int y) {
+		return int(std::round(x + (y - x) * amount));
+	};
+	return QColor(mix(a.red(), b.red()), mix(a.green(), b.green()),
+		mix(a.blue(), b.blue()));
+}
+
+QColor Shade(QColor color, float light) {
+	const auto scale = [=](int value) {
+		return std::clamp(int(value * light), 0, 255);
+	};
+	return QColor(scale(color.red()), scale(color.green()), scale(color.blue()));
+}
+
+} // namespace
+
+CompanionModel::CompanionModel() = default;
+
+void CompanionModel::ellipsoid(
+		QVector3D center,
+		QVector3D radius,
+		QColor color,
+		Part part,
+		float tilt) {
+	const auto angle = tilt * kPi / 180.f;
+	const auto c = std::cos(angle);
+	const auto s = std::sin(angle);
+	const auto point = [=](int ring, int segment) {
+		const auto t = -kPi / 2 + kPi * ring / kRings;
+		const auto a = 2 * kPi * segment / kSegments;
+		const auto x = radius.x() * std::cos(t) * std::cos(a);
+		const auto y = radius.y() * std::sin(t);
+		const auto z = radius.z() * std::cos(t) * std::sin(a);
+		return center + QVector3D(x * c - y * s, x * s + y * c, z);
+	};
+	for (auto r = 0; r != kRings; ++r) {
+		for (auto i = 0; i != kSegments; ++i) {
+			_faces.push_back({{
+				point(r, i), point(r + 1, i),
+				point(r + 1, i + 1), point(r, i + 1),
+			}, color, part});
+		}
+	}
+}
+
+void CompanionModel::cone(
+		QVector3D bottom,
+		QVector3D top,
+		float bottomRadius,
+		float topRadius,
+		QColor color,
+		Part part) {
+	const auto axis = (top - bottom).normalized();
+	const auto side = QVector3D::crossProduct(
+		axis,
+		std::abs(axis.y()) < .9f ? QVector3D(0, 1, 0) : QVector3D(1, 0, 0)
+	).normalized();
+	const auto other = QVector3D::crossProduct(axis, side);
+	const auto point = [=](QVector3D center, float radius, int i) {
+		const auto a = 2 * kPi * i / kSegments;
+		return center + radius * (side * std::cos(a) + other * std::sin(a));
+	};
+	for (auto i = 0; i != kSegments; ++i) {
+		_faces.push_back({{
+			point(bottom, bottomRadius, i),
+			point(bottom, bottomRadius, i + 1),
+			point(top, topRadius, i + 1),
+			point(top, topRadius, i),
+		}, color, part});
+	}
+}
+
+void CompanionModel::setAppearance(CompanionAppearance appearance) {
+	appearance.model = std::clamp(appearance.model, 0, kCompanionModelCount - 1);
+	appearance.outfit = std::clamp(appearance.outfit, 0, kCompanionOutfitCount - 1);
+	appearance.palette = std::clamp(appearance.palette, 0, kCompanionPaletteCount - 1);
+	_appearance = appearance;
+	_faces.clear();
+	_faces.reserve(6000);
+	const auto &spec = kSpecies[appearance.model];
+	const auto custom = appearance.customColor >= 0 && appearance.customColor <= 0xffffff;
+	const auto fabric = custom ? Color(appearance.customColor) : Color(kPalettes[appearance.palette]);
+	const auto primary = custom ? fabric : Color(spec.primary);
+	const auto light = custom ? Blend(fabric, QColor(255, 244, 224), .65f) : Color(spec.light);
+	const auto accent = custom ? Blend(fabric, QColor(36, 31, 40), .60f) : Color(spec.accent);
+	const auto trim = Blend(fabric, QColor(255, 230, 177), .55f);
+	const auto dark = QColor(42, 37, 46);
+	const auto pink = QColor(222, 130, 142);
+	const auto body = Part::Body;
+	const auto head = Part::Head;
+	const auto eyes = Part::Eyes;
+	const auto tail = Part::Tail;
+	const auto model = appearance.model;
+
+	ellipsoid({0, -.38f, 0}, {.43f, .52f, .34f}, primary, body);
+	ellipsoid({0, -.39f, .25f}, {.29f, .37f, .14f}, light, body);
+	for (const auto sign : { -1.f, 1.f }) {
+		const auto arm = (sign < 0) ? Part::LeftArm : Part::RightArm;
+		ellipsoid({sign * .44f, -.34f, .02f}, {.16f, .36f, .18f},
+			(model == 10) ? accent : primary, arm, sign * 24);
+		ellipsoid({sign * .44f, -.61f, .08f}, {.15f, .15f, .16f},
+			primary, arm);
+		ellipsoid({sign * .24f, -.91f, .13f}, {.19f, .15f, .27f},
+			(model == 10) ? spec.accent == 0 ? primary : Color(spec.accent) : accent,
+			body);
+	}
+
+	if (model == 0 || model == 1 || model == 5 || model == 6) {
+		ellipsoid({.48f, -.55f, -.24f}, {.23f, .39f, .21f},
+			primary, tail, -42);
+		ellipsoid({.72f, -.35f, -.24f}, {.22f, .31f, .20f},
+			light, tail, -35);
+	} else if (model == 7 || model == 8 || model == 12) {
+		ellipsoid({.48f, -.61f, -.28f}, {.23f, .37f, .20f},
+			accent, tail, -50);
+		ellipsoid({.73f, -.49f, -.28f}, {.17f, .30f, .17f},
+			primary, tail, -62);
+	}
+
+	ellipsoid({0, .35f, .02f}, {spec.width, spec.height, .40f}, primary, head);
+	if (model == 0 || model == 1 || model == 5 || model == 6) {
+		for (const auto sign : { -1.f, 1.f }) {
+			if (model == 6) {
+				ellipsoid({sign * .48f, .29f, -.01f}, {.18f, .34f, .17f},
+					accent, head, sign * 12);
+			} else {
+				cone({sign * .30f, .67f, .01f}, {sign * .43f, 1.07f, .02f},
+					.20f, .015f, primary, head);
+				cone({sign * .32f, .70f, .12f}, {sign * .42f, .99f, .12f},
+					.11f, .005f, pink, head);
+			}
+		}
+	} else if (model == 2) {
+		for (const auto sign : { -1.f, 1.f }) {
+			ellipsoid({sign * .23f, .95f, .01f}, {.15f, .44f, .15f},
+				primary, head, sign * -12);
+			ellipsoid({sign * .23f, .97f, .13f}, {.09f, .32f, .07f},
+				pink, head, sign * -12);
+		}
+	} else if (model == 3 || model == 4 || model == 7 || model == 8) {
+		for (const auto sign : { -1.f, 1.f }) {
+			ellipsoid({sign * .42f, .70f, -.02f}, {.18f, .20f, .16f},
+				(model == 4 || model == 7) ? accent : primary, head);
+			ellipsoid({sign * .42f, .71f, .10f}, {.10f, .12f, .08f},
+				Blend(light, pink, .35f), head);
+		}
+	} else if (model == 9) {
+		for (const auto sign : { -1.f, 1.f }) {
+			cone({sign * .31f, .69f, -.02f}, {sign * .43f, .97f, -.02f},
+				.16f, .01f, accent, head);
+		}
+	} else if (model == 11) {
+		for (const auto sign : { -1.f, 1.f }) {
+			ellipsoid({sign * .27f, .71f, .06f}, {.23f, .23f, .21f},
+				primary, head);
+		}
+	} else if (model == 12) {
+		for (const auto sign : { -1.f, 1.f }) {
+			cone({sign * .31f, .69f, 0}, {sign * .43f, 1.02f, -.03f},
+				.14f, .01f, trim, head);
+		}
+		for (auto i = -1; i <= 1; ++i) {
+			cone({i * .17f, .77f, -.15f}, {i * .17f, .96f, -.15f},
+				.10f, .01f, accent, head);
+		}
+	} else if (model == 13) {
+		for (const auto sign : { -1.f, 1.f }) {
+			for (auto i = 0; i != 3; ++i) {
+				const auto y = .18f + i * .21f;
+				cone({sign * .40f, y, 0}, {sign * (.74f + i * .035f), y + .12f, 0},
+					.11f, .025f, accent, head);
+				ellipsoid({sign * (.72f + i * .035f), y + .12f, 0},
+					{.09f, .10f, .09f}, pink, head);
+			}
+		}
+	}
+
+	if (model == 4 || model == 7) {
+		for (const auto sign : { -1.f, 1.f }) {
+			ellipsoid({sign * .23f, .40f, .32f}, {.24f, .21f, .12f},
+				accent, head, sign * -15);
+		}
+	}
+	if (model == 9) {
+		for (const auto sign : { -1.f, 1.f }) {
+			ellipsoid({sign * .24f, .41f, .32f}, {.28f, .30f, .13f},
+				light, head);
+		}
+	}
+	if (model == 9 || model == 10) {
+		cone({0, .27f, .37f}, {0, .14f, .54f}, .13f, .015f,
+			Color(0xe4a241), head);
+	} else {
+		ellipsoid({0, .15f, .34f}, {model == 14 ? .35f : .28f, .20f, .17f},
+			light, head);
+		ellipsoid({0, .24f, .49f}, {.105f, .073f, .075f}, dark, head);
+	}
+	for (const auto sign : { -1.f, 1.f }) {
+		const auto x = sign * .22f;
+		const auto y = (model == 11) ? .65f : .43f;
+		ellipsoid({x, y, .43f}, {.095f, .13f, .072f}, dark, eyes);
+		ellipsoid({x - .025f, y + .047f, .488f}, {.028f, .032f, .025f},
+			QColor(255, 251, 233), eyes);
+		if (model != 9 && model != 10) {
+			ellipsoid({sign * .35f, .24f, .37f}, {.10f, .046f, .04f},
+				Blend(primary, pink, .7f), head);
+		}
+	}
+
+	if (model == 0) {
+		for (const auto sign : { -1.f, 1.f }) {
+			ellipsoid({sign * .34f, .20f, .33f}, {.19f, .11f, .12f},
+				light, head, sign * -22);
+		}
+	} else if (model == 1 || model == 8) {
+		for (const auto sign : { -1.f, 1.f }) {
+			for (auto i = -1; i <= 1; ++i) {
+				ellipsoid({sign * .36f, .19f + i * .06f, .43f},
+					{.21f, .012f, .025f}, accent, head, sign * i * 15);
+			}
+		}
+	} else if (model == 5) {
+		for (const auto sign : { -1.f, 1.f }) {
+			cone({sign * .40f, .26f, .06f}, {sign * .68f, .13f, .06f},
+				.17f, .01f, light, head);
+		}
+	} else if (model == 6) {
+		ellipsoid({-.28f, .56f, .30f}, {.17f, .21f, .09f}, accent, head, -20);
+	} else if (model == 7) {
+		for (auto i = 0; i != 3; ++i) {
+			ellipsoid({.48f + i * .09f, -.57f + i * .035f, -.16f},
+				{.14f, .07f, .11f}, accent, tail, -42);
+		}
+	} else if (model == 9) {
+		for (const auto sign : { -1.f, 1.f }) {
+			for (auto i = 0; i != 3; ++i) {
+				ellipsoid({sign * .18f, -.26f - i * .15f, .37f},
+					{.07f, .035f, .04f}, accent, body, sign * 18);
+			}
+		}
+	} else if (model == 12) {
+		for (const auto sign : { -1.f, 1.f }) {
+			ellipsoid({sign * .57f, -.28f, -.27f}, {.17f, .44f, .11f},
+				accent, tail, sign * -38);
+			ellipsoid({sign * .66f, -.25f, -.26f}, {.11f, .30f, .09f},
+				light, tail, sign * -38);
+		}
+	} else if (model == 14) {
+		for (const auto sign : { -1.f, 1.f }) {
+			ellipsoid({sign * .37f, .72f, -.02f}, {.13f, .15f, .12f},
+				primary, head);
+		}
+	}
+
+	switch (appearance.outfit) {
+	case 1:
+		ellipsoid({0, -.04f, .04f}, {.40f, .13f, .32f}, fabric, body);
+		ellipsoid({.23f, -.26f, .33f}, {.12f, .27f, .07f}, fabric, body, 15);
+		ellipsoid({.26f, -.44f, .34f}, {.11f, .04f, .07f}, trim, body);
+		break;
+	case 2:
+		ellipsoid({0, -.42f, -.01f}, {.45f, .40f, .35f}, fabric, body);
+		ellipsoid({0, -.39f, .31f}, {.14f, .34f, .07f}, light, body);
+		for (auto i = 0; i != 3; ++i) {
+			ellipsoid({.14f, -.25f - i * .15f, .37f}, {.045f, .045f, .04f},
+				trim, body);
+		}
+		break;
+	case 3:
+		cone({0, -.88f, -.20f}, {0, -.02f, -.05f}, .63f, .27f, fabric, body);
+		ellipsoid({0, -.04f, .24f}, {.20f, .08f, .10f}, trim, body);
+		break;
+	case 4:
+		ellipsoid({0, .83f, .02f}, {.31f, .09f, .27f}, trim, head);
+		for (auto i = -1; i <= 1; ++i) {
+			cone({i * .18f, .86f, .08f}, {i * .21f, 1.08f, .08f},
+				.105f, .01f, trim, head);
+		}
+		break;
+	case 5:
+		ellipsoid({0, .84f, .02f}, {.43f, .08f, .32f}, fabric, head);
+		cone({0, .86f, .02f}, {-.12f, 1.38f, .02f}, .28f, .015f, fabric, head);
+		ellipsoid({0, .91f, .04f}, {.26f, .055f, .23f}, trim, head);
+		break;
+	case 6:
+		ellipsoid({0, -.06f, .02f}, {.40f, .14f, .32f}, fabric, body);
+		ellipsoid({0, .35f, -.20f}, {.60f, .58f, .29f}, fabric, head);
+		for (const auto sign : { -1.f, 1.f }) {
+			ellipsoid({sign * .53f, .35f, .04f}, {.10f, .18f, .14f}, trim, head);
+		}
+		break;
+	case 7:
+		for (const auto sign : { -1.f, 1.f }) {
+			ellipsoid({sign * .17f, -.07f, .33f}, {.17f, .12f, .07f},
+				fabric, body, sign * 18);
+		}
+		ellipsoid({0, -.07f, .39f}, {.08f, .09f, .07f}, trim, body);
+		break;
+	default:
+		break;
+	}
+}
+
+CompanionAppearance CompanionForBadge(BadgeKind kind) {
+	switch (kind) {
+	case BadgeKind::Owner: return { 12, 4, 8 };
+	case BadgeKind::Developer: return { 5, 6, 4 };
+	case BadgeKind::Official: return { 9, 5, 3 };
+	case BadgeKind::Extera: return { 0, 1, 3 };
+	case BadgeKind::Bughelper: return { 11, 2, 2 };
+	case BadgeKind::Donor: return { 2, 3, 4 };
+	case BadgeKind::Custom: return { 1, 1, 4 };
+	case BadgeKind::Trusted: return { 14, 3, 4 };
+	case BadgeKind::None: return { 8, 0, 0 };
+	}
+	return {};
+}
+
+CompanionLimits CompanionLimitsForBadge(BadgeKind kind) {
+	switch (kind) {
+	case BadgeKind::Owner:
+	case BadgeKind::Developer: return { 15, 8, 9, true };
+	case BadgeKind::Official: return { 15, 7, 9, true };
+	case BadgeKind::Extera: return { 12, 7, 9, true };
+	case BadgeKind::Bughelper: return { 12, 5, 6, false };
+	case BadgeKind::Donor: return { 5, 4, 5, false };
+	case BadgeKind::Custom: return { 5, 3, 4, false };
+	case BadgeKind::Trusted: return { 15, 4, 5, false };
+	case BadgeKind::None: return {};
+	}
+	return {};
+}
+
+QString CompanionRole(BadgeKind kind) {
+	switch (kind) {
+	case BadgeKind::Owner: return u"owner"_q;
+	case BadgeKind::Developer: return u"developer"_q;
+	case BadgeKind::Official: return u"official"_q;
+	case BadgeKind::Extera: return u"extera"_q;
+	case BadgeKind::Bughelper: return u"bughelper"_q;
+	case BadgeKind::Donor: return u"donor"_q;
+	case BadgeKind::Custom: return u"custom"_q;
+	case BadgeKind::Trusted: return u"trusted"_q;
+	case BadgeKind::None: return {};
+	}
+	return {};
+}
+
+bool CompanionAllowed(BadgeKind kind, CompanionAppearance value) {
+	const auto limits = CompanionLimitsForBadge(kind);
+	return value.model >= 0 && value.model < limits.models
+		&& value.outfit >= 0 && value.outfit < limits.outfits
+		&& value.palette >= 0 && value.palette < limits.palettes
+		&& (value.customColor == -1
+			|| (limits.customColor
+				&& value.customColor >= 0 && value.customColor <= 0xffffff))
+		&& value.size >= 0 && value.size <= 2;
+}
+
+void CompanionModel::paint(
+		QPainter &p,
+		const QRectF &rect,
+		float phase,
+		float rotation,
+		float reaction) const {
+	if (rect.isEmpty()) {
+		return;
+	}
+	const auto moving = (phase >= 0);
+	const auto sway = moving ? std::sin(phase * 2.1f) : 0.f;
+	const auto bounce = moving ? std::max(0.f, std::sin(phase * 2.8f)) : 0.f;
+	const auto blink = moving && std::fmod(phase, 4.7f) > 4.55f;
+	auto world = QMatrix4x4();
+	world.translate(0, .025f * bounce + .09f * reaction, 0);
+	world.rotate(rotation + sway * 5 + reaction * 12, 0, 1, 0);
+	auto head = world;
+	head.translate(0, .29f, 0);
+	head.rotate(sway * 7 - reaction * 12, 0, 0, 1);
+	head.rotate(sway * 4, 0, 1, 0);
+	head.translate(0, -.29f, 0);
+	auto eyes = head;
+	if (blink) {
+		eyes.translate(0, .43f, 0);
+		eyes.scale(1, .08f, 1);
+		eyes.translate(0, -.43f, 0);
+	}
+	auto left = world;
+	left.translate(-.38f, -.11f, 0);
+	left.rotate(sway * 9 + reaction * 48, 0, 0, 1);
+	left.translate(.38f, .11f, 0);
+	auto right = world;
+	right.translate(.38f, -.11f, 0);
+	right.rotate(-sway * 9 - reaction * 70, 0, 0, 1);
+	right.translate(-.38f, .11f, 0);
+	auto tail = world;
+	tail.translate(.34f, -.62f, -.22f);
+	tail.rotate(sway * 15 + reaction * 12, 0, 1, 0);
+	tail.translate(-.34f, .62f, .22f);
+	const auto matrices = std::array<QMatrix4x4, 6>{
+		world, head, eyes, left, right, tail,
+	};
+	struct PaintedFace {
+		QPolygonF polygon;
+		QColor color;
+		float depth = 0;
+	};
+	auto faces = std::vector<PaintedFace>();
+	faces.reserve(_faces.size());
+	const auto scale = std::min(rect.width() / 3.5, rect.height() / 2.9);
+	const auto center = rect.center() + QPointF(0, rect.height() * .035);
+	const auto light = QVector3D(-.45f, .75f, 1.f).normalized();
+	for (const auto &face : _faces) {
+		const auto &matrix = matrices[static_cast<int>(face.part)];
+		auto points = std::array<QVector3D, 4>();
+		for (auto i = 0; i != 4; ++i) {
+			points[i] = matrix.map(face.points[i]);
+		}
+		auto normal = QVector3D::crossProduct(
+			points[1] - points[0],
+			points[2] - points[0]);
+		if (normal.lengthSquared() < .00000001f) {
+			normal = QVector3D::crossProduct(
+				points[2] - points[0],
+				points[3] - points[0]);
+		}
+		normal.normalize();
+		if (normal.z() < -.025f) {
+			continue;
+		}
+		auto polygon = QPolygonF();
+		auto depth = 0.f;
+		for (const auto &point : points) {
+			const auto perspective = 6.f / (6.f - point.z());
+			polygon.push_back(center + QPointF(
+				point.x() * scale * perspective,
+				-point.y() * scale * perspective));
+			depth += point.z() / 4;
+		}
+		const auto diffuse = std::max(0.f, QVector3D::dotProduct(normal, light));
+		const auto color = Shade(face.color, .57f + .47f * diffuse);
+		faces.push_back({std::move(polygon), color, depth});
+	}
+	std::sort(faces.begin(), faces.end(), [](const auto &a, const auto &b) {
+		return a.depth < b.depth;
+	});
+	p.save();
+	p.setClipRect(rect, Qt::IntersectClip);
+	p.setRenderHint(QPainter::Antialiasing);
+	p.setPen(Qt::NoPen);
+	for (const auto &face : faces) {
+		p.setBrush(face.color);
+		p.drawPolygon(face.polygon);
+	}
+	p.restore();
+}
+
+} // namespace Extera

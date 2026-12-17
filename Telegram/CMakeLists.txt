@@ -2205,6 +2205,10 @@ PRIVATE
     extera/extera_ocr.h
     extera/extera_badges.cpp
     extera/extera_badges.h
+    extera/extera_companion.cpp
+    extera/extera_companion.h
+    extera/extera_companion_model.cpp
+    extera/extera_companion_model.h
     extera/extera_ai_chat.cpp
     extera/extera_ai_chat.h
     extera/extera_emoji.cpp
