@@ -124,9 +124,11 @@ void BalancePill::paintContentAlone(QPainter &p) const {
 	}
 	auto hq = PainterHighQualityEnabler(p);
 	const auto was = p.opacity();
+	p.save();
 	p.setOpacity(was * _opacity);
+	p.setClipRect(rect(), Qt::IntersectClip);
 	paintContent(p);
-	p.setOpacity(was);
+	p.restore();
 }
 
 void BalancePill::setContent(const QString &label, int64 balance) {
@@ -218,6 +220,7 @@ void BalancePill::paintEvent(QPaintEvent *e) {
 	auto hq = PainterHighQualityEnabler(p);
 	p.setOpacity(_opacity);
 	PaintPillBackground(p, rect(), _colors);
+	p.setClipRect(rect(), Qt::IntersectClip);
 	if (!_contentHidden) {
 		paintContent(p);
 	}

@@ -162,16 +162,20 @@ class VirtualParam:
 
     def setResult(self, value):
         self._result = value
+        self._throwable = None
         self.returnEarly = True
 
     def getResult(self):
         return self._result
 
     def getResultOrThrowable(self):
+        if self._throwable is not None:
+            raise self._throwable
         return self._result
 
     def setThrowable(self, throwable):
         self._throwable = throwable
+        self._result = None
         self.returnEarly = True
 
     def getThrowable(self):
@@ -228,8 +232,18 @@ _VIRTUAL_HOOKS = {
 
 def _oxd_shim_target(target, method_name=None):
     import oxd_java
+    import android_api
     if isinstance(target, oxd_java.ShimMethod):
         return target._cls, target._method
+    if isinstance(target, android_api.JavaConstructor):
+        return target._cls, "__init__"
+    if isinstance(target, android_api.JavaMethod) and not isinstance(
+            target, android_api.JavaConstructor):
+        cls, name = target._cls, target._method
+        if cls is not None and (oxd_java.shim_method(cls, name) is not None
+                                or oxd_java.has_shim_hooks(cls, name)):
+            return cls, name
+        return None, None
     cls = target
     if not isinstance(cls, type):
         inner = getattr(target, "_class", None)
@@ -711,10 +725,14 @@ class BasePlugin:
     def _oxd_shim_hook(self, target, method_name, handler_obj, priority):
         try:
             import oxd_java
+            import android_api
             cls, name = _oxd_shim_target(target, method_name)
             if cls is None:
                 return None
-            hook_id = oxd_java.hook_shim(cls, name, self.id, handler_obj, priority)
+            count = (len(target._param_names)
+                     if isinstance(target, android_api.JavaConstructor) else None)
+            hook_id = oxd_java.hook_shim(
+                cls, name, self.id, handler_obj, priority, parameter_count=count)
         except Exception:
             return None
         return UnhookId(hook_id, self) if hook_id else None
@@ -723,6 +741,8 @@ class BasePlugin:
         virtual = self._oxd_virtual_hook(clazz, method_name, handler_obj, priority)
         if virtual is not None:
             return UnhookIdList((str(virtual),), self)
+        if kind == "constructors":
+            method_name = "__init__"
         shim = self._oxd_shim_hook(clazz, method_name, handler_obj, priority)
         if shim is not None:
             return UnhookIdList((str(shim),), self)

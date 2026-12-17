@@ -41,7 +41,12 @@ void JumpDownButton::paintEvent(QPaintEvent *e) {
 
 	const auto over = isOver();
 	const auto down = isDown();
-	const auto uiOverride = Extera::Plugins::GetUiOverride(u"chat.jump_down"_q);
+	auto uiOverride = _pluginStyleTarget.isEmpty()
+		? std::optional<Extera::Plugins::UiOverride>()
+		: Extera::Plugins::GetUiOverride(_pluginStyleTarget);
+	if (!uiOverride) {
+		uiOverride = Extera::Plugins::GetUiOverride(u"chat.jump_down"_q);
+	}
 	if (uiOverride && !uiOverride->visible) {
 		return;
 	}

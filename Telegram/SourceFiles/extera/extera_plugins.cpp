@@ -22,6 +22,8 @@
 #include "extera/extera_config.h"
 #include "extera/extera_views.h"
 #include "history/history.h"
+#include "history/history_widget.h"
+#include "mainwidget.h"
 #include "history/history_item.h"
 #include "lang/lang_keys.h"
 #include "lang/lang_instance.h"
@@ -136,6 +138,7 @@ State &Instance() {
 
 std::atomic<bool> BypassFlag = false;
 std::atomic<int64> CurrentDialog = 0;
+std::atomic<bool> ChatInputEvents = false;
 
 #ifdef Q_OS_LINUX
 // Linux builds use RHEL 8 kernel headers (4.18), which lack the numbers of
@@ -918,6 +921,38 @@ PyObject *NativeSelfId(PyObject *self, PyObject *args) {
 	return PyLong_FromLongLong(0);
 }
 
+PyObject *NativeChatInputEvents(PyObject *self, PyObject *args) {
+	int enabled = 0;
+	if (!PyArg_ParseTuple(args, "p", &enabled)) {
+		return nullptr;
+	}
+	ChatInputEvents = (enabled != 0);
+	Py_RETURN_NONE;
+}
+
+PyObject *NativeChatInput(PyObject *self, PyObject *args) {
+	long long dialog = 0;
+	long long message = 0;
+	const char *action = nullptr;
+	const char *text = nullptr;
+	if (!PyArg_ParseTuple(args, "Lss|L", &dialog, &action, &text, &message)) {
+		return nullptr;
+	}
+	const auto operation = QString::fromUtf8(action);
+	const auto value = QString::fromUtf8(text);
+	crl::on_main([=] {
+		const auto controller = ActiveController();
+		const auto peer = controller ? controller->activeChatCurrent().peer() : nullptr;
+		const auto widget = peer && DialogId(peer) == dialog
+			? controller->content()->pluginHistoryWidget()
+			: nullptr;
+		if (widget && widget->peer() == peer) {
+			widget->pluginInputAction(operation, value, message);
+		}
+	});
+	Py_RETURN_NONE;
+}
+
 PyObject *NativeGetSelectedAccount(PyObject *self, PyObject *args) {
 	return PyLong_FromLongLong(0);
 }
@@ -1361,6 +1396,8 @@ PyMethodDef NativeMethods[] = {
 	{ "show_alert", NativeShowAlert, METH_VARARGS, nullptr },
 	{ "settings_changed", NativeSettingsChanged, METH_VARARGS, nullptr },
 	{ "current_peer", NativeCurrentPeer, METH_VARARGS, nullptr },
+	{ "chat_input", NativeChatInput, METH_VARARGS, nullptr },
+	{ "chat_input_events", NativeChatInputEvents, METH_VARARGS, nullptr },
 	{ "get_selected_account", NativeGetSelectedAccount, METH_VARARGS, nullptr },
 	{ "self_id", NativeSelfId, METH_VARARGS, nullptr },
 	{ "peer_info", NativePeerInfo, METH_VARARGS, nullptr },
@@ -2168,6 +2205,41 @@ void NotifyNewMessage(not_null<HistoryItem*> item) {
 		{ u"name"_q, u"updateNewMessage"_q },
 		{ u"account"_q, 0 },
 		{ u"update"_q, json },
+	});
+	state.eventInFlight = false;
+}
+
+void NotifyChatScreen(int64 dialog) {
+	const auto previous = CurrentDialog.exchange(dialog);
+	auto &state = Instance();
+	if (previous == dialog || !state.started || state.eventInFlight) {
+		return;
+	}
+	state.eventInFlight = true;
+	Call(u"event"_q, QJsonObject{
+		{ u"type"_q, u"screen"_q },
+		{ u"screen"_q, u"chat"_q },
+		{ u"dialog_id"_q, double(dialog) },
+	});
+	state.eventInFlight = false;
+}
+
+void NotifyChatInput(
+		int64 dialog,
+		const QString &method,
+		const QString &phase,
+		const QString &text) {
+	auto &state = Instance();
+	if (!ChatInputEvents || !state.started || state.eventInFlight || !AnyPluginActive()) {
+		return;
+	}
+	state.eventInFlight = true;
+	Call(u"event"_q, QJsonObject{
+		{ u"type"_q, u"chat_input"_q },
+		{ u"dialog_id"_q, double(dialog) },
+		{ u"method"_q, method },
+		{ u"phase"_q, phase },
+		{ u"text"_q, text },
 	});
 	state.eventInFlight = false;
 }

@@ -61,25 +61,13 @@ def polar_shape(cx, cy, r, lobes, amp, rot=0.0, samples=240):
     return d
 
 
-def rounded_triangle(cx, cy, r, corner):
-    """Delta emblem: an equilateral triangle with rounded corners."""
-    pts = [(cx + r * math.cos(a), cy + r * math.sin(a))
-           for a in (-math.pi / 2, math.pi / 6, 5 * math.pi / 6)]
-    d = ''
-    for i in range(3):
-        p0 = pts[i - 1]
-        p1 = pts[i]
-        p2 = pts[(i + 1) % 3]
-
-        def toward(a, b, dist):
-            dx, dy = b[0] - a[0], b[1] - a[1]
-            ln = math.hypot(dx, dy)
-            return (a[0] + dx / ln * dist, a[1] + dy / ln * dist)
-        s = toward(p1, p0, corner)
-        e = toward(p1, p2, corner)
-        d += ('M' if i == 0 else 'L') + f'{s[0]:.1f} {s[1]:.1f} '
-        d += f'Q{p1[0]:.1f} {p1[1]:.1f} {e[0]:.1f} {e[1]:.1f} '
-    return d + 'Z'
+def delta_emblem(cx, cy):
+    return (f'<g transform="translate({cx} {cy}) scale(0.4) translate(-256 -255)">'
+            '<path d="M256 154 L376 305 L353 356 L335 335 L292 304 L256 328 '
+            'L220 304 L177 335 L159 356 L136 305 Z" fill="#E7EAF0"/>'
+            '<path d="M256 154 L256 328 L220 304 L177 335 L159 356 L136 305 Z" '
+            'fill="#FAFAFA"/>'
+            '<path d="M256 154 L318 286 L256 328 Z" fill="#DCE0E7"/></g>')
 
 
 def spin(cx, cy, dur, reverse=False):
@@ -128,7 +116,7 @@ def hero(t):
     ex, ey = 190, 250
     s.append(f'<g filter="url(#lift)"><g><path d="{polar_shape(ex, ey, 92, 12, 0.055)}" '
              f'fill="{t["primary"]}"/>{spin(ex, ey, 60)}</g>'
-             f'<path d="{rounded_triangle(ex, ey + 8, 48, 14)}" fill="{t["onPrimary"]}"/></g>')
+             f'{delta_emblem(ex, ey)}</g>')
     # Wordmark.
     s.append(f'<text x="92" y="440" font-family="{FONT}" font-size="92" font-weight="800" '
              f'letter-spacing="-3" fill="{t["text"]}">ox<tspan fill="{t["primary"]}">Desktop</tspan></text>')

@@ -1216,7 +1216,7 @@ exteraWelcomeText: FlatLabel(defaultFlatLabel) {
 exteraWelcomeTextPadding: margins(24px, 0px, 24px, 14px);
 
 companionPreviewHeight: 224px;
-companionHeaderSize: 36px;
+companionProfileHeight: 128px;
 companionTileHeight: 100px;
 companionTileImage: 64px;
 companionRadius: 16px;

@@ -18,6 +18,9 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "data/data_photo.h"
 #include "data/data_saved_sublist.h"
 #include "data/data_user.h"
+#include "extera/extera_badges.h"
+#include "extera/extera_companion.h"
+#include "extera/extera_config.h"
 #include "info/profile/tabs/adapters/info_profile_tab_chats.h"
 #include "info/profile/tabs/adapters/info_profile_tab_media.h"
 #include "info/profile/tabs/adapters/info_profile_tab_members.h"
@@ -42,6 +45,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "main/main_session.h"
 #include "ui/text/custom_emoji_helper.h"
 #include "ui/widgets/labels.h"
+#include "ui/rp_widget.h"
 #include "ui/widgets/scroll_area.h"
 #include "ui/wrap/slide_wrap.h"
 #include "ui/wrap/vertical_layout.h"
@@ -50,6 +54,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/vertical_list.h"
 
 #include "styles/style_info.h"
+#include "styles/style_settings.h"
 
 namespace Info {
 namespace Profile {
@@ -173,6 +178,28 @@ object_ptr<Ui::RpWidget> InnerWidget::setupContent(
 	if (_topic && _topic->creating()) {
 		Ui::AddSkip(result.data(), skip);
 		return result;
+	}
+
+	if (!_savedMessages && !_topic && !_sublist && !(_peer->isSelf() && Extera::Streamer::HideProfile())) {
+		if (const auto user = _peer->asUser()) {
+			auto card = object_ptr<Ui::FixedHeightWidget>(
+				result.data(), st::companionProfileHeight);
+			Extera::SetupBadgeCompanionCard(card.data(), _controller->parentController(), user);
+			const auto wrap = result->add(object_ptr<Ui::SlideWrap<Ui::FixedHeightWidget>>(
+				result.data(), std::move(card)));
+			const auto update = [=] {
+				const auto kind = Extera::BadgeKindFor(user);
+				wrap->toggle(kind != Extera::BadgeKind::None
+					&& Extera::HasBadgeCompanion(user), anim::type::instant);
+			};
+			update();
+			rpl::merge(
+				user->session().changes().peerFlagsValue(
+					user, Data::PeerUpdate::Flag::EmojiStatus) | rpl::to_empty,
+				Extera::Config::Instance().boolChanges(u"companion_visible"_q)
+					| rpl::to_empty
+			) | rpl::on_next(update, wrap->lifetime());
+		}
 	}
 
 	// Streamer mode hides the own profile details (lost in the 7.5.1 sync).

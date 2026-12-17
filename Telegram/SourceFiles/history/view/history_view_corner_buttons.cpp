@@ -237,6 +237,9 @@ CornerButtons::CornerButtons(
 		scroll->setVisualTabOrder(true);
 	}
 
+	_down.widget->setPluginStyleTarget(u"chat.corner_down"_q);
+	_mentions.widget->setPluginStyleTarget(u"chat.corner_mention"_q);
+	_reactions.widget->setPluginStyleTarget(u"chat.corner_reaction"_q);
 	_down.widget->addClickHandler([=] { downClick(); });
 	_mentions.widget->addClickHandler([=] { mentionsClick(); });
 	_reactions.widget->addClickHandler([=] { reactionsClick(); });

@@ -81,7 +81,7 @@ def request(url, data=None, headers=None, method=None):
 
 class CompanionBot:
     def __init__(self, telegram_token, github_token,
-                 repo="nanodevmc/oxDesktop", branch="companion-data"):
+                 repo="nanodevmc/oxDesktop", branch="main"):
         self.telegram_token = telegram_token
         self.github_token = github_token
         self.repo = repo
@@ -135,7 +135,7 @@ class CompanionBot:
             except RequestError as error:
                 if error.status != 404:
                     raise
-            data = {"message": "Update companion for " + str(user_id),
+            data = {"message": "Update companion for " + str(user_id) + " [skip ci]",
                     "content": content, "branch": self.branch}
             if sha:
                 data["sha"] = sha
@@ -266,4 +266,4 @@ if __name__ == "__main__":
     import os
     CompanionBot(os.environ["TELEGRAM_BOT_TOKEN"], os.environ["GITHUB_TOKEN"],
                  os.environ.get("GITHUB_REPOSITORY", "nanodevmc/oxDesktop"),
-                 os.environ.get("COMPANION_DATA_BRANCH", "companion-data")).run()
+                 os.environ.get("COMPANION_DATA_BRANCH", "main")).run()
