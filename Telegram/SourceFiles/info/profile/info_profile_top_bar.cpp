@@ -588,8 +588,11 @@ TopBar::TopBar(
 	_title->setContextCopyText(tr::lng_profile_copy_fullname(tr::now));
 	_title->setSelectable(true);
 
-	auto badgeUpdates = Extera::Config().boolChanges(u"companion_visible"_q)
-		| rpl::to_empty;
+	auto badgeUpdates = rpl::producer<rpl::empty_value>();
+	badgeUpdates = rpl::merge(
+		std::move(badgeUpdates),
+		Extera::Config::Instance().boolChanges(u"companion_visible"_q)
+			| rpl::to_empty);
 	if (_badge) {
 		badgeUpdates = rpl::merge(
 			std::move(badgeUpdates),

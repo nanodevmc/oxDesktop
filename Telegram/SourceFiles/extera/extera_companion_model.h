@@ -11,6 +11,8 @@ class QPainter;
 
 namespace Extera {
 
+enum class BadgeKind;
+
 inline constexpr auto kCompanionModelCount = 15;
 inline constexpr auto kCompanionOutfitCount = 8;
 inline constexpr auto kCompanionPaletteCount = 9;
@@ -61,6 +63,16 @@ private:
 	std::vector<Face> _faces;
 };
 
-[[nodiscard]] CompanionAppearance CompanionForBadge(int kind);
+struct CompanionLimits {
+	int models = 0;
+	int outfits = 0;
+	int palettes = 0;
+	bool customColor = false;
+};
+
+[[nodiscard]] CompanionAppearance CompanionForBadge(BadgeKind kind);
+[[nodiscard]] CompanionLimits CompanionLimitsForBadge(BadgeKind kind);
+[[nodiscard]] QString CompanionRole(BadgeKind kind);
+[[nodiscard]] bool CompanionAllowed(BadgeKind kind, CompanionAppearance value);
 
 } // namespace Extera
