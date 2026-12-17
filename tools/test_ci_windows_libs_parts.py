@@ -41,6 +41,7 @@ class CachePartsTest(unittest.TestCase):
                     "name": path.name,
                     "size": copied.stat().st_size,
                     "digest": "sha256:" + parts.sha256(copied),
+                    "updated_at": f"{len(available):03}",
                 }
 
             def download(repo, asset, path, expected_digest=None):
@@ -52,7 +53,7 @@ class CachePartsTest(unittest.TestCase):
                 "GITHUB_WORKSPACE": str(source),
                 "RUNNER_TEMP": str(root),
                 "GH_REPO": "test/repo",
-                "OX_LIBS_ARCHIVE": parts.PREFIX + "abc123.mt.7z",
+                "OX_LIBS_ARCHIVE": parts.PREFIX + "abc122.mt.7z",
                 "OX_7Z": executable,
                 "CI_CACHE_UPSTREAM": "",
                 "CI_CACHE_FALLBACK_REPOS": "",
@@ -61,9 +62,9 @@ class CachePartsTest(unittest.TestCase):
                   patch.object(parts, "assets", return_value=available),
                   patch.object(parts, "upload", side_effect=upload),
                   patch.object(parts, "download", side_effect=download)):
-                with patch.object(parts, "FORMAT", 1):
-                    parts.publish()
+                parts.publish()
                 self.assertEqual(len(available), parts.PARTS + 1)
+                os.environ["OX_LIBS_ARCHIVE"] = parts.PREFIX + "abc123.mt.7z"
                 os.environ["GITHUB_WORKSPACE"] = str(target)
                 parts.restore()
                 self.assertIn("LIBS_SOURCE=parts-previous",
@@ -87,13 +88,14 @@ class CachePartsTest(unittest.TestCase):
     def test_cleanup_requires_valid_partitioned_cache(self):
         archive = parts.PREFIX + "abc123.mt.7z"
         marker = parts.manifest_name(archive)
+        previous = parts.manifest_name(parts.PREFIX + "abc122.mt.7z")
+        older = parts.manifest_name(parts.PREFIX + "abc121.mt.7z")
         available = {
             marker: {"id": 1},
-            archive + ".complete": {"id": 2},
-            archive + ".001": {"id": 3},
-            "oxDesktop-out-win64.7z.001": {"id": 4},
+            previous: {"id": 2, "updated_at": "2026-02"},
+            older: {"id": 3, "updated_at": "2026-01"},
+            "older-part": {"id": 4},
             "oxDesktop-Cargo-win64-v1.7z": {"id": 5},
-            "oxDesktop-centos-env-abcdef0123456789.tar.zst": {"id": 6},
         }
         env = {"GH_REPO": "test/repo", "OX_LIBS_ARCHIVE": archive, "LIBS_SOURCE": "parts"}
         with (patch.dict(os.environ, env),
@@ -105,12 +107,11 @@ class CachePartsTest(unittest.TestCase):
             command.assert_not_called()
         with (patch.dict(os.environ, env),
               patch.object(parts, "assets", return_value=available),
-              patch.object(parts, "read_manifest"),
+              patch.object(parts, "read_manifest", return_value=[{"name": "older-part"}]),
               patch.object(parts, "command") as command):
             parts.cleanup()
             deleted = [call.args[0][-1] for call in command.call_args_list]
             self.assertEqual(deleted, [
-                "repos/test/repo/releases/assets/2",
                 "repos/test/repo/releases/assets/3",
                 "repos/test/repo/releases/assets/4",
             ])
