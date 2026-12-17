@@ -12,8 +12,8 @@ namespace Extera {
 namespace {
 
 constexpr auto kPi = 3.14159265f;
-constexpr auto kSegments = 12;
-constexpr auto kRings = 8;
+constexpr auto kSegments = 16;
+constexpr auto kRings = 10;
 
 struct Species {
 	uint32 primary;

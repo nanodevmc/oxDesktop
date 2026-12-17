@@ -12,6 +12,11 @@ const parts = ['Body', 'Head', 'Eyes', 'LeftArm', 'RightArm', 'Tail'];
 const pivots = [[0, 0, 0], [0, .29, 0], [0, .43, 0],
   [-.38, -.11, 0], [.38, -.11, 0], [.34, -.62, -.22]];
 const pi = Math.PI;
+const segments = Number(source.match(/constexpr auto kSegments = (\d+);/)?.[1]);
+const rings = Number(source.match(/constexpr auto kRings = (\d+);/)?.[1]);
+if (!Number.isInteger(segments) || segments < 3 || !Number.isInteger(rings) || rings < 2) {
+  throw Error('Unsupported model tessellation');
+}
 
 const specText = source.match(/constexpr Species kSpecies\[\] = \{([\s\S]*?)\n\};/)?.[1];
 const paletteText = source.match(/constexpr uint32 kPalettes\[\] = \{([\s\S]*?)\n\};/)?.[1];
@@ -51,13 +56,13 @@ function geometry(model, outfit, color) {
   function ellipsoid(center, radius, color, part, tilt = 0) {
     const c = Math.cos(tilt*pi/180), s = Math.sin(tilt*pi/180);
     const point = (r, i) => {
-      const t = -pi/2 + pi*r/8, a = 2*pi*i/12;
+      const t = -pi/2 + pi*r/rings, a = 2*pi*i/segments;
       const x = radius[0]*Math.cos(t)*Math.cos(a);
       const y = radius[1]*Math.sin(t);
       const z = radius[2]*Math.cos(t)*Math.sin(a);
       return add(center, [x*c-y*s, x*s+y*c, z]);
     };
-    for (let r = 0; r < 8; ++r) for (let i = 0; i < 12; ++i) {
+    for (let r = 0; r < rings; ++r) for (let i = 0; i < segments; ++i) {
       faces.push({ part, color, points: [point(r,i), point(r+1,i), point(r+1,i+1), point(r,i+1)] });
     }
   }
@@ -66,10 +71,10 @@ function geometry(model, outfit, color) {
     const side = norm(cross(axis, Math.abs(axis[1]) < .9 ? [0,1,0] : [1,0,0]));
     const other = cross(axis, side);
     const point = (center, radius, i) => {
-      const a = 2*pi*i/12;
+      const a = 2*pi*i/segments;
       return add(center, mul(add(mul(side, Math.cos(a)), mul(other, Math.sin(a))), radius));
     };
-    for (let i = 0; i < 12; ++i) faces.push({ part, color, points: [
+    for (let i = 0; i < segments; ++i) faces.push({ part, color, points: [
       point(bottom,r0,i), point(bottom,r0,i+1), point(top,r1,i+1), point(top,r1,i)] });
   }
   const kSpecies = species, kPalettes = palettes;
