@@ -72,7 +72,6 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           $needBuild = $true
-          $rawDiff = @()
           try {
             $lastRuns = gh run list --workflow="Windows build" --status=success --limit=1 -R "$env:GH_REPO" --json databaseId,headSha | ConvertFrom-Json
             if ($lastRuns -and $lastRuns.Count -gt 0 -and '${{ github.event_name }}' -ne 'release' -and
@@ -141,8 +140,6 @@ jobs:
           "libs_cache_key=$libsCacheKey" >> $env:GITHUB_OUTPUT
           # Keep the legacy key to migrate existing release volumes.
           "libs_cache_archive=oxDesktop-ThirdParty-win64-$libsCacheKey.mt.7z" >> $env:GITHUB_OUTPUT
-          $restoreLibs = $needBuild -or ($rawDiff -contains 'tools/ci_windows_libs_parts.py')
-          "restore_libs=$($restoreLibs.ToString().ToLowerInvariant())" >> $env:GITHUB_OUTPUT
           if ($needBuild) {
             Write-Host "Full C++ compilation will run."
             "skip_cpp_build=false" >> $env:GITHUB_OUTPUT
@@ -169,7 +166,7 @@ jobs:
         wait: [diff_check, setup_python]
 
       - name: Start ThirdParty restore in parallel
-        if: steps.diff_check.outputs.restore_libs == 'true'
+        if: steps.diff_check.outputs.skip_cpp_build != 'true'
         id: libs_release
         background: true
         continue-on-error: true
@@ -212,7 +209,7 @@ jobs:
         wait: libs_release
 
       - name: Publish ThirdParty restore result
-        if: steps.diff_check.outputs.restore_libs == 'true'
+        if: steps.diff_check.outputs.skip_cpp_build != 'true'
         shell: pwsh
         run: |
           $result = "$env:RUNNER_TEMP/ox-libs.env.ready"
@@ -225,7 +222,7 @@ jobs:
           }
 
       - name: Restore ThirdParty libraries (Actions Cache fallback)
-        if: steps.diff_check.outputs.restore_libs == 'true' && env.LIBS_CACHE_HIT != 'true'
+        if: steps.diff_check.outputs.skip_cpp_build != 'true' && env.LIBS_CACHE_HIT != 'true'
         id: libs
         uses: actions/cache/restore@v4
         with:
@@ -235,14 +232,14 @@ jobs:
           key: win-libs-v5-${{ steps.diff_check.outputs.libs_cache_key }}
 
       - name: Update LIBS_CACHE_HIT from fallback
-        if: steps.diff_check.outputs.restore_libs == 'true' && env.LIBS_CACHE_HIT != 'true' && steps.libs.outputs.cache-hit == 'true'
+        if: steps.diff_check.outputs.skip_cpp_build != 'true' && env.LIBS_CACHE_HIT != 'true' && steps.libs.outputs.cache-hit == 'true'
         shell: pwsh
         run: |
           "LIBS_CACHE_HIT=true" >> $env:GITHUB_ENV
           "LIBS_SOURCE=cache" >> $env:GITHUB_ENV
 
       - name: Install ATL for Breakpad
-        if: steps.diff_check.outputs.restore_libs == 'true'
+        if: steps.diff_check.outputs.skip_cpp_build != 'true'
         shell: pwsh
         env:
           LIBS_CACHE_HIT: ${{ env.LIBS_CACHE_HIT }}
@@ -286,12 +283,12 @@ jobs:
           if (-not (Test-Path $header)) { throw "ATL for 14.44 was not installed at $header." }
 
       - name: Mark ThirdParty build start
-        if: steps.diff_check.outputs.restore_libs == 'true'
+        if: steps.diff_check.outputs.skip_cpp_build != 'true'
         shell: pwsh
         run: '"LIBS_BUILD_START=$([DateTimeOffset]::UtcNow.ToUnixTimeSeconds())" >> $env:GITHUB_ENV'
 
       - name: Build ThirdParty libraries
-        if: steps.diff_check.outputs.restore_libs == 'true'
+        if: steps.diff_check.outputs.skip_cpp_build != 'true'
         shell: cmd
         env:
           LIBS_CACHE_HIT: ${{ env.LIBS_CACHE_HIT }}
@@ -307,14 +304,14 @@ jobs:
           tdesktop\Telegram\build\prepare\win.bat silent
 
       - name: Measure ThirdParty build
-        if: steps.diff_check.outputs.restore_libs == 'true'
+        if: steps.diff_check.outputs.skip_cpp_build != 'true'
         shell: pwsh
         run: |
           $seconds = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds() - [int64]$env:LIBS_BUILD_START
           Write-Host "Build ThirdParty libraries took $seconds s (source: $env:LIBS_SOURCE)."
 
       - name: Publish ThirdParty libraries as independent archives
-        if: steps.diff_check.outputs.restore_libs == 'true' && success() && env.LIBS_SOURCE != 'parts'
+        if: steps.diff_check.outputs.skip_cpp_build != 'true' && success() && env.LIBS_SOURCE != 'parts'
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
@@ -493,7 +490,7 @@ jobs:
           cmake --build . --config Release --target Telegram --parallel -- -k 0 || exit /b 1
 
       - name: Remove superseded ThirdParty cache volumes
-        if: steps.diff_check.outputs.restore_libs == 'true' && steps.build.outcome == 'success' && success()
+        if: steps.diff_check.outputs.skip_cpp_build != 'true' && steps.build.outcome == 'success' && success()
         continue-on-error: true
         shell: pwsh
         env:

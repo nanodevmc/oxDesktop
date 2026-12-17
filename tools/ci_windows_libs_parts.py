@@ -99,10 +99,10 @@ def extract(archive, destination, threads):
         raise ValueError(f"7z extraction failed: {result.stderr[-2000:]!r}")
 
 
-def manifest_name(archive, version=None):
+def manifest_name(archive):
     if not re.fullmatch(re.escape(PREFIX) + r"[0-9a-f-]+\.mt\.7z", archive):
         raise ValueError("Invalid cache archive name")
-    return archive.removesuffix(".mt.7z") + f".parts-v{version or FORMAT}.json"
+    return archive.removesuffix(".mt.7z") + f".parts-v{FORMAT}.json"
 
 
 def read_manifest(repo, name, available, directory):
@@ -114,15 +114,15 @@ def read_manifest(repo, name, available, directory):
     data = json.loads(path.read_text(encoding="utf-8"))
     if not isinstance(data, dict):
         raise ValueError("Invalid cache manifest")
-    match = re.fullmatch(r"(.+)\.parts-v([12])\.json", name)
-    if not match:
+    suffix = f".parts-v{FORMAT}.json"
+    if not name.endswith(suffix):
         raise ValueError("Invalid cache manifest name")
-    base, version = match[1], int(match[2])
+    base = name.removesuffix(suffix)
     parts = data.get("parts")
-    if data.get("format") != version or not isinstance(parts, list) or len(parts) != PARTS:
+    if data.get("format") != FORMAT or not isinstance(parts, list) or len(parts) != PARTS:
         raise ValueError("Invalid cache manifest")
     pattern = re.compile(
-        re.escape(base) + rf"\.parts-v{version}-([0-9a-f]{{32}})-(\d{{2}})\.7z")
+        re.escape(base) + rf"\.parts-v{FORMAT}-([0-9a-f]{{32}})-(\d{{2}})\.7z")
     indices = set()
     generations = set()
     for part in parts:
@@ -183,22 +183,6 @@ def restore_parts(repo, name, available, directory, staging):
         list(pool.map(restore, parts))
 
 
-def restore_legacy(repo, name, available, directory, staging):
-    marker = directory / "complete"
-    download(repo, available[name], marker)
-    count = int(marker.read_text(encoding="utf-8-sig").strip())
-    if not 1 <= count <= 999:
-        raise ValueError("Invalid legacy volume count")
-    archive = name.removesuffix(".complete")
-    volumes = [f"{archive}.{index:03}" for index in range(1, count + 1)]
-    if any(volume not in available for volume in volumes):
-        raise ValueError("Missing legacy cache volumes")
-    with concurrent.futures.ThreadPoolExecutor(max_workers=PARTS) as pool:
-        list(pool.map(lambda volume: download(repo, available[volume], directory / volume),
-                      volumes))
-    extract(directory / volumes[0], staging, "on")
-
-
 def restore():
     workspace = Path(os.environ["GITHUB_WORKSPACE"]).resolve()
     archive = os.environ["OX_LIBS_ARCHIVE"]
@@ -214,42 +198,28 @@ def restore():
         except (ValueError, KeyError, OSError, subprocess.SubprocessError) as error:
             print(f"Cache release unavailable in {repo}: {error}", flush=True)
 
-    candidates = []
-    previous_format = manifest_name(archive, 1)
-    for name, kind, current in ((exact, "parts", True),
-                       (previous_format, "parts", False),
-                       (archive + ".complete", "legacy", False),
-                       (archive.replace(".mt.7z", ".7z") + ".complete", "legacy", False)):
-        candidates.extend((repo, name, kind, current, available)
-                          for repo, available in releases if name in available)
+    candidates = [(repo, exact, True, available)
+                  for repo, available in releases if exact in available]
     previous = []
     for repo, available in releases:
         for name, asset in available.items():
             if not name.startswith(PREFIX):
                 continue
-            if (name.endswith((".parts-v1.json", ".parts-v2.json"))
-                    and name not in (exact, previous_format)):
-                previous.append((asset["updated_at"], repo, name, "parts", available))
-            elif name.endswith(".7z.complete") and name not in (
-                    archive + ".complete", archive.replace(".mt.7z", ".7z") + ".complete"):
-                previous.append((asset["updated_at"], repo, name, "legacy", available))
-    candidates.extend((repo, name, kind, False, available)
-                      for _, repo, name, kind, available in
+            if name.endswith(f".parts-v{FORMAT}.json") and name != exact:
+                previous.append((asset["updated_at"], repo, name, available))
+    candidates.extend((repo, name, False, available)
+                      for _, repo, name, available in
                       sorted(previous, key=lambda item: item[0], reverse=True))
-    for repo, name, kind, current, available in candidates:
+    for repo, name, current, available in candidates:
         print(f"Restoring {name} from {repo}", flush=True)
         try:
             with tempfile.TemporaryDirectory(prefix=".ox-libs-", dir=workspace) as temp:
                 directory = Path(temp)
                 staging = directory / "tree"
                 staging.mkdir()
-                if kind == "parts":
-                    restore_parts(repo, name, available, directory, staging)
-                else:
-                    restore_legacy(repo, name, available, directory, staging)
+                restore_parts(repo, name, available, directory, staging)
                 install_tree(staging, workspace)
-            source = ("parts" if kind == "parts" else "release") if current else kind + "-previous"
-            write_result(True, source)
+            write_result(True, "parts" if current else "parts-previous")
             return
         except (ValueError, KeyError, OSError, subprocess.SubprocessError) as error:
             print(f"Cache restore failed for {name}: {error}", flush=True)
@@ -388,28 +358,20 @@ def cleanup():
             capture_output=True, timeout=120))
         print(f"Removed obsolete cache asset {name}", flush=True)
 
-    previous_marker = manifest_name(archive, 1)
-    if previous_marker in available:
-        with tempfile.TemporaryDirectory() as temp:
-            previous = read_manifest(repo, previous_marker, available, Path(temp))
-        delete(previous_marker)
-        for part in previous:
-            delete(part["name"])
-
-    legacy = re.compile(re.escape(PREFIX) + r"[0-9a-f-]+(?:\.mt)?\.7z\.complete")
-    for name in sorted(available):
-        if not legacy.fullmatch(name):
+    pattern = re.compile(re.escape(PREFIX) + rf"[0-9a-f-]+\.parts-v{FORMAT}\.json")
+    previous = sorted(
+        (name for name in available if name != marker and pattern.fullmatch(name)),
+        key=lambda name: available[name]["updated_at"], reverse=True)
+    for name in previous[1:]:
+        try:
+            with tempfile.TemporaryDirectory() as temp:
+                parts = read_manifest(repo, name, available, Path(temp))
+        except (ValueError, KeyError, OSError, subprocess.SubprocessError) as error:
+            print(f"Skipping invalid cache manifest {name}: {error}", flush=True)
             continue
-        archive = name.removesuffix(".complete")
         delete(name)
-        for volume in sorted(available):
-            if re.fullmatch(re.escape(archive) + r"\.\d{3}", volume):
-                delete(volume)
-    obsolete = re.compile(
-        r"oxDesktop-(?:ThirdParty-win64\.7z|out-win64\.7z(?:\.\d{3})?|centos-env\.tar\.zst)")
-    for name in sorted(available):
-        if obsolete.fullmatch(name):
-            delete(name)
+        for part in parts:
+            delete(part["name"])
 
 
 if __name__ == "__main__":
