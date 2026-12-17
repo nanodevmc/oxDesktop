@@ -1,5 +1,6 @@
 import json
 import pathlib
+import re
 import struct
 import unittest
 
@@ -8,6 +9,9 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 
 class ModelTests(unittest.TestCase):
     def test_models(self):
+        source = (ROOT / "Telegram/SourceFiles/extera/extera_companion_model.cpp").read_text(encoding="utf-8")
+        segments = int(re.search(r"constexpr auto kSegments = (\d+);", source)[1])
+        rings = int(re.search(r"constexpr auto kRings = (\d+);", source)[1])
         files = sorted((ROOT / "models" / "companions").glob("*.glb"))
         self.assertEqual(len(files), 15)
         for file in files:
@@ -22,6 +26,10 @@ class ModelTests(unittest.TestCase):
                 self.assertEqual(bin_size, doc["buffers"][0]["byteLength"])
                 self.assertEqual(len(doc["animations"]), 2)
                 self.assertIn(len(doc["meshes"]), (5, 6))
+                counts = [doc["accessors"][primitive["attributes"]["POSITION"]]["count"]
+                          for mesh in doc["meshes"] for primitive in mesh["primitives"]]
+                self.assertTrue(all(count % (6 * segments) == 0 for count in counts))
+                self.assertGreaterEqual(sum(counts), 6 * segments * rings)
                 for view in doc["bufferViews"]:
                     self.assertLessEqual(view.get("byteOffset", 0) + view["byteLength"], bin_size)
                 for animation in doc["animations"]:
