@@ -736,7 +736,7 @@ void ShowCompanionSettings(Window::SessionController *controller) {
 			Bool(u"companion_visible"_q),
 			st::defaultBoxCheckbox));
 		visible->checkedChanges() | rpl::on_next([=](bool enabled) {
-			Config().setBool(u"companion_visible"_q, enabled);
+			Config::Instance().setBool(u"companion_visible"_q, enabled);
 		}, visible->lifetime());
 		AddHint(box, tr::lng_oxd_companion_restricted(tr::now));
 		AddHint(box, tr::lng_oxd_companion_publish_hint(tr::now));
