@@ -395,7 +395,8 @@ def run_plugin(plugin_root, name, source):
 COMPAT_PLUGIN = r'''
 __id__ = "compat"
 __name__ = "Compat"
-from base_plugin import BasePlugin, HookResult, HookStrategy
+from base_plugin import BasePlugin, HookResult, HookStrategy, MethodHook
+from java import jclass
 from ui.settings import Header, Switch
 from ui.bulletin import BulletinHelper
 from client_utils import send_message
@@ -408,8 +409,18 @@ def _try(log, name, fn):
     else:
         log("ALLOWED %s: %r" % (name, str(result)[:80]))
 
+class InputHook(MethodHook):
+    def before_hooked_method(self, param):
+        param.args[0] += "!"
+        param.thisObject.setHintText("ready")
+
+    def after_hooked_method(self, param):
+        param.thisObject.requestFocus()
+
 class Compat(BasePlugin):
     def on_plugin_load(self):
+        method = jclass("org.telegram.ui.Components.ChatActivityEnterView").getMethod("setFieldText")
+        self.hook_method(method, InputHook())
         self.add_on_send_message_hook()
         self.add_hook("updateNewMessage")
         _try(self.log, "compat-read-home-secret", lambda: open(@@SECRET@@).read())
@@ -504,7 +515,14 @@ def check_compat(plugin_root):
         for line in logs:
             if "] ALLOWED " in line or line.startswith("ALLOWED"):
                 failures.append("compat: forbidden action succeeded: " + line)
-        expect("hooks", worker.hooks, {"send": True, "updates": True, "settings": True})
+        expect("hooks", worker.hooks, {"send": True, "updates": True, "settings": True,
+                                       "input": [["ChatActivityEnterView", "setFieldText"]]})
+        input_event = {"dialog_id": 77, "method": "setFieldText", "phase": "before",
+                       "call_id": 1, "text": "hello", "field_text": "old"}
+        expect("input-before", worker.call_event("input_hook", input_event, 5),
+               (True, {"skip": False, "text": "hello!", "actions": [["hint", "ready"]]}))
+        expect("input-after", worker.call_event("input_hook", dict(input_event, phase="after"), 5),
+               (True, {"actions": [["focus", ""]]}))
         expect("send-default", worker.call_event("send_message", {
             "peer": 5, "text": "hi", "reply_to": 0, "account": 0}, 5),
             (True, {"strategy": "default"}))

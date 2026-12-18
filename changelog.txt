@@ -1,6 +1,7 @@
 7.5.1.1 (18.12.2026)
 
 Ru:
+- Добавлены изолированные хуки полей ввода и событий открытия и закрытия чата с ограниченным обменом через IPC.
 - Исправлено сохранение питомцев через бота и добавлено подтверждение отправки настроек.
 - Улучшены отрисовка нарядов, цветов и карточек питомцев в профиле.
 - Исправлены отступы значков закрепления и наложение элементов в предпросмотре стекла.
@@ -23,6 +24,7 @@ Ru:
 - Расширены expressive-состояния MD3 для кнопок интерфейса клиента.
 
 En:
+- Added isolated input hooks and chat open/close events with a limited IPC interface.
 - Fixed companion saving through the bot and added a request confirmation.
 - Improved companion outfits, colors and profile cards.
 - Fixed pinned badge spacing and overlapping glass preview elements.

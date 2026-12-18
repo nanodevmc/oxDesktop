@@ -30,6 +30,13 @@ _STDLIB = frozenset((
 _SDK = frozenset(("base_plugin", "ui", "ui.settings", "ui.bulletin"))
 
 _MODULE_ATTRS = {
+    "java": frozenset(("jclass",)),
+    "hook_utils": frozenset(("find_class",)),
+    "org.telegram.ui": frozenset(("ChatActivity",)),
+    "org.telegram.ui.Components": frozenset((
+        "ChatActivityEnterView", "EditTextBoldCursor", "EditTextEmoji",
+        "PhotoViewerCaptionEnterView",
+    )),
     "android_utils": frozenset(("log", "run_on_ui_thread", "safe_call", "R", "dp")),
     "client_utils": frozenset((
         "send_message", "send_text", "run_on_queue", "get_selected_account",
@@ -40,8 +47,8 @@ _MODULE_ATTRS = {
 # Calls or names that need the Java bridge, client internals or hooks the
 # worker cannot broker.
 _FORBIDDEN_NAMES = frozenset((
-    "hook_method", "hook_all_methods", "hook_all_constructors",
-    "add_menu_item", "find_class", "jclass", "dynamic_proxy",
+    "hook_all_constructors",
+    "add_menu_item", "dynamic_proxy",
     "__import__", "send_request", "get_messages_controller",
     "get_last_fragment", "get_current_fragment", "get_account_instance",
     "get_send_messages_helper", "get_notification_center",

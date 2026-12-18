@@ -28,6 +28,8 @@ _transport = None
 _plugin_id = None
 _instance = None
 _hooks = {"send": False, "updates": False, "settings": False}
+from isolated_input_hooks import InputClass, InputHooks, modules as input_modules
+_input_hooks = InputHooks()
 _update_names = set()
 _settings_cache = {}
 
@@ -275,11 +277,20 @@ class BasePlugin:
     def remove_menu_item(self, item_id):
         pass
 
-    def hook_method(self, *args, **kwargs):
-        _unsupported("hook_method")
+    def hook_method(self, method, handler=None, priority=50, before=None, after=None, **kwargs):
+        if handler is None:
+            handler = types.SimpleNamespace(before_hooked_method=before, after_hooked_method=after)
+        return _input_hooks.add(method, handler, priority)
 
-    def hook_all_methods(self, *args, **kwargs):
-        _unsupported("hook_all_methods")
+    def hook_all_methods(self, clazz, method_name, handler=None, priority=50,
+                         before=None, after=None, **kwargs):
+        if not isinstance(clazz, InputClass):
+            _unsupported("hook_all_methods")
+        return [self.hook_method(clazz.getDeclaredMethod(method_name), handler,
+                                 priority, before, after)]
+
+    def unhook_method(self, token):
+        _input_hooks.remove(token)
 
     def hook_all_constructors(self, *args, **kwargs):
         _unsupported("hook_all_constructors")
@@ -372,6 +383,7 @@ def _make_modules():
     client.show_error_bulletin = lambda message, *a, **k: _toast(message)
     client.__getattr__ = lambda name: _Unsupported("client_utils").__getattr__(name)
     return {
+        **input_modules(),
         "base_plugin": base,
         "ui.bulletin": bulletin,
         "android_utils": android,
@@ -487,7 +499,7 @@ def unload():
 
 
 def hooks():
-    return dict(_hooks)
+    return {**_hooks, "input": _input_hooks.advertised()}
 
 
 def _strategy(result):
@@ -601,6 +613,8 @@ def _on_setting_click(data):
 
 def handle(name, data):
     data = data if isinstance(data, dict) else {}
+    if name == "input_hook":
+        return _input_hooks.handle(data)
     if name == "send_message":
         return _on_send(data)
     if name == "update":
