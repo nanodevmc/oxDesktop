@@ -44,7 +44,7 @@ jobs:
         run: |
           VERSION=""
           if [ -f version.txt ]; then
-            VERSION=$(cat version.txt | tr -d '\r\n ')
+            VERSION=$(head -n 1 version.txt | tr -d '\r\n ')
           fi
           TAG="${{ github.event.inputs.tag_name }}"
           if [ -z "$VERSION" ] && [ -n "$TAG" ]; then

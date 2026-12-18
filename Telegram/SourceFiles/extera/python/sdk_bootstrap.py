@@ -1,6 +1,5 @@
 """Install and activate versioned oxDesktop SDK bundles."""
 
-import ast
 import hashlib
 import io
 import json
@@ -20,7 +19,7 @@ import _sdk_version
 
 
 SDK_REQUIRED = frozenset((
-    "_sdk_version.py", "_compat.py", "base_plugin.py", "extera_host.py",
+    "_sdk_version.py", "version.txt", "_compat.py", "base_plugin.py", "extera_host.py",
     "sdk_bootstrap.py", "tgnet_bridge.py", "saved_tags.py", "tl_runtime.py",
     "android_api_db.json.gz", "tl/api.tl", "ui/__init__.py",
     "langs/oxdesktop_python_en.strings",
@@ -37,29 +36,23 @@ _started = False
 
 
 def version_parts(value):
-    if not isinstance(value, str) or not re.fullmatch(r"[0-9]{1,5}(\.[0-9]{1,5}){3}", value):
+    if not isinstance(value, str) or not re.fullmatch(r"[0-9]{1,5}(\.[0-9]{1,5}){2}", value):
         raise ValueError("Invalid SDK version")
     return tuple(map(int, value.split(".")))
 
 
 def source_version(source):
     try:
-        tree = ast.parse(source)
-    except (SyntaxError, UnicodeError) as error:
+        return _sdk_version.parse_version(source)
+    except (ValueError, UnicodeError) as error:
         raise ValueError("Invalid SDK version file") from error
-    for node in tree.body:
-        if (isinstance(node, ast.Assign) and len(node.targets) == 1
-                and isinstance(node.targets[0], ast.Name)
-                and node.targets[0].id == "__version__"
-                and isinstance(node.value, ast.Constant)):
-            version_parts(node.value.value)
-            return node.value.value
-    raise ValueError("SDK version is missing")
 
 
 def valid_file_name(name):
     if not isinstance(name, str) or not 0 < len(name) <= 180:
         return False
+    if name == "version.txt":
+        return True
     parts = name.split("/")
     reserved = {"CON", "PRN", "AUX", "NUL"}
     reserved.update(f"{prefix}{number}" for prefix in ("COM", "LPT") for number in range(1, 10))
@@ -145,7 +138,7 @@ def _validate_folder(folder, version):
             parent = parent.parent
         if _digest(_read_file(folder / name, MAX_FILE)) != manifest["files"][name]:
             raise ValueError("SDK file checksum mismatch")
-    if source_version(_read_file(folder / "_sdk_version.py", MAX_FILE)) != version:
+    if source_version(_read_file(folder / "version.txt", MAX_FILE)) != version:
         raise ValueError("SDK version mismatch")
     return manifest
 
@@ -204,7 +197,7 @@ def install_bundle(root, manifest, archive):
                 target = stage / entry.filename
                 target.parent.mkdir(parents=True, exist_ok=True)
                 target.write_bytes(data)
-        if source_version((stage / "_sdk_version.py").read_bytes()) != version:
+        if source_version((stage / "version.txt").read_bytes()) != version:
             raise ValueError("SDK version mismatch")
         (stage / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
         destination = versions / version

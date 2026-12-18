@@ -29,6 +29,8 @@ def source_files():
         if not sdk.valid_file_name(name) or path.is_symlink():
             raise ValueError(f"Unexpected SDK source file: {name}")
         files[name] = path.read_bytes()
+    version = sdk.source_version((ROOT / "version.txt").read_bytes())
+    files["version.txt"] = ("\n" + version + "\n").encode("utf-8")
     return files
 
 
@@ -38,7 +40,7 @@ def build():
     missing = set(references) - native_api.native_exports(native_api.NATIVE)
     if missing:
         raise ValueError("Missing native SDK APIs: " + ", ".join(sorted(missing)))
-    version = sdk.source_version(files["_sdk_version.py"])
+    version = sdk.source_version(files["version.txt"])
     sdk.version_parts(version)
     if any(len(data) > sdk.MAX_FILE for data in files.values()):
         raise ValueError("SDK file exceeds limit")

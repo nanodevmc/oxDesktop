@@ -40,7 +40,7 @@ def main():
         sys.exit(1)
 
     with open(version_txt_path, "r", encoding="utf-8") as f:
-        raw_version = f.read().strip()
+        raw_version = f.readline().strip()
 
     m = re.match(r"^(\d+)\.(\d+)(?:\.(\d+))?(?:\.(\d+))?", raw_version)
     if not m:

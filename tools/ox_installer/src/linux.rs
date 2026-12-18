@@ -229,7 +229,7 @@ fn validate_extraction_path(root: &Path, destination: &Path) -> Result<(), Strin
 fn detect_installed_version(target_dir: &Path) -> Option<String> {
     let version_file = target_dir.join("version.txt");
     if let Ok(content) = fs::read_to_string(&version_file) {
-        let trimmed = content.trim();
+        let trimmed = content.lines().next().unwrap_or("").trim();
         if !trimmed.is_empty() {
             return Some(trimmed.to_string());
         }

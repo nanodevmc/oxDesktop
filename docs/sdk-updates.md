@@ -1,9 +1,9 @@
 # oxDesktop SDK updates
 
-The SDK version is defined in
-`Telegram/SourceFiles/extera/python/_sdk_version.py`. It is independent of
-the application version. Increase all four version components as appropriate
-when changing a bundled SDK file.
+The first line of `version.txt` is the application version. The second
+line is the independent three-part SDK version. Increase the SDK version when
+changing a bundled SDK file. The SDK archive contains a snapshot of its
+second line, so application version changes leave the SDK archive unchanged.
 
 The **Publish oxDesktop SDK** workflow packages the complete Python SDK tree,
 including translations, schemas and the reflection database. Tests, bytecode
