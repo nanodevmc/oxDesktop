@@ -453,6 +453,12 @@ jobs:
           compression-level: 9
           retention-days: 7
 
+      - name: Prepare Linux installer toolchain
+        run: |
+          sudo apt-get update -o Acquire::Retries=3
+          sudo apt-get install -y musl-tools
+          rustup target add x86_64-unknown-linux-musl
+
       - name: Package AppImage and custom installer
         env:
           GH_TOKEN: ${{ github.token }}
