@@ -155,15 +155,16 @@ jobs:
         with:
           python-version: "3.11"
 
+      - name: Wait for parallel preparation
+        wait: [diff_check, setup_python]
+
       - name: Checkout submodules (shallow & parallel)
+        if: steps.diff_check.outputs.skip_cpp_build != 'true'
         shell: cmd
         run: |
           cd /d "%GITHUB_WORKSPACE%\tdesktop"
           git submodule update --init --recursive --depth 1 --jobs 8 || exit /b 1
           python tools/patch_qt_schannel.py
-
-      - name: Wait for parallel preparation
-        wait: [diff_check, setup_python]
 
       - name: Start ThirdParty restore in parallel
         if: steps.diff_check.outputs.skip_cpp_build != 'true'
