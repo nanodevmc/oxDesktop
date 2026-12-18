@@ -737,6 +737,7 @@ def _activate(record):
     blocked = _blocked_reason(record)
     if blocked:
         record.error = blocked
+        _set_enabled_state(record.id, False)
         log(f"plugin {record.id} blocked: {blocked}")
         return
     isolation = record.meta.get("isolation")
