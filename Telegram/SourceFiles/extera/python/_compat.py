@@ -592,11 +592,6 @@ class _LaunchActivity:
         import tgnet_bridge
         return tgnet_bridge.current_fragment()
 
-    @staticmethod
-    def getLastFragment():
-        import tgnet_bridge
-        return tgnet_bridge.current_fragment()
-
 
 class _AndroidUtilities(Stub):
     @staticmethod
