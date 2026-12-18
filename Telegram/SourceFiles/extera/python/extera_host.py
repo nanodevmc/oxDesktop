@@ -941,6 +941,8 @@ def _activate_isolated_worker(record, mode="v1"):
                 mode=mode,
             )
             record.worker = worker
+            worker.hooks_changed = lambda: _extera.run_on_main(
+                lambda: _worker_input_changed(record, worker, stop), 0)
             _extera.run_on_main(lambda: _worker_started(record, worker, stop), 0)
             while not stop.is_set():
                 frame = worker.handle_next_frame(
@@ -1013,12 +1015,21 @@ def _set_worker_setting(plugin_id, key, value):
     return True
 
 
+def _worker_input_changed(record, worker, stop):
+    if (_records.get(record.id) is record and record.worker is worker
+            and record.worker_stop is stop and not stop.is_set()):
+        import chat_input_compat
+        chat_input_compat.update_hook_events()
+
+
 def _worker_started(record, worker, stop):
     if (_records.get(record.id) is not record or record.worker is not worker
             or record.worker_stop is not stop or stop.is_set()):
         return
     record.worker_starting = False
     record.error = None
+    import chat_input_compat
+    chat_input_compat.update_hook_events()
     try:
         _extera.plugins_changed()
     except Exception:
@@ -1040,6 +1051,8 @@ def _worker_finished(record, worker, failure, clean_exit, stop):
     record.worker_thread = None
     record.worker_stop = None
     record.worker_starting = False
+    import chat_input_compat
+    chat_input_compat.update_hook_events()
     if failure and not was_stopping:
         record.error = failure
         record.isolation_reasons = [failure]
@@ -1139,6 +1152,8 @@ def _install_requirements(record, requirements):
 def _deactivate(record):
     if record.worker_stop is not None:
         record.worker_stop.set()
+        import chat_input_compat
+        chat_input_compat.update_hook_events()
     worker_thread = record.worker_thread
     worker_still_stopping = False
     if worker_thread is not None and worker_thread is not threading.current_thread():

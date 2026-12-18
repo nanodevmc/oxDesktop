@@ -36,7 +36,7 @@ WORKER_MODES = ("v1", "compat")
 # event_result with the same id.
 EVENTS = frozenset((
     "send_message", "update", "app_event",
-    "settings", "setting_changed", "setting_click",
+    "settings", "setting_changed", "setting_click", "input_hook",
 ))
 
 

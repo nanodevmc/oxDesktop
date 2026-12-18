@@ -1,5 +1,20 @@
 # Plugin process isolation status
 
+## Input and chat hooks
+
+The compat worker can register hooks for the supported chat input, caption input,
+and chat resume/pause methods through the restricted Java reflection facade.
+The broker validates every advertised target and limits event size and time.
+Chat input hooks can change text or hints and request focus or a send-button
+refresh on the active dialog. Caption controls are read-only through this
+interface. Input text is available through the view only after a native text
+change has been observed. Arbitrary Java methods, view trees and Android UI
+objects remain unavailable in the worker.
+
+The packaged runtime probes in `tools/plugin_isolation_tests/harness.py` cover
+the input hook round trip alongside the existing isolation checks. Run those
+probes on disposable CI runners.
+
 ## Current state
 
 oxDesktop provides OS-restricted worker processes for a limited, explicitly

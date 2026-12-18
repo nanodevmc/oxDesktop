@@ -35,18 +35,19 @@ _MAX_WORKER_STARTUP = 15.0
 _COMPAT_MAX_REQUESTS_PER_SECOND = 100
 _COMPAT_MAX_REQUESTS_PER_MINUTE = 3000
 _COMPAT_EVENT_QUEUE = 64
-_COMPAT_EVENT_TIMEOUT = {"send_message": 2.0}
+_COMPAT_EVENT_TIMEOUT = {"send_message": 2.0, "input_hook": 0.25}
 _COMPAT_DEFAULT_EVENT_TIMEOUT = 5.0
 _WAKE = object()
 
 
 class _PendingEvent:
-    __slots__ = ("name", "data", "done", "ok", "result")
+    __slots__ = ("name", "data", "done", "ok", "result", "cancelled")
 
     def __init__(self, name, data):
         self.name = name
         self.data = data
         self.done = threading.Event()
+        self.cancelled = threading.Event()
         self.ok = False
         self.result = None
 
@@ -83,7 +84,8 @@ class WorkerProcess:
         self._events = queue.Queue(maxsize=_COMPAT_EVENT_QUEUE)
         self._next_event_id = 1
         self._ready_for_events = False
-        self.hooks = {"send": False, "updates": False, "settings": False}
+        self.hooks = {"send": False, "updates": False, "settings": False, "input": []}
+        self.hooks_changed = None
         self._wake_read = None
         self._wake_write = None
         if self._compat and os.name != "nt":
@@ -291,6 +293,10 @@ class WorkerProcess:
         """Queue an event. Returns a waiter, or None if it was not queued."""
         if not self._compat or self._closed or name not in protocol.EVENTS:
             return None
+        try:
+            protocol.event(1, name, data)
+        except protocol.ProtocolError:
+            return None
         pending = _PendingEvent(name, data)
         try:
             self._events.put_nowait(pending)
@@ -302,7 +308,10 @@ class WorkerProcess:
     def call_event(self, name, data, timeout):
         """Post an event and wait for its result. (ok, result)."""
         pending = self.post_event(name, data)
-        if pending is None or not pending.done.wait(timeout):
+        if pending is None:
+            return False, None
+        if not pending.done.wait(timeout):
+            pending.cancelled.set()
             return False, None
         return pending.ok, pending.result
 
@@ -349,14 +358,19 @@ class WorkerProcess:
         if not self._compat or set(message) != {"version", "kind", "hooks"}:
             return False
         hooks = message.get("hooks")
+        import isolated_input_hooks
         if (message.get("version") != protocol.PROTOCOL_VERSION
                 or isinstance(message.get("version"), bool)
                 or message.get("kind") != "idle"
                 or not isinstance(hooks, dict)
-                or set(hooks) != {"send", "updates", "settings"}
-                or any(not isinstance(value, bool) for value in hooks.values())):
+                or set(hooks) != {"send", "updates", "settings", "input"}
+                or any(not isinstance(hooks[key], bool) for key in ("send", "updates", "settings"))
+                or not isolated_input_hooks.valid_hooks(hooks["input"])):
             return False
+        changed = self.hooks != hooks
         self.hooks = dict(hooks)
+        if changed and self.hooks_changed is not None:
+            self.hooks_changed()
         return True
 
     def _deliver_events(self, callbacks):
@@ -365,6 +379,9 @@ class WorkerProcess:
                 pending = self._events.get_nowait()
             except queue.Empty:
                 return
+            if pending.cancelled.is_set():
+                pending.done.set()
+                continue
             event_id = self._next_event_id
             self._next_event_id += 1
             try:

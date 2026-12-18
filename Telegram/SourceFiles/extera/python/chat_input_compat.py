@@ -1,4 +1,8 @@
+import itertools
 import threading
+import time
+
+import isolated_input_hooks
 
 import _extera
 import android_views
@@ -8,6 +12,7 @@ import oxd_java
 _views = {}
 _captions = {}
 _state = threading.local()
+_call_ids = itertools.count(1)
 
 
 class EditTextBoldCursor(android_views.EditText):
@@ -135,21 +140,134 @@ def open_chat(dialog):
     if view:
         view.onAttachedToWindow()
         view._emoji.onResume()
+        _worker_lifecycle(dialog, "chatAttached")
+        _worker_lifecycle(dialog, "emojiResume")
+        _worker_lifecycle(dialog, "chatResume")
 
 
 def close_chat(dialog):
     view = _views.pop(int(dialog or 0), None)
     if view:
         view._emoji.onDestroy()
+        _worker_lifecycle(dialog, "chatPause")
+        _worker_lifecycle(dialog, "emojiDestroy")
 
 
 def update_hook_events():
     enabled = any(getattr(cls, "_chat_input_shim", False) and entries
                   for (cls, _), entries in oxd_java._SHIM_HOOKS.items())
+    import extera_host
+    enabled = enabled or any(
+        record.worker_mode == "compat" and record.worker is not None
+        and not (record.worker_stop and record.worker_stop.is_set())
+        and record.worker.hooks.get("input")
+        for record in list(extera_host._records.values())
+    )
     _extera.chat_input_events(bool(enabled))
 
 
+def _worker_lifecycle(dialog, method):
+    for phase in ("before", "after"):
+        _worker_notify({"dialog_id": dialog, "method": method, "phase": phase})
+
+
+def _worker_notify(event, enabled=True):
+    import extera_host
+    method = event.get("method")
+    targets = isolated_input_hooks.TARGETS.get(method, ())
+    phase = event.get("phase")
+    if not targets or phase not in ("before", "after"):
+        return {}
+    if not hasattr(_state, "worker_pending"):
+        _state.worker_pending = {}
+    key = (event.get("dialog_id"), method)
+    result = {}
+    if phase == "before":
+        call_id = next(_call_ids)
+        workers = []
+        text = event.get("text") or ""
+        view = _views.get(key[0])
+        field_text = (view._edit._props.get("text")
+                      if view and not method.startswith("caption")
+                      and view._edit._props.get("_native_text_known") else None)
+        if not isinstance(field_text, str) or len(field_text) > 8192:
+            field_text = None
+        deadline = time.monotonic() + 0.3
+        if enabled and isinstance(text, str) and len(text) <= 8192:
+            for record in list(extera_host._records.values()):
+                worker = record.worker
+                if (record.worker_mode != "compat" or worker is None
+                        or (record.worker_stop and record.worker_stop.is_set())
+                        or not any(tuple(hook) in targets for hook in worker.hooks.get("input", ()))):
+                    continue
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    break
+                data = {"dialog_id": key[0], "method": method, "phase": phase,
+                        "text": text, "field_text": field_text, "call_id": call_id}
+                ok, response = worker.call_event("input_hook", data, remaining)
+                if not ok or not isinstance(response, dict):
+                    continue
+                workers.append(worker)
+                _worker_actions(key[0], method, response)
+                changed = response.get("text")
+                if method in ("setFieldText", "setHintText", "captionSetFieldText"):
+                    if isinstance(changed, str) and len(changed) <= 8192:
+                        text = changed
+                        result["text"] = changed
+                if response.get("skip") is True:
+                    result["skip"] = True
+                    break
+        if workers or key in _state.worker_pending:
+            _state.worker_pending.setdefault(key, []).append((call_id, workers))
+        return result
+    pending = _state.worker_pending.get(key)
+    if not pending:
+        return {}
+    call_id, workers = pending.pop()
+    if not pending:
+        del _state.worker_pending[key]
+    deadline = time.monotonic() + 0.3
+    for worker in reversed(workers):
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            break
+        ok, response = worker.call_event("input_hook", {
+            "dialog_id": key[0], "method": method, "phase": phase, "call_id": call_id,
+        }, remaining)
+        if ok and isinstance(response, dict):
+            _worker_actions(key[0], method, response)
+    return {}
+
+
+def _worker_actions(dialog, method, response):
+    if not isinstance(dialog, int) or not dialog or method.startswith("caption"):
+        return
+    actions = response.get("actions")
+    if not isinstance(actions, list):
+        return
+    for action in actions[:4]:
+        if (isinstance(action, list) and len(action) == 2
+                and action[0] in ("set_text", "hint", "focus", "check")
+                and isinstance(action[1], str) and len(action[1]) <= 4096):
+            _extera.chat_input(dialog, action[0], action[1])
+
+
 def notify(event):
+    phase = event.get("phase")
+    if phase == "before":
+        local = _notify_local(event)
+        remote = _worker_notify(
+            dict(event, text=local.get("text", event.get("text", ""))),
+            enabled=not local.get("skip", False),
+        )
+        return dict(local, **remote)
+    if phase == "after":
+        _worker_notify(event)
+    return _notify_local(event)
+
+
+def _notify_local(event):
     import base_plugin
     import extera_host
 
@@ -183,6 +301,7 @@ def notify(event):
         classes = (EditTextBoldCursor,)
     if method == "changed":
         view._edit._props["text"] = text
+        view._edit._props["_native_text_known"] = True
         android_views.dispatch_text_changed(view._edit._id, text)
         return {}
     phase = event.get("phase")

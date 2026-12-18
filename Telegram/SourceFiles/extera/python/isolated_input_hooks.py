@@ -1,0 +1,309 @@
+"""Value-only input hooks available to isolated plugins."""
+
+METHODS = {
+    "ChatActivity": frozenset(("onResume", "onPause")),
+    "ChatActivityEnterView": frozenset((
+        "onAttachedToWindow", "checkSendButton", "sendMessage",
+        "sendMessageInternal", "setEditingMessageObject", "setFieldText",
+        "updateFieldHint",
+    )),
+    "EditTextBoldCursor": frozenset(("setHintText",)),
+    "EditTextEmoji": frozenset(("onResume", "openKeyboard", "onDestroy")),
+    "PhotoViewerCaptionEnterView": frozenset((
+        "onCreate", "setFieldText", "openKeyboard", "onDestroy", "onResume",
+    )),
+}
+
+TARGETS = {
+    **{name: (("ChatActivityEnterView", name),)
+       for name in METHODS["ChatActivityEnterView"]},
+    "setHintText": (("EditTextBoldCursor", "setHintText"),),
+    "chatAttached": (("ChatActivityEnterView", "onAttachedToWindow"),),
+    "chatResume": (("ChatActivity", "onResume"),),
+    "chatPause": (("ChatActivity", "onPause"),),
+    "emojiResume": (("EditTextEmoji", "onResume"),),
+    "emojiDestroy": (("EditTextEmoji", "onDestroy"),),
+    "captionCreate": (("PhotoViewerCaptionEnterView", "onCreate"),),
+    "captionSetFieldText": (("PhotoViewerCaptionEnterView", "setFieldText"),),
+    "captionOpenKeyboard": (
+        ("PhotoViewerCaptionEnterView", "openKeyboard"),
+        ("EditTextEmoji", "openKeyboard"),
+    ),
+    "captionDestroy": (
+        ("PhotoViewerCaptionEnterView", "onDestroy"),
+        ("EditTextEmoji", "onDestroy"),
+    ),
+    "captionResume": (
+        ("PhotoViewerCaptionEnterView", "onResume"),
+        ("EditTextEmoji", "onResume"),
+    ),
+}
+
+CLASS_NAMES = {
+    name: ("org.telegram.ui." if name == "ChatActivity" else
+           "org.telegram.ui.Components.") + name
+    for name in METHODS
+}
+MAX_HOOKS = 32
+
+
+def valid_hooks(value):
+    return (
+        isinstance(value, list) and len(value) <= MAX_HOOKS
+        and all(isinstance(item, list) and len(item) == 2
+                and isinstance(item[0], str) and isinstance(item[1], str)
+                and item[1] in METHODS.get(item[0], ())
+                for item in value)
+    )
+
+
+class InputMethod:
+    def __init__(self, owner, name):
+        self.owner = owner
+        self.name = name
+
+    def getName(self):
+        return self.name
+
+    def getDeclaringClass(self):
+        return self.owner
+
+    def setAccessible(self, value):
+        pass
+
+
+class InputClass:
+    def __init__(self, name):
+        name = next((key for key, value in CLASS_NAMES.items() if value == name), name)
+        if name not in METHODS:
+            raise LookupError("Input class is unavailable in isolation: " + name)
+        self.name = name
+
+    def getClass(self):
+        return self
+
+    def getName(self):
+        return CLASS_NAMES[self.name]
+
+    def getSimpleName(self):
+        return self.name
+
+    def getDeclaredMethods(self):
+        return [InputMethod(self, name) for name in sorted(METHODS[self.name])]
+
+    getMethods = getDeclaredMethods
+
+    def getDeclaredMethod(self, name, *types):
+        if name not in METHODS[self.name]:
+            raise LookupError("Input method is unavailable in isolation: " + str(name))
+        return InputMethod(self, name)
+
+    getMethod = getDeclaredMethod
+
+
+class InputMessage:
+    def __init__(self, message_id):
+        self.id = message_id
+
+    def getId(self):
+        return self.id
+
+
+class InputView:
+    def __init__(self, owner, text, actions, chat, dialog):
+        self.owner = owner
+        self.text = text
+        self.actions = actions
+        self.chat = chat
+        self.dialog = dialog
+
+    def _action(self, operation, value=""):
+        if not self.chat:
+            raise PermissionError("Caption controls are read-only in isolation")
+        if len(self.actions) >= 4:
+            raise ValueError("Too many input actions")
+        value = str(value or "")
+        if len(value) > 4096:
+            raise ValueError("Input action text exceeds limit")
+        self.actions.append([operation, value])
+
+    def setText(self, text):
+        self._action("set_text", text)
+        self.text = str(text or "")
+
+    def setFieldText(self, text, *args):
+        self.setText(text)
+
+    def setHintText(self, text, *args):
+        self._action("hint", text)
+
+    def setHint(self, text):
+        self.setHintText(text)
+
+    def requestFocus(self):
+        self._action("focus")
+        return True
+
+    def checkSendButton(self, *args):
+        self._action("check")
+
+    def getClass(self):
+        return self.owner
+
+    def getDialogId(self):
+        return self.dialog
+
+    def getCurrentAccount(self):
+        return 0
+
+    def getChatActivityEnterView(self):
+        if self.owner.name != "ChatActivity":
+            raise AttributeError("Not a chat activity")
+        return InputView(InputClass("ChatActivityEnterView"), self.text,
+                         self.actions, self.chat, self.dialog)
+
+    def getEditField(self):
+        return self
+
+    def getEditText(self):
+        return self
+
+    def getText(self):
+        if self.text is None:
+            raise LookupError("Input text is unavailable for this event")
+        return self.text
+
+
+class InputParam:
+    def __init__(self, owner, method, args, text, chat, dialog):
+        self.method = InputMethod(owner, method)
+        self.actions = []
+        self.thisObject = InputView(owner, text, self.actions, chat, dialog)
+        self.args = args
+        self.returnEarly = False
+        self._result = None
+
+    def setResult(self, value):
+        self._result = value
+        self.returnEarly = True
+
+    def getResult(self):
+        return self._result
+
+    def getArgs(self):
+        return self.args
+
+    def getThisObject(self):
+        return self.thisObject
+
+
+def modules():
+    import types
+    result = {}
+    for name in ("java", "hook_utils", "org", "org.telegram", "org.telegram.ui",
+                 "org.telegram.ui.Components"):
+        module = types.ModuleType(name)
+        module.__path__ = []
+        result[name] = module
+        parent, _, child = name.rpartition(".")
+        if parent:
+            setattr(result[parent], child, module)
+    result["java"].jclass = InputClass
+    result["hook_utils"].find_class = InputClass
+    for name in METHODS:
+        module = "org.telegram.ui" if name == "ChatActivity" else "org.telegram.ui.Components"
+        setattr(result[module], name, InputClass(name))
+    return result
+
+
+class InputHooks:
+    def __init__(self):
+        self._entries = []
+        self._pending = {}
+        self._next_id = 0
+
+    def add(self, method, handler, priority=50):
+        if not isinstance(method, InputMethod):
+            raise TypeError("Only supported input methods can be hooked in isolation")
+        if handler is None or not (
+                callable(handler) or callable(getattr(handler, "before_hooked_method", None))
+                or callable(getattr(handler, "after_hooked_method", None))
+                or callable(getattr(handler, "replace_hooked_method", None))):
+            raise TypeError("Input hook requires a callback")
+        key = (method.owner.name, method.name)
+        if key[1] not in METHODS.get(key[0], ()):
+            raise ValueError("Unsupported input hook")
+        if len(self._entries) >= MAX_HOOKS:
+            raise ValueError("Too many isolated input hooks")
+        self._next_id += 1
+        self._entries.append((self._next_id, key, handler, int(priority)))
+        return self._next_id
+
+    def remove(self, token):
+        if isinstance(token, (list, tuple)):
+            for item in token:
+                self.remove(item)
+            return
+        self._entries = [entry for entry in self._entries if entry[0] != token]
+
+    def advertised(self):
+        return [list(key) for key in dict.fromkeys(entry[1] for entry in self._entries)]
+
+    def handle(self, data):
+        event = data.get("method")
+        targets = TARGETS.get(event, ())
+        phase = data.get("phase")
+        key = (data.get("dialog_id"), event, data.get("call_id"))
+        if not targets or phase not in ("before", "after"):
+            return {}
+        if phase == "before":
+            entries = sorted(
+                (entry for entry in self._entries if entry[1] in targets),
+                key=lambda entry: -entry[3],
+            )
+            if not entries:
+                return {}
+            text = str(data.get("text") or "")
+            method = entries[0][1][1]
+            args = ([text] if method == "setFieldText" else
+                    [text, False] if method == "setHintText" else
+                    [False] if method == "checkSendButton" else
+                    [InputMessage(int(text))] if method == "setEditingMessageObject" and text.isdigit()
+                    else [])
+            owner = InputClass(targets[0][0])
+            field_text = data.get("field_text")
+            if field_text is not None and not isinstance(field_text, str):
+                field_text = None
+            param = InputParam(owner, method, args, field_text,
+                               not event.startswith("caption"), data.get("dialog_id"))
+            called = []
+            for entry in entries:
+                called.append(entry)
+                handler = entry[2]
+                replace = getattr(handler, "replace_hooked_method", None)
+                before = getattr(handler, "before_hooked_method", None)
+                if callable(replace):
+                    param.setResult(replace(param))
+                elif callable(before):
+                    before(param)
+                elif callable(handler):
+                    handler(param)
+                if param.returnEarly:
+                    break
+            if len(self._pending) >= 64:
+                self._pending.pop(next(iter(self._pending)))
+            self._pending[key] = (param, called)
+            result = {"skip": param.returnEarly, "actions": param.actions[:]}
+            param.actions.clear()
+            if method in ("setFieldText", "setHintText") and param.args:
+                result["text"] = str(param.args[0] or "")
+            return result
+        pending = self._pending.pop(key, None)
+        if not pending:
+            return {}
+        param, entries = pending
+        for _, _, handler, _ in reversed(entries):
+            after = getattr(handler, "after_hooked_method", None)
+            if callable(after):
+                after(param)
+        return {"actions": param.actions}
