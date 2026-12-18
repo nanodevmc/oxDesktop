@@ -23,6 +23,8 @@ jobs:
           python-version: '3.12'
       - name: Validate badges.json
         run: python tools/trusted/validate_badges.py
+      - name: Test build cache selection
+        run: python -B -m unittest discover -s tests -p test_ci_last_successful_build.py
 
   changes:
     runs-on: ubuntu-latest
