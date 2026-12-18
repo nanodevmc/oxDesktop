@@ -106,6 +106,18 @@ class ChatInputTests(unittest.TestCase):
         self.assertEqual(calls, ["PhotoViewerCaptionEnterView"] * 3)
         self.assertNotIn(123, chat._captions)
 
+    def test_blocked_plugin_is_not_reported_as_enabled(self):
+        import extera_host
+        from types import SimpleNamespace
+        from unittest.mock import patch
+
+        record = SimpleNamespace(id="test")
+        with patch.object(extera_host, "_blocked_reason", return_value="UNKNOWN_SOURCE"), \
+                patch.object(extera_host, "_set_enabled_state") as set_enabled:
+            extera_host._activate(record)
+        set_enabled.assert_called_once_with("test", False)
+        self.assertEqual(record.error, "UNKNOWN_SOURCE")
+
     def test_hint_hook_targets_the_edit_field(self):
         targets = []
 
