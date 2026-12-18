@@ -28,7 +28,7 @@ _transport = None
 _plugin_id = None
 _instance = None
 _hooks = {"send": False, "updates": False, "settings": False}
-from isolated_input_hooks import InputClass, InputHooks, modules as input_modules
+from isolated_input_hooks import InputClass, InputHooks, InputTokenList, modules as input_modules
 _input_hooks = InputHooks()
 _update_names = set()
 _settings_cache = {}
@@ -286,8 +286,8 @@ class BasePlugin:
                          before=None, after=None, **kwargs):
         if not isinstance(clazz, InputClass):
             _unsupported("hook_all_methods")
-        return [self.hook_method(clazz.getDeclaredMethod(method_name), handler,
-                                 priority, before, after)]
+        return InputTokenList([self.hook_method(clazz.getDeclaredMethod(method_name), handler,
+                                                priority, before, after)], _input_hooks)
 
     def unhook_method(self, token):
         _input_hooks.remove(token)

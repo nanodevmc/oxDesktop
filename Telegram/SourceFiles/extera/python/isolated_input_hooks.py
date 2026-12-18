@@ -216,6 +216,25 @@ def modules():
     return result
 
 
+class InputToken(int):
+    def __new__(cls, value, hooks):
+        token = super().__new__(cls, value)
+        token.hooks = hooks
+        return token
+
+    def unhook(self):
+        self.hooks.remove(self)
+
+
+class InputTokenList(list):
+    def __init__(self, values, hooks):
+        super().__init__(values)
+        self.hooks = hooks
+
+    def unhook(self):
+        self.hooks.remove(self)
+
+
 class InputHooks:
     def __init__(self):
         self._entries = []
@@ -237,7 +256,7 @@ class InputHooks:
             raise ValueError("Too many isolated input hooks")
         self._next_id += 1
         self._entries.append((self._next_id, key, handler, int(priority)))
-        return self._next_id
+        return InputToken(self._next_id, self)
 
     def remove(self, token):
         if isinstance(token, (list, tuple)):
