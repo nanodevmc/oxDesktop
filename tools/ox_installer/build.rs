@@ -16,6 +16,25 @@ fn main() {
         .trim()
         .to_string();
     println!("cargo:rustc-env=OX_VERSION={}", version);
+    let revision = fs::read_to_string("payload/git-revision.txt").ok();
+    let mut fields = revision.as_deref().unwrap_or("").lines();
+    let hash = fields.next().unwrap_or("unknown");
+    let date = fields.next().unwrap_or("unknown");
+    let valid = hash.len() == 12 && hash.bytes().all(|c| c.is_ascii_hexdigit() && !c.is_ascii_uppercase())
+        && hash != "000000000000" && date.len() == 20
+        && date.bytes().enumerate().all(|(i, c)| match i {
+            4 | 7 => c == b'-',
+            10 => c == b'T',
+            13 | 16 => c == b':',
+            19 => c == b'Z',
+            _ => c.is_ascii_digit(),
+        })
+        && date != "0000-00-00T00:00:00Z";
+    if env::var("PROFILE").as_deref() == Ok("release") && env::var_os("OX_UNINSTALLER_ONLY").is_none() {
+        assert!(valid, "Missing or invalid payload/git-revision.txt");
+    }
+    println!("cargo:rustc-env=OX_GIT_REVISION={}", if valid { hash } else { "unknown" });
+    println!("cargo:rustc-env=OX_GIT_DATE={}", if valid { date } else { "unknown" });
 
     let out_dir = PathBuf::from(env::var("OUT_DIR").unwrap());
 
@@ -42,13 +61,13 @@ fn main() {
     // Debug builds may be used for layout previews without a release package.
     if env::var("PROFILE").as_deref() == Ok("release") {
         let required: &[&str] = match env::var("CARGO_CFG_TARGET_OS").unwrap().as_str() {
-            "windows" => &["oxDesktop.exe", "uninstall.exe", "version.txt", "changelog.txt",
+            "windows" => &["oxDesktop.exe", "uninstall.exe", "version.txt", "changelog.txt", "git-revision.txt",
                 "python/python311.dll",
                 "python/python.manifest", "python/python311.zip", "python/extera/extera_host.py",
                 "oxWsProxy.exe", "ocr/RapidOcrOnnx.exe", "ocr/models/det.onnx",
                 "ocr/models/cls.onnx", "ocr/models/cyr_rec.onnx", "ocr/models/latin_rec.onnx",
                 "ocr/models/cyr_keys.txt", "ocr/models/latin_keys.txt"],
-            "linux" => &["oxDesktop.AppImage", "version.txt"],
+            "linux" => &["oxDesktop.AppImage", "version.txt", "git-revision.txt"],
             other => panic!("Unsupported installer target: {other}"),
         };
         for name in required {

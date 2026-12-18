@@ -1,6 +1,7 @@
 #![cfg_attr(windows, windows_subsystem = "windows")]
 
 pub mod version;
+mod revision;
 pub mod i18n;
 
 pub fn parse_components(list: &str) -> Option<[u8; 3]> {

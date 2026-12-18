@@ -4,7 +4,11 @@ The client includes 15 procedural 3D companions, eight outfits, nine colors,
 size and motion controls. Custom RGB colors are available to eligible badge
 roles. Companions appear in the profile header for eligible oxDesktop badges.
 Open the badge information dialog to configure your companion. Click a
-companion in a profile to open its interactive preview.
+companion in a profile to open its interactive preview. Click or press
+Space in the preview to greet it, and drag horizontally to rotate it.
+Animated companions look around, blink and occasionally wave. Birds and
+dragons flap both arms, while rabbits and frogs hop. Motion can be disabled
+in the companion settings.
 
 Published appearances live in the client repository's `main` branch, one
 `companions/<Telegram user ID>.json` file per user. The client checks the ID,

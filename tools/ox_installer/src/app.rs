@@ -314,6 +314,7 @@ pub struct InstallerApp {
     pub verifying: bool,
     pub target_dir: PathBuf,
     pub installed_version: Option<String>,
+    pub installed_revision: Option<crate::revision::Revision>,
     has_install: bool,
     pub is_same_version: bool,
     pub is_downgrade: bool,
@@ -343,6 +344,7 @@ impl InstallerApp {
             verifying: false,
             target_dir: PathBuf::new(),
             installed_version: None,
+            installed_revision: None,
             has_install: false,
             is_same_version: false,
             is_downgrade: false,
@@ -369,12 +371,21 @@ impl InstallerApp {
         } else {
             None
         };
-        self.is_same_version = self.installed_version.as_deref().is_some_and(|v| {
+        self.installed_revision = if self.has_install {
+            crate::revision::Revision::from_executable(&target.join("oxDesktop.exe"))
+        } else {
+            None
+        };
+        let bundled = crate::revision::Revision::bundled();
+        let same_version = self.installed_version.as_deref().is_some_and(|v| {
             v.trim().trim_start_matches('v') == INSTALLER_VERSION.trim().trim_start_matches('v')
         });
+        self.is_same_version = same_version && crate::revision::Revision::same(
+            self.installed_revision.as_ref(), bundled.as_ref());
         self.is_downgrade = self.installed_version.as_deref().is_some_and(|v| {
             crate::version::is_downgrade_or_prerelease(v, INSTALLER_VERSION)
-        });
+        }) || (same_version && crate::revision::Revision::older(
+            bundled.as_ref(), self.installed_revision.as_ref()));
         self.target_dir = target;
     }
 
@@ -514,36 +525,39 @@ impl InstallerApp {
             true,
         );
 
-        // --- 3. Аккуратная информация о версиях (чистый текст в одну строку, ничего не обрезается) ---
         let ver_y = 234;
         unsafe {
+            use crate::revision::Revision;
             SelectObject(hdc, self.fonts.small);
-
-            let cur_val_str = match &self.installed_version {
-                Some(v) => format!("v{}", v.strip_prefix('v').unwrap_or(v)),
-                None => "—".to_string(),
-            };
-            let inst_val_str = format!("v{}", INSTALLER_VERSION.strip_prefix('v').unwrap_or(INSTALLER_VERSION));
-
             SetTextColor(hdc, argb_to_colorref(COLOR_TEXT_MUTED));
-            let mut r_cur = Rect::new(form_x + 4, ver_y, 140, 18).to_win32_rect();
-            let cur_w = to_wide_null(&format!("{}{}", self.locale().current, cur_val_str));
-            DrawTextW(hdc, cur_w.as_ptr(), -1, &mut r_cur, 0x00000000 | 0x00000004);
-
-            let mut r_inst = Rect::new(form_x + 150, ver_y, 170, 18).to_win32_rect();
-            let inst_w = to_wide_null(&format!("{}{}", self.locale().new_version, inst_val_str));
-            DrawTextW(hdc, inst_w.as_ptr(), -1, &mut r_inst, 0x00000000 | 0x00000004);
-
-            if self.is_same_version {
-                SetTextColor(hdc, argb_to_colorref(COLOR_ACCENT));
-                let mut r_status = Rect::new(form_x + 330, ver_y, 190, 18).to_win32_rect();
-                let status_w = to_wide_null(self.locale().installed);
-                DrawTextW(hdc, status_w.as_ptr(), -1, &mut r_status, 0x00000000 | 0x00000004);
-            } else if self.is_downgrade {
-                SetTextColor(hdc, 0x002B90E0);
-                let mut r_status = Rect::new(form_x + 330, ver_y, 190, 18).to_win32_rect();
-                let status_w = to_wide_null(self.locale().downgrade);
-                DrawTextW(hdc, status_w.as_ptr(), -1, &mut r_status, 0x00000000 | 0x00000004);
+            let current = self.installed_version.as_deref()
+                .map_or_else(|| "—".to_owned(), |v| format!("v{}", v.trim_start_matches('v')));
+            let incoming = format!("v{}", INSTALLER_VERSION.trim_start_matches('v'));
+            let bundled = Revision::bundled();
+            for (x, label, version, revision) in [
+                (form_x + 4, self.locale().current, current, self.installed_revision.as_ref()),
+                (form_x + 260, self.locale().new_version, incoming, bundled.as_ref()),
+            ] {
+                let mut title = Rect::new(x, ver_y, 250, 18).to_win32_rect();
+                let text = to_wide_null(&format!("{label}{version}"));
+                DrawTextW(hdc, text.as_ptr(), -1, &mut title, 0x00000000 | 0x00000004);
+                let mut detail = Rect::new(x, ver_y + 19, 250, 18).to_win32_rect();
+                let text = to_wide_null(&Revision::display(revision));
+                DrawTextW(hdc, text.as_ptr(), -1, &mut detail, 0x00000000 | 0x00000004);
+            }
+            if self.is_same_version || self.is_downgrade {
+                SetTextColor(hdc, if self.is_same_version {
+                    argb_to_colorref(COLOR_ACCENT)
+                } else {
+                    0x002B90E0
+                });
+                let mut status = Rect::new(form_x + 4, ver_y + 38, 510, 18).to_win32_rect();
+                let text = to_wide_null(if self.is_same_version {
+                    self.locale().installed
+                } else {
+                    self.locale().downgrade
+                });
+                DrawTextW(hdc, text.as_ptr(), -1, &mut status, 0x00000000 | 0x00000004);
             }
         }
 

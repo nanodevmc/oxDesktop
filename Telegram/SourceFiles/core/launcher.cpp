@@ -20,6 +20,17 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "core/version.h"
 #include "base/concurrent_timer.h"
 
+#ifdef Q_OS_WIN
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#endif
+
+#include <algorithm>
+#include <array>
+#include <cstdio>
+
 #include <QtCore/QLoggingCategory>
 #include <QtCore/QStandardPaths>
 #include <QtCore/QLibraryInfo>
@@ -30,6 +41,40 @@ extern "C" {
 
 namespace Core {
 namespace {
+
+const volatile char kGitRevision[] =
+	"OXDESKTOP_GIT_REVISION_V1[000000000000|0000-00-00T00:00:00Z]";
+constexpr auto kGitRevisionOffset = sizeof("OXDESKTOP_GIT_REVISION_V1[") - 1;
+constexpr auto kGitRevisionLength = 12;
+
+int PrintGitRevision() {
+	auto hash = std::array<char, kGitRevisionLength + 1>();
+	for (auto i = 0; i != kGitRevisionLength; ++i) {
+		hash[i] = kGitRevision[kGitRevisionOffset + i];
+	}
+	const auto known = std::any_of(hash.begin(), hash.end() - 1, [](char c) {
+		return c != '0';
+	});
+	const auto output = known ? hash.data() : "unknown";
+#ifdef Q_OS_WIN
+	auto handle = GetStdHandle(STD_OUTPUT_HANDLE);
+	if (!handle || handle == INVALID_HANDLE_VALUE) {
+		if (AttachConsole(ATTACH_PARENT_PROCESS)) {
+			handle = GetStdHandle(STD_OUTPUT_HANDLE);
+		}
+	}
+	auto length = DWORD(0);
+	if (!handle || handle == INVALID_HANDLE_VALUE
+		|| !WriteFile(handle, output, known ? kGitRevisionLength : 7, &length, nullptr)
+		|| !WriteFile(handle, "\n", 1, &length, nullptr)) {
+		return 1;
+	}
+#else
+	std::puts(output);
+	std::fflush(stdout);
+#endif
+	return known ? 0 : 1;
+}
 
 uint64 InstallationTag = 0;
 
@@ -382,6 +427,9 @@ void Launcher::initHighDpi() {
 }
 
 int Launcher::exec() {
+	if (_arguments.size() == 2 && _arguments[1] == u"-hash-git"_q) {
+		return PrintGitRevision();
+	}
 	init();
 
 	if (cLaunchMode() == LaunchModeFixPrevious) {

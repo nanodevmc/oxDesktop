@@ -603,7 +603,11 @@ jobs:
           if (Test-Path (Join-Path $release 'Telegram.exe')) {
             Copy-Item (Join-Path $release 'Telegram.exe') (Join-Path $release 'oxDesktop.exe') -Force
           }
+          python tdesktop/tools/stamp_git_revision.py stamp (Join-Path $release 'oxDesktop.exe')
+          if ($LASTEXITCODE -ne 0) { throw 'Client revision stamping failed.' }
           Copy-Item (Join-Path $release 'oxDesktop.exe') (Join-Path $portable 'oxDesktop.exe') -Force
+          python tdesktop/tools/stamp_git_revision.py metadata (Join-Path $portable 'git-revision.txt')
+          if ($LASTEXITCODE -ne 0) { throw 'Revision metadata creation failed.' }
           Write-Host "Building native Rust oxWsProxy binary..."
           cargo build --release --locked --manifest-path tdesktop\Telegram\SourceFiles\extera\rust\ox_ws_proxy_v2\Cargo.toml
           if ($LASTEXITCODE -ne 0) { throw 'Failed to build Rust oxWsProxy v2.' }
@@ -652,6 +656,12 @@ jobs:
           $portableZip = "oxDesktop-portable-x64.$packageVersion.zip"
           python tdesktop/tools/check_windows_python_runtime.py $portable
           if ($LASTEXITCODE -ne 0) { throw 'Packaged Python activation-context check failed.' }
+          $hashOutput = Join-Path $env:RUNNER_TEMP 'oxdesktop-git-hash.txt'
+          $clientCheck = Start-Process -FilePath (Join-Path $portable 'oxDesktop.exe') -ArgumentList '-hash-git' -RedirectStandardOutput $hashOutput -Wait -PassThru
+          $expectedHash = Get-Content (Join-Path $portable 'git-revision.txt') | Select-Object -First 1
+          if ($clientCheck.ExitCode -ne 0 -or (Get-Content $hashOutput -Raw).Trim() -ne $expectedHash) {
+            throw 'Packaged client reports an incorrect Git revision.'
+          }
           $destZip = Join-Path $env:GITHUB_WORKSPACE $portableZip
           if (Get-Command 7z -ErrorAction SilentlyContinue) {
             7z a -mx1 $destZip (Join-Path $portable '*')
