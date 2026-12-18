@@ -174,6 +174,7 @@ public:
 		not_null<Window::SessionController*> controller);
 
 	void historyLoaded();
+	void pluginInputAction(const QString &action, const QString &text, int64 message);
 
 	[[nodiscard]] bool preventsClose(Fn<void()> &&continueCallback) const;
 

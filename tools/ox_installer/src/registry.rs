@@ -239,8 +239,9 @@ pub fn get_installed_version(target: &Path) -> Option<String> {
             return Some(version);
         }
     }
-    let content = std::fs::read_to_string(root.join("changelog.txt")).ok()?;
-    let header = content.lines().map(str::trim).find(|line| !line.is_empty())?;
-    let version = header.strip_prefix("oxDesktop").unwrap_or(header).trim().trim_start_matches('v');
-    version.starts_with(|c: char| c.is_ascii_digit()).then(|| version.to_owned())
+    ["version.txt", "changelog.txt"].iter().find_map(|name| {
+        let content = std::fs::read_to_string(root.join(name)).ok()?;
+        let header = content.lines().find(|line| !line.trim().is_empty())?;
+        crate::version::version_from_header(header)
+    })
 }

@@ -587,6 +587,11 @@ class _ApplicationLoader(metaclass=LenientMeta):
 class _LaunchActivity:
     instance = _Context("LaunchActivity")
 
+    @staticmethod
+    def getLastFragment():
+        import tgnet_bridge
+        return tgnet_bridge.current_fragment()
+
 
 class _AndroidUtilities(Stub):
     @staticmethod

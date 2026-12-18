@@ -41,7 +41,12 @@ void JumpDownButton::paintEvent(QPaintEvent *e) {
 
 	const auto over = isOver();
 	const auto down = isDown();
-	const auto uiOverride = Extera::Plugins::GetUiOverride(u"chat.jump_down"_q);
+	auto uiOverride = _pluginStyleTarget.isEmpty()
+		? std::optional<Extera::Plugins::UiOverride>()
+		: Extera::Plugins::GetUiOverride(_pluginStyleTarget);
+	if (!uiOverride) {
+		uiOverride = Extera::Plugins::GetUiOverride(u"chat.jump_down"_q);
+	}
 	if (uiOverride && !uiOverride->visible) {
 		return;
 	}
@@ -68,12 +73,14 @@ void JumpDownButton::paintEvent(QPaintEvent *e) {
 			: (over ? 210 : 170));
 		auto border = (uiOverride && uiOverride->borderColor)
 			? *uiOverride->borderColor
-			: st::windowBgActive->c;
+			: st::windowSubTextFg->c;
 		const auto glow = Extera::Bool(u"ox_md3_glow"_q, true);
+		const auto inset = style::ConvertScale(1);
+		btnRect = btnRect.intersected(QRectF(rect()).adjusted(inset, inset, -inset, -inset));
 		const auto bw = (uiOverride && uiOverride->borderWidth >= 0.)
 			? uiOverride->borderWidth
 			: (glow ? 1.5 : 1.0);
-		border.setAlpha(glow ? ((over || down) ? 160 : 70) : ((over || down) ? 100 : 40));
+		border.setAlpha(glow ? ((over || down) ? 100 : 45) : ((over || down) ? 70 : 25));
 		p.setPen(QPen(border, bw));
 		p.setBrush(bg);
 		if (uiOverride && (uiOverride->shape == u"oval"_q || uiOverride->shape == u"pill"_q || uiOverride->shape == u"rounded_rect"_q)) {

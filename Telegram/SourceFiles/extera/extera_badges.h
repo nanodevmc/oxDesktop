@@ -28,6 +28,7 @@ struct NowPlayingInfo {
 };
 
 void StartBadges();
+void RefreshBadgeRegistry();
 
 [[nodiscard]] BadgeKind BadgeKindFor(not_null<PeerData*> peer);
 [[nodiscard]] bool BadgeApiError(not_null<PeerData*> peer);

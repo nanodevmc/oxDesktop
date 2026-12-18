@@ -1,5 +1,44 @@
 # Plugin process isolation status
 
+## Message hooks
+
+The compat worker can hook the supported send and incoming-message events using
+the reflection facade for SendMessagesHelper and MessagesController. Send hooks
+can edit the plain text or cancel the send. Incoming hooks receive a snapshot
+of the message and run after the client receives it. They cannot change or
+cancel the client's incoming processing. Unhook handles remove registrations.
+
+## Isolated UI and menus
+
+Compatible workers can create bounded view trees with linear, frame and scroll
+layouts, text and edit fields. The SDK supports bottom sheets, alert dialogs,
+click and text callbacks, view updates, theme colors and display scaling.
+Menu entries can open these interfaces from supported client menus. The host
+owns every native view and menu, validates each request and removes them when
+the worker stops. Events carry only bounded values.
+
+This facade supports the listed widgets and listener interfaces. It does not
+expose arbitrary Java reflection, native objects, conditional menus or
+unmapped client methods. Plugins requiring those APIs remain outside the
+supported isolated subset. Native display still depends on an active client
+window. The CI runtime probe exercises the worker IPC round trip with a
+broker stub. Host unit tests cover ownership and native view dispatch.
+
+## Input and chat hooks
+
+The compat worker can register hooks for the supported chat input, caption input,
+and chat resume/pause methods through the restricted Java reflection facade.
+The broker validates every advertised target and limits event size and time.
+Chat input hooks can change text or hints and request focus or a send-button
+refresh on the active dialog. Caption controls are read-only through this
+interface. Input text is available through the view only after a native text
+change has been observed. Arbitrary Java methods and native objects remain
+unavailable in the worker.
+
+The packaged runtime probes in `tools/plugin_isolation_tests/harness.py` cover
+the input hook round trip alongside the existing isolation checks. Run those
+probes on disposable CI runners.
+
 ## Current state
 
 oxDesktop provides OS-restricted worker processes for a limited, explicitly
@@ -84,9 +123,11 @@ The client never retries them in-process if the worker cannot start or an API
 is unavailable. Plugin enablement preferences are retained when isolation
 blocks startup, so switching isolation off can restore the previous state.
 
-The compat SDK currently supports lifecycle, logging, settings, toasts,
-plain-text sends and selected message events. Java hooks, arbitrary UI,
-external requirements, archives and library sharing remain unsupported.
+The compat SDK supports lifecycle, logging, settings, toasts, plain-text sends,
+selected message events, the input hooks and UI facade described above.
+The message hooks described above are supported alongside the input hooks.
+Arbitrary Java hooks, external requirements, archives and library sharing remain
+unsupported.
 Requests outside the broker's allowlist fail explicitly. Platform runtime
 gates remain disabled until the packaged-client checks pass.
 

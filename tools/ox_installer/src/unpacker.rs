@@ -25,6 +25,7 @@ pub enum InstallError {
     Mismatch(PathBuf),
     Rollback(PathBuf),
     Integration,
+    FileOperation { path: PathBuf, error: std::io::Error },
     SizeOverflow,
     SpaceQuery { path: PathBuf, code: u32 },
     InsufficientSpace { required: u64, available: u64 },
@@ -41,6 +42,9 @@ impl InstallError {
                 .rollback_failed
                 .replace("{path}", &path.display().to_string()),
             Self::Integration => locale.integration_failed.to_string(),
+            Self::FileOperation { path, error } => {
+                format!("{}\n\n{}: {}", locale.error_install, path.display(), error)
+            }
             Self::SizeOverflow => locale.error_space_size.to_string(),
             Self::SpaceQuery { path, code } => locale
                 .error_space_query
@@ -127,9 +131,9 @@ fn check_free_space(target: &Path, required: u64) -> Result<(), InstallError> {
 }
 
 fn validate_extraction_path(root: &Path, destination: &Path) -> Result<(), InstallError> {
-    let root = fs::canonicalize(root).map_err(|err| InstallError::SpaceQuery {
+    let root = fs::canonicalize(root).map_err(|error| InstallError::FileOperation {
         path: root.to_owned(),
-        code: err.raw_os_error().unwrap_or(0) as u32,
+        error,
     })?;
     if !destination.starts_with(&root) {
         return Err(InstallError::Failed);
@@ -152,9 +156,9 @@ fn validate_extraction_path(root: &Path, destination: &Path) -> Result<(), Insta
                 {
                     return Err(InstallError::Failed);
                 }
-                let resolved = fs::canonicalize(path).map_err(|err| InstallError::SpaceQuery {
+                let resolved = fs::canonicalize(path).map_err(|error| InstallError::FileOperation {
                     path: path.to_owned(),
-                    code: err.raw_os_error().unwrap_or(0) as u32,
+                    error,
                 })?;
                 if !resolved.starts_with(&root) {
                     return Err(InstallError::Failed);
@@ -333,7 +337,7 @@ fn stage_payload(
         files.push(relative);
         report_progress(options, (index + 1) * 90 / count);
     }
-    if !["oxDesktop.exe", "uninstall.exe"]
+    if !["oxDesktop.exe", "uninstall.exe", "version.txt", "changelog.txt"]
         .iter()
         .all(|name| files.iter().any(|f| f == Path::new(name)))
     {
@@ -415,9 +419,14 @@ fn commit_files(
                 fs::create_dir_all(saved.parent().unwrap()).map_err(|_| InstallError::Failed)?;
                 fs::hard_link(&target, &saved)
                     .or_else(|_| fs::copy(&target, &saved).map(|_| ()))
-                    .map_err(|_| InstallError::Failed)?;
+                    .map_err(|error| InstallError::FileOperation {
+                        path: target.clone(),
+                        error,
+                    })?;
             }
-            fs::rename(stage.join(relative), &target).map_err(|_| InstallError::Failed)?;
+            fs::rename(stage.join(relative), &target).map_err(|error| {
+                InstallError::FileOperation { path: target.clone(), error }
+            })?;
             changed.push((target, saved, existed));
         }
         Ok(())
