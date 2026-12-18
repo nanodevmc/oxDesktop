@@ -11,6 +11,7 @@ import time
 import _compat
 import _extera
 import tl_runtime
+from saved_tags import reaction_key, ReactionsLayoutInBubble
 
 TLRPC = tl_runtime.TLRPC
 
@@ -172,6 +173,15 @@ class MessagesController(_Instance):
         if account not in cls._instances:
             cls._instances[account] = cls(account)
         return cls._instances[account]
+
+    def getSavedTagName(self, reaction):
+        key = reaction_key(reaction)
+        return _extera.saved_tag_name(*key) if key else None
+
+    def renameSavedReactionTag(self, reaction, name):
+        key = reaction_key(reaction)
+        if key:
+            _extera.rename_saved_tag(*key, str(name or ""))
 
     def getInputPeer(self, dialog_or_peer):
         return get_input_peer(_dialog_of(dialog_or_peer))
@@ -726,6 +736,8 @@ def install(shims):
                  "TL_photos", "TL_upload", "TL_help", "TL_updates"):
         tl[name] = tl_runtime._Namespace(name)
     messenger = shims.setdefault("org.telegram.messenger", {})
+    shims.setdefault("org.telegram.ui.Components.Reactions", {})[
+        "ReactionsLayoutInBubble"] = ReactionsLayoutInBubble
     messenger["MessagesController"] = MessagesController
     messenger["UserConfig"] = UserConfig
     messenger["ContactsController"] = ContactsController

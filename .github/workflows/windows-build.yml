@@ -33,7 +33,7 @@ on:
 
 jobs:
   build:
-    if: github.event_name != 'release' || (!startsWith(github.event.release.tag_name, 'ci-cache') && !contains(github.event.release.tag_name, 'cache'))
+    if: github.event_name != 'release' || (!startsWith(github.event.release.tag_name, 'ci-cache') && !contains(github.event.release.tag_name, 'cache') && !startsWith(github.event.release.tag_name, 'sdk-'))
     runs-on: windows-latest
     # A cold cache refresh must compile and publish ThirdParty before the client
     # build can start. Keep the six-hour runner ceiling to cover both phases.
@@ -61,6 +61,10 @@ jobs:
         with:
           path: tdesktop
           fetch-depth: 2
+
+      - name: Validate bundled oxDesktop SDK
+        working-directory: tdesktop
+        run: python -B tools/package_sdk.py
 
       - name: Check for C++ core changes
         id: diff_check

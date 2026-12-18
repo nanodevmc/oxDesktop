@@ -31,6 +31,7 @@ _hooks = {"send": False, "updates": False, "settings": False}
 from isolated_input_hooks import InputClass, InputHooks, InputTokenList, modules as input_modules
 import isolated_ui
 import isolated_message_hooks
+from saved_tags import reaction_key
 _input_hooks = InputHooks()
 _message_hooks = isolated_message_hooks.MessageHooks()
 _update_names = set()
@@ -54,6 +55,18 @@ def _toast(text):
     text = str(text or "").strip()
     if text:
         _call("ui.toast", {"text": text[:512]})
+
+
+class SavedTagsController:
+    def getSavedTagName(self, reaction):
+        key = reaction_key(reaction)
+        return _call("tags.get", {"kind": key[0], "value": key[1]}) if key else None
+
+    def renameSavedReactionTag(self, reaction, name):
+        key = reaction_key(reaction)
+        if key:
+            _call("tags.rename", {"kind": key[0], "value": key[1],
+                                  "title": str(name or "")})
 
 
 def _unsupported(name):

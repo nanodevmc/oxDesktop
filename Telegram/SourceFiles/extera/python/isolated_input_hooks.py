@@ -85,6 +85,12 @@ class InputClass:
             raise LookupError("Input class is unavailable in isolation: " + name)
         self.name = name
 
+    def getInstance(self, account=0):
+        if self.name != "MessagesController" or account != 0:
+            raise LookupError("Controller is unavailable in isolation")
+        from isolated_compat import SavedTagsController
+        return SavedTagsController()
+
     def getClass(self):
         return self
 
@@ -214,11 +220,24 @@ def modules():
         parent, _, child = name.rpartition(".")
         if parent:
             setattr(result[parent], child, module)
-    result["java"].jclass = InputClass
-    result["hook_utils"].find_class = InputClass
+    from saved_tags import ReactionsLayoutInBubble
+
+    def find_class(name):
+        if name == "org.telegram.ui.Components.Reactions.ReactionsLayoutInBubble$VisibleReaction":
+            return ReactionsLayoutInBubble.VisibleReaction
+        if name == "org.telegram.ui.Components.Reactions.ReactionsLayoutInBubble":
+            return ReactionsLayoutInBubble
+        return InputClass(name)
+
+    result["java"].jclass = find_class
+    result["hook_utils"].find_class = find_class
     for name in METHODS:
         module = CLASS_MODULES[name]
         setattr(result[module], name, InputClass(name))
+    module = types.ModuleType("org.telegram.ui.Components.Reactions")
+    module.ReactionsLayoutInBubble = ReactionsLayoutInBubble
+    result[module.__name__] = module
+    result["org.telegram.ui.Components"].Reactions = module
     return result
 
 

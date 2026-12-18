@@ -14,8 +14,6 @@ class PeerData;
 
 namespace Extera::Plugins {
 
-inline constexpr auto kSdkVersion = "1.4.6.2";
-
 enum class SendStrategy {
 	Default,
 	Cancel,

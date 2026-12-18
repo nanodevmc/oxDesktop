@@ -1,5 +1,7 @@
 #include "extera/extera_box_buttons.h"
 #include "extera/extera_plugins.h"
+#include "extera/extera_plugins_ui.h"
+#include "core/file_utilities.h"
 #include "extera/extera_menu.h"
 
 #pragma push_macro("slots")
@@ -17,6 +19,7 @@
 #include "data/data_channel.h"
 #include "data/data_chat.h"
 #include "data/data_peer.h"
+#include "data/data_message_reactions.h"
 #include "data/data_session.h"
 #include "data/data_user.h"
 #include "extera/extera_config.h"
@@ -49,11 +52,15 @@
 
 #include <atomic>
 #include <chrono>
+#include <future>
+#include <memory>
 #include <cstdio>
 #include <string>
 #include <deque>
 #include <thread>
 #include <QtCore/QMutex>
+#include <QtCore/QCoreApplication>
+#include <QtCore/QThread>
 #include <QtCore/QTimer>
 #include <QtCore/QDir>
 #include <QtCore/QFile>
@@ -894,6 +901,68 @@ PyObject *NativeShowAlert(PyObject *self, PyObject *args) {
 	return Py_BuildValue("");
 }
 
+PyObject *NativeGetCacheDir(PyObject *self, PyObject *args) {
+	const auto path = QStandardPaths::writableLocation(
+		QStandardPaths::CacheLocation) + u"/plugins"_q;
+	if (!QDir().mkpath(path)) {
+		Py_RETURN_NONE;
+	}
+	const auto utf8 = path.toUtf8();
+	return PyUnicode_FromStringAndSize(utf8.constData(), utf8.size());
+}
+
+PyObject *NativePluginsChanged(PyObject *self, PyObject *args) {
+	crl::on_main([] { Instance().listChanges.fire({}); });
+	Py_RETURN_NONE;
+}
+
+PyObject *NativeOpenPluginSettings(PyObject *self, PyObject *args) {
+	const char *id = nullptr;
+	if (!PyArg_ParseTuple(args, "s", &id)) {
+		return nullptr;
+	}
+	const auto value = QString::fromUtf8(id);
+	crl::on_main([=] {
+		if (const auto controller = ActiveController()) {
+			ShowPluginSettings(controller, value);
+		}
+	});
+	Py_RETURN_NONE;
+}
+
+PyObject *NativePickFile(PyObject *self, PyObject *args) {
+	const char *token = nullptr, *title = nullptr, *filter = nullptr;
+	int multiple = 0;
+	if (!PyArg_ParseTuple(args, "sssi", &token, &title, &filter, &multiple)) {
+		return nullptr;
+	}
+	const auto request = QString::fromUtf8(token);
+	const auto caption = QString::fromUtf8(title);
+	const auto filters = QString::fromUtf8(filter);
+	crl::on_main([=] {
+		const auto finish = [=](FileDialog::OpenResult &&result) {
+			auto paths = QJsonArray();
+			for (const auto &path : result.paths) {
+				paths.append(path);
+			}
+			if (Started()) {
+				Call(u"file_picked"_q, QJsonObject{
+					{ u"token"_q, request },
+					{ u"paths"_q, paths },
+				});
+			}
+		};
+		const auto failed = [=] { finish(FileDialog::OpenResult()); };
+		const auto parent = Core::App().getFileDialogParent();
+		if (multiple) {
+			FileDialog::GetOpenPaths(parent, caption, filters, finish, failed);
+		} else {
+			FileDialog::GetOpenPath(parent, caption, filters, finish, failed);
+		}
+	});
+	Py_RETURN_NONE;
+}
+
 PyObject *NativeSettingsChanged(PyObject *self, PyObject *args) {
 	const char *id = nullptr;
 	if (!PyArg_ParseTuple(args, "s", &id)) {
@@ -955,6 +1024,88 @@ PyObject *NativeChatInput(PyObject *self, PyObject *args) {
 
 PyObject *NativeGetSelectedAccount(PyObject *self, PyObject *args) {
 	return PyLong_FromLongLong(0);
+}
+
+[[nodiscard]] Data::ReactionId SavedTagId(
+		const QString &kind,
+		const QString &value) {
+	if (kind == u"emoji"_q && !value.isEmpty() && value != u"*"_q) {
+		return { value };
+	} else if (kind == u"custom"_q) {
+		auto ok = false;
+		const auto id = value.toULongLong(&ok);
+		if (ok && id) {
+			return { DocumentId(id) };
+		}
+	}
+	return {};
+}
+
+PyObject *NativeSavedTagName(PyObject *self, PyObject *args) {
+	const char *kind = nullptr, *value = nullptr;
+	if (!PyArg_ParseTuple(args, "ss", &kind, &value)) {
+		return nullptr;
+	}
+	const auto id = SavedTagId(QString::fromUtf8(kind), QString::fromUtf8(value));
+	const auto app = QCoreApplication::instance();
+	if (id.empty() || !app) {
+		Py_RETURN_NONE;
+	}
+	const auto read = [id] {
+		if (const auto controller = ActiveController()) {
+			auto &reactions = controller->session().data().reactions();
+			const auto title = reactions.myTagTitle(id);
+			static auto lastRefresh = std::chrono::steady_clock::time_point();
+			const auto now = std::chrono::steady_clock::now();
+			if (title.isEmpty() && now - lastRefresh > std::chrono::seconds(30)) {
+				lastRefresh = now;
+				reactions.refreshMyTags();
+			}
+			return title;
+		}
+		return QString();
+	};
+	auto title = QString();
+	if (QThread::currentThread() == app->thread()) {
+		title = read();
+	} else {
+		const auto result = std::make_shared<std::promise<QString>>();
+		auto future = result->get_future();
+		if (QMetaObject::invokeMethod(app, [read, result] {
+			result->set_value(read());
+		}, Qt::QueuedConnection)) {
+			Py_BEGIN_ALLOW_THREADS
+			if (future.wait_for(std::chrono::milliseconds(250))
+				== std::future_status::ready) {
+				title = future.get();
+			}
+			Py_END_ALLOW_THREADS
+		}
+	}
+	if (title.isEmpty()) {
+		Py_RETURN_NONE;
+	}
+	const auto utf8 = title.toUtf8();
+	return PyUnicode_FromStringAndSize(utf8.constData(), utf8.size());
+}
+
+PyObject *NativeRenameSavedTag(PyObject *self, PyObject *args) {
+	const char *kind = nullptr, *value = nullptr, *name = nullptr;
+	if (!PyArg_ParseTuple(args, "sss", &kind, &value, &name)) {
+		return nullptr;
+	}
+	const auto id = SavedTagId(QString::fromUtf8(kind), QString::fromUtf8(value));
+	const auto title = QString::fromUtf8(name);
+	if (id.empty() || title.toUcs4().size() > 12) {
+		PyErr_SetString(PyExc_ValueError, "Invalid saved reaction tag or title");
+		return nullptr;
+	}
+	crl::on_main([=] {
+		if (const auto controller = ActiveController()) {
+			controller->session().data().reactions().renameTag(id, title);
+		}
+	});
+	Py_RETURN_NONE;
 }
 
 PyObject *NativePeerInfo(PyObject *self, PyObject *args) {
@@ -1395,12 +1546,18 @@ PyMethodDef NativeMethods[] = {
 	{ "run_on_main", NativeRunOnMain, METH_VARARGS, nullptr },
 	{ "show_alert", NativeShowAlert, METH_VARARGS, nullptr },
 	{ "settings_changed", NativeSettingsChanged, METH_VARARGS, nullptr },
+	{ "get_cache_dir", NativeGetCacheDir, METH_VARARGS, nullptr },
+	{ "plugins_changed", NativePluginsChanged, METH_VARARGS, nullptr },
+	{ "open_plugin_settings", NativeOpenPluginSettings, METH_VARARGS, nullptr },
+	{ "pick_file", NativePickFile, METH_VARARGS, nullptr },
 	{ "current_peer", NativeCurrentPeer, METH_VARARGS, nullptr },
 	{ "chat_input", NativeChatInput, METH_VARARGS, nullptr },
 	{ "chat_input_events", NativeChatInputEvents, METH_VARARGS, nullptr },
 	{ "get_selected_account", NativeGetSelectedAccount, METH_VARARGS, nullptr },
 	{ "self_id", NativeSelfId, METH_VARARGS, nullptr },
 	{ "peer_info", NativePeerInfo, METH_VARARGS, nullptr },
+	{ "saved_tag_name", NativeSavedTagName, METH_VARARGS, nullptr },
+	{ "rename_saved_tag", NativeRenameSavedTag, METH_VARARGS, nullptr },
 	{ "get_history", NativeGetHistory, METH_VARARGS, nullptr },
 	{ "send_media", NativeSendMedia, METH_VARARGS, nullptr },
 	{ "edit_message", NativeEditMessage, METH_VARARGS, nullptr },
@@ -1819,12 +1976,37 @@ void StartNow() {
 		LOG(("Plugins Error: %1").arg(state.error));
 		return;
 	}
+	const auto sdk = PyImport_ImportModule("sdk_bootstrap");
+	const auto sdkDirectory = (QStandardPaths::writableLocation(
+		QStandardPaths::AppLocalDataLocation) + u"/sdk"_q).toUtf8();
+	if (sdk) {
+		const auto activated = PyObject_CallMethod(
+			sdk, "activate", "s", sdkDirectory.constData());
+		if (activated) {
+			Py_DECREF(activated);
+		} else {
+			PyErr_Clear();
+		}
+	} else {
+		PyErr_Clear();
+	}
 	const auto module = PyImport_ImportModule("extera_host");
 	if (!module) {
+		Py_XDECREF(sdk);
 		PyErr_Print();
 		state.error = u"extera_host import failed"_q;
 		state.mainThread = PyEval_SaveThread();
 		return;
+	}
+	if (sdk) {
+		const auto started = PyObject_CallMethod(
+			sdk, "start", "s", sdkDirectory.constData());
+		if (started) {
+			Py_DECREF(started);
+		} else {
+			PyErr_Clear();
+		}
+		Py_DECREF(sdk);
 	}
 	state.dispatch = PyObject_GetAttrString(module, "dispatch");
 	Py_DECREF(module);

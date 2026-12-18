@@ -1,5 +1,6 @@
-__version__ = "1.4.6.5"
-version = (1, 4, 6, 5)
+__version__ = "1.4.6.6"
+version = (1, 4, 6, 6)
+SDK_RUNTIME_API = 1
 version_str = __version__
 __beta__ = False
 beta = __beta__

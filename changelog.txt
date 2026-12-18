@@ -1,6 +1,9 @@
 7.5.1.1 (18.12.2026)
 
 Ru:
+- SDK получил независимые версии и автоматическое обновление из pre-release.
+- Добавлены API чтения и переименования сохранённых тегов реакций.
+- Запросы неподдерживаемых API содержат версию клиента и платформу.
 - Сборки содержат Git-хэш и время коммита. Установщик сравнивает ревизии и показывает их рядом с версиями.
 - Питомцы получили выразительные движения, приветствия и обновлённые детали моделей.
 - Обновлены файлы 3D-моделей питомцев с более плавным освещением поверхностей.
@@ -31,6 +34,9 @@ Ru:
 - Расширены expressive-состояния MD3 для кнопок интерфейса клиента.
 
 En:
+- The SDK now has independent versions and automatic prerelease updates.
+- Added APIs to read and rename saved reaction tags.
+- Unsupported API reports include the client version and platform.
 - Builds include the Git revision and commit time. Installers display and compare revisions alongside versions.
 - Companions have more expressive movements, greetings and updated model details.
 - Regenerated companion 3D models with smoother surface shading.

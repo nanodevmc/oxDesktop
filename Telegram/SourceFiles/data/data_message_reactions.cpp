@@ -596,27 +596,38 @@ void Reactions::decrementMyTag(const ReactionId &id, SavedSublist *sublist) {
 }
 
 void Reactions::renameTag(const ReactionId &id, const QString &name) {
+	auto found = false;
 	auto changed = false;
 	for (auto &[sublist, my] : _myTags) {
 		auto i = ranges::find(my.info, id, &MyTagInfo::id);
-		if (i == end(my.info) || i->title == name) {
+		if (i == end(my.info)) {
+			continue;
+		}
+		found = true;
+		if (i->title == name) {
 			continue;
 		}
 		i->title = name;
 		changed = true;
 		scheduleMyTagsUpdate(sublist);
 	}
-	if (!changed) {
+	if (found && !changed) {
 		return;
 	}
-	_myTagRenamed.fire_copy(id);
+	if (changed) {
+		_myTagRenamed.fire_copy(id);
+	}
 
 	using Flag = MTPmessages_UpdateSavedReactionTag::Flag;
-	_owner->session().api().request(MTPmessages_UpdateSavedReactionTag(
+	auto request = _owner->session().api().request(MTPmessages_UpdateSavedReactionTag(
 		MTP_flags(name.isEmpty() ? Flag(0) : Flag::f_title),
 		ReactionToMTP(id),
 		MTP_string(name)
-	)).send();
+	));
+	if (!found) {
+		request.done([=] { refreshMyTags(); });
+	}
+	request.send();
 }
 
 void Reactions::scheduleMyTagsUpdate(SavedSublist *sublist) {
