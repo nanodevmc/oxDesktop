@@ -24,12 +24,12 @@ versionOriginal = ''
 versionMajor = ''
 versionMinor = ''
 versionPatch = ''
-versionAlpha = '0'
+versionBuild = None
 versionBeta = False
 for arg in sys.argv:
   match = re.match(r'^\s*(\d+)\.(\d+)(\.(\d+)(\.(\d+|beta))?)?\s*$', arg)
   if match:
-    inputVersion = arg
+    inputVersion = arg.strip()
     versionOriginal = inputVersion
     versionMajor = match.group(1)
     versionMinor = match.group(2)
@@ -39,7 +39,7 @@ for arg in sys.argv:
       if match.group(6) == 'beta':
         versionBeta = True
       else:
-        versionAlpha = match.group(6)
+        versionBuild = match.group(6)
 
 if not len(versionMajor):
   print("Wrong version parameter")
@@ -54,20 +54,19 @@ def checkVersionPart(part):
 checkVersionPart(versionMajor)
 checkVersionPart(versionMinor)
 checkVersionPart(versionPatch)
-checkVersionPart(versionAlpha)
+if versionBuild is not None:
+  checkVersionPart(versionBuild)
 
 versionFull = str(int(versionMajor) * 1000000 + int(versionMinor) * 1000 + int(versionPatch))
 versionFullAlpha = '0'
-if versionAlpha != '0':
-  versionFullAlpha = str(int(versionFull) * 1000 + int(versionAlpha))
 
-versionStr = versionMajor + '.' + versionMinor + '.' + versionPatch
-versionStrSmall = versionStr if versionPatch != '0' else versionMajor + '.' + versionMinor
+versionStr = (versionMajor + '.' + versionMinor + '.' + versionPatch
+              + ('.' + versionBuild if versionBuild is not None else ''))
+versionStrSmall = (versionStr if versionPatch != '0' or versionBuild is not None
+                   else versionMajor + '.' + versionMinor)
 
 if versionBeta:
   print('Setting version: ' + versionStr + ' beta')
-elif versionAlpha != '0':
-  print('Setting version: ' + versionStr + '.' + versionAlpha + ' closed alpha')
 else:
   print('Setting version: ' + versionStr + ' stable')
 
@@ -126,12 +125,9 @@ replaceInFile(scriptPath + '/version', [
 print('Patching core/version.h...')
 replaceInFile(scriptPath + '/../SourceFiles/core/version.h', [
   [ r'(TDESKTOP_REQUESTED_ALPHA_VERSION\s+)\(\d+ULL\)', r'\g<1>(' + versionFullAlpha + 'ULL)' ],
-  [ r'(AppVersion\s+=\s+)\d+', r'\g<1>' + versionFull ],
-  [ r'(AppVersionStr\s+=\s+)[^;]+', r'\g<1>"' + versionStrSmall + '"' ],
-  [ r'(AppBetaVersion\s+=\s+)[a-z]+', r'\g<1>' + ('true' if versionBeta else 'false') ],
 ])
 
-parts = [versionMajor, versionMinor, versionPatch, versionAlpha]
+parts = [versionMajor, versionMinor, versionPatch, versionBuild or '0']
 withcomma = ','.join(parts)
 withdot = '.'.join(parts)
 rcReplaces = [
@@ -152,10 +148,13 @@ replaceInFile(scriptPath + '/../Resources/uwp/AppX/AppxManifest.xml', [
   [ r'( Version=)"\d+\.\d+\.\d+\.\d+"', r'\g<1>"' + withdot + '"' ],
 ])
 
-# Synchronize version.txt single source of truth
 version_txt_path = os.path.abspath(scriptPath + '/../../version.txt')
-with open(version_txt_path, 'w', encoding='utf-8', newline='\n') as f:
-  f.write(versionOriginal + '\n')
+with open(version_txt_path, 'r', encoding='utf-8', newline='') as f:
+  content = f.read()
+first, separator, remaining = content.partition('\n')
+ending = '\r\n' if first.endswith('\r') else '\n'
+with open(version_txt_path, 'w', encoding='utf-8', newline='') as f:
+  f.write(versionOriginal.strip() + ending + (remaining if separator else ''))
 print('Updated ' + version_txt_path)
 
 sync_tool = os.path.abspath(scriptPath + '/../../tools/sync_version.py')

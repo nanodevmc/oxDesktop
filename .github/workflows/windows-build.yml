@@ -2,7 +2,7 @@ name: Windows build
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 on:
   push:
@@ -90,13 +90,17 @@ jobs:
               }
               $rawDiff = git diff --name-only "$lastSha" HEAD
               if ($LASTEXITCODE -ne 0) { throw "Could not compare against $lastSha" }
+              $oldVersion = git show "${lastSha}:version.txt" 2>$null | Select-Object -First 1
+              $appVersionChanged = $LASTEXITCODE -ne 0 -or
+                $oldVersion.Trim() -ne (Get-Content version.txt -TotalCount 1).Trim()
               # Only source, build-configuration and resource changes require a
               # new C++ binary. CI, docs and installer-only changes can safely
               # package the last successful portable artifact.
               $cppDiff = @($rawDiff | Where-Object {
                 ($_ -match '^(Telegram/SourceFiles/|Telegram/Resources/|Telegram/ThirdParty/|Telegram/build/(prepare|patches)/|Telegram/(lib_[^/]+|codegen)$|Telegram/(CMakeLists\.txt$|cmake/)|CMakeLists\.txt$|cmake/|tools/patch_qt_schannel\.py$|version\.(txt|h\.in)$|build_(linux|mac)\.sh$|build_win\.bat$)') -and
                 ($_ -notmatch '^Telegram/SourceFiles/extera/rust/') -and
-                ($_ -notmatch '^Telegram/SourceFiles/extera/python/')
+                ($_ -notmatch '^Telegram/SourceFiles/extera/python/') -and
+                ($_ -ne 'version.txt' -or $appVersionChanged)
               })
               if ($cppDiff.Count -eq 0) {
                 Write-Host "No C++ core changes detected between $lastSha and HEAD!"
@@ -589,9 +593,9 @@ jobs:
           $release = Join-Path $env:GITHUB_WORKSPACE 'tdesktop\out\Release'
           $version = '7.4.3.3'
           if (Test-Path 'tdesktop\version.txt') {
-            $version = (Get-Content 'tdesktop\version.txt' -Raw).Trim()
+            $version = (Get-Content 'tdesktop\version.txt' -TotalCount 1).Trim()
           } elseif (Test-Path 'version.txt') {
-            $version = (Get-Content 'version.txt' -Raw).Trim()
+            $version = (Get-Content 'version.txt' -TotalCount 1).Trim()
           } elseif (Test-Path 'tdesktop\Telegram\SourceFiles\core\version.h') {
             $versionHeader = Get-Content 'tdesktop\Telegram\SourceFiles\core\version.h' -Raw
             if ($versionHeader -match 'APP_VERSION\s*"([^"]+)"') {
@@ -635,6 +639,7 @@ jobs:
             $targetPyRel = Join-Path $release 'python\extera'
             New-Item -ItemType Directory -Path $targetPyRel -Force | Out-Null
             Copy-Item (Join-Path $pythonSrc '*') $targetPyRel -Recurse -Force
+            Copy-Item -LiteralPath 'tdesktop\version.txt' -Destination (Join-Path $targetPyRel 'version.txt') -Force
             # Developer regression scripts are not part of the user package.
             Remove-Item (Join-Path $targetPyRel 'tests') -Recurse -Force -ErrorAction SilentlyContinue
           }
@@ -657,6 +662,7 @@ jobs:
             Copy-Item -LiteralPath $source -Destination $portable -Force
           }
           Copy-Item -LiteralPath (Join-Path $portable 'changelog.txt') -Destination $release -Force
+          Copy-Item -LiteralPath (Join-Path $portable 'version.txt') -Destination $release -Force
           $portableZip = "oxDesktop-portable-x64.$packageVersion.zip"
           python tdesktop/tools/check_windows_python_runtime.py $portable
           if ($LASTEXITCODE -ne 0) { throw 'Packaged Python activation-context check failed.' }

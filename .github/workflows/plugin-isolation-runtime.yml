@@ -91,6 +91,7 @@ jobs:
           ls -la app/oxDesktop
           # Overlay the checkout's worker/broker sources onto the package.
           cp -r Telegram/SourceFiles/extera/python/. app/oxDesktop/python/extera/
+          cp version.txt app/oxDesktop/python/extera/version.txt
           rm -rf app/oxDesktop/python/extera/tests
       - name: Prepare unprivileged sandbox prerequisites
         run: |
@@ -129,6 +130,7 @@ jobs:
           Expand-Archive $zip.FullName -DestinationPath app
           Get-ChildItem app | Select-Object Name
           Copy-Item Telegram/SourceFiles/extera/python/* app/python/extera/ -Recurse -Force
+          Copy-Item version.txt app/python/extera/version.txt -Force
           Remove-Item app/python/extera/tests -Recurse -Force -ErrorAction SilentlyContinue
       - name: Run isolation probes
         shell: pwsh

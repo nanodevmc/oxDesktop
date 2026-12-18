@@ -13,6 +13,9 @@ fn main() {
 
     let version = fs::read_to_string("../../version.txt")
         .unwrap_or_else(|_| "7.4.4".to_string())
+        .lines()
+        .next()
+        .unwrap_or("7.4.4")
         .trim()
         .to_string();
     println!("cargo:rustc-env=OX_VERSION={}", version);

@@ -62,7 +62,9 @@ def get_app_version() -> str:
             vpath = os.path.join(cur, "version.txt")
             if os.path.isfile(vpath):
                 with open(vpath, "r", encoding="utf-8") as vf:
-                    return vf.read().strip()
+                    version = vf.readline().strip()
+                    if version:
+                        return version
             parent = os.path.dirname(cur)
             if parent == cur:
                 break

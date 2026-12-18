@@ -386,7 +386,14 @@ if [ "$IS_LINUX" = 1 ]; then
 	[ ! -L "$PREFIX/version.txt" ] && [ ! -L "$PREFIX/lib" ] \
 		|| log_fail "Package contains an unsafe link" "Недопустимая ссылка в пакете"
 	[ -n "$NEW_VER" ] || NEW_VER="unknown"
-	printf '%s\n' "$NEW_VER" > "$PREFIX/version.txt"
+	if [ -f "$PREFIX/version.txt" ]; then
+		_version_tmp=$(mktemp "$PREFIX/.version.XXXXXX")
+		{ printf '%s\n' "$NEW_VER"; tail -n +2 "$PREFIX/version.txt"; } > "$_version_tmp"
+		chmod 644 "$_version_tmp"
+		mv -f "$_version_tmp" "$PREFIX/version.txt"
+	else
+		printf '%s\n' "$NEW_VER" > "$PREFIX/version.txt"
+	fi
 	
 	# --- OpenSSL 1.1 compatibility for bundled Python 3.11 ---
 	# Older builds of oxDesktop link bundled Python against libcrypto.so.1.1,

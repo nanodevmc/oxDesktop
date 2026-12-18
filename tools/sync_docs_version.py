@@ -14,7 +14,7 @@ VERSION_JSON = os.path.join(DOCS_DIR, "version.json")
 def get_fallback_version():
     if os.path.exists(VERSION_TXT):
         with open(VERSION_TXT, "r", encoding="utf-8") as f:
-            v = f.read().strip()
+            v = f.readline().strip()
             if v:
                 return v
     return "7.4.6"

@@ -180,8 +180,8 @@ class TestVersionConsistency(unittest.TestCase):
         v_path = os.path.join(REPO_ROOT, "version.txt")
         self.assertTrue(os.path.exists(v_path), "version.txt must exist")
         with open(v_path, "r", encoding="utf-8") as f:
-            ver = f.read().strip()
-        self.assertTrue(re.match(r"^7\.4\.(?:4(?:\.1)?|6(?:\.\d+)?)$", ver),
+            ver = f.readline().strip()
+        self.assertTrue(re.fullmatch(r"\d+\.\d+\.\d+(?:\.\d+)?", ver),
                         f"version.txt contains unexpected version: '{ver}'")
 
     def test_cmakelists_version_parsing_regex(self):

@@ -16,10 +16,9 @@ import package_sdk
 sdk = package_sdk.sdk
 
 
-def newer_bundle(version="1.4.6.7", extra=None):
+def newer_bundle(version="0.1.9", extra=None):
     files = package_sdk.source_files()
-    files["_sdk_version.py"] = (
-        f'__version__ = "{version}"\nSDK_RUNTIME_API = 1\n'.encode())
+    files["version.txt"] = f"\n{version}\n".encode()
     stream = io.BytesIO()
     with zipfile.ZipFile(stream, "w") as archive:
         for name, data in files.items():
@@ -37,6 +36,29 @@ def newer_bundle(version="1.4.6.7", extra=None):
 
 
 class SdkUpdateTests(unittest.TestCase):
+    def test_version_uses_second_line(self):
+        self.assertEqual(sdk.source_version(b"7.5.1.1\r\n0.1.8\r\n"), "0.1.8")
+        for contents in (b"7.5.1.1", b"7.5.1.1\ninvalid\n", b"7.5.1.1\n1.2.3.4\n"):
+            with self.assertRaises(ValueError):
+                sdk.source_version(contents)
+
+    def test_manifest_must_match_version_file(self):
+        manifest, data = newer_bundle()
+        manifest["version"] = "0.1.10"
+        with tempfile.TemporaryDirectory() as directory:
+            with self.assertRaises(ValueError):
+                sdk.install_bundle(directory, manifest, data)
+            self.assertFalse((Path(directory) / "active").exists())
+
+    def test_sdk_snapshot_ignores_application_version(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            with patch.object(package_sdk, "ROOT", root):
+                (root / "version.txt").write_text("7.5.1.1\n0.1.8\n", encoding="utf-8")
+                first = package_sdk.source_files()["version.txt"]
+                (root / "version.txt").write_text("7.5.2.1\n0.1.8\n", encoding="utf-8")
+                self.assertEqual(first, package_sdk.source_files()["version.txt"])
+
     def test_build_is_deterministic(self):
         first = package_sdk.build()
         self.assertEqual(first, package_sdk.build())

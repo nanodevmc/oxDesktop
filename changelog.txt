@@ -1,6 +1,8 @@
 7.5.1.1 (18.12.2026)
 
 Ru:
+- Версия SDK берётся из второй строки version.txt. Версия клиента использует первую.
+- В боте питомцы выбираются по именам, а статистика учитывает только пакеты клиента из версионных релизов.
 - SDK получил независимые версии и автоматическое обновление из pre-release.
 - Добавлены API чтения и переименования сохранённых тегов реакций.
 - Запросы неподдерживаемых API содержат версию клиента и платформу.
@@ -34,6 +36,8 @@ Ru:
 - Расширены expressive-состояния MD3 для кнопок интерфейса клиента.
 
 En:
+- The SDK reads its version from the second line of version.txt. The client uses the first.
+- The bot lists companions by name and counts only client packages from versioned releases.
 - The SDK now has independent versions and automatic prerelease updates.
 - Added APIs to read and rename saved reaction tags.
 - Unsupported API reports include the client version and platform.

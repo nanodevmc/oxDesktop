@@ -39,7 +39,7 @@ _cur_ver = "7.5.1.1"
 if os.path.exists(_v_txt):
     try:
         with open(_v_txt, "r", encoding="utf-8") as _vf:
-            _cur_ver = _vf.read().strip()
+            _cur_ver = _vf.readline().strip()
     except Exception:
         pass
 _vm = re.match(r"^(\d+)\.(\d+)(?:\.(\d+))?", _cur_ver)

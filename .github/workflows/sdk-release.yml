@@ -9,6 +9,7 @@ on:
       - 'Telegram/SourceFiles/extera/extera_plugins.cpp'
       - 'tools/package_sdk.py'
       - 'tools/check_plugin_native_api.py'
+      - 'version.txt'
       - '.github/workflows/sdk-release.yml'
   workflow_dispatch:
 
@@ -28,7 +29,9 @@ jobs:
         with:
           python-version: '3.11'
       - name: Test SDK bundles
-        run: python -B -m unittest discover -s Telegram/SourceFiles/extera/python/tests -p 'test_sdk_update.py'
+        run: |
+          python -B -m unittest discover -s Telegram/SourceFiles/extera/python/tests -p 'test_sdk_update.py'
+          python -B -m unittest discover -s tests -p 'test_version_files.py'
       - name: Check native plugin API
         run: python -B tools/check_plugin_native_api.py
       - name: Package SDK
@@ -50,6 +53,8 @@ jobs:
           if old["version"] == new["version"]:
               if old != new:
                   raise SystemExit("SDK changed without a version bump")
+          elif (len(old["version"].split(".")) == 4 and len(new["version"].split(".")) == 3):
+              pass
           elif tuple(map(int, new["version"].split("."))) <= tuple(map(int, old["version"].split("."))):
               raise SystemExit("SDK version must increase")
           PY
