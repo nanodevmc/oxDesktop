@@ -2685,6 +2685,9 @@ bool HistoryWidget::restorePreviousShadowDraft() {
 
 void HistoryWidget::fieldChanged() {
 	const auto original = _field->getLastText();
+	if (_peer) {
+		Extera::Plugins::NotifyChatInput(Extera::Plugins::DialogId(_peer), u"changed"_q, u"after"_q, original);
+	}
 	updateOxdMathGhost();
 	updateOxdBugHelper();
 	if (_draftHeldByRecording && !_voiceRecordBar->isActive()) {
@@ -6444,7 +6447,47 @@ void HistoryWidget::sendVoice(const VoiceToSend &data) {
 	}
 }
 
+void HistoryWidget::pluginInputAction(
+		const QString &action,
+		const QString &text,
+		int64 message) {
+	if (action == u"set_text"_q) {
+		setFieldText({ text });
+	} else if (action == u"hint"_q) {
+		_field->setPlaceholder(rpl::single(text));
+	} else if (action == u"focus"_q) {
+		_field->setFocusFast();
+	} else if (action == u"check"_q) {
+		updateSendButtonType();
+	} else if (action == u"send"_q) {
+		send(Api::SendOptions(), false);
+	} else if (action == u"edit"_q && _peer && message > 0) {
+		const auto item = session().data().message(FullMsgId(_peer->id, MsgId(message)));
+		if (item) {
+			editMessage(item, TextSelection());
+		}
+	}
+}
+
 void HistoryWidget::send(Api::SendOptions options, bool withAiStyle) {
+	const auto dialog = _peer ? Extera::Plugins::DialogId(_peer) : 0;
+	const auto send = dialog
+		? Extera::Plugins::NotifyChatInput(dialog, u"sendMessage"_q, u"before"_q)
+		: QJsonObject();
+	const auto internal = dialog && !send.value(u"skip"_q).toBool()
+		? Extera::Plugins::NotifyChatInput(dialog, u"sendMessageInternal"_q, u"before"_q)
+		: QJsonObject();
+	const auto pluginGuard = gsl::finally([=] {
+		if (dialog && !send.value(u"skip"_q).toBool()) {
+			Extera::Plugins::NotifyChatInput(dialog, u"sendMessageInternal"_q, u"after"_q);
+		}
+		if (dialog) {
+			Extera::Plugins::NotifyChatInput(dialog, u"sendMessage"_q, u"after"_q);
+		}
+	});
+	if (send.value(u"skip"_q).toBool() || internal.value(u"skip"_q).toBool()) {
+		return;
+	}
 	if (!_history || (withAiStyle && _aiRewrite->cancelActive())) {
 		return;
 	}
@@ -7602,6 +7645,18 @@ bool HistoryWidget::showStopButton() const {
 }
 
 void HistoryWidget::updateSendButtonType() {
+	const auto dialog = _peer ? Extera::Plugins::DialogId(_peer) : 0;
+	const auto result = dialog
+		? Extera::Plugins::NotifyChatInput(dialog, u"checkSendButton"_q, u"before"_q)
+		: QJsonObject();
+	const auto pluginGuard = gsl::finally([=] {
+		if (dialog) {
+			Extera::Plugins::NotifyChatInput(dialog, u"checkSendButton"_q, u"after"_q);
+		}
+	});
+	if (result.value(u"skip"_q).toBool()) {
+		return;
+	}
 	using Type = Ui::SendButton::Type;
 
 	const auto rewriting = _aiRewrite->active();
@@ -8461,19 +8516,47 @@ void HistoryWidget::fieldFocused() {
 }
 
 void HistoryWidget::updateFieldPlaceholder() {
+	const auto dialog = _peer ? Extera::Plugins::DialogId(_peer) : 0;
+	const auto result = dialog
+		? Extera::Plugins::NotifyChatInput(dialog, u"updateFieldHint"_q, u"before"_q)
+		: QJsonObject();
+	const auto pluginGuard = gsl::finally([=] {
+		if (dialog) {
+			Extera::Plugins::NotifyChatInput(dialog, u"updateFieldHint"_q, u"after"_q);
+		}
+	});
+	if (result.value(u"skip"_q).toBool()) {
+		return;
+	}
+	const auto hint = [=](rpl::producer<QString> source) {
+		return std::move(source) | rpl::map([=](QString text) {
+			const auto result = dialog
+				? Extera::Plugins::NotifyChatInput(
+					dialog, u"setHintText"_q, u"before"_q, text)
+				: QJsonObject();
+			const auto value = result.value(u"text"_q);
+			if (value.isString() && !result.value(u"skip"_q).toBool()) {
+				text = value.toString();
+			}
+			if (dialog) {
+				Extera::Plugins::NotifyChatInput(dialog, u"setHintText"_q, u"after"_q);
+			}
+			return text;
+		});
+	};
 	_voiceRecordBar->setPauseInsteadSend(_history
 		&& _history->peer->starsPerMessageChecked() > 0);
 
 	if (!_editMsgId && _inlineBot && !_inlineLookingUpBot) {
 		_field->setPlaceholder(
-			rpl::single(_inlineBot->botInfo->inlinePlaceholder.mid(1)),
+			hint(rpl::single(_inlineBot->botInfo->inlinePlaceholder.mid(1))),
 			_inlineBotUsername.size() + 2);
 		return;
 	}
 
 	const auto ephemeralReply = session().ephemeralMessages()
 		.isEphemeralBotReply(replyTo().messageId);
-	_field->setPlaceholder([&]() -> rpl::producer<QString> {
+	auto placeholder = [&]() -> rpl::producer<QString> {
 		const auto peer = _history ? _history->peer.get() : nullptr;
 		if (_editMsgId) {
 			return tr::lng_edit_message_text();
@@ -8532,7 +8615,8 @@ void HistoryWidget::updateFieldPlaceholder() {
 		} else {
 			return tr::lng_message_ph();
 		}
-	}());
+	}();
+	_field->setPlaceholder(hint(std::move(placeholder)));
 	updateSendButtonType();
 }
 
@@ -11245,8 +11329,26 @@ void HistoryWidget::setFieldText(
 		const TextWithTags &textWithTags,
 		TextUpdateEvents events,
 		FieldHistoryAction fieldHistoryAction) {
+	const auto dialog = _peer ? Extera::Plugins::DialogId(_peer) : 0;
+	const auto result = dialog
+		? Extera::Plugins::NotifyChatInput(
+			dialog, u"setFieldText"_q, u"before"_q, textWithTags.text)
+		: QJsonObject();
+	const auto pluginGuard = gsl::finally([=] {
+		if (dialog) {
+			Extera::Plugins::NotifyChatInput(dialog, u"setFieldText"_q, u"after"_q);
+		}
+	});
+	if (result.value(u"skip"_q).toBool()) {
+		return;
+	}
 	_textUpdateEvents = events;
-	_field->setTextWithTags(textWithTags, fieldHistoryAction);
+	const auto text = result.value(u"text"_q);
+	if (text.isString() && text.toString() != textWithTags.text) {
+		_field->setTextWithTags(TextWithTags{ text.toString() }, fieldHistoryAction);
+	} else {
+		_field->setTextWithTags(textWithTags, fieldHistoryAction);
+	}
 	auto cursor = _field->textCursor();
 	cursor.movePosition(QTextCursor::End);
 	_field->setTextCursor(cursor);
@@ -11452,6 +11554,16 @@ void HistoryWidget::setReplyFieldsFromProcessing() {
 void HistoryWidget::editMessage(
 		not_null<HistoryItem*> item,
 		const TextSelection &selection) {
+	const auto dialog = _peer ? Extera::Plugins::DialogId(_peer) : 0;
+	const auto message = QString::number(item->id.bare);
+	if (dialog) {
+		Extera::Plugins::NotifyChatInput(dialog, u"setEditingMessageObject"_q, u"before"_q, message);
+	}
+	const auto pluginGuard = gsl::finally([=] {
+		if (dialog) {
+			Extera::Plugins::NotifyChatInput(dialog, u"setEditingMessageObject"_q, u"after"_q, message);
+		}
+	});
 	if (Iv::Editor::ActivateEditWindowFor(&session(), item->fullId())) {
 		return;
 	}

@@ -72,6 +72,8 @@ void ClickTableRow(const QString &token);
 
 void NotifyNewMessage(not_null<HistoryItem*> item);
 void NotifyAppEvent(const QString &name);
+void NotifyChatScreen(int64 dialog);
+QJsonObject NotifyChatInput(int64 dialog, const QString &method, const QString &phase, const QString &text = QString());
 [[nodiscard]] bool InterceptLocalUrl(const QString &url);
 
 [[nodiscard]] int64 DialogId(not_null<PeerData*> peer);

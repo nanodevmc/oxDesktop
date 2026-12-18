@@ -1,6 +1,20 @@
-7.5.1.1 (14.12.2026)
+7.5.1.1 (18.12.2026)
 
 Ru:
+- Добавлены изолированные хуки отправки и получения сообщений с ограниченным доступом к данным.
+- Добавлены диалоги, нижние панели, меню и события элементов интерфейса для совместимых плагинов в песочнице.
+- Добавлена поддержка цветов темы и масштаба интерфейса в изолированных плагинах.
+- Добавлены изолированные хуки полей ввода и событий открытия и закрытия чата с ограниченным обменом через IPC.
+- Исправлено сохранение питомцев через бота и добавлено подтверждение отправки настроек.
+- Улучшены отрисовка нарядов, цветов и карточек питомцев в профиле.
+- Исправлены отступы значков закрепления и наложение элементов в предпросмотре стекла.
+- Расширены хуки поля ввода и подписи к фото. Ошибки изоляции плагинов показывают причины отказа.
+- Исправлена обработка хуков методов и конструкторов Java в общем SDK плагинов. Эмблема Delta обновлена в README.
+- Настройки питомцев сохраняются в основной ветке репозитория.
+- Обновлены модели питомцев, отображение нарядов и цветов. Питомцы получили отдельную карточку в профиле и сохраняются через бота.
+- В панели администратора бота доступны редактирование бейджей и питомцев пользователей. Автоматическая отправка файлов релизов отключена.
+- Исправлены выход плашек и текста за границы профиля и синее свечение кнопок.
+- Расширена совместимость API поля ввода и хуков плагинов.
 - Главное окно клиента теперь открывается развёрнутым на весь экран.
 - Исправлен вылет при открытии контекстного меню сообщения в «Избранном».
 - Ускорены проверка, установка и активация наборов иконок.
@@ -13,6 +27,20 @@ Ru:
 - Расширены expressive-состояния MD3 для кнопок интерфейса клиента.
 
 En:
+- Added isolated send and incoming-message hooks with bounded data access.
+- Added dialogs, bottom sheets, menus and view events for compatible isolated plugins.
+- Isolated plugins can use client theme colors and interface scaling.
+- Added isolated input hooks and chat open/close events with a limited IPC interface.
+- Fixed companion saving through the bot and added a request confirmation.
+- Improved companion outfits, colors and profile cards.
+- Fixed pinned badge spacing and overlapping glass preview elements.
+- Expanded input and photo caption hooks. Plugin isolation errors now show their reasons.
+- Fixed Java method and constructor hooks in the shared plugin SDK. Updated the Delta emblem in the README.
+- Companion settings now use the repository's main branch.
+- Refined companion models, outfits and colors. Companions have a profile card and can be saved through the bot.
+- Added badge and companion editing to the bot admin panel. Release file uploads are disabled.
+- Fixed profile pill and text overflow and removed blue button glows.
+- Expanded input-field and plugin hook compatibility.
 - The main client window now opens maximized.
 - Fixed a crash when opening the context menu of a Saved Messages item.
 - Improved icon pack validation, installation, and activation speed.

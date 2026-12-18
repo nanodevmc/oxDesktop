@@ -45,6 +45,9 @@ private:
 	const std::unique_ptr<BalancePill> _balance;
 	const std::unique_ptr<MusicButton> _music;
 	rpl::variable<int> _reserve = 0;
+	float64 _opacity = 0.;
+	bool _showBalance = false;
+	bool _showMusic = false;
 	int _outerWidth = 0;
 	int _top = 0;
 	rpl::lifetime _lifetime;

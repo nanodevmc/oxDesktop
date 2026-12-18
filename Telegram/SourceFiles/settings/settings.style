@@ -1214,3 +1214,12 @@ exteraWelcomeText: FlatLabel(defaultFlatLabel) {
 	textFg: windowSubTextFg;
 }
 exteraWelcomeTextPadding: margins(24px, 0px, 24px, 14px);
+
+companionPreviewHeight: 224px;
+companionProfileHeight: 128px;
+companionTileHeight: 100px;
+companionTileImage: 64px;
+companionRadius: 16px;
+companionGap: 4px;
+companionDragThreshold: 8px;
+companionPadding: margins(16px, 8px, 16px, 8px);

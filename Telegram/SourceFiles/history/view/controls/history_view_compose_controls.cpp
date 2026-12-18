@@ -6221,8 +6221,8 @@ void ComposeControls::paintBackground(QPainter &p, QRect full, QRect clip) {
 		p.setBrush(fill);
 		p.drawRoundedRect(surface, radius, radius);
 
-		auto highlight = st::windowBgActive->c;
-		highlight.setAlpha(glow ? 22 : 12);
+		auto highlight = st::historyComposeIconFg->c;
+		highlight.setAlpha(glow ? 12 : 6);
 		auto wash = QLinearGradient(surface.topLeft(), surface.bottomLeft());
 		wash.setColorAt(0., highlight);
 		highlight.setAlpha(0);
@@ -6233,10 +6233,8 @@ void ComposeControls::paintBackground(QPainter &p, QRect full, QRect clip) {
 			std::max(0., radius - 1.),
 			std::max(0., radius - 1.));
 
-		auto outline = glow
-			? st::windowBgActive->c
-			: st::historyComposeIconFg->c;
-		outline.setAlpha(glow ? 58 : 36);
+		auto outline = st::historyComposeIconFg->c;
+		outline.setAlpha(glow ? 36 : 24);
 		p.setBrush(Qt::NoBrush);
 		p.setPen(QPen(outline, 1.));
 		p.drawRoundedRect(surface, radius, radius);

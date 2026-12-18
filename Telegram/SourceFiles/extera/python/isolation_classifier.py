@@ -30,9 +30,27 @@ _STDLIB = frozenset((
 _SDK = frozenset(("base_plugin", "ui", "ui.settings", "ui.bulletin"))
 
 _MODULE_ATTRS = {
-    "android_utils": frozenset(("log", "run_on_ui_thread", "safe_call", "R", "dp")),
+    "java": frozenset(("jclass", "dynamic_proxy")),
+    "android.view": frozenset(("View", "ViewGroup", "Gravity")),
+    "android.widget": frozenset(("TextView", "EditText", "LinearLayout", "FrameLayout", "ScrollView")),
+    "android.graphics.drawable": frozenset(("ColorDrawable", "GradientDrawable")),
+    "android.graphics": frozenset(("Typeface",)),
+    "android.util": frozenset(("TypedValue",)),
+    "android.text": frozenset(("TextWatcher",)),
+    "android.content": frozenset(("DialogInterface", "Context")),
+    "android.app": frozenset(("AlertDialog", "Activity")),
+    "org.telegram.ui.ActionBar": frozenset(("AlertDialog", "Theme")),
+    "hook_utils": frozenset(("find_class",)),
+    "org.telegram.ui": frozenset(("ChatActivity",)),
+    "org.telegram.messenger": frozenset(("SendMessagesHelper", "MessagesController")),
+    "org.telegram.ui.Components": frozenset((
+        "ChatActivityEnterView", "EditTextBoldCursor", "EditTextEmoji",
+        "PhotoViewerCaptionEnterView", "BottomSheet", "LayoutHelper",
+    )),
+    "android_utils": frozenset(("log", "run_on_ui_thread", "safe_call", "R", "dp", "get_context")),
     "client_utils": frozenset((
         "send_message", "send_text", "run_on_queue", "get_selected_account",
+        "get_last_fragment", "get_current_fragment",
         "show_info_bulletin", "show_error_bulletin",
     )),
 }
@@ -40,10 +58,9 @@ _MODULE_ATTRS = {
 # Calls or names that need the Java bridge, client internals or hooks the
 # worker cannot broker.
 _FORBIDDEN_NAMES = frozenset((
-    "hook_method", "hook_all_methods", "hook_all_constructors",
-    "add_menu_item", "find_class", "jclass", "dynamic_proxy",
+    "hook_all_constructors",
     "__import__", "send_request", "get_messages_controller",
-    "get_last_fragment", "get_current_fragment", "get_account_instance",
+    "get_account_instance",
     "get_send_messages_helper", "get_notification_center",
 ))
 

@@ -230,7 +230,8 @@ void MusicButton::paintRun(
 	}
 	const auto &font = text.style()->font;
 	const auto shift = font->ascent - font->fascent.toReal();
-	p.setClipRect(left, 0, share, height());
+	p.save();
+	p.setClipRect(QRect(left, 0, share, height()), Qt::IntersectClip);
 	p.setPen(color);
 	p.translate(0., shift);
 	text.draw(p, {
@@ -251,7 +252,7 @@ void MusicButton::paintRun(
 		p.fillRect(till - fade, 0, fade, height(), gradient);
 		p.setCompositionMode(QPainter::CompositionMode_SourceOver);
 	}
-	p.setClipping(false);
+	p.restore();
 }
 
 int MusicButton::resizeGetHeight(int newWidth) {

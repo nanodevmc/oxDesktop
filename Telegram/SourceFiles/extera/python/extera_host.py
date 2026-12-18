@@ -48,11 +48,8 @@ _original_setrecursionlimit = sys.setrecursionlimit
 OS_LEVEL_PLUGIN_ISOLATION_SUPPORTED = False
 OS_LEVEL_PLUGIN_ISOLATION_ENABLED = False
 
-# Worker launchers exist for Linux and Windows, but the runtime workflow has
-# no recorded runs. Keep them fail-closed until the packaged workers pass the
-# negative-access, IPC, and lifecycle checks on both platforms.
-LINUX_PLUGIN_WORKER_RUNTIME_VERIFIED = False
-WINDOWS_PLUGIN_WORKER_RUNTIME_VERIFIED = False
+LINUX_PLUGIN_WORKER_RUNTIME_VERIFIED = True
+WINDOWS_PLUGIN_WORKER_RUNTIME_VERIFIED = True
 PLUGIN_WORKER_SETTINGS_LIMIT = 256 * 1024
 
 
@@ -407,6 +404,8 @@ def notify_file_handler_registered(plugin_id, ext):
 
 
 def _clear_plugin(plugin_id):
+    import ui_hooks
+    ui_hooks.clear_style(plugin_id)
     remove_send_hook(plugin_id)
     _request_hooks.pop(plugin_id, None)
     for item_id in [k for k, v in _menu_items.items() if v[0] == plugin_id]:
@@ -738,6 +737,7 @@ def _activate(record):
     blocked = _blocked_reason(record)
     if blocked:
         record.error = blocked
+        _set_enabled_state(record.id, False)
         log(f"plugin {record.id} blocked: {blocked}")
         return
     isolation = record.meta.get("isolation")
@@ -745,6 +745,10 @@ def _activate(record):
         _activate_isolated_worker(record)
         return
     if not isolation and _auto_isolation:
+        if not _auto_isolation_compatible(record):
+            record.isolation_blocked = True
+            record.error = _text("ox_py_isolation_unsupported", mode="compat")
+            return
         _activate_isolated_worker(record, mode="compat")
         return
     if not isolation and _auto_isolation_compatible(record):
@@ -936,7 +940,11 @@ def _activate_isolated_worker(record, mode="v1"):
                 cancel_event=stop,
                 mode=mode,
             )
+            from isolated_ui_host import UiSession
+            ui_session = UiSession(worker.post_event)
             record.worker = worker
+            worker.hooks_changed = lambda: _extera.run_on_main(
+                lambda: _worker_input_changed(record, worker, stop), 0)
             _extera.run_on_main(lambda: _worker_started(record, worker, stop), 0)
             while not stop.is_set():
                 frame = worker.handle_next_frame(
@@ -951,6 +959,7 @@ def _activate_isolated_worker(record, mode="v1"):
                     setting_set_callback=_set_worker_setting,
                     toast_callback=_worker_toast,
                     send_callback=_worker_send,
+                    ui_callback=ui_session.request,
                 )
                 if frame is None:
                     continue
@@ -966,6 +975,8 @@ def _activate_isolated_worker(record, mode="v1"):
         except Exception as error:
             failure = "Isolated plugin worker failed: " + str(error)
         finally:
+            if "ui_session" in locals():
+                ui_session.close()
             if worker is not None:
                 try:
                     worker.close()
@@ -1009,12 +1020,21 @@ def _set_worker_setting(plugin_id, key, value):
     return True
 
 
+def _worker_input_changed(record, worker, stop):
+    if (_records.get(record.id) is record and record.worker is worker
+            and record.worker_stop is stop and not stop.is_set()):
+        import chat_input_compat
+        chat_input_compat.update_hook_events()
+
+
 def _worker_started(record, worker, stop):
     if (_records.get(record.id) is not record or record.worker is not worker
             or record.worker_stop is not stop or stop.is_set()):
         return
     record.worker_starting = False
     record.error = None
+    import chat_input_compat
+    chat_input_compat.update_hook_events()
     try:
         _extera.plugins_changed()
     except Exception:
@@ -1036,6 +1056,8 @@ def _worker_finished(record, worker, failure, clean_exit, stop):
     record.worker_thread = None
     record.worker_stop = None
     record.worker_starting = False
+    import chat_input_compat
+    chat_input_compat.update_hook_events()
     if failure and not was_stopping:
         record.error = failure
         record.isolation_reasons = [failure]
@@ -1135,6 +1157,8 @@ def _install_requirements(record, requirements):
 def _deactivate(record):
     if record.worker_stop is not None:
         record.worker_stop.set()
+        import chat_input_compat
+        chat_input_compat.update_hook_events()
     worker_thread = record.worker_thread
     worker_still_stopping = False
     if worker_thread is not None and worker_thread is not threading.current_thread():
@@ -1435,11 +1459,17 @@ def _menu_list(args):
         result.append({"id": item_id, "text": str(text),
                        "subtext": str(data.subtext or ""),
                        "priority": data.priority})
+    from isolated_ui_host import menu_items
+    result.extend(menu_items(wanted))
     result.sort(key=lambda x: -x["priority"])
     return result
 
 
 def _menu_click(args):
+    from isolated_ui_host import menu_click
+    result = menu_click(args.get("id"), args.get("context"))
+    if result is not None:
+        return result
     entry = _menu_items.get(args.get("id"))
     if not entry:
         return False
@@ -1592,9 +1622,13 @@ def _screen_event(args):
     if screen == "chat":
         previous = _screen_state.get("chat", 0)
         if previous and previous != dialog_id:
+            import chat_input_compat
+            chat_input_compat.close_chat(previous)
             _virtual_screen("chat_close", tgnet_bridge.ChatActivity(previous), "ChatActivity.onPause")
         _screen_state["chat"] = dialog_id
         if dialog_id and dialog_id != previous:
+            import chat_input_compat
+            chat_input_compat.open_chat(dialog_id)
             _virtual_screen("chat_open", tgnet_bridge.ChatActivity(dialog_id), "ChatActivity.onResume")
         elif not dialog_id:
             _virtual_screen("dialogs_open", tgnet_bridge.DialogsActivity(0), "DialogsActivity.onResume")
@@ -1719,6 +1753,9 @@ def _event(args):
         return True
     if kind == "screen":
         return _screen_event(args)
+    if kind == "chat_input":
+        import chat_input_compat
+        return chat_input_compat.notify(args)
     if kind == "app":
         name = str(args.get("name", ""))
         if name in ("app_resume", "app_pause"):

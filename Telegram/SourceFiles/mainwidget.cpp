@@ -44,6 +44,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "data/data_user.h"
 #include "data/data_web_page.h"
 #include "dialogs/dialogs_widget.h"
+#include "extera/extera_plugins.h"
 #include "export/view/export_view_panel_controller.h"
 #include "export/view/export_view_top_bar.h"
 #include "export/export_manager.h"
@@ -429,6 +430,11 @@ MainWidget::MainWidget(
 	}) | rpl::flatten_latest(
 	) | rpl::on_next([this](Dialogs::Key key, bool canWrite) {
 		updateThirdColumnToCurrentChat(key, canWrite);
+	}, lifetime());
+
+	_controller->activeChatValue() | rpl::on_next([](Dialogs::Key key) {
+		const auto peer = key.peer();
+		Extera::Plugins::NotifyChatScreen(peer ? Extera::Plugins::DialogId(peer) : 0);
 	}, lifetime());
 
 	QCoreApplication::instance()->installEventFilter(this);
@@ -1960,6 +1966,10 @@ void MainWidget::closeFirstSection(anim::type animated) {
 
 Window::SectionWidget *MainWidget::firstSection() const {
 	return _firstSection.data();
+}
+
+HistoryWidget *MainWidget::pluginHistoryWidget() const {
+	return _history.get();
 }
 
 PeerData *MainWidget::peer() const {

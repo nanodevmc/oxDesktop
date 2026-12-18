@@ -665,8 +665,8 @@ void TopBarWidget::paintEvent(QPaintEvent *e) {
 				std::max(0., radius - 1.));
 		}
 
-		auto tint = st::windowBgActive->c;
-		tint.setAlpha(12);
+		auto tint = st::windowSubTextFg->c;
+		tint.setAlpha(8);
 		auto wash = QLinearGradient(surface.topLeft(), surface.bottomLeft());
 		wash.setColorAt(0., tint);
 		tint.setAlpha(0);
@@ -679,9 +679,8 @@ void TopBarWidget::paintEvent(QPaintEvent *e) {
 
 		auto line = (topOverride && topOverride->borderColor)
 			? *topOverride->borderColor
-			: st::windowBgActive->c;
-		// Keep the accent tied to the active chat-theme color token.
-		line.setAlpha(Extera::Bool(u"ox_md3_glow"_q, true) ? 72 : 48);
+			: st::windowSubTextFg->c;
+		line.setAlpha(Extera::Bool(u"ox_md3_glow"_q, true) ? 42 : 28);
 		p.setBrush(Qt::NoBrush);
 		p.setPen(QPen(line, 1.));
 		p.drawRoundedRect(surface, radius, radius);
@@ -698,8 +697,8 @@ void TopBarWidget::paintEvent(QPaintEvent *e) {
 		p.fillRect(QRect(0, 0, width(), st::topBarHeight), tint);
 		auto line = (topOverride && topOverride->borderColor)
 			? *topOverride->borderColor
-			: st::windowBgActive->c;
-		line.setAlpha(Extera::Bool(u"ox_md3_glow"_q, true) ? 72 : 48);
+			: st::windowSubTextFg->c;
+		line.setAlpha(Extera::Bool(u"ox_md3_glow"_q, true) ? 42 : 28);
 		p.fillRect(QRect(0, st::topBarHeight - 1, width(), 1), line);
 	}
 	if (slidingTop < 0) {

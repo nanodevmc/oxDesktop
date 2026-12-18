@@ -1,5 +1,19 @@
 /// Utility functions for version comparison and downgrade detection in oxDesktop installers.
 
+pub fn version_from_header(header: &str) -> Option<String> {
+    let header = header.trim_start_matches('\u{feff}').trim();
+    let header = header.strip_prefix("oxDesktop").unwrap_or(header).trim();
+    let token = header.split_whitespace().next()?.split('(').next()?;
+    let token = token.strip_prefix('v').or_else(|| token.strip_prefix('V')).unwrap_or(token);
+    let numeric = token.split(['-', '_']).next()?;
+    if !numeric.contains('.') || !numeric.split('.').all(|part| {
+        !part.is_empty() && part.bytes().all(|byte| byte.is_ascii_digit())
+    }) {
+        return None;
+    }
+    Some(token.to_owned())
+}
+
 /// Extracts numeric version components from a version string.
 /// Handles prefixes like 'v', 'V', 'oxDesktop ', and strips pre-release suffixes
 /// such as '-beta', '-dev', '-preview', ' (beta)', etc.
@@ -69,6 +83,15 @@ pub fn is_downgrade_or_prerelease(installed: &str, target: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn test_version_from_header() {
+        assert_eq!(version_from_header("7.5.1.1 (14.12.2026)"), Some("7.5.1.1".into()));
+        assert_eq!(version_from_header("\u{feff}oxDesktop v7.5.1-beta"), Some("7.5.1-beta".into()));
+        assert_eq!(version_from_header("v7.5.1(14.12.2026)"), Some("7.5.1".into()));
+        assert_eq!(version_from_header("Ru:"), None);
+        assert_eq!(version_from_header("7.5.invalid"), None);
+    }
 
     #[test]
     fn test_parse_numbers() {

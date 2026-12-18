@@ -1606,10 +1606,30 @@ void FillPluginsList(
 					});
 					return;
 				}
-				Call(u"set_enabled"_q, QJsonObject{
+				const auto result = Call(u"set_enabled"_q, QJsonObject{
 					{ u"id"_q, id },
 					{ u"enabled"_q, enabled },
-				});
+				}).toObject();
+				if (enabled && !result.value(u"enabled"_q).toBool()) {
+					auto error = LocalizedPluginError(
+						result.value(u"error"_q).toString());
+					auto reasons = QStringList();
+					for (const auto &reason : result.value(u"isolation_reasons"_q).toArray()) {
+						if (!reason.toString().isEmpty()) {
+							reasons.push_back(reason.toString());
+						}
+					}
+					if (!reasons.isEmpty()) {
+						error += u"\n\n"_q + reasons.join(u"\n"_q);
+					}
+					const auto name = info.value(u"name"_q).toString();
+					crl::on_main(button, [=] {
+						toggled->force_assign(false);
+						if (!error.isEmpty()) {
+							ShowPluginError(controller, name, error);
+						}
+					});
+				}
 			}, button->lifetime());
 			const auto meta = card->add(
 				object_ptr<Ui::FlatLabel>(

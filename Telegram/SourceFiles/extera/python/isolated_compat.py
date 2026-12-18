@@ -28,6 +28,11 @@ _transport = None
 _plugin_id = None
 _instance = None
 _hooks = {"send": False, "updates": False, "settings": False}
+from isolated_input_hooks import InputClass, InputHooks, InputTokenList, modules as input_modules
+import isolated_ui
+import isolated_message_hooks
+_input_hooks = InputHooks()
+_message_hooks = isolated_message_hooks.MessageHooks()
 _update_names = set()
 _settings_cache = {}
 
@@ -117,6 +122,7 @@ class MenuItemType:
     DRAWER_MENU = "DRAWER_MENU"
     CHAT_ACTION_MENU = "CHAT_ACTION_MENU"
     PROFILE_ACTION_MENU = "PROFILE_ACTION_MENU"
+    CHAT_CONTEXT = MESSAGE_CONTEXT_MENU
     MAIN_MENU = "MAIN_MENU"
 
 
@@ -269,17 +275,39 @@ class BasePlugin:
         _update_names.discard(name)
         _hooks["updates"] = bool(_update_names)
 
-    def add_menu_item(self, *args, **kwargs):
-        _unsupported("add_menu_item")
+    def add_menu_item(self, menu_item_data, text=None, *, on_click=None,
+                      condition=None, priority=0, icon=None, subtext=None, item_id=None):
+        if isinstance(menu_item_data, str) and text is not None:
+            menu_item_data = MenuItemData(menu_item_data, text, on_click, item_id, icon,
+                                          subtext, condition, priority)
+        elif not isinstance(menu_item_data, MenuItemData) or text is not None:
+            raise TypeError("Expected MenuItemData or menu type and text")
+        return isolated_ui.add_menu(menu_item_data)
 
     def remove_menu_item(self, item_id):
-        pass
+        isolated_ui.remove_menu(item_id)
 
-    def hook_method(self, *args, **kwargs):
-        _unsupported("hook_method")
+    def hook_method(self, method, handler=None, priority=50, before=None, after=None, **kwargs):
+        if handler is None:
+            handler = types.SimpleNamespace(before_hooked_method=before, after_hooked_method=after)
+        hooks = (_message_hooks if getattr(getattr(method, "owner", None), "name", None)
+                 in isolated_message_hooks.MESSAGE_CLASSES else _input_hooks)
+        return hooks.add(method, handler, priority)
 
-    def hook_all_methods(self, *args, **kwargs):
-        _unsupported("hook_all_methods")
+    def hook_all_methods(self, clazz, method_name, handler=None, priority=50,
+                         before=None, after=None, **kwargs):
+        if not isinstance(clazz, InputClass):
+            _unsupported("hook_all_methods")
+        token = self.hook_method(clazz.getDeclaredMethod(method_name), handler,
+                                 priority, before, after)
+        return InputTokenList([token], token.hooks)
+
+    def unhook_method(self, token):
+        unhook = getattr(token, "unhook", None)
+        if callable(unhook):
+            unhook()
+        else:
+            _input_hooks.remove(token)
 
     def hook_all_constructors(self, *args, **kwargs):
         _unsupported("hook_all_constructors")
@@ -314,7 +342,8 @@ class BulletinHelper:
 def _run_now(func, delay=0):
     if delay:
         time.sleep(min(float(delay) / 1000.0, 2.0))
-    func()
+    run = getattr(func, "run", None)
+    (run if callable(run) else func)()
 
 
 def _send(peer, text):
@@ -358,20 +387,29 @@ def _make_modules():
     android.run_on_ui_thread = _run_now
     android.safe_call = lambda fn, *a, **k: fn(*a, **k)
     android.R = lambda fn: fn
-    android.dp = lambda value: int(round(float(value)))
+    android.dp = isolated_ui.dp
+    android.get_context = isolated_ui.Activity
     android.__getattr__ = lambda name: _Unsupported("android_utils").__getattr__(name)
 
     client = types.ModuleType("client_utils")
     client.send_message = _send_message
     client.send_text = _send_text
     client.run_on_queue = lambda fn, *a, **k: fn()
-    client.get_last_fragment = lambda: None
-    client.get_current_fragment = lambda: None
+    class FragmentContext:
+        def getParentActivity(self):
+            return isolated_ui.Activity()
+
+        def getContext(self):
+            return isolated_ui.Activity()
+
+    client.get_last_fragment = FragmentContext
+    client.get_current_fragment = FragmentContext
     client.get_selected_account = lambda: 0
     client.show_info_bulletin = lambda message, *a, **k: _toast(message)
     client.show_error_bulletin = lambda message, *a, **k: _toast(message)
     client.__getattr__ = lambda name: _Unsupported("client_utils").__getattr__(name)
     return {
+        **isolated_ui.modules(input_modules()),
         "base_plugin": base,
         "ui.bulletin": bulletin,
         "android_utils": android,
@@ -452,6 +490,7 @@ def load(path, plugin_id, transport):
     global _transport, _plugin_id, _instance
     _transport = transport
     _plugin_id = plugin_id
+    isolated_ui.configure(_call)
     for name, module in _make_modules().items():
         sys.modules[name] = module
     import ui  # real package: settings descriptors are pure data
@@ -487,7 +526,11 @@ def unload():
 
 
 def hooks():
-    return dict(_hooks)
+    message_targets = _message_hooks.advertised()
+    return {**_hooks,
+            "send": _hooks["send"] or any(x[0] == "SendMessagesHelper" for x in message_targets),
+            "updates": _hooks["updates"] or any(x[0] == "MessagesController" for x in message_targets),
+            "input": _input_hooks.advertised()}
 
 
 def _strategy(result):
@@ -495,20 +538,28 @@ def _strategy(result):
 
 
 def _on_send(data):
-    if not _hooks["send"]:
+    if not hooks()["send"]:
         return {"strategy": "default"}
     params = SendMessageParams(
         data.get("peer"), data.get("text", ""), data.get("reply_to", 0))
     before = params.message
-    try:
-        result = _instance.on_send_message_hook(int(data.get("account") or 0), params)
-    except TypeError:
-        result = _instance.on_send_message_hook(params)
+    result = None
+    if _hooks["send"]:
+        try:
+            result = _instance.on_send_message_hook(int(data.get("account") or 0), params)
+        except TypeError:
+            result = _instance.on_send_message_hook(params)
     strategy = _strategy(result)
     if getattr(result, "params", None) is not None:
         params = result.params
     if strategy == HookStrategy.CANCEL:
         return {"strategy": "cancel"}
+    param = _message_hooks.send(params, int(data.get("account") or 0))
+    if param is not None:
+        if param.returnEarly:
+            return {"strategy": "cancel"}
+        if param.args and isinstance(param.args[0], SendMessageParams):
+            params = param.args[0]
     text = str(getattr(params, "message", None) or getattr(params, "caption", None) or "")
     if strategy in (HookStrategy.MODIFY, HookStrategy.MODIFY_FINAL) or text != before:
         return {"strategy": "modify", "text": text[:4096]}
@@ -518,10 +569,14 @@ def _on_send(data):
 def _on_update(data):
     name = str(data.get("name") or "")
     message = data.get("message")
-    if not _hooks["updates"] or not isinstance(message, dict):
+    if not isinstance(message, dict):
         return None
-    update = _Obj(message=_message(message), pts=0, pts_count=0)
-    _instance.on_update_hook(name, int(data.get("account") or 0), update)
+    account = int(data.get("account") or 0)
+    value = _message(message)
+    _message_hooks.incoming(value, account)
+    if _hooks["updates"]:
+        update = _Obj(message=value, pts=0, pts_count=0)
+        _instance.on_update_hook(name, account, update)
     return None
 
 
@@ -601,6 +656,12 @@ def _on_setting_click(data):
 
 def handle(name, data):
     data = data if isinstance(data, dict) else {}
+    if name == "menu_click":
+        return isolated_ui.menu_click(data)
+    if name == "ui_event":
+        return isolated_ui.handle(data)
+    if name == "input_hook":
+        return _input_hooks.handle(data)
     if name == "send_message":
         return _on_send(data)
     if name == "update":

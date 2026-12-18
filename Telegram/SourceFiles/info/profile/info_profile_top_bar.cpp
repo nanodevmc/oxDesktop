@@ -10,6 +10,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "settings/sections/settings_extera.h"
 
 #include "extera/extera_badges.h"
+#include "extera/extera_companion.h"
+#include "extera/extera_config.h"
 #include "extera/extera_icon_pack.h"
 #include "extera/extera_icon_button.h"
 #include "extera/extera_arrow_3d.h"
@@ -545,7 +547,6 @@ TopBar::TopBar(
 		broadcast->updateFull();
 	}
 	const auto controller = descriptor.controller;
-
 	if (_peer->isMegagroup() || _peer->isChat()) {
 		_statusLabel->setMembersLinkCallback([=, peer = _peer] {
 			const auto topic = _key.topic();
@@ -2625,6 +2626,7 @@ void TopBar::updateTitlePosition(float64 progressCurrent) {
 			badgeTop,
 			badgeBottom);
 	}
+
 }
 
 void TopBar::updateStatusPosition(float64 progressCurrent) {

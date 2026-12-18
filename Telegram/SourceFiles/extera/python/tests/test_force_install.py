@@ -24,6 +24,8 @@ _fake.plugins_changed = lambda: None
 _fake.run_on_main = lambda callback, delay: callback()
 _fake.settings_changed = lambda plugin_id: None
 _fake.toast = lambda message: None
+_fake.chat_input_events = lambda enabled: None
+_fake.clear_ui_override = lambda plugin, target: None
 sys.modules.setdefault("_extera", _fake)
 
 import requirements_installer

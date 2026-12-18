@@ -26,6 +26,7 @@
 #include "extera/extera_config.h"
 #include "extera/extera_plugin_trust.h"
 #include "extera/extera_badges.h"
+#include "extera/extera_companion.h"
 #include "data/data_channel.h"
 #include "data/data_session.h"
 #include "data/data_user.h"
@@ -61,6 +62,7 @@
 #include <QtGui/QClipboard>
 #include <QtGui/QGuiApplication>
 #include <QtGui/QLinearGradient>
+#include <QtGui/QPainterPath>
 #include <QtSvg/QSvgRenderer>
 #include "ui/widgets/fields/input_field.h"
 #include "ui/wrap/vertical_layout_reorder.h"
@@ -596,11 +598,14 @@ void PaintGlassPreview(QPainter &p, QRect frame) {
 		auto hq = PainterHighQualityEnabler(q);
 		q.setPen(Qt::NoPen);
 		for (auto i = 0; i != 3; ++i) {
+			const auto height = st::exteraPreviewBubble / 2;
+			const auto first = bar.bottom() - skip / 2;
+			const auto step = (area.height() - first - height - skip) / 2;
 			const auto bubble = QRect(
 				(i % 2) ? skip : area.width() / 4,
-				skip + i * (st::exteraPreviewBubble / 2),
+				first + i * step,
 				area.width() * 2 / 3,
-				st::exteraPreviewBubble / 2);
+				height);
 			q.setBrush((i % 2) ? st::windowBgOver->c : st::activeButtonBg->c);
 			q.drawRoundedRect(bubble, radius, radius);
 			PaintTextBars(q, bubble.adjusted(skip, 0, -skip, 0),
@@ -611,7 +616,11 @@ void PaintGlassPreview(QPainter &p, QRect frame) {
 		&& Extera::Bool(u"ox_md3_chats"_q, true)
 		&& Extera::Bool(u"ox_md3_glow"_q, true);
 	const auto percent = std::clamp(
-		Extera::Int(u"ox_md3_glow_blur_percent"_q), 0, 100);
+		Extera::HasKey(u"ox_md3_glow_blur_percent"_q)
+			? Extera::Int(u"ox_md3_glow_blur_percent"_q)
+			: 35,
+		0,
+		100);
 	if (glass && percent > 0) {
 		auto blurred = Images::BlurLargeImage(
 			image.copy(),
@@ -642,7 +651,13 @@ void PaintGlassPreview(QPainter &p, QRect frame) {
 		PaintTextBars(q, pill.adjusted(skip, 0, -skip, 0),
 			st::windowSubTextFg, 2);
 	}
+	p.save();
+	p.setRenderHint(QPainter::Antialiasing);
+	auto clip = QPainterPath();
+	clip.addRoundedRect(QRectF(frame), radius, radius);
+	p.setClipPath(clip, Qt::IntersectClip);
 	p.drawImage(frame.topLeft(), image);
+	p.restore();
 }
 
 void PaintMaterialPreview(QPainter &p, QRect frame) {
@@ -1177,6 +1192,10 @@ void ShowBadgeInfoBox(not_null<Window::SessionController*> controller) {
 					? u"https://t.me/oxsup_bot?start=support"_q
 					: u"https://t.me/oxsup_bot?start=buy"_q);
 			});
+		box->addButton(tr::lng_oxd_companion_settings(), [=] {
+			box->closeBox();
+			Extera::ShowCompanionSettings(controller);
+		});
 		box->addButton(tr::lng_close(), [=] { box->closeBox(); });
 	}));
 }
@@ -2773,7 +2792,6 @@ void PartPlugins1(SectionBuilder &builder) {
 	} else {
 		builder.addDivider();
 	}
-	AddAbout(builder, tr::lng_oxd_plugin_os_isolation_unavailable());
 }
 
 void PartPlugins2(SectionBuilder &builder) {

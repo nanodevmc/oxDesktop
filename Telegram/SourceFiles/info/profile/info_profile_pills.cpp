@@ -115,13 +115,15 @@ rpl::producer<int> PillsRow::reserveValue() const {
 }
 
 void PillsRow::place(int top, float64 progress) {
-	const auto opacity = std::clamp(
+	_opacity = std::clamp(
 		(progress - kFadeStart) / (1. - kFadeStart),
 		0.,
 		1.);
-	_balance->setOpacity(opacity);
-	_music->setOpacity(opacity);
-	_top = top;
+	const auto pillHeight = st::infoProfileBalancePillHeight;
+	const auto fits = _parent->height() >= pillHeight;
+	_top = fits ? std::clamp(top, 0, _parent->height() - pillHeight) : 0;
+	_balance->setOpacity(_showBalance && fits ? _opacity : 0.);
+	_music->setOpacity(_showMusic && fits ? _opacity : 0.);
 	if (_outerWidth != _parent->width()) {
 		layout();
 	} else {
@@ -137,36 +139,48 @@ rpl::lifetime &PillsRow::lifetime() {
 void PillsRow::layout() {
 	_outerWidth = _parent->width();
 	const auto &padding = st::infoProfileTopBarActionButtonsPadding;
-	const auto available = _outerWidth - rect::m::sum::h(padding);
-	if (available <= 0) {
-		return;
-	}
+	const auto available = std::max(_outerWidth - rect::m::sum::h(padding), 0);
 	const auto hasBalance = !_balance->isHidden();
 	const auto hasMusic = !_music->isHidden();
-	const auto gap = (hasBalance && hasMusic)
-		? st::infoProfileTopBarPillsGap
-		: 0;
+	_showBalance = hasBalance && available >= _balance->minimumWidth();
 	auto balanceWidth = 0;
-	if (hasBalance) {
-		const auto chrome = hasMusic ? _music->minimumWidth() : 0;
-		_balance->resizeToNaturalWidth(
-			std::max(available - gap - chrome, 0));
+	if (_showBalance) {
+		_balance->resizeToNaturalWidth(available);
 		const auto fitted = _balance->fittedWidth();
 		if (fitted < _balance->width()) {
 			_balance->resizeToWidth(fitted);
 		}
 		balanceWidth = _balance->width();
+		_showBalance = balanceWidth <= available;
+		if (!_showBalance) {
+			balanceWidth = 0;
+		}
 	}
+	const auto gap = _showBalance && hasMusic
+		? st::infoProfileTopBarPillsGap
+		: 0;
+	const auto remaining = std::max(available - balanceWidth - gap, 0);
+	_showMusic = hasMusic && remaining >= _music->minimumWidth();
 	auto musicWidth = 0;
-	if (hasMusic) {
-		_music->resizeToNaturalWidth(
-			std::max(available - gap - balanceWidth, 0));
+	if (_showMusic) {
+		_music->resizeToNaturalWidth(remaining);
 		musicWidth = _music->width();
+		_showMusic = musicWidth <= remaining;
+		if (!_showMusic) {
+			musicWidth = 0;
+		}
 	}
-	const auto left = padding.left()
-		+ (available - musicWidth - gap - balanceWidth) / 2;
+	const auto actualGap = _showBalance && _showMusic ? gap : 0;
+	const auto contentWidth = musicWidth + actualGap + balanceWidth;
+	const auto left = std::clamp(
+		padding.left() + (available - contentWidth) / 2,
+		0,
+		std::max(_outerWidth - contentWidth, 0));
 	_music->move(left, _top);
-	_balance->move(left + musicWidth + gap, _top);
+	_balance->move(left + musicWidth + actualGap, _top);
+	const auto fits = _parent->height() >= st::infoProfileBalancePillHeight;
+	_balance->setOpacity(_showBalance && fits ? _opacity : 0.);
+	_music->setOpacity(_showMusic && fits ? _opacity : 0.);
 }
 
 void TopBar::setupPills(

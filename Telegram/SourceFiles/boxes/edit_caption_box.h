@@ -154,6 +154,7 @@ private:
 	HistoryView::MediaEditManager _mediaEditManager;
 
 	mtpRequestId _saveRequestId = 0;
+	int64 _pluginCaptionId = 0;
 
 	base::Timer _checkChangedTimer;
 	bool _isPhoto = false;
