@@ -1,18 +1,11 @@
 name: oxWsProxy tests
 
 on:
-  push:
-    paths:
-      - 'Telegram/SourceFiles/extera/rust/ox_ws_proxy_v2/**'
-      - '.github/workflows/ws-proxy-tests.yml'
-  pull_request:
-    paths:
-      - 'Telegram/SourceFiles/extera/rust/ox_ws_proxy_v2/**'
-      - '.github/workflows/ws-proxy-tests.yml'
+  workflow_call:
   workflow_dispatch:
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  group: ws-proxy-tests-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 permissions:

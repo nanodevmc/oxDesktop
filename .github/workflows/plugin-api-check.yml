@@ -1,24 +1,8 @@
 name: Plugin API compatibility
 
 on:
-  push:
-    paths:
-      - 'Telegram/SourceFiles/extera/python/**'
-      - 'Telegram/SourceFiles/extera/extera_plugins.cpp'
-      - 'tools/check_plugin_native_api.py'
-      - 'tools/package_sdk.py'
-      - 'Telegram/ThirdParty/DexTrace'
-      - '.gitmodules'
-      - '.github/workflows/plugin-api-check.yml'
-  pull_request:
-    paths:
-      - 'Telegram/SourceFiles/extera/python/**'
-      - 'Telegram/SourceFiles/extera/extera_plugins.cpp'
-      - 'tools/check_plugin_native_api.py'
-      - 'tools/package_sdk.py'
-      - 'Telegram/ThirdParty/DexTrace'
-      - '.gitmodules'
-      - '.github/workflows/plugin-api-check.yml'
+  workflow_call:
+  workflow_dispatch:
 
 permissions:
   contents: read

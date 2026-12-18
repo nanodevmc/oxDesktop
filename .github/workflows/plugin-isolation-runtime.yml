@@ -6,6 +6,17 @@ name: Plugin isolation runtime checks
 # the package, so Python fixes can be re-checked without a full client build.
 
 on:
+  workflow_call:
+    inputs:
+      linux_run_id:
+        type: string
+        required: false
+      windows_run_id:
+        type: string
+        required: false
+      source_repo:
+        type: string
+        required: false
   # Pushing the test branch runs against the builds listed in targets.json.
   push:
     branches: ['ci/isolation-runtime**']
@@ -43,7 +54,7 @@ jobs:
           DISPATCH_SOURCE_REPO: ${{ inputs.source_repo }}
           CURRENT_REPO: ${{ github.repository }}
         run: |
-          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+          if [ "$EVENT_NAME" = "workflow_dispatch" ] || [ -n "$DISPATCH_LINUX_RUN_ID" ] || [ -n "$DISPATCH_WINDOWS_RUN_ID" ]; then
             linux="$DISPATCH_LINUX_RUN_ID"
             windows="$DISPATCH_WINDOWS_RUN_ID"
             repo="${DISPATCH_SOURCE_REPO:-$CURRENT_REPO}"

@@ -55,7 +55,10 @@ jobs:
           TARGET_RUN_ID="$INPUT_RUN_ID"
           if [ -z "$TARGET_RUN_ID" ]; then
             echo "Searching for latest successful Linux Build run..."
-            TARGET_RUN_ID=$(gh run list --workflow="Linux Build" --status=success --limit=1 --json databaseId -q '.[0].databaseId')
+            TARGET_RUN_ID=$(gh run list --workflow=ci.yml --status=success --event=push --branch=main --limit=1 --json databaseId -q '.[0].databaseId // empty')
+            if [ -z "$TARGET_RUN_ID" ]; then
+              TARGET_RUN_ID=$(gh run list --workflow=linux-build.yml --status=success --limit=1 --json databaseId -q '.[0].databaseId // empty')
+            fi
           fi
           echo "Using run ID: $TARGET_RUN_ID"
           export TARGET_RUN_ID

@@ -1,27 +1,11 @@
 name: Localization check
 
 on:
-  push:
-    branches: [ main ]
-    paths:
-      - 'Telegram/Resources/langs/oxdesktop_*.strings'
-      - 'Telegram/SourceFiles/extera/python/langs/**'
-      - 'tools/check_python_localizations.py'
-      - 'tools/check_localizations.py'
-      - '.github/workflows/l10n-check.yml'
-      - 'crowdin.yml'
-  pull_request:
-    branches: [ main ]
-    paths:
-      - 'Telegram/Resources/langs/oxdesktop_*.strings'
-      - 'Telegram/SourceFiles/extera/python/langs/**'
-      - 'tools/check_python_localizations.py'
-      - 'tools/check_localizations.py'
-      - '.github/workflows/l10n-check.yml'
-      - 'crowdin.yml'
+  workflow_call:
+  workflow_dispatch:
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  group: l10n-check-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 permissions:
