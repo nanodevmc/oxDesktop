@@ -1,31 +1,7 @@
 name: Installer checks
 
 on:
-  push:
-    branches: [main, new/badge-companions]
-    paths: &inputs
-      - 'tools/ox_installer/**'
-      - 'install.ps1'
-      - 'install.sh'
-      - 'tools/stamp_git_revision.py'
-      - 'tools/test_stamp_git_revision.py'
-      - 'version.txt'
-      - 'changelog.txt'
-      - '.github/workflows/installer.yml'
-      - '.github/workflows/windows-build.yml'
-      - '.github/workflows/linux-build.yml'
-  pull_request:
-    paths:
-      - 'tools/ox_installer/**'
-      - 'install.ps1'
-      - 'install.sh'
-      - 'tools/stamp_git_revision.py'
-      - 'tools/test_stamp_git_revision.py'
-      - 'version.txt'
-      - 'changelog.txt'
-      - '.github/workflows/installer.yml'
-      - '.github/workflows/windows-build.yml'
-      - '.github/workflows/linux-build.yml'
+  workflow_call:
   workflow_dispatch:
 
 permissions:

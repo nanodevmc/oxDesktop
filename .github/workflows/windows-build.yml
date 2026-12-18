@@ -1,38 +1,56 @@
 name: Windows build
 
-concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: false
-
 on:
-  push:
-    branches: [ main, new/badge-companions ]
-    paths-ignore:
-      - 'badges.json'
-      - 'trusted_hashes.json'
-      - 'README.md'
-      - 'README.ru.md'
-      - 'CHANGELOG*'
-      - 'changelog.txt'
-      - 'install.sh'
-      - 'install.ps1'
-      - 'flatpak/**'
-      - 'scripts/**'
-      - 'docs/**'
-      - '.github/ISSUE_TEMPLATE/**'
-      - '.github/pull_request_template.md'
-      - '.github/workflows/generate-screenshots.yml'
-  release:
-    types: [published]
+  workflow_call:
+    inputs:
+      force_build:
+        type: boolean
+        default: false
   workflow_dispatch:
     inputs:
       force_build:
-        description: Build C++ even if only CI, Python or docs changed
+        description: Build the client even when only auxiliary files changed
         type: boolean
         default: false
 
+concurrency:
+  group: Windows build-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  actions: write
+
 jobs:
+  proxy:
+    name: Windows oxWsProxy
+    if: github.event_name != 'release' || (!startsWith(github.event.release.tag_name, 'ci-cache') && !contains(github.event.release.tag_name, 'cache') && !startsWith(github.event.release.tag_name, 'sdk-'))
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Restore Cargo cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            Telegram/SourceFiles/extera/rust/ox_ws_proxy_v2/target
+          key: proxy-windows-${{ hashFiles('Telegram/SourceFiles/extera/rust/ox_ws_proxy_v2/Cargo.lock') }}-${{ hashFiles('Telegram/SourceFiles/extera/rust/ox_ws_proxy_v2/Cargo.toml', 'Telegram/SourceFiles/extera/rust/ox_ws_proxy_v2/src/**') }}
+          restore-keys: |
+            proxy-windows-${{ hashFiles('Telegram/SourceFiles/extera/rust/ox_ws_proxy_v2/Cargo.lock') }}-
+      - name: Build native proxy
+        run: cargo build --release --locked --manifest-path Telegram/SourceFiles/extera/rust/ox_ws_proxy_v2/Cargo.toml
+      - name: Upload proxy
+        uses: actions/upload-artifact@v4
+        with:
+          name: oxWsProxy-windows-build
+          path: Telegram/SourceFiles/extera/rust/ox_ws_proxy_v2/target/release/oxWsProxy.exe
+          if-no-files-found: error
+          retention-days: 1
+
   build:
+    needs: proxy
     if: github.event_name != 'release' || (!startsWith(github.event.release.tag_name, 'ci-cache') && !contains(github.event.release.tag_name, 'cache') && !startsWith(github.event.release.tag_name, 'sdk-'))
     runs-on: windows-latest
     # A cold cache refresh must compile and publish ThirdParty before the client
@@ -81,7 +99,10 @@ jobs:
         run: |
           $needBuild = $true
           try {
-            $lastRuns = gh run list --workflow="Windows build" --status=success --limit=1 -R "$env:GH_REPO" --json databaseId,headSha | ConvertFrom-Json
+            $lastRuns = gh run list --workflow=ci.yml --status=success --event=push --branch "$env:GITHUB_REF_NAME" --limit=1 -R "$env:GH_REPO" --json databaseId,headSha | ConvertFrom-Json
+            if (-not $lastRuns) {
+              $lastRuns = gh run list --workflow=windows-build.yml --status=success --limit=1 -R "$env:GH_REPO" --json databaseId,headSha | ConvertFrom-Json
+            }
             if ($lastRuns -and $lastRuns.Count -gt 0 -and '${{ github.event_name }}' -ne 'release' -and
                 '${{ inputs.force_build }}' -ne 'true') {
               $lastSha = $lastRuns[0].headSha
@@ -104,6 +125,7 @@ jobs:
                 ($_ -match '^(Telegram/SourceFiles/|Telegram/Resources/|Telegram/ThirdParty/|Telegram/build/(prepare|patches)/|Telegram/(lib_[^/]+|codegen)$|Telegram/(CMakeLists\.txt$|cmake/)|CMakeLists\.txt$|cmake/|tools/patch_qt_schannel\.py$|version\.(txt|h\.in)$|build_(linux|mac)\.sh$|build_win\.bat$)') -and
                 ($_ -notmatch '^Telegram/SourceFiles/extera/rust/') -and
                 ($_ -notmatch '^Telegram/SourceFiles/extera/python/') -and
+              ($_ -notmatch '^Telegram/ThirdParty/DexTrace$') -and
                 ($_ -ne 'version.txt' -or $appVersionChanged)
               })
               if ($cppDiff.Count -eq 0) {
@@ -142,7 +164,11 @@ jobs:
             'tools/patch_qt_schannel.py'
           )
           $cacheKeyParts = foreach ($path in $cacheInputs) {
-            $revision = git rev-parse "HEAD:$path"
+            $revision = if ($path -eq 'Telegram/ThirdParty') {
+              python tools/ci_native_dependency_tree.py
+            } else {
+              git rev-parse "HEAD:$path"
+            }
             if ($LASTEXITCODE -ne 0) { throw "Could not fingerprint ThirdParty input: $path" }
             $revision = $revision.Trim()
             if ($revision.Length -lt 12) { throw "Invalid ThirdParty fingerprint for $path" }
@@ -591,6 +617,12 @@ jobs:
           path: tdesktop/out
           key: windows-cmake-tree-v2-${{ runner.os }}-${{ hashFiles('tdesktop/Telegram/build/qt_version.py') }}-${{ steps.diff_check.outputs.libs_cache_key }}-${{ github.sha }}
 
+      - name: Download proxy
+        uses: actions/download-artifact@v4
+        with:
+          name: oxWsProxy-windows-build
+          path: proxy-bin
+
       - name: Package
         shell: pwsh
         run: |
@@ -620,10 +652,7 @@ jobs:
           Copy-Item (Join-Path $release 'oxDesktop.exe') (Join-Path $portable 'oxDesktop.exe') -Force
           python tdesktop/tools/stamp_git_revision.py metadata (Join-Path $portable 'git-revision.txt')
           if ($LASTEXITCODE -ne 0) { throw 'Revision metadata creation failed.' }
-          Write-Host "Building native Rust oxWsProxy binary..."
-          cargo build --release --locked --manifest-path tdesktop\Telegram\SourceFiles\extera\rust\ox_ws_proxy_v2\Cargo.toml
-          if ($LASTEXITCODE -ne 0) { throw 'Failed to build Rust oxWsProxy v2.' }
-          $rustBin = 'tdesktop\Telegram\SourceFiles\extera\rust\ox_ws_proxy_v2\target\release\oxWsProxy.exe'
+          $rustBin = 'proxy-bin\oxWsProxy.exe'
           if (-not (Test-Path $rustBin)) { throw "Rust oxWsProxy binary was not produced: $rustBin" }
           Copy-Item $rustBin (Join-Path $release 'oxWsProxy.exe') -Force
           Copy-Item $rustBin (Join-Path $portable 'oxWsProxy.exe') -Force
@@ -639,14 +668,18 @@ jobs:
           if (-not (Test-Path (Join-Path $release 'python\python.manifest'))) {
             throw 'Python private assembly manifest is missing; a new C++ build is required.'
           }
+          $targetPyRel = Join-Path $release 'python\extera'
           if (Test-Path $pythonSrc) {
-            $targetPyRel = Join-Path $release 'python\extera'
             New-Item -ItemType Directory -Path $targetPyRel -Force | Out-Null
             Copy-Item (Join-Path $pythonSrc '*') $targetPyRel -Recurse -Force
             Copy-Item -LiteralPath 'tdesktop\version.txt' -Destination (Join-Path $targetPyRel 'version.txt') -Force
             # Developer regression scripts are not part of the user package.
             Remove-Item (Join-Path $targetPyRel 'tests') -Recurse -Force -ErrorAction SilentlyContinue
           }
+          $dexDest = Join-Path $targetPyRel 'dextrace'
+          if (Test-Path $dexDest) { Remove-Item $dexDest -Recurse -Force }
+          Copy-Item 'tdesktop\Telegram\ThirdParty\DexTrace\src\dextrace' $dexDest -Recurse -Force
+          Copy-Item 'tdesktop\Telegram\ThirdParty\DexTrace\LICENSE' (Join-Path $dexDest 'LICENSE.md') -Force
           if (-not (Test-Path (Join-Path $release 'python\python311.dll'))) {
             throw 'Packaging invariant failed: python311.dll is missing from the client runtime.'
           }

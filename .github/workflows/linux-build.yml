@@ -1,36 +1,63 @@
 name: Linux build
 
-concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: false
-
 on:
-  push:
-    branches: [ main, new/badge-companions ]
-    paths-ignore:
-      - 'badges.json'
-      - 'trusted_hashes.json'
-      - 'README.md'
-      - 'README.ru.md'
-      - 'CHANGELOG*'
-      - 'changelog.txt'
-      - 'install.sh'
-      - 'install.ps1'
-      - 'scripts/**'
-      - 'docs/**'
-      - '.github/ISSUE_TEMPLATE/**'
-      - '.github/pull_request_template.md'
-      - '.github/workflows/generate-screenshots.yml'
-  release:
-    types: [published]
+  workflow_call:
+    inputs:
+      force_build:
+        type: boolean
+        default: false
   workflow_dispatch:
+    inputs:
+      force_build:
+        description: Build the client even when only auxiliary files changed
+        type: boolean
+        default: false
+
+concurrency:
+  group: Linux build-${{ github.ref }}
+  cancel-in-progress: false
 
 permissions:
   contents: write
   actions: write
 
 jobs:
+  proxy:
+    name: Linux oxWsProxy
+    if: github.event_name != 'release' || (!startsWith(github.event.release.tag_name, 'ci-cache') && !contains(github.event.release.tag_name, 'cache') && !startsWith(github.event.release.tag_name, 'sdk-'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Restore Cargo cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            Telegram/SourceFiles/extera/rust/ox_ws_proxy_v2/target
+          key: proxy-linux-${{ hashFiles('Telegram/SourceFiles/extera/rust/ox_ws_proxy_v2/Cargo.lock') }}-${{ hashFiles('Telegram/SourceFiles/extera/rust/ox_ws_proxy_v2/Cargo.toml', 'Telegram/SourceFiles/extera/rust/ox_ws_proxy_v2/src/**') }}
+          restore-keys: |
+            proxy-linux-${{ hashFiles('Telegram/SourceFiles/extera/rust/ox_ws_proxy_v2/Cargo.lock') }}-
+      - name: Build native proxy
+        env:
+          CC_x86_64_unknown_linux_musl: musl-gcc
+          CARGO_TARGET_X86_64_UNKNOWN_LINUX_MUSL_LINKER: musl-gcc
+        run: |
+          sudo apt-get update -o Acquire::Retries=3
+          sudo apt-get install -y musl-tools
+          rustup target add x86_64-unknown-linux-musl
+          cargo build --release --locked --target x86_64-unknown-linux-musl --manifest-path Telegram/SourceFiles/extera/rust/ox_ws_proxy_v2/Cargo.toml
+      - name: Upload proxy
+        uses: actions/upload-artifact@v4
+        with:
+          name: oxWsProxy-linux-build
+          path: Telegram/SourceFiles/extera/rust/ox_ws_proxy_v2/target/x86_64-unknown-linux-musl/release/oxWsProxy
+          if-no-files-found: error
+          retention-days: 1
+
   linux:
+    needs: proxy
     name: Rocky Linux 8
     if: github.event_name != 'release' || (!startsWith(github.event.release.tag_name, 'ci-cache') && !contains(github.event.release.tag_name, 'cache') && !startsWith(github.event.release.tag_name, 'sdk-'))
     runs-on: ubuntu-latest
@@ -70,12 +97,16 @@ jobs:
       - name: Check for C++ core changes
         id: diff_check
         env:
+          FORCE_BUILD: ${{ inputs.force_build || false }}
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
           NEED_BUILD=true
-          LAST_RUN=$(gh run list --workflow="Linux build" --status=success --limit=1 -R "$GH_REPO" --json databaseId,headSha --jq '.[0]' 2>/dev/null || echo "")
-          if [ -n "$LAST_RUN" ] && [ "$GITHUB_EVENT_NAME" != release ]; then
+          LAST_RUN=$(gh run list --workflow=ci.yml --status=success --event=push --branch "$GITHUB_REF_NAME" --limit=1 -R "$GH_REPO" --json databaseId,headSha --jq '.[0] // empty' 2>/dev/null || true)
+          if [ -z "$LAST_RUN" ]; then
+            LAST_RUN=$(gh run list --workflow=linux-build.yml --status=success --limit=1 -R "$GH_REPO" --json databaseId,headSha --jq '.[0] // empty' 2>/dev/null || true)
+          fi
+          if [ -n "$LAST_RUN" ] && [ "$GITHUB_EVENT_NAME" != release ] && [ "$FORCE_BUILD" != true ]; then
             LAST_SHA=$(echo "$LAST_RUN" | jq -r '.headSha')
             LAST_ID=$(echo "$LAST_RUN" | jq -r '.databaseId')
             echo "Last successful Linux build: Run $LAST_ID @ $LAST_SHA"
@@ -90,7 +121,7 @@ jobs:
                 RAW_DIFF=$(echo "$RAW_DIFF" | grep -vx 'version.txt' || true)
               fi
             fi
-            CPP_DIFF=$(echo "$RAW_DIFF" | grep -E '^(Telegram/SourceFiles/|Telegram/Resources/|Telegram/ThirdParty/|Telegram/build/(prepare|patches)/|Telegram/(lib_[^/]+|codegen)$|Telegram/(CMakeLists\.txt$|cmake/)|CMakeLists\.txt$|cmake/|tools/patch_qt_schannel\.py$|version\.(txt|h\.in)$|build_(linux|mac)\.sh$|build_win\.bat$|tools/audit_linux_runtime\.sh$)' | grep -v '^Telegram/SourceFiles/extera/rust/' | grep -v '^Telegram/SourceFiles/extera/python/' || true)
+            CPP_DIFF=$(echo "$RAW_DIFF" | grep -E '^(Telegram/SourceFiles/|Telegram/Resources/|Telegram/ThirdParty/|Telegram/build/(prepare|patches)/|Telegram/(lib_[^/]+|codegen)$|Telegram/(CMakeLists\.txt$|cmake/)|CMakeLists\.txt$|cmake/|tools/patch_qt_schannel\.py$|version\.(txt|h\.in)$|build_(linux|mac)\.sh$|build_win\.bat$|tools/audit_linux_runtime\.sh$)' | grep -v '^Telegram/SourceFiles/extera/rust/' | grep -v '^Telegram/SourceFiles/extera/python/' | grep -vx 'Telegram/ThirdParty/DexTrace' || true)
             else
               CPP_DIFF="Unable to compare the previous build"
             fi
@@ -299,15 +330,11 @@ jobs:
             gh api -X DELETE "/repos/${{ github.repository }}/actions/caches/$id" || true
           done
 
-      - name: Build Native Rust Proxy
-        env:
-          CC_x86_64_unknown_linux_musl: musl-gcc
-          CARGO_TARGET_X86_64_UNKNOWN_LINUX_MUSL_LINKER: musl-gcc
-        run: |
-          sudo apt-get update -o Acquire::Retries=3
-          sudo apt-get install -y musl-tools
-          rustup target add x86_64-unknown-linux-musl
-          cargo build --release --locked --target x86_64-unknown-linux-musl --manifest-path Telegram/SourceFiles/extera/rust/ox_ws_proxy_v2/Cargo.toml
+      - name: Download proxy
+        uses: actions/download-artifact@v4
+        with:
+          name: oxWsProxy-linux-build
+          path: proxy-bin
 
       - name: Package
         run: |
@@ -328,10 +355,8 @@ jobs:
           if [ "${{ steps.diff_check.outputs.skip_cpp_build }}" = "true" ] && [ -d "pkg/oxDesktop" ]; then
             echo "Fast packaging without Docker..."
             PKG="pkg/oxDesktop"
-            if [ -f Telegram/SourceFiles/extera/rust/ox_ws_proxy_v2/target/x86_64-unknown-linux-musl/release/oxWsProxy ]; then
-              cp Telegram/SourceFiles/extera/rust/ox_ws_proxy_v2/target/x86_64-unknown-linux-musl/release/oxWsProxy "$PKG/oxWsProxy"
-              chmod +x "$PKG/oxWsProxy"
-            fi
+            cp proxy-bin/oxWsProxy "$PKG/oxWsProxy"
+            chmod +x "$PKG/oxWsProxy"
             rm -rf "$PKG/python/extera"
             mkdir -p "$PKG/python/extera"
             cp -r Telegram/SourceFiles/extera/python/. "$PKG/python/extera/"
@@ -357,10 +382,8 @@ jobs:
                 mkdir -p "$PKG/lib" "$PKG/python" "$PKG/python311/lib"
                 cp out/Release/Telegram "$PKG/oxDesktop-bin"
                 strip "$PKG/oxDesktop-bin"
-                if [ -f Telegram/SourceFiles/extera/rust/ox_ws_proxy_v2/target/x86_64-unknown-linux-musl/release/oxWsProxy ]; then
-                  cp Telegram/SourceFiles/extera/rust/ox_ws_proxy_v2/target/x86_64-unknown-linux-musl/release/oxWsProxy "$PKG/oxWsProxy"
-                  chmod +x "$PKG/oxWsProxy"
-                fi
+                cp proxy-bin/oxWsProxy "$PKG/oxWsProxy"
+                chmod +x "$PKG/oxWsProxy"
                 cp -L /usr/lib64/libpython3.11.so.1.0 "$PKG/lib/"
                 # Keep the OpenSSL SONAMEs of the Python runtime beside the app so
                 # tarball, AppImage and the custom installer share one runtime.
@@ -392,6 +415,10 @@ jobs:
                 GZIP="-9" tar -C pkg -czf "oxDesktop-linux-x64.$VERSION.tar.gz" oxDesktop
               '
           fi
+          mkdir -p pkg/oxDesktop/python/extera
+          rm -rf pkg/oxDesktop/python/extera/dextrace
+          cp -r Telegram/ThirdParty/DexTrace/src/dextrace pkg/oxDesktop/python/extera/dextrace
+          cp Telegram/ThirdParty/DexTrace/LICENSE pkg/oxDesktop/python/extera/dextrace/LICENSE.md
           cp version.txt pkg/oxDesktop/version.txt
           python3 tools/stamp_git_revision.py stamp pkg/oxDesktop/oxDesktop-bin
           python3 tools/stamp_git_revision.py metadata pkg/oxDesktop/git-revision.txt

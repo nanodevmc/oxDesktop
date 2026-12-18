@@ -1,0 +1,93 @@
+name: Continuous integration
+
+on:
+  push:
+    branches: [main, new/badge-companions]
+    paths-ignore:
+      - 'README.md'
+      - 'README.ru.md'
+      - 'CHANGELOG*'
+      - 'changelog.txt'
+      - 'docs/**'
+      - '.github/ISSUE_TEMPLATE/**'
+      - '.github/pull_request_template.md'
+      - '.github/workflows/generate-screenshots.yml'
+  pull_request:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      force_build:
+        description: Build the client even when only auxiliary files changed
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+  actions: write
+  pull-requests: read
+
+jobs:
+  windows:
+    if: github.event_name != 'pull_request' && (github.event_name != 'release' || (!startsWith(github.event.release.tag_name, 'ci-cache') && !contains(github.event.release.tag_name, 'cache') && !startsWith(github.event.release.tag_name, 'sdk-')))
+    uses: ./.github/workflows/windows-build.yml
+    with:
+      force_build: ${{ inputs.force_build || false }}
+    secrets: inherit
+
+  linux:
+    if: github.event_name != 'pull_request' && (github.event_name != 'release' || (!startsWith(github.event.release.tag_name, 'ci-cache') && !contains(github.event.release.tag_name, 'cache') && !startsWith(github.event.release.tag_name, 'sdk-')))
+    uses: ./.github/workflows/linux-build.yml
+    with:
+      force_build: ${{ inputs.force_build || false }}
+    secrets: inherit
+
+  installer:
+    if: github.event_name != 'release'
+    uses: ./.github/workflows/installer.yml
+
+  plugin-api:
+    if: github.event_name != 'release'
+    uses: ./.github/workflows/plugin-api-check.yml
+
+  localization:
+    if: github.event_name != 'release'
+    uses: ./.github/workflows/l10n-check.yml
+
+  proxy-tests:
+    if: github.event_name != 'release'
+    uses: ./.github/workflows/ws-proxy-tests.yml
+
+  repository-checks:
+    if: github.event_name != 'release'
+    uses: ./.github/workflows/pr-checks.yml
+
+  isolation:
+    if: github.event_name != 'pull_request' && github.event_name != 'release'
+    needs: [windows, linux]
+    uses: ./.github/workflows/plugin-isolation-runtime.yml
+    with:
+      linux_run_id: ${{ github.run_id }}
+      windows_run_id: ${{ github.run_id }}
+
+  result:
+    if: always() && github.event_name != 'release'
+    needs: [windows, linux, installer, plugin-api, localization, proxy-tests, repository-checks, isolation]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check results
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          python3 - <<'PY'
+          import json, os, sys
+          jobs = json.loads(os.environ['RESULTS'])
+          expected_skips = {'windows', 'linux', 'isolation'} if os.environ['EVENT'] == 'pull_request' else set()
+          failed = {name: job['result'] for name, job in jobs.items()
+                    if job['result'] != 'success' and not (name in expected_skips and job['result'] == 'skipped')}
+          if failed:
+              print(failed)
+              sys.exit(1)
+          print('All required checks passed')
+          PY

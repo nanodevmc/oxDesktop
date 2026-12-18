@@ -74,8 +74,9 @@ jobs:
         run: |
           mkdir -p release_assets/windows release_assets/linux release_assets/proxy
 
+          CI_RUN=$(gh run list --workflow=ci.yml --status=success --event=push --commit "$GITHUB_SHA" --limit=1 --json databaseId -q '.[0].databaseId // empty')
           echo "Fetching latest successful Windows build artifacts..."
-          WIN_RUN=$(gh run list --workflow="Windows build" --status=success --commit "$GITHUB_SHA" --limit=1 --json databaseId -q '.[0].databaseId')
+          WIN_RUN=${CI_RUN:-$(gh run list --workflow=windows-build.yml --status=success --commit "$GITHUB_SHA" --limit=1 --json databaseId -q '.[0].databaseId // empty')}
           if [ -n "$WIN_RUN" ]; then
             echo "Latest Windows run ID: $WIN_RUN"
             gh run download "$WIN_RUN" -n oxDesktop-windows-installer --dir release_assets/windows
@@ -87,7 +88,7 @@ jobs:
           fi
 
           echo "Fetching latest successful Linux build artifacts..."
-          LINUX_RUN=$(gh run list --workflow="Linux build" --status=success --commit "$GITHUB_SHA" --limit=1 --json databaseId -q '.[0].databaseId')
+          LINUX_RUN=${CI_RUN:-$(gh run list --workflow=linux-build.yml --status=success --commit "$GITHUB_SHA" --limit=1 --json databaseId -q '.[0].databaseId // empty')}
           if [ -n "$LINUX_RUN" ]; then
             echo "Latest Linux run ID: $LINUX_RUN"
             gh run download "$LINUX_RUN" -n oxDesktop-linux-x64 --dir release_assets/linux
