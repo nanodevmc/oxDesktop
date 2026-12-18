@@ -41,6 +41,7 @@ private:
 	enum class Part { Body, Head, Eyes, LeftArm, RightArm, Tail };
 	struct Face {
 		std::array<QVector3D, 4> points;
+		std::array<QVector3D, 4> normals;
 		QColor color;
 		Part part = Part::Body;
 	};

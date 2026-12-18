@@ -119,9 +119,11 @@ void PillsRow::place(int top, float64 progress) {
 		(progress - kFadeStart) / (1. - kFadeStart),
 		0.,
 		1.);
-	_balance->setOpacity(_showBalance ? _opacity : 0.);
-	_music->setOpacity(_showMusic ? _opacity : 0.);
-	_top = top;
+	const auto pillHeight = st::infoProfileBalancePillHeight;
+	const auto fits = _parent->height() >= pillHeight;
+	_top = fits ? std::clamp(top, 0, _parent->height() - pillHeight) : 0;
+	_balance->setOpacity(_showBalance && fits ? _opacity : 0.);
+	_music->setOpacity(_showMusic && fits ? _opacity : 0.);
 	if (_outerWidth != _parent->width()) {
 		layout();
 	} else {
@@ -169,12 +171,16 @@ void PillsRow::layout() {
 		}
 	}
 	const auto actualGap = _showBalance && _showMusic ? gap : 0;
-	const auto left = padding.left()
-		+ (available - musicWidth - actualGap - balanceWidth) / 2;
+	const auto contentWidth = musicWidth + actualGap + balanceWidth;
+	const auto left = std::clamp(
+		padding.left() + (available - contentWidth) / 2,
+		0,
+		std::max(_outerWidth - contentWidth, 0));
 	_music->move(left, _top);
 	_balance->move(left + musicWidth + actualGap, _top);
-	_balance->setOpacity(_showBalance ? _opacity : 0.);
-	_music->setOpacity(_showMusic ? _opacity : 0.);
+	const auto fits = _parent->height() >= st::infoProfileBalancePillHeight;
+	_balance->setOpacity(_showBalance && fits ? _opacity : 0.);
+	_music->setOpacity(_showMusic && fits ? _opacity : 0.);
 }
 
 void TopBar::setupPills(

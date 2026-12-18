@@ -1728,8 +1728,7 @@ def _event(args):
         return _screen_event(args)
     if kind == "chat_input":
         import chat_input_compat
-        chat_input_compat.notify(args)
-        return True
+        return chat_input_compat.notify(args)
     if kind == "app":
         name = str(args.get("name", ""))
         if name in ("app_resume", "app_pause"):

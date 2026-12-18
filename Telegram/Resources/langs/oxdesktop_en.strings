@@ -848,6 +848,7 @@
 "lng_oxd_companion_refresh" = "Refresh badges";
 "lng_oxd_companion_no_badge" = "You do not have an eligible badge. If this seems wrong, update the client and refresh your badges.";
 "lng_oxd_companion_hint" = "Tap the companion to play. Drag to rotate it.";
+"lng_oxd_companion_request_sent" = "Request sent to the bot.";
 "lng_oxd_companion_publish_hint" = "The bot checks your badge and publishes your settings to other oxDesktop clients.";
 "lng_oxd_companion_restricted" = "Some options depend on your badge.";
 "lng_oxd_companion_color_hint" = "Enter a color as #RRGGBB.";

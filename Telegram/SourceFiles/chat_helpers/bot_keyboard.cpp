@@ -158,7 +158,7 @@ void Style::paintButtonBg(
 	}
 	auto hq = PainterHighQualityEnabler(p);
 	if (md) {
-		auto border = st::windowBgActive->c;
+		auto border = st::windowSubTextFg->c;
 		const auto glow = Extera::Bool(u"ox_md3_glow"_q, true);
 		border.setAlpha(howMuchOver > 0. ? (glow ? 130 : 80) : (glow ? 55 : 35));
 		p.setPen(QPen(border, glow && howMuchOver > 0. ? 1.4 : 1.0));

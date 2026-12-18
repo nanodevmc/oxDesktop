@@ -394,7 +394,9 @@ struct Editor {
 	Preview preview;
 	Ui::FixedHeightWidget *grid = nullptr;
 	std::array<QImage, kCompanionModelCount> images;
+	std::vector<std::function<void()>> refreshChoices;
 	bool dirty = false;
+	bool sending = false;
 };
 
 void AddHint(Ui::GenericBox *box, const QString &text) {
@@ -417,9 +419,20 @@ void AddEditorChoice(
 	options.resize(count);
 	const auto weak = base::make_weak(controller);
 	const auto parent = base::make_weak(box);
+	const auto label = box->lifetime().make_state<rpl::variable<QString>>();
+	const auto refresh = [=] {
+		const auto index = editor->preview.appearance.*field;
+		const auto custom = editor->preview.appearance.customColor;
+		const auto value = (field == &CompanionAppearance::palette && custom >= 0)
+			? (u"#"_q + QString::number(custom, 16).rightJustified(6, '0').toUpper())
+			: ((index >= 0 && index < int(options.size())) ? options[index] : QString());
+		*label = value.isEmpty() ? title : (title + u" · "_q + value);
+	};
+	refresh();
+	editor->refreshChoices.push_back(refresh);
 	const auto button = box->addRow(object_ptr<Ui::SettingsButton>(
 		box,
-		rpl::single(title),
+		label->value(),
 		st::defaultSettingsButton));
 	button->setClickedCallback([=] {
 		if (const auto controller = weak.get()) {
@@ -438,6 +451,9 @@ void AddEditorChoice(
 							editor->preview.appearance.customColor = -1;
 						}
 						UpdatePreview(&editor->preview);
+						for (const auto &refresh : editor->refreshChoices) {
+							refresh();
+						}
 						if (editor->grid) {
 							editor->grid->update();
 						}
@@ -521,6 +537,9 @@ void AddModelGrid(Ui::GenericBox *box, Editor *editor, int count) {
 			editor->dirty = true;
 			editor->preview.appearance.model = index;
 			UpdatePreview(&editor->preview);
+			for (const auto &refresh : editor->refreshChoices) {
+				refresh();
+			}
 			grid->update();
 		}
 	}, grid->lifetime());
@@ -582,12 +601,29 @@ void SetupBadgeCompanionCard(
 		const auto textRect = QRectF(rect.left() + st::companionPadding.left(),
 			rect.top(), std::max(0., rect.width() - modelWidth
 				- st::companionPadding.left()), rect.height());
+		const auto titleHeight = st::semiboldFont->height;
+		const auto detailHeight = st::normalFont->height;
+		const auto top = textRect.center().y() - (titleHeight + detailHeight) / 2.;
 		p.setPen(st::windowFg->c);
 		p.setFont(st::semiboldFont);
-		p.drawText(textRect, Qt::AlignVCenter | Qt::AlignLeft,
+		p.drawText(QRectF(textRect.x(), top, textRect.width(), titleHeight),
+			Qt::AlignVCenter | Qt::AlignLeft,
 			st::semiboldFont->elided(tr::lng_oxd_companion_title(tr::now),
 				int(textRect.width())));
-		card->model.paint(p, modelRect,
+		p.setPen(st::windowSubTextFg->c);
+		p.setFont(st::normalFont);
+		const auto names = ModelNames();
+		const auto name = names[card->appearance.model];
+		p.drawText(QRectF(textRect.x(), top + titleHeight, textRect.width(), detailHeight),
+			Qt::AlignVCenter | Qt::AlignLeft,
+			st::normalFont->elided(name, int(textRect.width())));
+		const auto factor = .78 + .11 * card->appearance.size;
+		const auto scaled = modelRect.adjusted(
+			modelRect.width() * (1 - factor) / 2,
+			modelRect.height() * (1 - factor) / 2,
+			-modelRect.width() * (1 - factor) / 2,
+			-modelRect.height() * (1 - factor) / 2);
+		card->model.paint(p, scaled,
 			card->appearance.motion ? card->clock.elapsed() / 1000.f : -1,
 			0, 0);
 	}, widget->lifetime());
@@ -706,6 +742,9 @@ void ShowCompanionSettings(Window::SessionController *controller) {
 								editor->dirty = true;
 								editor->preview.appearance.customColor = int(color);
 								UpdatePreview(&editor->preview);
+								for (const auto &refresh : editor->refreshChoices) {
+									refresh();
+								}
 							}
 							colorBox->closeBox();
 						});
@@ -739,10 +778,16 @@ void ShowCompanionSettings(Window::SessionController *controller) {
 				editor->preview.appearance = value;
 				motion->setChecked(value.motion);
 				UpdatePreview(&editor->preview);
+				for (const auto &refresh : editor->refreshChoices) {
+					refresh();
+				}
 				editor->grid->update();
 			}
 		});
 		box->addButton(tr::lng_settings_save(), [=] {
+			if (editor->sending) {
+				return;
+			}
 			const auto value = editor->preview.appearance;
 			const auto current = BadgeKindFor(self.get());
 			if (current != kind || !CompanionAllowed(current, value)) {
@@ -756,8 +801,15 @@ void ShowCompanionSettings(Window::SessionController *controller) {
 			if (!controller) {
 				return;
 			}
+			editor->sending = true;
+			const auto weakBox = base::make_weak(box);
+			const auto failed = [weakBox, editor] {
+				if (weakBox) {
+					editor->sending = false;
+				}
+			};
 			const auto payload = Payload(value);
-			const auto send = [weak, payload] {
+			const auto send = [weak, weakBox, failed, payload] {
 				const auto controller = weak.get();
 				if (!controller) {
 					return;
@@ -765,6 +817,9 @@ void ShowCompanionSettings(Window::SessionController *controller) {
 				const auto session = &controller->session();
 				const auto bot = session->data().peerByUsername(u"oxsup_bot"_q);
 				if (!bot || !bot->asUser() || !bot->asUser()->isBot()) {
+					failed();
+					controller->showToast(tr::lng_username_not_found(
+						tr::now, lt_user, u"oxsup_bot"_q));
 					return;
 				}
 				session->api().request(MTPmessages_StartBot(
@@ -774,7 +829,14 @@ void ShowCompanionSettings(Window::SessionController *controller) {
 					MTP_string(payload)
 				)).done([=](const MTPUpdates &result) {
 					session->api().applyUpdates(result);
-				}).fail([weak](const MTP::Error &error) {
+					if (const auto box = weakBox.get()) {
+						box->closeBox();
+					}
+					if (const auto controller = weak.get()) {
+						controller->showToast(tr::lng_oxd_companion_request_sent(tr::now));
+					}
+				}).fail([weak, failed](const MTP::Error &error) {
+					failed();
 					if (const auto controller = weak.get()) {
 						controller->showToast(error.type());
 					}
@@ -795,13 +857,13 @@ void ShowCompanionSettings(Window::SessionController *controller) {
 						send();
 					}
 				}).fail([=] {
+					failed();
 					if (const auto controller = weak.get()) {
 						controller->showToast(tr::lng_username_not_found(
 							tr::now, lt_user, u"oxsup_bot"_q));
 					}
 				}).send();
 			}
-			box->closeBox();
 		});
 		box->addLeftButton(tr::lng_cancel(), [=] { box->closeBox(); });
 	}));

@@ -116,7 +116,10 @@ inline void PaintSeeThroughBand(
 		}
 	}
 	auto hq = PainterHighQualityEnabler(p);
+	p.save();
+	p.setRenderHint(QPainter::SmoothPixmapTransform);
 	p.drawImage(QRect(target.topLeft(), target.size()), blurred);
+	p.restore();
 }
 
 // Paints the parts of `list` scrolled above and below `viewport` (the scroll

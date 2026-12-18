@@ -2224,17 +2224,17 @@ void NotifyChatScreen(int64 dialog) {
 	state.eventInFlight = false;
 }
 
-void NotifyChatInput(
+QJsonObject NotifyChatInput(
 		int64 dialog,
 		const QString &method,
 		const QString &phase,
 		const QString &text) {
 	auto &state = Instance();
 	if (!ChatInputEvents || !state.started || state.eventInFlight || !AnyPluginActive()) {
-		return;
+		return {};
 	}
 	state.eventInFlight = true;
-	Call(u"event"_q, QJsonObject{
+	const auto result = Call(u"event"_q, QJsonObject{
 		{ u"type"_q, u"chat_input"_q },
 		{ u"dialog_id"_q, double(dialog) },
 		{ u"method"_q, method },
@@ -2242,6 +2242,7 @@ void NotifyChatInput(
 		{ u"text"_q, text },
 	});
 	state.eventInFlight = false;
+	return result.toObject();
 }
 
 void NotifyAppEvent(const QString &name) {
