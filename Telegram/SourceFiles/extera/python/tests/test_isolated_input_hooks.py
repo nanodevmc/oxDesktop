@@ -76,7 +76,10 @@ class Plugin(BasePlugin):
             "skip": True, "text": "hello!", "actions": [["hint", "hint"]]})
         self.assertEqual(hooks.handle(dict(data, phase="after")), {"actions": [["focus", ""]]})
         self.assertEqual(seen, [42, "hello!"])
-        hooks.remove(token)
+        token.unhook()
+        self.assertEqual(hooks.advertised(), [])
+        token = hooks.add(bridge.InputClass("ChatActivity").getMethod("onPause"), Hook())
+        bridge.InputTokenList([token], hooks).unhook()
         self.assertEqual(hooks.advertised(), [])
 
     def test_chat_lifecycle_exposes_only_scoped_input(self):
