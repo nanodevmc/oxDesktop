@@ -199,12 +199,15 @@ def dispatch_seek_event(view_id, event, progress=0.0):
 
 
 def handle_sheet_closed(sheet_id):
-    _sheets.pop(sheet_id, None)
+    entry = _sheets.pop(sheet_id, None)
     with _lock:
         for view in list(_views.values()):
             if view._sheet == sheet_id:
                 view._sheet = None
                 view._live = False
+    if entry and entry.get("dismiss"):
+        from android_utils import safe_call
+        safe_call(entry["dismiss"])
     return True
 
 

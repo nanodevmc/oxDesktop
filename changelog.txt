@@ -1,6 +1,9 @@
 7.5.1.1 (18.12.2026)
 
 Ru:
+- Добавлены изолированные хуки отправки и получения сообщений с ограниченным доступом к данным.
+- Добавлены диалоги, нижние панели, меню и события элементов интерфейса для совместимых плагинов в песочнице.
+- Добавлена поддержка цветов темы и масштаба интерфейса в изолированных плагинах.
 - Добавлены изолированные хуки полей ввода и событий открытия и закрытия чата с ограниченным обменом через IPC.
 - Исправлено сохранение питомцев через бота и добавлено подтверждение отправки настроек.
 - Улучшены отрисовка нарядов, цветов и карточек питомцев в профиле.
@@ -24,6 +27,9 @@ Ru:
 - Расширены expressive-состояния MD3 для кнопок интерфейса клиента.
 
 En:
+- Added isolated send and incoming-message hooks with bounded data access.
+- Added dialogs, bottom sheets, menus and view events for compatible isolated plugins.
+- Isolated plugins can use client theme colors and interface scaling.
 - Added isolated input hooks and chat open/close events with a limited IPC interface.
 - Fixed companion saving through the bot and added a request confirmation.
 - Improved companion outfits, colors and profile cards.
