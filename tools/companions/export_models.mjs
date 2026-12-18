@@ -62,8 +62,15 @@ function geometry(model, outfit, color) {
       const z = radius[2]*Math.cos(t)*Math.sin(a);
       return add(center, [x*c-y*s, x*s+y*c, z]);
     };
+    const normal = (r, i) => {
+      const t = -pi/2 + pi*r/rings, a = 2*pi*i/segments;
+      const x = Math.cos(t)*Math.cos(a)/radius[0], y = Math.sin(t)/radius[1];
+      const z = Math.cos(t)*Math.sin(a)/radius[2];
+      return norm([x*c-y*s, x*s+y*c, z]);
+    };
     for (let r = 0; r < rings; ++r) for (let i = 0; i < segments; ++i) {
-      faces.push({ part, color, points: [point(r,i), point(r+1,i), point(r+1,i+1), point(r,i+1)] });
+      faces.push({ part, color, points: [point(r,i), point(r+1,i), point(r+1,i+1), point(r,i+1)],
+        normals: [normal(r,i), normal(r+1,i), normal(r+1,i+1), normal(r,i+1)] });
     }
   }
   function cone(bottom, top, r0, r1, color, part) {
@@ -74,8 +81,14 @@ function geometry(model, outfit, color) {
       const a = 2*pi*i/segments;
       return add(center, mul(add(mul(side, Math.cos(a)), mul(other, Math.sin(a))), radius));
     };
+    const normal = i => {
+      const a = 2*pi*i/segments;
+      const radial = add(mul(side, Math.cos(a)), mul(other, Math.sin(a)));
+      return norm(add(mul(radial, Math.hypot(...sub(top,bottom))), mul(axis, r0-r1)));
+    };
     for (let i = 0; i < segments; ++i) faces.push({ part, color, points: [
-      point(bottom,r0,i), point(bottom,r0,i+1), point(top,r1,i+1), point(top,r1,i)] });
+      point(bottom,r0,i), point(bottom,r0,i+1), point(top,r1,i+1), point(top,r1,i)],
+      normals: [normal(i), normal(i+1), normal(i+1), normal(i)] });
   }
   const kSpecies = species, kPalettes = palettes;
   new Function('Part','appearance','kSpecies','kPalettes','Color','QColor','Blend',
@@ -132,12 +145,9 @@ function exportGlb(faces) {
       if (!groups.has(key)) groups.set(key, { color: face.color, positions: [], normals: [] });
       const group = groups.get(key);
       const p = face.points;
-      let normal = cross(sub(p[1],p[0]), sub(p[2],p[0]));
-      if (Math.hypot(...normal) < 1e-8) normal = cross(sub(p[2],p[0]), sub(p[3],p[0]));
-      normal = norm(normal);
       for (const i of [0,1,2,0,2,3]) {
         group.positions.push(...sub(p[i], pivots[part]));
-        group.normals.push(...normal);
+        group.normals.push(...face.normals[i]);
       }
     }
     const primitives = [];
