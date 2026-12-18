@@ -7,6 +7,8 @@ on:
       - 'Telegram/SourceFiles/extera/extera_plugins.cpp'
       - 'tools/check_plugin_native_api.py'
       - 'tools/package_sdk.py'
+      - 'Telegram/ThirdParty/DexTrace'
+      - '.gitmodules'
       - '.github/workflows/plugin-api-check.yml'
   pull_request:
     paths:
@@ -14,6 +16,8 @@ on:
       - 'Telegram/SourceFiles/extera/extera_plugins.cpp'
       - 'tools/check_plugin_native_api.py'
       - 'tools/package_sdk.py'
+      - 'Telegram/ThirdParty/DexTrace'
+      - '.gitmodules'
       - '.github/workflows/plugin-api-check.yml'
 
 permissions:
@@ -24,6 +28,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Checkout DexTrace
+        run: git submodule update --init --depth 1 Telegram/ThirdParty/DexTrace
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
@@ -35,3 +41,6 @@ jobs:
         run: |
           python -B -m unittest discover -s Telegram/SourceFiles/extera/python/tests -p 'test_sdk_update.py'
           python -B -m unittest discover -s Telegram/SourceFiles/extera/python/tests -p 'test_saved_tags.py'
+          python -B -S -m unittest discover -s Telegram/SourceFiles/extera/python/tests -p 'test_elyx_archive.py'
+          python -B -S -m unittest discover -s Telegram/SourceFiles/extera/python/tests -p 'test_android_widget_compat.py'
+          python -B -S -m unittest discover -s Telegram/SourceFiles/extera/python/tests -p 'test_dex_bridge.py'

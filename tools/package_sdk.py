@@ -11,6 +11,7 @@ import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "Telegram/SourceFiles/extera/python"
+DEXTRACE = ROOT / "Telegram/ThirdParty/DexTrace"
 sys.path.insert(0, str(SOURCE))
 import sdk_bootstrap as sdk
 import check_plugin_native_api as native_api
@@ -29,6 +30,17 @@ def source_files():
         if not sdk.valid_file_name(name) or path.is_symlink():
             raise ValueError(f"Unexpected SDK source file: {name}")
         files[name] = path.read_bytes()
+    package = DEXTRACE / "src/dextrace"
+    if not (package / "__init__.py").is_file():
+        raise ValueError("Initialize the DexTrace submodule before packaging")
+    for path in sorted(package.rglob("*")):
+        if not path.is_file() or "__pycache__" in path.parts:
+            continue
+        name = "dextrace/" + path.relative_to(package).as_posix()
+        if not sdk.valid_file_name(name) or path.is_symlink():
+            raise ValueError(f"Unexpected DexTrace source file: {name}")
+        files[name] = path.read_bytes()
+    files["dextrace/LICENSE.md"] = (DEXTRACE / "LICENSE").read_bytes()
     version = sdk.source_version((ROOT / "version.txt").read_bytes())
     files["version.txt"] = ("\n" + version + "\n").encode("utf-8")
     return files

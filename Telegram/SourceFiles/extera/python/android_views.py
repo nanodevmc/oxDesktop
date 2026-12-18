@@ -182,11 +182,15 @@ def dispatch_seek_event(view_id, event, progress=0.0):
         view = _views.get(view_id)
     if view is None:
         return False
+    if event in ("dragged", "released"):
+        view._props["progress"] = min(1.0, max(0.0, float(progress)))
+    callback = getattr(view, "_seek_event", None)
+    if callback is not None:
+        callback(event, progress)
+        return True
     delegate = getattr(view, "_delegate", None)
     if delegate is None:
         return False
-    if event in ("dragged", "released"):
-        view._props["progress"] = min(1.0, max(0.0, float(progress)))
     from android_utils import safe_call
     if event == "pressed":
         safe_call(getattr(delegate, "onSeekBarPressed", None), True)
@@ -1145,6 +1149,62 @@ class SeekBarView(View):
 
     def getBufferedProgress(self):
         return float(self._props.get("buffered_progress", 0.0))
+
+
+class SeekBar(SeekBarView):
+    _java_name = "android.widget.SeekBar"
+
+    def __init__(self, context=None, *args):
+        super().__init__(context)
+        self._minimum = 0
+        self._maximum = 100
+        self._value = 0
+        self._listener = None
+
+    def setOnSeekBarChangeListener(self, listener):
+        self._listener = listener
+
+    def getMax(self):
+        return self._maximum
+
+    def getMin(self):
+        return self._minimum
+
+    def getProgress(self):
+        return self._value
+
+    def setMax(self, maximum):
+        self._maximum = max(self._minimum, int(maximum))
+        self._set_value(self._value, False)
+
+    def setMin(self, minimum):
+        self._minimum = min(self._maximum, int(minimum))
+        self._set_value(self._value, False)
+
+    def setProgress(self, progress, animate=False):
+        self._set_value(progress, False)
+
+    def _set_value(self, value, from_user):
+        value = min(self._maximum, max(self._minimum, int(value)))
+        changed = value != self._value
+        self._value = value
+        span = self._maximum - self._minimum
+        super().setProgress((value - self._minimum) / span if span else 0.0)
+        if changed and self._listener is not None:
+            from android_utils import safe_call
+            safe_call(getattr(self._listener, "onProgressChanged", None), self, value, from_user)
+
+    def _seek_event(self, event, progress):
+        from android_utils import safe_call
+        if event == "pressed":
+            if self._listener is not None:
+                safe_call(getattr(self._listener, "onStartTrackingTouch", None), self)
+        elif event in ("dragged", "released"):
+            value = self._minimum + round(
+                min(1.0, max(0.0, float(progress))) * (self._maximum - self._minimum))
+            self._set_value(value, True)
+            if event == "released" and self._listener is not None:
+                safe_call(getattr(self._listener, "onStopTrackingTouch", None), self)
 
 
 class ImageView(View):

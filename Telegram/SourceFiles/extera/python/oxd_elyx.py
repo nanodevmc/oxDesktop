@@ -84,7 +84,15 @@ def _read_refmap(archive):
             refmaps = [candidate]
             break
     if not refmaps:
-        raise ElyxError("refmap.yaml, refmap.yml or refmap.json is missing from the archive")
+        manifests = ("metainfo.yaml", "metainfo.yml", "metainfo.json")
+        roots = [name for name in names
+                 if os.path.basename(name).lower() in manifests
+                 and os.path.join(os.path.dirname(name), "main.py").replace("\\", "/") in names]
+        if not roots:
+            raise ElyxError("refmap or a default plugin layout is missing from the archive")
+        root = min(roots, key=lambda name: (name.count("/"), len(name), name))
+        prefix = os.path.dirname(root).replace("\\", "/")
+        return {"metainfo": os.path.basename(root)}, prefix + "/" if prefix else ""
     refmaps.sort(key=lambda name: (name.count("/"), len(name), name))
     refmap_path = refmaps[0]
     prefix = os.path.dirname(refmap_path).replace("\\", "/")

@@ -22,7 +22,9 @@ SDK_REQUIRED = frozenset((
     "_sdk_version.py", "version.txt", "_compat.py", "base_plugin.py", "extera_host.py",
     "sdk_bootstrap.py", "tgnet_bridge.py", "saved_tags.py", "tl_runtime.py",
     "android_api_db.json.gz", "tl/api.tl", "ui/__init__.py",
-    "langs/oxdesktop_python_en.strings",
+    "langs/oxdesktop_python_en.strings", "yaml/__init__.py", "dex_bridge.py", "dex_java.py",
+    "dextrace/__init__.py", "dextrace/vm/engine.py", "dextrace/dalvik/data/bytecode.txt",
+    "dextrace/LICENSE.md",
 ))
 RELEASE_URL = (
     "https://github.com/nanodevmc/oxDesktop/releases/download/sdk-latest/"
@@ -51,7 +53,7 @@ def source_version(source):
 def valid_file_name(name):
     if not isinstance(name, str) or not 0 < len(name) <= 180:
         return False
-    if name == "version.txt":
+    if name in ("version.txt", "dextrace/dalvik/data/bytecode.txt"):
         return True
     parts = name.split("/")
     reserved = {"CON", "PRN", "AUX", "NUL"}

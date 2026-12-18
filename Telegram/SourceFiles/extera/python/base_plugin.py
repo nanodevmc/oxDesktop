@@ -726,6 +726,10 @@ class BasePlugin:
         try:
             import oxd_java
             import android_api
+            import dex_bridge
+            if isinstance(target, dex_bridge.DexMethod):
+                hook_id = dex_bridge.hook_method(target, self.id, handler_obj, priority)
+                return UnhookId(hook_id, self)
             cls, name = _oxd_shim_target(target, method_name)
             if cls is None:
                 return None
@@ -738,6 +742,16 @@ class BasePlugin:
         return UnhookId(hook_id, self) if hook_id else None
 
     def _extera_hook_all(self, kind: str, clazz, method_name, handler_obj, priority, filters_json):
+        import dex_bridge
+        if isinstance(clazz, dex_bridge.DexClass):
+            if kind == "constructors":
+                methods = [DexMethod for sig in clazz.module.methods
+                           if sig.startswith(clazz.desc + "-><init>(")
+                           for DexMethod in (dex_bridge.DexMethod(clazz.module, sig),)]
+            else:
+                methods = [m for m in clazz.getDeclaredMethods() if m.getName() == method_name]
+            return UnhookIdList((dex_bridge.hook_method(m, self.id, handler_obj, priority)
+                                 for m in methods), self)
         virtual = self._oxd_virtual_hook(clazz, method_name, handler_obj, priority)
         if virtual is not None:
             return UnhookIdList((str(virtual),), self)
@@ -834,6 +848,10 @@ class BasePlugin:
         ids = unhook_obj if isinstance(unhook_obj, (list, tuple)) else [unhook_obj]
         for value in ids:
             value = str(value)
+            if value.startswith("oxd_dex_"):
+                import dex_bridge
+                dex_bridge.unhook(hook_id=value)
+                continue
             if value.startswith("oxd_shim_"):
                 try:
                     import oxd_java
@@ -852,7 +870,9 @@ class BasePlugin:
     def _extera_cleanup_resources(self):
         try:
             import oxd_java
+            import dex_bridge
             oxd_java.unhook_shim(plugin_id=self._extera_plugin_id)
+            dex_bridge.unhook(plugin=self._extera_plugin_id)
         except Exception:
             pass
         for module_name, cleanup in (("file_utils", "_unregister_all_for_plugin"),
