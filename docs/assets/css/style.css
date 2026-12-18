@@ -9,7 +9,7 @@
 
   --color-ink: #f2f4f8;
   --color-dim: #9ca3af;
-  --color-faint: #6b7280;
+  --color-faint: #9299a5;
 
   --color-acid: #f55c25;
   --color-acid-glow: rgba(245, 92, 37, 0.28);
@@ -33,7 +33,7 @@
   --text-white: #ffffff;
   --text-primary: #f2f4f8;
   --text-secondary: #9ca3af;
-  --text-muted: #6b7280;
+  --text-muted: #9299a5;
 
   --accent-emerald: #f55c25;
   --accent-teal: #f55c25;
@@ -71,18 +71,6 @@ body {
   line-height: 1.7;
   min-height: 100vh;
   overflow-x: hidden;
-}
-
-body::before {
-  content: "";
-  position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: 280px;
-  background: radial-gradient(circle at 50% -100px, rgba(245, 92, 37, 0.08), transparent 70%);
-  pointer-events: none;
-  z-index: 0;
 }
 
 ::-webkit-scrollbar {
@@ -135,7 +123,6 @@ body::before {
   border-radius: 8px;
   object-fit: contain;
   flex-shrink: 0;
-  box-shadow: 0 0 16px rgba(245, 92, 37, 0.28);
 }
 
 .header-actions {
@@ -155,14 +142,12 @@ body::before {
   border: 1px solid var(--color-line);
   color: var(--color-ink);
   text-decoration: none;
-  transition: all 0.15s ease;
 }
 
 .btn-header-github:hover {
   background: rgba(245, 92, 37, 0.12);
   border-color: #ff8a50;
   color: #ff8a50;
-  box-shadow: 0 0 12px rgba(245, 92, 37, 0.25);
 }
 
 .btn-header-github svg {
@@ -193,7 +178,6 @@ body::before {
   font-size: 13.5px;
   font-weight: 500;
   text-decoration: none;
-  transition: color 0.15s ease;
 }
 
 .header-nav a:hover,
@@ -210,7 +194,6 @@ body::before {
   padding: 6px 8px;
   border-radius: 7px;
   line-height: 0;
-  transition: background 0.15s ease, border-color 0.15s ease;
 }
 
 .mobile-menu-toggle:hover {
@@ -286,14 +269,11 @@ body::before {
   padding: 8px 12px;
   color: var(--text-primary);
   font-size: 13px;
-  outline: none;
-  transition: all 0.15s ease;
 }
 
 .search-input:focus {
   border-color: var(--accent-emerald);
   background: rgba(255, 255, 255, 0.07);
-  box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.15);
 }
 
 .sidebar-group {
@@ -303,8 +283,6 @@ body::before {
 .sidebar-title {
   font-size: 11px;
   font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
   color: var(--text-muted);
   margin-bottom: 6px;
   padding-left: 10px;
@@ -325,7 +303,6 @@ body::before {
   color: var(--text-secondary);
   border-radius: 6px;
   text-decoration: none;
-  transition: all 0.12s ease;
 }
 
 .sidebar-links li a:hover {
@@ -356,6 +333,7 @@ body::before {
 }
 
 .content-area {
+  min-width: 0;
   margin-left: var(--sidebar-w);
   flex: 1;
   padding: 44px 56px 80px 56px;
@@ -403,7 +381,6 @@ p {
 a {
   color: var(--accent-emerald);
   text-decoration: none;
-  transition: color 0.15s ease;
 }
 
 a:hover {
@@ -454,8 +431,6 @@ code {
   border-bottom: 1px solid var(--border-subtle);
   font-size: 11px;
   font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
   color: var(--text-muted);
 }
 
@@ -471,7 +446,6 @@ code {
   padding: 4px 9px;
   border-radius: 6px;
   cursor: pointer;
-  transition: all 0.15s ease;
 }
 
 .btn-copy:hover {
@@ -516,7 +490,7 @@ pre code {
 .token.prolog,
 .token.doctype,
 .token.cdata {
-  color: #636d83;
+  color: #9299ad;
   font-style: italic;
 }
 
@@ -635,8 +609,6 @@ th {
   color: var(--color-ink);
   font-weight: 600;
   font-size: 11.5px;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
   background: var(--color-raised);
 }
 
@@ -676,7 +648,6 @@ tr:hover td {
   width: 36px;
   height: 36px;
   border-radius: 9px;
-  box-shadow: 0 0 16px rgba(245, 92, 37, 0.22);
 }
 
 .footer-title {
@@ -709,7 +680,7 @@ tr:hover td {
   text-decoration: none;
   font-size: 12.5px;
   font-weight: 500;
-  transition: all 0.15s ease;
+  transition: transform 0.15s ease;
 }
 
 .social-link svg {
@@ -774,7 +745,8 @@ tr:hover td {
     width: min(84vw, 320px);
     background: #0d0e14;
     transform: translateX(-100%);
-    transition: transform 0.28s cubic-bezier(0.16, 1, 0.3, 1);
+    visibility: hidden;
+    transition: transform 0.28s cubic-bezier(0.16, 1, 0.3, 1), visibility 0s linear 0.28s;
     z-index: 95;
     box-shadow: 12px 0 35px rgba(0, 0, 0, 0.75);
     border-right: 1px solid var(--border-medium);
@@ -784,6 +756,8 @@ tr:hover td {
 
   .sidebar.open {
     transform: translateX(0);
+    visibility: visible;
+    transition-delay: 0s;
   }
 
   .mobile-only-group {
@@ -856,5 +830,54 @@ tr:hover td {
 
   ul, ol {
     padding-left: 20px;
+  }
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-accent-hover);
+  outline-offset: 3px;
+}
+
+h1, h2, h3 {
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+  scroll-margin-top: calc(var(--header-h) + 16px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+    transition-delay: 0s !important;
+  }
+}
+
+#main-content {
+  scroll-margin-top: var(--header-h);
+}
+
+.skip-link {
+  position: fixed;
+  top: 8px;
+  left: 8px;
+  z-index: 110;
+  padding: 8px 14px;
+  border-radius: 6px;
+  background: var(--color-surface);
+  color: var(--text-white);
+  transform: translateY(-160%);
+}
+
+.skip-link:focus {
+  transform: translateY(0);
+}
+
+@media (max-width: 860px) {
+  .sidebar {
+    overscroll-behavior: contain;
   }
 }

@@ -1,4 +1,5 @@
 import json
+import math
 import pathlib
 import re
 import struct
@@ -30,6 +31,22 @@ class ModelTests(unittest.TestCase):
                           for mesh in doc["meshes"] for primitive in mesh["primitives"]]
                 self.assertTrue(all(count % (6 * segments) == 0 for count in counts))
                 self.assertGreaterEqual(sum(counts), 6 * segments * rings)
+                smooth = False
+                for mesh in doc["meshes"]:
+                    for primitive in mesh["primitives"]:
+                        attributes = primitive["attributes"]
+                        position = doc["accessors"][attributes["POSITION"]]
+                        normal = doc["accessors"][attributes["NORMAL"]]
+                        self.assertEqual(normal["count"], position["count"])
+                        self.assertEqual(normal["componentType"], 5126)
+                        view = doc["bufferViews"][normal["bufferView"]]
+                        offset = 28 + size + view.get("byteOffset", 0) + normal.get("byteOffset", 0)
+                        values = struct.unpack_from("<" + "f" * (normal["count"] * 3), raw, offset)
+                        vectors = list(zip(values[::3], values[1::3], values[2::3]))
+                        self.assertTrue(all(abs(math.hypot(*v) - 1) < 0.001 for v in vectors))
+                        smooth |= any(vectors[i] != vectors[i + 1]
+                                      for i in range(0, len(vectors) - 1, 3))
+                self.assertTrue(smooth)
                 for view in doc["bufferViews"]:
                     self.assertLessEqual(view.get("byteOffset", 0) + view["byteLength"], bin_size)
                 for animation in doc["animations"]:

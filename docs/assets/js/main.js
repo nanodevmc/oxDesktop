@@ -10,21 +10,33 @@ document.addEventListener('DOMContentLoaded', () => {
   const backdrop = document.getElementById('sidebar-backdrop');
 
   if (toggleBtn && sidebar && backdrop) {
-    const toggleMenu = () => {
-      const isOpen = sidebar.classList.toggle('open');
+    const setMenuOpen = (isOpen, restoreFocus = false) => {
+      sidebar.classList.toggle('open', isOpen);
       backdrop.classList.toggle('active', isOpen);
       toggleBtn.classList.toggle('active', isOpen);
+      toggleBtn.setAttribute('aria-expanded', String(isOpen));
       document.body.classList.toggle('menu-open', isOpen);
+      const main = document.getElementById('main-content');
+      if (main) main.inert = isOpen;
+      if (restoreFocus) toggleBtn.focus();
     };
 
-    toggleBtn.addEventListener('click', toggleMenu);
-    backdrop.addEventListener('click', toggleMenu);
+    toggleBtn.addEventListener('click', () => {
+      setMenuOpen(!sidebar.classList.contains('open'));
+    });
+    backdrop.addEventListener('click', () => setMenuOpen(false, true));
+    document.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape' && sidebar.classList.contains('open')) {
+        setMenuOpen(false, true);
+      }
+    });
+    window.matchMedia('(min-width: 861px)').addEventListener('change', (event) => {
+      if (event.matches) setMenuOpen(false);
+    });
 
     sidebar.querySelectorAll('a').forEach(link => {
       link.addEventListener('click', () => {
-        if (sidebar.classList.contains('open')) {
-          toggleMenu();
-        }
+        if (sidebar.classList.contains('open')) setMenuOpen(false);
       });
     });
   }
@@ -48,20 +60,29 @@ document.addEventListener('DOMContentLoaded', () => {
         break;
       }
     }
-    header.innerHTML = `<span>${lang}</span><button class="btn-copy"><svg viewBox="0 0 24 24"><path fill="currentColor" d="M19 21H8V7h11m0-2H8a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2m-3-4H4a2 2 0 0 0-2 2v14h2V3h12V1Z"/></svg><span>Копировать</span></button>`;
+    header.innerHTML = `<span>${lang}</span><button class="btn-copy"><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path fill="currentColor" d="M19 21H8V7h11m0-2H8a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2m-3-4H4a2 2 0 0 0-2 2v14h2V3h12V1Z"/></svg><span>Копировать</span></button>`;
     wrapper.insertBefore(header, pre);
 
     const btn = header.querySelector('.btn-copy');
     const label = btn.querySelector('span');
-    btn.addEventListener('click', () => {
-      navigator.clipboard.writeText(code.innerText).then(() => {
+    let resetTimer;
+    btn.type = 'button';
+    label.setAttribute('aria-live', 'polite');
+    btn.addEventListener('click', async () => {
+      try {
+        if (!navigator.clipboard) throw new Error('Clipboard unavailable');
+        await navigator.clipboard.writeText(code.innerText);
         btn.classList.add('copied');
-        label.innerText = 'Скопировано!';
-        setTimeout(() => {
-          btn.classList.remove('copied');
-          label.innerText = 'Копировать';
-        }, 2000);
-      });
+        label.innerText = 'Скопировано';
+      } catch (_) {
+        btn.classList.remove('copied');
+        label.innerText = 'Не удалось скопировать';
+      }
+      clearTimeout(resetTimer);
+      resetTimer = setTimeout(() => {
+        btn.classList.remove('copied');
+        label.innerText = 'Копировать';
+      }, 2000);
     });
   });
 
@@ -97,6 +118,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const href = a.getAttribute('href');
     if (href === currentPath || (currentPath === '' && href === 'index.html')) {
       a.classList.add('active');
+      a.setAttribute('aria-current', 'page');
     }
   });
 
@@ -110,8 +132,19 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const applyVersion = (data) => {
       if (!data || !data.version) return;
-      const url = data.html_url || 'https://github.com/nanodevmc/oxDesktop/releases';
-      el.innerHTML = `<a href="${url}" target="_blank" rel="noopener noreferrer">oxDesktop v${data.version}</a>`;
+      let url = 'https://github.com/nanodevmc/oxDesktop/releases';
+      try {
+        const candidate = new URL(data.html_url);
+        if (candidate.protocol === 'https:' && candidate.hostname === 'github.com') {
+          url = candidate.href;
+        }
+      } catch (_) {}
+      const link = document.createElement('a');
+      link.href = url;
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      link.textContent = 'oxDesktop v' + data.version;
+      el.replaceChildren(link);
     };
 
     // Check localStorage cache first

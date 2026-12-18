@@ -5,6 +5,12 @@ Repository-wide instructions for coding agents. Codex reads only the first
 situational procedure in `.agents/shared/` behind a pointer that names its
 trigger.
 
+## UI reviews
+
+For UI design, polish and visual audits, read and apply the installed unslop
+skill at ~/.codex/skills/unslop/SKILL.md. Preserve the product identity and
+functionality.
+
 ## AI Tasks
 
 "Task" always means one work record in the sibling `ai-tdesktop` repository,
