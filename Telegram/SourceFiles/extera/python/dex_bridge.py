@@ -1,0 +1,363 @@
+"""Reflection bridge for DEX methods executed by the optional DexTrace runtime."""
+
+import hashlib
+import itertools
+import re
+import struct
+import threading
+import weakref
+import zlib
+
+
+_PRIMITIVES = {"void": "V", "boolean": "Z", "byte": "B", "short": "S", "char": "C",
+               "int": "I", "long": "J", "float": "F", "double": "D"}
+_NAMES = {value: key for key, value in _PRIMITIVES.items()}
+_TYPES = re.compile(r"\[*(?:[ZBCSIFJD]|L[^;]+;)")
+_HOOK_IDS = itertools.count(1)
+_MODULES = weakref.WeakSet()
+_MAX_DEX = 8 * 1024 * 1024
+
+
+def _descriptor(value):
+    if not isinstance(value, str):
+        value = getattr(value, "_java_name", None) or value.getName()
+    if value in _PRIMITIVES:
+        return _PRIMITIVES[value]
+    if value.endswith("[]"):
+        return "[" + _descriptor(value[:-2])
+    if value.startswith(("L", "[")) and (value.endswith(";") or value.startswith("[")):
+        return value.replace(".", "/")
+    return "L" + value.replace(".", "/") + ";"
+
+
+def _name(desc):
+    if desc in _NAMES:
+        return _NAMES[desc]
+    if desc.startswith("["):
+        return _name(desc[1:]) + "[]"
+    return desc[1:-1].replace("/", ".")
+
+
+def _signature(sig):
+    owner, rest = sig.split("->", 1)
+    name, rest = rest.split("(", 1)
+    params, result = rest.split(")", 1)
+    return owner, name, tuple(_TYPES.findall(params)), result
+
+
+def _missing(message):
+    from oxd_java import NoSuchMethodException
+    return NoSuchMethodException(message)
+
+
+def _registry(module):
+    from dextrace.vm.android_stubs import REGISTRY, VOID, ObjectRef
+
+    allowed = ("Ljava/lang/String;->", "Ljava/lang/StringBuilder;->", "Ljava/lang/Boolean;->")
+    result = {sig: fn for sig, fn in REGISTRY.items() if sig.startswith(allowed)}
+    result["Ljava/lang/Object;-><init>()V"] = lambda args, heap, trace: VOID
+    result["Ljava/lang/System;->currentTimeMillis()J"] = REGISTRY[
+        "Ljava/lang/System;->currentTimeMillis()J"]
+
+    def get_class(args, heap, trace):
+        handle = heap.allocate("Ljava/lang/Class;", heap.get_class(args[0]))
+        return ObjectRef(handle)
+
+    def class_name(args, heap, trace):
+        value = _name(heap.get_value(args[0]))
+        return ObjectRef(heap.allocate("Ljava/lang/String;", value))
+
+    result["Ljava/lang/Object;->getClass()Ljava/lang/Class;"] = get_class
+    result["Ljava/lang/Class;->getName()Ljava/lang/String;"] = class_name
+    from dex_java import register_collections, register_files, register_java
+    register_collections(result)
+    register_java(result, module)
+    register_files(result, module)
+    return result
+
+
+class DexModule:
+    def __init__(self, data):
+        data = bytes(data)
+        if (len(data) < 112 or len(data) > _MAX_DEX or data[:4] != b"dex\n"
+                or data[4:8] not in (b"035\0", b"037\0", b"038\0", b"039\0", b"040\0")
+                or struct.unpack_from("<I", data, 32)[0] != len(data)
+                or hashlib.sha1(data[32:]).digest() != data[12:32]
+                or zlib.adler32(data[12:]) & 0xFFFFFFFF != struct.unpack_from("<I", data, 8)[0]):
+            raise ValueError("Invalid or oversized DEX file")
+        header = struct.unpack_from("<20I", data, 32)
+        if header[1] != 112 or header[2] != 0x12345678:
+            raise ValueError("Invalid DEX header")
+        for count, offset, width, maximum in (
+                (header[6], header[7], 4, 200000), (header[8], header[9], 4, 65536),
+                (header[10], header[11], 12, 65536), (header[12], header[13], 8, 65536),
+                (header[14], header[15], 8, 65536), (header[16], header[17], 32, 65536)):
+            if count > maximum or (count and (offset < 112 or offset + count * width > len(data))):
+                raise ValueError("Invalid DEX table bounds")
+        from dextrace.core.dex_code_map import build_sig_to_codeoff_map
+        from dextrace.core.dex_resolver import DexResolver
+        from dextrace.vm.engine import DalvikVM
+
+        resolver = DexResolver(data)
+        self.methods = build_sig_to_codeoff_map(data, resolver)
+        self._vm = DalvikVM(data, resolver, self.methods, stub_registry=_registry(self),
+                            strict_stubs=True, memory_limit_mb=32)
+        self._classes = {_signature(sig)[0] for sig in self.methods}
+        self._initialized = set()
+        import sys
+        host = sys.modules.get("extera_host")
+        self._plugin_id = host.current_plugin_id() if host else None
+        self._hooks = {}
+        self._lock = threading.RLock()
+        self._active = threading.local()
+        _MODULES.add(self)
+
+    def load_class(self, name):
+        desc = _descriptor(str(name))
+        return DexClass(self, desc) if desc in self._classes else None
+
+    def _initialize(self, owner):
+        if owner in self._initialized:
+            return
+        self._initialized.add(owner)
+        sig = owner + "-><clinit>()V"
+        if sig in self.methods:
+            try:
+                self._execute(sig, [])
+            except Exception:
+                self._initialized.discard(owner)
+                raise
+
+    def _to_vm(self, value, desc):
+        heap = self._vm._heap
+        if value is None and desc.startswith(("L", "[")):
+            return 0
+        if isinstance(value, DexObject):
+            if value.module is not self:
+                raise TypeError("DEX object belongs to another class loader")
+            return value.handle
+        if desc == "Ljava/lang/String;" and isinstance(value, str):
+            return heap.allocate(desc, value)
+        if desc == "Ljava/lang/Class;":
+            return heap.allocate(desc, _descriptor(value))
+        if desc in _NAMES and desc != "V" and isinstance(value, (int, bool)):
+            return int(value)
+        raise TypeError("Unsupported DEX argument for " + desc)
+
+    def _from_vm(self, value, desc):
+        if desc == "V":
+            return None
+        if desc == "Z":
+            return bool(value)
+        if desc.startswith(("L", "[")):
+            if not value:
+                return None
+            if desc == "Ljava/lang/String;":
+                return self._vm._heap.get_value(value)
+            if desc == "Ljava/lang/Class;":
+                value = self._vm._heap.get_value(value)
+                from android_api import ClassRef
+                return ClassRef(_name(value))
+            return DexObject(self, value)
+        return value
+
+    def _execute(self, sig, words):
+        from dextrace.vm.register_file import RegisterFile
+        from dextrace.vm.state import VMState
+
+        code = self._vm._parser.parse_code_item(self.methods[sig])
+        if len(words) != code.ins_size:
+            raise TypeError("Incorrect DEX argument count for " + sig)
+        registers = RegisterFile(code.registers_size)
+        start = code.registers_size - code.ins_size
+        for i, word in enumerate(words):
+            registers.set(start + i, word)
+        return self._vm._execute(self.methods[sig], VMState(registers=registers, pc=0))
+
+    def _words(self, args, params):
+        if len(args) != len(params):
+            raise TypeError("Incorrect DEX argument count")
+        words = []
+        for value, desc in zip(args, params):
+            word = self._to_vm(value, desc)
+            words.append(word & 0xFFFFFFFF if desc in ("J", "D") else word)
+            if desc in ("J", "D"):
+                words.append((word >> 32) & 0xFFFFFFFF)
+        return words
+
+    def invoke(self, sig, target, args):
+        owner, name, params, result = _signature(sig)
+        with self._lock:
+            self._initialize(owner)
+            param_types = params
+            if target is not None:
+                args = (target,) + tuple(args)
+                param_types = (owner,) + params
+            words = self._words(args, param_types)
+            value = self._dispatch(sig, target, list(args[1:] if target is not None else args),
+                                   lambda: self._from_vm(self._execute(sig, words), result))
+            return value
+
+    def add_hook(self, sig, plugin, handler, priority):
+        from dextrace.vm.android_stubs import VOID, Value, Wide, ObjectRef
+
+        with self._lock:
+            if sig not in self.methods:
+                raise _missing(sig)
+            hook_id = "oxd_dex_" + str(next(_HOOK_IDS))
+            self._hooks.setdefault(sig, []).append((hook_id, plugin, handler, int(priority)))
+            if sig not in self._vm._stub_registry:
+                owner, name, params, result = _signature(sig)
+                def bridge(words, heap, trace):
+                    types = params
+                    if len(words) == sum(2 if p in ("J", "D") else 1 for p in params) + 1:
+                        types = (owner,) + params
+                    values = []
+                    index = 0
+                    for desc in types:
+                        value = words[index]
+                        index += 1
+                        if desc in ("J", "D"):
+                            value |= words[index] << 32
+                            index += 1
+                        values.append(self._from_vm(value, desc))
+                    target = values.pop(0) if len(types) > len(params) else None
+                    value = self._dispatch(sig, target, values, lambda: self._from_vm(
+                        self._execute(sig, words), result))
+                    if result == "V":
+                        return VOID
+                    converted = self._to_vm(value, result)
+                    return (ObjectRef(converted) if result.startswith(("L", "[")) else
+                            Wide(converted) if result in ("J", "D") else Value(converted))
+                self._vm._stub_registry[sig] = bridge
+            return hook_id
+
+    def _dispatch(self, sig, target, args, original):
+        hooks = sorted(self._hooks.get(sig, ()), key=lambda entry: -entry[3])
+        active = getattr(self._active, "signatures", set())
+        if not hooks or sig in active:
+            return original()
+        import base_plugin
+        import extera_host
+
+        self._active.signatures = active | {sig}
+        try:
+            param = base_plugin.VirtualParam(args, target, DexMethod(self, sig))
+            called = []
+            for _, plugin, handler, _ in hooks:
+                called.append((plugin, handler))
+                before = getattr(handler, "before_hooked_method", None)
+                replace = getattr(handler, "replace_hooked_method", None)
+                with extera_host._plugin_context(plugin):
+                    if callable(replace):
+                        param.setResult(replace(param))
+                    elif callable(before):
+                        before(param)
+                if param.returnEarly:
+                    break
+            if not param.returnEarly:
+                try:
+                    param._result = original()
+                except Exception as error:
+                    param._throwable = error
+            for plugin, handler in reversed(called):
+                after = getattr(handler, "after_hooked_method", None)
+                if callable(after):
+                    with extera_host._plugin_context(plugin):
+                        after(param)
+            return param.getResultOrThrowable()
+        finally:
+            self._active.signatures = active
+
+    def remove_hooks(self, hook_id=None, plugin=None):
+        with self._lock:
+            for sig, entries in list(self._hooks.items()):
+                kept = [entry for entry in entries if not (
+                    (hook_id and entry[0] == hook_id) or (plugin and entry[1] == plugin))]
+                if kept:
+                    self._hooks[sig] = kept
+                else:
+                    del self._hooks[sig]
+                    self._vm._stub_registry.pop(sig, None)
+
+
+class DexClass:
+    def __init__(self, module, desc):
+        self.module, self.desc = module, desc
+
+    def getName(self):
+        return _name(self.desc)
+
+    def getSimpleName(self):
+        return self.getName().rsplit(".", 1)[-1].rsplit("$", 1)[-1]
+
+    def _method(self, name, types):
+        params = tuple(_descriptor(t) for t in types)
+        matches = [sig for sig in self.module.methods
+                   if _signature(sig)[:3] == (self.desc, name, params)]
+        if len(matches) != 1:
+            raise _missing(self.getName() + "." + name)
+        return DexMethod(self.module, matches[0])
+
+    def getMethod(self, name, *types):
+        return self._method(str(name), types)
+
+    getDeclaredMethod = getMethod
+
+    def getDeclaredMethods(self):
+        return [DexMethod(self.module, sig) for sig in self.module.methods
+                if _signature(sig)[0] == self.desc and not _signature(sig)[1].startswith("<")]
+
+    getMethods = getDeclaredMethods
+
+    def getDeclaredConstructor(self, *types):
+        return self._method("<init>", types)
+
+    getConstructor = getDeclaredConstructor
+
+    def newInstance(self, *args):
+        return self.getDeclaredConstructor().newInstance(*args)
+
+
+class DexObject:
+    def __init__(self, module, handle):
+        self.module, self.handle = module, handle
+
+    def getClass(self):
+        return DexClass(self.module, self.module._vm._heap.get_class(self.handle))
+
+
+class DexMethod:
+    def __init__(self, module, sig):
+        self.module, self.sig = module, sig
+
+    def getName(self):
+        return _signature(self.sig)[1]
+
+    def getDeclaringClass(self):
+        return DexClass(self.module, _signature(self.sig)[0])
+
+    def setAccessible(self, value=True):
+        return None
+
+    def invoke(self, target=None, *args):
+        return self.module.invoke(self.sig, target, args)
+
+    def newInstance(self, *args):
+        with self.module._lock:
+            owner = _signature(self.sig)[0]
+            self.module._initialize(owner)
+            obj = DexObject(self.module, self.module._vm._heap.allocate(owner))
+            self.invoke(obj, *args)
+            return obj
+
+
+def hook_method(method, plugin, handler, priority):
+    if not isinstance(method, DexMethod):
+        return None
+    return method.module.add_hook(method.sig, plugin, handler, priority)
+
+
+def unhook(hook_id=None, plugin=None):
+    for module in list(_MODULES):
+        module.remove_hooks(hook_id, plugin)

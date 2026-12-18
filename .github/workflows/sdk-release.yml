@@ -8,6 +8,8 @@ on:
       - '!Telegram/SourceFiles/extera/python/tests/**'
       - 'Telegram/SourceFiles/extera/extera_plugins.cpp'
       - 'tools/package_sdk.py'
+      - 'Telegram/ThirdParty/DexTrace'
+      - '.gitmodules'
       - 'tools/check_plugin_native_api.py'
       - 'version.txt'
       - '.github/workflows/sdk-release.yml'
@@ -25,6 +27,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Checkout DexTrace
+        run: git submodule update --init --depth 1 Telegram/ThirdParty/DexTrace
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'

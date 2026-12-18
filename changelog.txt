@@ -1,6 +1,8 @@
 7.5.1.1 (18.12.2026)
 
 Ru:
+- Добавлен мост хуков для методов DEX и расширена совместимость Java API в плагинах.
+- Исправлено чтение YAML в архивах EAF и Elyx. Добавлено частичное выполнение Android DEX через DexTrace.
 - Версия SDK берётся из второй строки version.txt. Версия клиента использует первую.
 - В боте питомцы выбираются по именам, а статистика учитывает только пакеты клиента из версионных релизов.
 - SDK получил независимые версии и автоматическое обновление из pre-release.
@@ -36,6 +38,8 @@ Ru:
 - Расширены expressive-состояния MD3 для кнопок интерфейса клиента.
 
 En:
+- Added hooks for DEX methods and expanded Java API compatibility for plugins.
+- Fixed YAML metadata and localization in EAF and Elyx archives. Added partial Android DEX execution through DexTrace.
 - The SDK reads its version from the second line of version.txt. The client uses the first.
 - The bot lists companions by name and counts only client packages from versioned releases.
 - The SDK now has independent versions and automatic prerelease updates.

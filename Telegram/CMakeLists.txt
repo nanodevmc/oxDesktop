@@ -3354,6 +3354,8 @@ if (WIN32)
         COMMAND ${CMAKE_COMMAND} -E copy_directory ${libs_loc}/python311/embed $<TARGET_FILE_DIR:Telegram>/python
         COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CMAKE_CURRENT_BINARY_DIR}/python.manifest" $<TARGET_FILE_DIR:Telegram>/python/python.manifest
         COMMAND ${CMAKE_COMMAND} -E copy_directory ${CMAKE_CURRENT_SOURCE_DIR}/SourceFiles/extera/python $<TARGET_FILE_DIR:Telegram>/python/extera
+        COMMAND ${CMAKE_COMMAND} -E copy_directory ${CMAKE_CURRENT_SOURCE_DIR}/ThirdParty/DexTrace/src/dextrace $<TARGET_FILE_DIR:Telegram>/python/extera/dextrace
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different ${CMAKE_CURRENT_SOURCE_DIR}/ThirdParty/DexTrace/LICENSE $<TARGET_FILE_DIR:Telegram>/python/extera/dextrace/LICENSE.md
     )
 else()
     find_package(Python3 COMPONENTS Development REQUIRED)
@@ -3361,6 +3363,8 @@ else()
     target_link_libraries(Telegram PRIVATE ${Python3_LIBRARIES})
     add_custom_command(TARGET Telegram POST_BUILD
         COMMAND ${CMAKE_COMMAND} -E copy_directory ${CMAKE_CURRENT_SOURCE_DIR}/SourceFiles/extera/python $<TARGET_FILE_DIR:Telegram>/python/extera
+        COMMAND ${CMAKE_COMMAND} -E copy_directory ${CMAKE_CURRENT_SOURCE_DIR}/ThirdParty/DexTrace/src/dextrace $<TARGET_FILE_DIR:Telegram>/python/extera/dextrace
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different ${CMAKE_CURRENT_SOURCE_DIR}/ThirdParty/DexTrace/LICENSE $<TARGET_FILE_DIR:Telegram>/python/extera/dextrace/LICENSE.md
     )
 endif()
 

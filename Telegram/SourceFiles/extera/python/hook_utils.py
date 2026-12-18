@@ -132,6 +132,11 @@ class HookUtils:
         if handler is None and (before or after):
             handler = base_plugin.BaseHook(None, before=before, after=after)
 
+        import dex_bridge
+        if isinstance(method_or_constructor, dex_bridge.DexMethod):
+            hook_id = dex_bridge.hook_method(method_or_constructor, plugin_id, handler, priority or 50)
+            return base_plugin.UnhookId(hook_id)
+
         target_cls = _as_class(getattr(method_or_constructor, "_cls", None)
                                or getattr(method_or_constructor, "_class", None)
                                or getattr(method_or_constructor, "declaringClass", None))
@@ -159,4 +164,8 @@ class HookUtils:
         if unhook_obj is None:
             return
         import oxd_java
-        oxd_java.unhook_shim(str(unhook_obj), plugin_id=plugin_id)
+        import dex_bridge
+        if str(unhook_obj).startswith("oxd_dex_"):
+            dex_bridge.unhook(hook_id=str(unhook_obj), plugin=plugin_id)
+        else:
+            oxd_java.unhook_shim(str(unhook_obj), plugin_id=plugin_id)

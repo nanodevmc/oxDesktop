@@ -963,6 +963,8 @@ def member(class_name, item):
         return _SENTINEL
     if item in ("_java_name", "java_name"):
         return full
+    if item == "_class":
+        return ClassRef(full)
     if item in ("getClass", "class_"):
         return lambda *a: ClassRef(full)
     if item in _CLASS_METHODS:
@@ -983,7 +985,7 @@ _CLASS_METHODS = frozenset((
     "getDeclaredMethods", "getMethods", "getDeclaredMethod", "getMethod", "getDeclaredFields",
     "getFields", "getDeclaredField", "getField", "getSuperclass", "getInterfaces",
     "getDeclaredConstructors", "getConstructors", "getDeclaredConstructor", "getConstructor",
-    "getSimpleName", "getCanonicalName", "getTypeName", "isInterface", "isEnum",
+    "getName", "getSimpleName", "getCanonicalName", "getTypeName", "isInterface", "isEnum",
     "isAssignableFrom", "getModifiers", "getDeclaredClasses", "getEnclosingClass",
     "getGenericSuperclass", "getPackage", "getPackageName",
 ))

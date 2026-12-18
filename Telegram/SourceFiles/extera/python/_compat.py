@@ -110,7 +110,8 @@ def _api_member(name: str, item: str) -> Any:
     """Nested classes, constants and reflection of a Telegram/Android class
     the desktop has no shim for, answered from android_api_db.json.gz.
     Lower-case calls never load the database."""
-    if "." not in name or "(" in name or not (item in _API_ITEMS or item[:1].isupper()):
+    if "." not in name or "(" in name or not (
+            item in _API_ITEMS or item in ("_class", "getName") or item[:1].isupper()):
         return _NO_MEMBER
     try:
         import android_api
@@ -712,6 +713,7 @@ def _build_widget_shims() -> Dict[str, Dict[str, Any]]:
             "ScrollView": android_views.ScrollView,
             "TextView": android_views.TextView,
             "EditText": android_views.EditText,
+            "SeekBar": android_views.SeekBar,
             "ImageView": android_views.ImageView,
             "Toast": _Toast,
         },

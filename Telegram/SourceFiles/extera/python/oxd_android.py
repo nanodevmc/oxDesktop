@@ -142,6 +142,32 @@ class _ServiceStub:
         return lambda *args, **kwargs: None
 
 
+class Environment:
+    _java_name = "android.os.Environment"
+    DIRECTORY_DOWNLOADS = "Download"
+    DIRECTORY_DOCUMENTS = "Documents"
+    DIRECTORY_PICTURES = "Pictures"
+    DIRECTORY_MUSIC = "Music"
+    DIRECTORY_MOVIES = "Movies"
+
+    @staticmethod
+    def getExternalStorageDirectory():
+        from oxd_java import File
+        return File(_plugin_dir())
+
+    @staticmethod
+    def getExternalStoragePublicDirectory(directory):
+        from oxd_java import File
+        directory = str(directory)
+        if not directory or directory in (".", "..") or "/" in directory or "\\" in directory:
+            raise ValueError("Invalid public directory")
+        folder = "Downloads" if directory == Environment.DIRECTORY_DOWNLOADS else directory
+        path = (os.environ.get("XDG_DOWNLOAD_DIR")
+                if directory == Environment.DIRECTORY_DOWNLOADS else None)
+        return File(os.path.expanduser(os.path.expandvars(path))
+                    if path else os.path.join(os.path.expanduser("~"), folder))
+
+
 _CONTEXT_CONSTANTS = {
     "CLIPBOARD_SERVICE": "clipboard",
     "WINDOW_SERVICE": "window",
@@ -1359,6 +1385,7 @@ def install(shims):
     entries = {
         "android.content": {"Context": context, "ClipData": ClipData, "ClipboardManager": ClipboardManager,
                             "DialogInterface": DialogInterface},
+        "android.os": {"Environment": Environment},
         "android.text": {"InputType": InputType},
         "android.view": {"ViewGroup": group},
         "android.graphics": {"BitmapFactory": BitmapFactory, "PorterDuff": PorterDuff,

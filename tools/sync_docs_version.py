@@ -44,7 +44,7 @@ def fetch_latest_release():
             releases = json.loads(resp.read().decode("utf-8"))
             for r in releases:
                 tag = r.get("tag_name", "")
-                if tag and tag != "ci-cache" and not r.get("draft", False):
+                if re.fullmatch(r"[vV]?\d+(?:\.\d+){2,}", tag) and not r.get("draft", False):
                     version = re.sub(r"^[vV]", "", tag).strip()
                     return {
                         "version": version,

@@ -1,15 +1,33 @@
 from pathlib import Path
+import io
+import json
+import os
 import shutil
 import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
+
+from tools import sync_docs_version
 
 
 ROOT = Path(__file__).resolve().parents[1]
 
 
 class VersionFileTests(unittest.TestCase):
+    def test_docs_ignore_non_client_releases(self):
+        releases = [
+            {"tag_name": "sdk-latest", "prerelease": True},
+            {"tag_name": "ci-cache"},
+            {"tag_name": "v9.9.9", "draft": True},
+            {"tag_name": "v7.5.1.1"},
+        ]
+        response = io.BytesIO(json.dumps(releases).encode())
+        with patch.dict(os.environ, {"GITHUB_TOKEN": "test"}), patch(
+                "urllib.request.urlopen", return_value=response):
+            self.assertEqual(sync_docs_version.fetch_latest_release()["version"], "7.5.1.1")
+
     def test_set_version_preserves_sdk_line(self):
         files = (
             "Telegram/build/set_version.py",

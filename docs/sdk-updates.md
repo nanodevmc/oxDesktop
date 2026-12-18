@@ -28,3 +28,21 @@ against a compromised repository account. Changes to the native bridge or
 worker protocol require a client release and a new SDK runtime API number.
 The **Plugin API compatibility** workflow checks Python references to
 `_extera` against the C++ native method and constant registrations.
+
+## DexTrace
+
+DexTrace is pinned as the `Telegram/ThirdParty/DexTrace` Git submodule.
+To update it, fetch and review the upstream revision, update the submodule
+pointer and increase the SDK version in `version.txt`. The SDK package includes
+the Python sources, opcode table and GPL-3.0-or-later license. Client builds copy
+the same files into the bundled SDK.
+
+The bridge supports reflective invocation of DEX methods and hooks registered
+through the oxDesktop Python SDK. It supplies selected Java and Android APIs.
+Unsupported calls raise an error. Android runtime classes, Xposed hooks and
+Telegram UI classes require their own host integrations. A DEX file loading
+successfully does not establish that its plugin works fully.
+
+DEX file access is limited to the owning plugin's data and extracted archive
+directories. DEX execution uses a bounded heap and instruction limit. The bridge
+runs in the plugin's current process, so it does not provide an OS sandbox.

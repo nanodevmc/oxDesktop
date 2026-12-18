@@ -113,3 +113,7 @@
 [submodule "Telegram/ThirdParty/patches"]
 	path = Telegram/ThirdParty/patches
 	url = https://github.com/desktop-app/patches.git
+[submodule "Telegram/ThirdParty/DexTrace"]
+	path = Telegram/ThirdParty/DexTrace
+	url = https://github.com/ev-flow/DexTrace.git
+	branch = main

@@ -621,10 +621,45 @@ class DexClassLoader(ClassLoader):
     _java_name = "dalvik.system.DexClassLoader"
 
     def __init__(self, dexPath, optimizedDirectory=None, librarySearchPath=None, parent=None):
+        import dex_bridge
+        import zipfile
+
         super().__init__(parent)
+        import dex_java
+        import extera_host
+
         self.dexPath = str(dexPath or "")
         self.optimizedDirectory = optimizedDirectory
         self.librarySearchPath = librarySearchPath
+        path = dex_java.plugin_path(self.dexPath, extera_host.current_plugin_id())
+        if zipfile.is_zipfile(path):
+            with zipfile.ZipFile(path) as archive:
+                entry = archive.getinfo("classes.dex")
+                if entry.file_size > dex_bridge._MAX_DEX:
+                    raise ValueError("Oversized DEX file")
+                data = archive.read(entry)
+        else:
+            with path.open("rb") as stream:
+                data = stream.read(dex_bridge._MAX_DEX + 1)
+        self._module = dex_bridge.DexModule(data)
+
+    def loadClass(self, name, resolve=False):
+        found = self._module.load_class(name)
+        return found if found is not None else super().loadClass(name, resolve)
+
+
+class InMemoryDexClassLoader(DexClassLoader):
+    _java_name = "dalvik.system.InMemoryDexClassLoader"
+
+    def __init__(self, buffer, parent=None):
+        import dex_bridge
+
+        ClassLoader.__init__(self, parent)
+        if isinstance(buffer, ByteBuffer):
+            data = buffer.array()[buffer.position():buffer.limit()]
+        else:
+            data = bytes(buffer)
+        self._module = dex_bridge.DexModule(data)
 
 
 class Class(JavaObject):
@@ -1994,7 +2029,7 @@ def _register(*classes):
 _register(Object, Runnable, Integer, Long, Short, Byte, Float, Double, Boolean, Character, String,
           StringBuilder, System, Thread, Math, Class, ArrayList, HashMap, HashSet, Locale, Date,
           Random, UUID, Collections, Arrays, File, Calendar, ByteOrder, ByteBuffer, Color, ClassLoader,
-          DexClassLoader, _BuildVersion,
+          DexClassLoader, InMemoryDexClassLoader, _BuildVersion,
           _BuildCodes, Build, Looper, Handler, Bundle, SystemClock, TypedValue, MotionEvent, Log,
           Base64, TextUtils, UserObject, ChatObject, BuildVars, FileLog, Utilities, LocaleController,
           MessageObject, Objects, ReflectiveOperationException, NoSuchMethodException, NoSuchFieldException)
