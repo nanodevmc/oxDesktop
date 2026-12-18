@@ -18,7 +18,7 @@
     </a>
     <nav class="header-nav">
       <a href="index.html">Документация</a>
-      <a href="manifest.html">Манифест</a>
+      <a href="manifest.html">Метаданные плагина</a>
       <a href="api-reference.html">API Reference</a>
       <a href="events.html">События</a>
       <a href="examples.html">Примеры</a>
@@ -47,14 +47,14 @@
         <div class="sidebar-title">Основы</div>
         <ul class="sidebar-links">
           <li><a href="index.html">Введение и установка</a></li>
-          <li><a href="manifest.html">Манифест (manifest.json)</a></li>
+          <li><a href="manifest.html">Метаданные плагина</a></li>
         </ul>
       </div>
 
       <div class="sidebar-group">
         <div class="sidebar-title">Разработка</div>
         <ul class="sidebar-links">
-          <li><a href="api-reference.html">Python SDK (client_utils)</a></li>
+          <li><a href="api-reference.html">Python SDK</a></li>
           <li><a href="events.html" class="active">События и хуки</a></li>
           <li><a href="examples.html">Примеры плагинов</a></li>
         </ul>
@@ -77,55 +77,37 @@
     </aside>
 
     <main class="content-area" id="main-content" tabindex="-1">
-      <h1>Событийная модель и перехват (Hooks)</h1>
-      <p class="lead">
-        Движок плагинов построен на реактивной событийной модели. Плагины могут перехватывать входящие обновления, фильтровать исходящие сообщения и реагировать на действия пользователя через декораторы.
-      </p>
+<h1>События и хуки</h1>
+      <p class="lead">Регистрируйте обработчики при загрузке плагина. Клиент передаёт им данные события в пределах поддерживаемого API.</p>
 
-      <h2>Декоратор @client_utils.on_message</h2>
-      <p>Срабатывает при получении нового входящего сообщения в любом доступном чате. Требует разрешение <code>messages.read</code>.</p>
+      <h2>Исходящие сообщения</h2>
+      <p>Вызовите <code>add_on_send_message_hook()</code> в <code>on_plugin_load</code>. Обработчик получает аккаунт и параметры сообщения. Поле <code>params.message</code> содержит текст.</p>
+      <pre><code class="language-python">__id__ = &quot;send_example&quot;
+__name__ = &quot;Замена текста&quot;
+__version__ = &quot;1.0.0&quot;
+__author__ = &quot;Автор&quot;
+__permissions__ = [&quot;messages.send&quot;, &quot;hooks&quot;]
 
-      <pre><code class="language-python">import client_utils
+from base_plugin import BasePlugin
 
-@client_utils.on_message
-def on_incoming_message(msg):
-    peer_id = msg.get("peer_id")
-    text = msg.get("text", "")
-    
-    # Реакция на ключевые слова
-    if "секрет" in text.lower():
-        client_utils.show_toast("Обнаружено ключевое слово в чате!")
-</code></pre>
+class SendExample(BasePlugin):
+    def on_plugin_load(self):
+        self.add_on_send_message_hook()
 
-      <h2>Декоратор @client_utils.on_send</h2>
-      <p>Позволяет модифицировать или отменять отправку исходящего сообщения до передачи в сеть Telegram. Требует разрешение <code>messages.send</code>.</p>
+    def on_send_message_hook(self, account, params):
+        if params.message == &quot;!hello&quot;:
+            params.message = &quot;Привет!&quot;</code></pre>
 
-      <pre><code class="language-python">import client_utils
+      <h2>Отмена отправки</h2>
+      <p>Обработчик может вернуть <code>HookResult.cancel()</code>, чтобы отменить отправку. Импортируйте <code>HookResult</code> из <code>base_plugin</code>.</p>
 
-@client_utils.on_send
-def on_outgoing_message(msg):
-    text = msg.get("text", "")
-    
-    # Автозамена сокращений
-    if text == "спс":
-        msg["text"] = "Большое спасибо! 🙏"
-        return msg
-        
-    return msg
-</code></pre>
+      <h2>Входящие события</h2>
+      <p>Для запросов и обновлений используются <code>add_hook(name)</code>, <code>pre_request_hook</code>, <code>post_request_hook</code> и <code>on_update_hook</code>. Имена событий зависят от типа запроса или обновления.</p>
+      <p>В совместимом изолированном режиме входящие сообщения передаются снимком после обработки клиентом. Поддерживаемые хуки отправки могут менять текст или отменять отправку.</p>
 
-      <h2>События навигации и интерфейса</h2>
-      <p>События переключения экранов и открытия диалогов:</p>
-
-      <pre><code class="language-python">import client_utils
-
-@client_utils.on_chat_opened
-def handle_chat_change(chat_info):
-    dialog_id = chat_info.get("id")
-    title = chat_info.get("title")
-    print(f"Пользователь перешёл в чат: {title} ({dialog_id})")
-</code></pre>
-          <footer class="site-footer">
+      <h2>Удаление хуков</h2>
+      <p>Используйте <code>remove_on_send_message_hook()</code> или <code>remove_hook(name)</code> для снятия регистрации. Освобождайте собственные ресурсы в <code>on_plugin_unload</code>.</p>
+      <footer class="site-footer">
         <div class="footer-inner">
           <div class="footer-brand">
             <img src="logo.png" alt="" width="36" height="36" class="footer-logo">
@@ -152,7 +134,7 @@ def handle_chat_change(chat_info):
         <div class="footer-meta">
           <span id="footer-version" class="footer-version"><a href="https://github.com/nanodevmc/oxDesktop/releases/tag/v7.5.1" target="_blank" rel="noopener noreferrer">oxDesktop v7.5.1</a></span>
           <span class="meta-dot">·</span>
-          <span>oxDesktop SDK v1.0.0</span>
+          <span>oxDesktop SDK v1.4.6.5</span>
           <span class="meta-dot">·</span>
           <span>© 2026 NanoDev. Все права защищены.</span>
         </div>

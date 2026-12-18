@@ -1,12 +1,15 @@
-## Получение учётных данных API
+# Получение учётных данных API
 
-Чтобы собрать вашу версию Telegram Desktop, вам необходимо предоставить собственные **api_id** и **api_hash** для доступа к Telegram API.
+Для распространения собственной сборки oxDesktop получите `api_id` и
+`api_hash` на [my.telegram.org](https://my.telegram.org). Порядок получения
+описан в [документации Telegram](https://core.telegram.org/api/obtaining_api_id).
 
-Как получить **api_id** и **api_hash**, описано здесь: [https://core.telegram.org/api/obtaining_api_id](https://core.telegram.org/api/obtaining_api_id)
+Передайте значения при конфигурации CMake
 
-Если вы собираете приложение не для развёртывания, а только для тестирования, вы можете использовать учётные данные **TEST ONLY**, которые очень ограничены сервером Telegram API:
+```text
+-D TDESKTOP_API_ID=YOUR_API_ID -D TDESKTOP_API_HASH=YOUR_API_HASH
+```
 
-**api_id**: `17349`
-**api_hash**: `344583e45741c457fe1862106095a5eb`
-
-Ваши пользователи начнут получать внутренние ошибки сервера при входе, если вы развернёте приложение с этими **api_id** и **api_hash**.
+Для локальной проверки можно выбрать `TDESKTOP_API_TEST=ON`. Тестовые
+учётные данные имеют ограничения Telegram и не подходят для распространения.
+Не публикуйте собственный `api_hash` в репозитории или журналах CI.

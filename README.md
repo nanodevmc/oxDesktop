@@ -38,6 +38,7 @@ oxDesktop keeps everything you know from Telegram Desktop and adds what people k
 
 **Appearance**
 - Material 3 Expressive elements: rounded surfaces, a translucent message bar, tonal colors
+- Material 3 and Liquid Glass controls, including adjustable blur strength
 - Custom accent colors, themes and application icons
 - Avatar shapes, sticker size, system fonts and emoji
 - Optional "All chats" tab
@@ -56,8 +57,12 @@ oxDesktop keeps everything you know from Telegram Desktop and adds what people k
 
 **Plugins**
 - Python plugin engine for `.plugin` and `.elyx` packages
-- Per-plugin settings, dependency checks, import and export
+- Plugin catalog, per-plugin settings, dependency checks, import and export
 - `.icons` packs
+
+**Badges and companions**
+- 15 customizable 3D companions for eligible badges
+- Configure companions from the badge dialog and view them in profiles
 
 **AI and OCR**
 - Built-in AI chat with a choice of service and model
@@ -133,7 +138,7 @@ If you save `install.sh` to a file, you can pass it `--prefix=DIR` or `--quiet`.
 | Linux | `oxDesktop-setup-linux-x64.*` | AppImage installer with menu integration, `--prefix=/absolute/path` and `--uninstall` (keeps your data) |
 | Linux | `oxDesktop-linux-x64.*.tar.gz` | Archive to unpack manually |
 
-Which files are available depends on the release. There are no macOS builds yet. See the [Linux guide](docs/building-linux.md) for details.
+Which files are available depends on the release. macOS is unsupported. See the [Linux guide](docs/building-linux.md) for details.
 
 ## Build and contribute
 
@@ -141,7 +146,7 @@ Which files are available depends on the release. There are no macOS builds yet.
 2. Get your [Telegram API credentials](docs/api_credentials.md).
 3. Read [BUILD.md](BUILD.md) and [CONTRIBUTING.md](CONTRIBUTING.md).
 
-Plugin authors can start with the [plugin documentation](docs/index.html).
+Plugin authors can start with the [plugin documentation](docs/index.html). See the [companion guide](models/companions/README.md) for customization and publishing.
 
 ## Community
 

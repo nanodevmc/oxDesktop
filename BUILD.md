@@ -1,83 +1,35 @@
 # Сборка oxDesktop / oxDesktop Build Guide
 
-## Ускорение сборки: Кэширование объектных файлов (.obj / .o)
-В проекте реализована нативная поддержка компиляторного кэша (`sccache` / `ccache`) через параметр CMake `-DDESKTOP_APP_USE_COMPILER_CACHE=ON` для всех поддерживаемых операционных систем (Windows, Linux, macOS).
+oxDesktop выпускается для Windows и Linux. macOS и Mac App Store не
+поддерживаются.
 
-При повторных сборках компилятор пропускает повторную трансляцию неизменённых единиц трансляции C++, что ускоряет пересборку в **2–5 раз**.
+## Подготовка
 
----
+- [Windows](docs/building-win.md) содержит инструкции по настройке Visual
+  Studio и библиотек.
+- [Linux](docs/building-linux.md) описывает подготовку окружения и доступные
+  способы сборки.
+- [Учётные данные Telegram API](docs/api_credentials.md) нужны для
+  распространения собственной сборки.
 
-### Установка компиляторного кэша
+Исходники и подмодули должны быть из одной ревизии. После смены ветки обновите
+подмодули командой `git submodule update --init --recursive`.
 
-#### Windows
-Рекомендуется **sccache** (поддерживает MSVC cl.exe и clang-cl с форматом отладочной информации `/Z7`):
-```cmd
-:: Через Scoop:
-scoop install sccache
+## Кэширование компилятора
 
-:: Или через Cargo (Rust):
-cargo install sccache
+При наличии `sccache` или `ccache` вспомогательные скрипты Windows и Linux
+включают `DESKTOP_APP_USE_COMPILER_CACHE` при конфигурации. Первый проход
+заполняет кэш. Время следующей сборки зависит от совпадения исходников,
+компилятора и флагов.
 
-:: Или через Chocolatey:
-choco install sccache
-```
+## Проверки GitHub Actions
 
-#### Linux
-```bash
-# Ubuntu / Debian
-sudo apt-get install ccache
-# или установить sccache через cargo:
-cargo install sccache
+Windows и Linux собираются отдельными workflow в `.github/workflows`.
+При изменениях, не затрагивающих компиляцию, workflow могут использовать
+готовые бинарные файлы предыдущего успешного запуска. Изменённый C++ код
+проверяется сборкой. Кэши зависимостей и промежуточных файлов восстанавливаются
+по ключам workflow. Релиз `ci-cache` используется для больших архивов
+окружения.
 
-# Arch Linux / Manjaro
-sudo pacman -S ccache sccache
-```
-
-#### macOS
-```bash
-brew install sccache ccache
-```
-
----
-
-### Сборка по платформам
-
-#### 1. Windows (`build_win.bat`)
-Скрипт автоматически обнаруживает `sccache` или `ccache`, настраивает переменные окружения кэша (`SCCACHE_DIR`, `SCCACHE_CACHE_SIZE=15G`) и конфигурирует CMake:
-```cmd
-:: Конфигурация CMake с кэшем:
-build_win.bat configure out Release
-
-:: Сборка:
-build_win.bat build out Release
-```
-
-#### 2. Linux (`build_linux.sh`)
-```bash
-chmod +x build_linux.sh
-
-# Конфигурация:
-./build_linux.sh configure
-
-# Сборка:
-./build_linux.sh build
-```
-
-#### 3. macOS (`build_mac.sh`)
-```bash
-chmod +x build_mac.sh
-
-# Конфигурация:
-./build_mac.sh configure
-
-# Сборка:
-./build_mac.sh build
-```
-
----
-
-### Ручная конфигурация CMake
-```bash
-cmake -B out -DCMAKE_BUILD_TYPE=Release -DDESKTOP_APP_USE_COMPILER_CACHE=ON
-cmake --build out --config Release --target Telegram
-```
+Состояние и причины ошибок доступны во вкладке
+[Actions](https://github.com/nanodevmc/oxDesktop/actions).

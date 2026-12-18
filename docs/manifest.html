@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="color-scheme" content="dark">
   <meta name="theme-color" content="#0f1012">
-  <title>Манифест manifest.json | oxDesktop SDK</title>
+  <title>Метаданные плагина | oxDesktop SDK</title>
   <link rel="stylesheet" href="assets/css/style.css?v=7.5.1.1">
 </head>
 <body>
@@ -18,7 +18,7 @@
     </a>
     <nav class="header-nav">
       <a href="index.html">Документация</a>
-      <a href="manifest.html">Манифест</a>
+      <a href="manifest.html">Метаданные плагина</a>
       <a href="api-reference.html">API Reference</a>
       <a href="events.html">События</a>
       <a href="examples.html">Примеры</a>
@@ -47,14 +47,14 @@
         <div class="sidebar-title">Основы</div>
         <ul class="sidebar-links">
           <li><a href="index.html">Введение и установка</a></li>
-          <li><a href="manifest.html" class="active">Манифест (manifest.json)</a></li>
+          <li><a href="manifest.html" class="active">Метаданные плагина</a></li>
         </ul>
       </div>
 
       <div class="sidebar-group">
         <div class="sidebar-title">Разработка</div>
         <ul class="sidebar-links">
-          <li><a href="api-reference.html">Python SDK (client_utils)</a></li>
+          <li><a href="api-reference.html">Python SDK</a></li>
           <li><a href="events.html">События и хуки</a></li>
           <li><a href="examples.html">Примеры плагинов</a></li>
         </ul>
@@ -77,108 +77,48 @@
     </aside>
 
     <main class="content-area" id="main-content" tabindex="-1">
-      <h1>Спецификация манифеста (manifest.json)</h1>
-      <p class="lead">
-        Файл <code>manifest.json</code> является дескриптором пакетного расширения (папка или <code>.oxd</code>). Он информирует клиент о свойствах, авторе, точке входа и запрашиваемых системных правах безопасности.
-      </p>
+<h1>Метаданные плагина</h1>
+      <p class="lead">Однофайловый плагин задаёт метаданные константами в начале файла. Для пакета Elyx карта файлов указывает на модуль и файл метаданных.</p>
 
-      <div class="glass-card alert-tip">
-        <strong>Однофайловые плагины (.plugin):</strong> Если вы создаёте однофайловый плагин (<code>.plugin</code>), создавать <code>manifest.json</code> не нужно — все те же поля объявляются константами прямо в шапке скрипта (<code>__id__</code>, <code>__name__</code>, <code>__version__</code>, <code>__author__</code>, <code>__description__</code>, <code>__permissions__</code>).
-      </div>
+      <h2>Однофайловый плагин</h2>
+      <pre><code class="language-python">__id__ = &quot;hello_example&quot;
+__name__ = &quot;Пример приветствия&quot;
+__version__ = &quot;1.0.0&quot;
+__author__ = &quot;Автор&quot;
+__description__ = &quot;Показывает уведомление при загрузке&quot;
+__permissions__ = [&quot;ui&quot;]
 
-      <h2>Полный пример манифеста</h2>
-      <pre><code class="language-json">{
-  "id": "ox_translator",
-  "name": "oxTranslator Pro",
-  "version": "1.2.0",
-  "author": "@oxDesktop",
-  "description": "Автоматический мгновенный перевод сообщений в чатах и каналах.",
-  "main": "main.py",
-  "icon": "icon.png",
-  "min_version": "7.4.3",
-  "permissions": [
-    "ui",
-    "messages.read",
-    "messages.send",
-    "network"
-  ]
-}</code></pre>
+from base_plugin import BasePlugin
 
-      <h2>Таблица полей манифеста</h2>
-      <div class="table-container">
-      <table>
-        <thead>
-          <tr>
-            <th>Поле</th>
-            <th>Тип</th>
-            <th>Обязательное</th>
-            <th>Описание</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr>
-            <td><code>id</code></td>
-            <td>string</td>
-            <td>Да</td>
-            <td>Уникальный строковый идентификатор. Допустимы буквы, цифры, дефис и подчеркивание (2-32 символа).</td>
-          </tr>
-          <tr>
-            <td><code>name</code></td>
-            <td>string</td>
-            <td>Да</td>
-            <td>Человекочитаемое название плагина для отображения в настройках клиента.</td>
-          </tr>
-          <tr>
-            <td><code>version</code></td>
-            <td>string</td>
-            <td>Да</td>
-            <td>Версия плагина в формате SemVer (например, <code>1.0.0</code>).</td>
-          </tr>
-          <tr>
-            <td><code>author</code></td>
-            <td>string</td>
-            <td>Нет</td>
-            <td>Никнейм или контакты создателя.</td>
-          </tr>
-          <tr>
-            <td><code>description</code></td>
-            <td>string</td>
-            <td>Нет</td>
-            <td>Краткое описание возможностей расширения.</td>
-          </tr>
-          <tr>
-            <td><code>main</code></td>
-            <td>string</td>
-            <td>Да</td>
-            <td>Имя главного исполняемого Python-файла (обычно <code>main.py</code>).</td>
-          </tr>
-          <tr>
-            <td><code>icon</code></td>
-            <td>string</td>
-            <td>Нет</td>
-            <td>Относительный путь к иконке плагина (PNG/SVG, рекомендован размер 64x64).</td>
-          </tr>
-          <tr>
-            <td><code>permissions</code></td>
-            <td>array</td>
-            <td>Да</td>
-            <td>Массив ключей доступа, требуемых плагину для работы.</td>
-          </tr>
-        </tbody>
-      </table>
-      </div>
-
-      <h2>Система разрешений (Permissions)</h2>
-      <p>Для обеспечения приватности пользователей доступ к подсистемам клиента строго разграничен:</p>
+class HelloPlugin(BasePlugin):
+    def on_plugin_load(self):
+        self.toast(&quot;Плагин загружен&quot;)</code></pre>
+      <h2>Поля</h2>
       <ul>
-        <li><code>ui</code> — отображение Toast-уведомлений, баннеров и добавление кнопок в настройки.</li>
-        <li><code>messages.read</code> — перехват и чтение входящих сообщений в чатах.</li>
-        <li><code>messages.send</code> — перехват исходящих сообщений, отправка автоматических ответов и модификация текста.</li>
-        <li><code>network</code> — выполнение внешних HTTP-запросов через модуль <code>urllib</code> или `requests`.</li>
-        <li><code>files</code> — чтение и запись локальных файлов во внутреннее хранилище плагина.</li>
-        <li><code>hooks</code> — подписка на системные события жизненного цикла клиента.</li>
+        <li><code>__id__</code> обязателен. Используйте 2–32 символа, начиная с латинской буквы. Допускаются буквы, цифры, дефис и подчёркивание.</li>
+        <li><code>__name__</code>, <code>__version__</code>, <code>__author__</code> и <code>__description__</code> описывают плагин в менеджере.</li>
+        <li><code>__requirements__</code> перечисляет зависимости Python. Перед установкой проверьте их происхождение.</li>
+        <li><code>__permissions__</code> принимает ключи из списка ниже.</li>
+        <li><code>__isolation__</code> со значением <code>worker-v1</code> выбирает ограниченный API для отдельного процесса.</li>
       </ul>
-          <footer class="site-footer">
+
+      <h2>Разрешения</h2>
+      <p>Движок распознаёт <code>ui</code>, <code>messages.read</code>, <code>messages.send</code>, <code>network</code>, <code>files</code>, <code>intents</code>, <code>settings</code>, <code>hooks</code> и <code>native</code>. Указывайте только нужные плагину права.</p>
+
+      <h2>Пакет Elyx</h2>
+      <p>В архиве нужны <code>refmap.json</code> и файл метаданных. Карта указывает на существующие файлы. Например, для пакета с <code>main.py</code> и <code>metainfo.json</code> карта выглядит так.</p>
+      <pre><code class="language-json">{
+  &quot;main&quot;: &quot;main.py&quot;,
+  &quot;metainfo&quot;: &quot;metainfo.json&quot;
+}</code></pre>
+      <p>Метаданные содержат как минимум идентификатор. Можно добавить название, версию, автора и описание.</p>
+      <pre><code class="language-json">{
+  &quot;id&quot;: &quot;hello_example&quot;,
+  &quot;name&quot;: &quot;Пример приветствия&quot;,
+  &quot;version&quot;: &quot;1.0.0&quot;,
+  &quot;author&quot;: &quot;Автор&quot;
+}</code></pre>
+      <footer class="site-footer">
         <div class="footer-inner">
           <div class="footer-brand">
             <img src="logo.png" alt="" width="36" height="36" class="footer-logo">
@@ -205,7 +145,7 @@
         <div class="footer-meta">
           <span id="footer-version" class="footer-version"><a href="https://github.com/nanodevmc/oxDesktop/releases/tag/v7.5.1" target="_blank" rel="noopener noreferrer">oxDesktop v7.5.1</a></span>
           <span class="meta-dot">·</span>
-          <span>oxDesktop SDK v1.0.0</span>
+          <span>oxDesktop SDK v1.4.6.5</span>
           <span class="meta-dot">·</span>
           <span>© 2026 NanoDev. Все права защищены.</span>
         </div>
