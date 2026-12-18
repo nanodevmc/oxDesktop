@@ -99,7 +99,7 @@ jobs:
         run: |
           $needBuild = $true
           try {
-            $lastRuns = gh run list --workflow=ci.yml --status=success --event=push --branch "$env:GITHUB_REF_NAME" --limit=1 -R "$env:GH_REPO" --json databaseId,headSha | ConvertFrom-Json
+            $lastRuns = python tools/ci_last_successful_build.py windows "$env:GH_REPO" "$env:GITHUB_REF_NAME" | ConvertFrom-Json
             if (-not $lastRuns) {
               $lastRuns = gh run list --workflow=windows-build.yml --status=success --limit=1 -R "$env:GH_REPO" --json databaseId,headSha | ConvertFrom-Json
             }
@@ -198,11 +198,17 @@ jobs:
 
       - name: Checkout submodules (shallow & parallel)
         if: steps.diff_check.outputs.skip_cpp_build != 'true'
-        shell: cmd
+        shell: pwsh
         run: |
-          cd /d "%GITHUB_WORKSPACE%\tdesktop"
-          git submodule update --init --recursive --depth 1 --jobs 8 || exit /b 1
+          Set-Location "$env:GITHUB_WORKSPACE\tdesktop"
+          for ($attempt = 1; $attempt -le 3; $attempt++) {
+            git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=45 submodule update --init --recursive --depth 1 --jobs 8
+            if ($LASTEXITCODE -eq 0) { break }
+            if ($attempt -eq 3) { throw 'Submodule checkout failed after three attempts' }
+            Start-Sleep -Seconds (5 * $attempt)
+          }
           python tools/patch_qt_schannel.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Start ThirdParty restore in parallel
         if: steps.diff_check.outputs.skip_cpp_build != 'true'
