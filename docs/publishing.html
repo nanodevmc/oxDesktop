@@ -18,7 +18,7 @@
     </a>
     <nav class="header-nav">
       <a href="index.html">Документация</a>
-      <a href="manifest.html">Манифест</a>
+      <a href="manifest.html">Метаданные плагина</a>
       <a href="api-reference.html">API Reference</a>
       <a href="events.html">События</a>
       <a href="examples.html">Примеры</a>
@@ -47,14 +47,14 @@
         <div class="sidebar-title">Основы</div>
         <ul class="sidebar-links">
           <li><a href="index.html">Введение и установка</a></li>
-          <li><a href="manifest.html">Манифест (manifest.json)</a></li>
+          <li><a href="manifest.html">Метаданные плагина</a></li>
         </ul>
       </div>
 
       <div class="sidebar-group">
         <div class="sidebar-title">Разработка</div>
         <ul class="sidebar-links">
-          <li><a href="api-reference.html">Python SDK (client_utils)</a></li>
+          <li><a href="api-reference.html">Python SDK</a></li>
           <li><a href="events.html">События и хуки</a></li>
           <li><a href="examples.html">Примеры плагинов</a></li>
         </ul>
@@ -77,28 +77,37 @@
     </aside>
 
     <main class="content-area" id="main-content" tabindex="-1">
-      <h1>Публикация и безопасность</h1>
-      <p class="lead">
-        Система доверия построена на строгой верификации контрольных сумм плагинов (SHA-256) через проверенные каналы и защите пользователей от вредоносного кода.
-      </p>
+<h1>Публикация и безопасность</h1>
+      <p class="lead">Публикуйте исходный код и описание разрешений вместе с плагином. Пользователь должен понимать, какие действия выполняет расширение.</p>
 
-      <h2>Упаковка плагина в формат .oxd</h2>
-      <p>Формат <code>.oxd</code> представляет собой стандартный ZIP-архив с переименованным расширением, в корне которого расположены <code>manifest.json</code> и исполняемые файлы плагина.</p>
+      <h2>Подготовка к публикации</h2>
+      <ul>
+        <li>Укажите уникальный <code>__id__</code>, автора, версию и описание.</li>
+        <li>Перечислите зависимости и необходимые разрешения.</li>
+        <li>Проверьте установку и отключение плагина. Для каталога разместите файл в канале и добавьте источник через интерфейс каталога.</li>
+      </ul>
 
-      <pre><code class="language-bash"># Создание архива плагина из терминала
-cd my_plugin/
-zip -r ../my_plugin.oxd manifest.json main.py icon.png</code></pre>
+      <h2>Изоляция</h2>
+      <p>На Linux и Windows совместимые плагины могут запускаться в отдельном ограниченном процессе. Клиент проверяет доступность системной изоляции и совместимость API. При отказе выбранный изолированный запуск остаётся выключенным.</p>
+      <p>Обычные плагины могут работать в процессе клиента, когда изоляция выключена. Проверки Python и список разрешений не создают системную границу безопасности. macOS не поддерживается.</p>
 
-      <h2>Система PluginTrust и доверенные источники</h2>
-      <p>
-        В клиент встроен автоматический валидатор хэшей <code>PluginTrust</code>. При установке плагина клиент проверяет его контрольную сумму в официальных реестрах. Проверенные плагины получают бейдж подлинности <strong>«Проверенный источник»</strong>.
-      </p>
+      <h2>Режим worker-v1</h2>
+      <p>Укажите <code>__isolation__ = "worker-v1"</code> в отдельном файле с расширением <code>.py</code>. Этот режим предоставляет журнал и настройки плагина через объект <code>api</code>.</p>
+      <pre><code class="language-python">__id__ = &quot;worker_example&quot;
+__name__ = &quot;Пример worker&quot;
+__version__ = &quot;1.0.0&quot;
+__author__ = &quot;Автор&quot;
+__isolation__ = &quot;worker-v1&quot;
 
-      <h2>Безопасный режим (Safe Mode)</h2>
-      <p>
-        Если плагин вызывает сбой или падение клиента, при следующем запуске автоматически активируется <strong>Безопасный режим</strong>, отключая сторонние расширения до подтверждения пользователем.
-      </p>
-          <footer class="site-footer">
+def on_start(api):
+    api.log(&quot;Плагин запущен&quot;)
+    api.set_setting(&quot;started&quot;, True)</code></pre>
+
+      <p>Совместимый режим обычных плагинов поддерживает часть хуков и интерфейса. Произвольные Java-объекты и методы в изолированном процессе недоступны. Подробности проверок находятся в <a href="https://github.com/nanodevmc/oxDesktop/blob/main/Telegram/SourceFiles/extera/python/PLUGIN_ISOLATION_STATUS.md">описании изоляции</a>.</p>
+
+      <h2>Безопасный режим</h2>
+      <p>Если плагин вызывает сбой при запуске, воспользуйтесь безопасным режимом клиента и отключите проблемное расширение. Храните резервную копию данных перед ручным изменением каталога плагинов.</p>
+      <footer class="site-footer">
         <div class="footer-inner">
           <div class="footer-brand">
             <img src="logo.png" alt="" width="36" height="36" class="footer-logo">
@@ -125,7 +134,7 @@ zip -r ../my_plugin.oxd manifest.json main.py icon.png</code></pre>
         <div class="footer-meta">
           <span id="footer-version" class="footer-version"><a href="https://github.com/nanodevmc/oxDesktop/releases/tag/v7.5.1" target="_blank" rel="noopener noreferrer">oxDesktop v7.5.1</a></span>
           <span class="meta-dot">·</span>
-          <span>oxDesktop SDK v1.0.0</span>
+          <span>oxDesktop SDK v1.4.6.5</span>
           <span class="meta-dot">·</span>
           <span>© 2026 NanoDev. Все права защищены.</span>
         </div>

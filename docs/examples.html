@@ -18,7 +18,7 @@
     </a>
     <nav class="header-nav">
       <a href="index.html">Документация</a>
-      <a href="manifest.html">Манифест</a>
+      <a href="manifest.html">Метаданные плагина</a>
       <a href="api-reference.html">API Reference</a>
       <a href="events.html">События</a>
       <a href="examples.html">Примеры</a>
@@ -47,14 +47,14 @@
         <div class="sidebar-title">Основы</div>
         <ul class="sidebar-links">
           <li><a href="index.html">Введение и установка</a></li>
-          <li><a href="manifest.html">Манифест (manifest.json)</a></li>
+          <li><a href="manifest.html">Метаданные плагина</a></li>
         </ul>
       </div>
 
       <div class="sidebar-group">
         <div class="sidebar-title">Разработка</div>
         <ul class="sidebar-links">
-          <li><a href="api-reference.html">Python SDK (client_utils)</a></li>
+          <li><a href="api-reference.html">Python SDK</a></li>
           <li><a href="events.html">События и хуки</a></li>
           <li><a href="examples.html" class="active">Примеры плагинов</a></li>
         </ul>
@@ -77,81 +77,57 @@
     </aside>
 
     <main class="content-area" id="main-content" tabindex="-1">
-      <h1>Практические примеры плагинов</h1>
-      <p class="lead">
-        Коллекция готовых шаблонов с чистым, идиоматическим Python-кодом для создания ваших расширений.
-      </p>
+<h1>Примеры плагинов</h1>
+      <p class="lead">Сохраните каждый пример в отдельный файл с расширением <code>.plugin</code>. Перед публикацией замените автора и идентификатор своими.</p>
 
-      <h2>Пример 1: Однофайловый плагин (.plugin) — Математический калькулятор</h2>
-      <p>Полностью автономный плагин в одном файле <code>calc.plugin</code>. Вычисляет выражения прямо при вводе команды <code>.calc &lt;выражение&gt;</code>:</p>
-      <pre><code class="language-python"># calc.plugin
-__id__ = "calc_plugin"
-__name__ = "Калькулятор"
-__version__ = "1.0.0"
-__author__ = "@oxDesktop"
-__description__ = "Вычисление математических выражений по команде .calc"
-__permissions__ = ["messages.read", "messages.send"]
+      <h2>Уведомление при загрузке</h2>
+      <pre><code class="language-python">__id__ = &quot;hello_example&quot;
+__name__ = &quot;Пример приветствия&quot;
+__version__ = &quot;1.0.0&quot;
+__author__ = &quot;Автор&quot;
+__description__ = &quot;Показывает уведомление при загрузке&quot;
+__permissions__ = [&quot;ui&quot;]
 
-import client_utils
+from base_plugin import BasePlugin
 
-def safe_eval(expr):
-    allowed_chars = "0123456789+-*/(). "
-    if all(c in allowed_chars for c in expr):
-        try:
-            return str(eval(expr, {"__builtins__": None}, {}))
-        except Exception:
-            return "Ошибка вычисления"
-    return "Недопустимые символы"
+class HelloPlugin(BasePlugin):
+    def on_plugin_load(self):
+        self.toast(&quot;Плагин загружен&quot;)</code></pre>
 
-@client_utils.on_send
-def handle_calc(msg):
-    text = msg.get("text", "")
-    if text.startswith(".calc "):
-        expr = text[6:].strip()
-        res = safe_eval(expr)
-        return {"text": f"🧮 {expr} = **{res}**"}
-    return msg
-</code></pre>
+      <h2>Замена исходящего текста</h2>
+      <pre><code class="language-python">__id__ = &quot;send_example&quot;
+__name__ = &quot;Замена текста&quot;
+__version__ = &quot;1.0.0&quot;
+__author__ = &quot;Автор&quot;
+__permissions__ = [&quot;messages.send&quot;, &quot;hooks&quot;]
 
-      <h2>Пример 2: Однофайловый плагин (.plugin) — Генератор спойлеров</h2>
-      <p>Оборачивает текст в скрытый спойлер при использовании команды <code>.sp &lt;текст&gt;</code>:</p>
-      <pre><code class="language-python"># spoiler.plugin
-__id__ = "spoiler_helper"
-__name__ = "Генератор спойлеров"
-__version__ = "1.0.0"
-__author__ = "@oxDesktop"
-__description__ = "Быстрое скрытие текста под спойлер командой .sp"
-__permissions__ = ["messages.send"]
+from base_plugin import BasePlugin
 
-import client_utils
+class SendExample(BasePlugin):
+    def on_plugin_load(self):
+        self.add_on_send_message_hook()
 
-@client_utils.on_send
-def handle_spoiler(msg):
-    text = msg.get("text", "")
-    if text.startswith(".sp "):
-        secret = text[4:].strip()
-        return {"text": f"||{secret}||"}
-    return msg
-</code></pre>
+    def on_send_message_hook(self, account, params):
+        if params.message == &quot;!hello&quot;:
+            params.message = &quot;Привет!&quot;</code></pre>
 
-      <h2>Пример 3: Логирование в Toast при входе в личные сообщения</h2>
-      <p>Показывает всплывающее уведомление при переходе в личный диалог:</p>
-      <pre><code class="language-python"># pm_toast.plugin
-__id__ = "pm_toast"
-__name__ = "PM Toast"
-__version__ = "1.0.0"
-__author__ = "@oxDesktop"
-__description__ = "Уведомление при переходе в личные сообщения"
-__permissions__ = ["ui", "hooks"]
+      <h2>Счётчик запусков</h2>
+      <pre><code class="language-python">__id__ = &quot;counter_example&quot;
+__name__ = &quot;Счётчик запусков&quot;
+__version__ = &quot;1.0.0&quot;
+__author__ = &quot;Автор&quot;
+__permissions__ = [&quot;settings&quot;, &quot;ui&quot;]
 
-import client_utils
+from base_plugin import BasePlugin
 
-@client_utils.on_chat_opened
-def notify_pm(chat):
-    if chat.get("is_user"):
-        client_utils.show_toast(f"Открыт диалог с {chat.get('name')}")
-</code></pre>
-          <footer class="site-footer">
+class CounterPlugin(BasePlugin):
+    def on_plugin_load(self):
+        count = self.get_setting(&quot;count&quot;, 0) + 1
+        self.set_setting(&quot;count&quot;, count)
+        self.toast(f&quot;Запусков: {count}&quot;)</code></pre>
+
+      <p>Для изменения внешнего вида кнопок см. <a href="ui-hooks.html">UI-стилизацию</a>.</p>
+      <footer class="site-footer">
         <div class="footer-inner">
           <div class="footer-brand">
             <img src="logo.png" alt="" width="36" height="36" class="footer-logo">
@@ -178,7 +154,7 @@ def notify_pm(chat):
         <div class="footer-meta">
           <span id="footer-version" class="footer-version"><a href="https://github.com/nanodevmc/oxDesktop/releases/tag/v7.5.1" target="_blank" rel="noopener noreferrer">oxDesktop v7.5.1</a></span>
           <span class="meta-dot">·</span>
-          <span>oxDesktop SDK v1.0.0</span>
+          <span>oxDesktop SDK v1.4.6.5</span>
           <span class="meta-dot">·</span>
           <span>© 2026 NanoDev. Все права защищены.</span>
         </div>

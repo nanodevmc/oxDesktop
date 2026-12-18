@@ -18,7 +18,7 @@
     </a>
     <nav class="header-nav">
       <a href="index.html">Документация</a>
-      <a href="manifest.html">Манифест</a>
+      <a href="manifest.html">Метаданные плагина</a>
       <a href="api-reference.html">API Reference</a>
       <a href="events.html">События</a>
       <a href="examples.html">Примеры</a>
@@ -47,14 +47,14 @@
         <div class="sidebar-title">Основы</div>
         <ul class="sidebar-links">
           <li><a href="index.html">Введение и установка</a></li>
-          <li><a href="manifest.html">Манифест (manifest.json)</a></li>
+          <li><a href="manifest.html">Метаданные плагина</a></li>
         </ul>
       </div>
 
       <div class="sidebar-group">
         <div class="sidebar-title">Разработка</div>
         <ul class="sidebar-links">
-          <li><a href="api-reference.html" class="active">Python SDK (client_utils)</a></li>
+          <li><a href="api-reference.html" class="active">Python SDK</a></li>
           <li><a href="ui-hooks.html">UI-стилизация (ui_hooks)</a></li>
           <li><a href="events.html">События и хуки</a></li>
           <li><a href="examples.html">Примеры плагинов</a></li>
@@ -78,46 +78,33 @@
     </aside>
 
     <main class="content-area" id="main-content" tabindex="-1">
-      <h1>API Справочник: модуль client_utils</h1>
-      <p class="lead">
-        Модуль <code>client_utils</code> является основным мостом взаимодействия расширений с клиентом. Он автоматически импортируется в окружение каждого плагина.
-      </p>
+<h1>Справочник Python SDK</h1>
+      <p class="lead">Модуль <code>client_utils</code> содержит функции для работы с клиентом. Методы <code>BasePlugin</code> используют контекст текущего плагина.</p>
 
-      <h2>Уведомления и интерфейс</h2>
+      <h2>Версия и уведомления</h2>
+      <p><code>client_utils.get_app_version()</code> возвращает строку версии. <code>BasePlugin.toast(message)</code> показывает уведомление плагина.</p>
+      <pre><code class="language-python">from base_plugin import BasePlugin
+import client_utils
 
-      <h3><code>client_utils.show_toast(text: str) -&gt; None</code></h3>
-      <p>Отображает всплывающее системное уведомление (Toast) в нижней части активного окна клиента.</p>
-      <pre><code class="language-python">client_utils.show_toast("Настройки успешно сохранены!")</code></pre>
+class VersionPlugin(BasePlugin):
+    def on_plugin_load(self):
+        self.toast(client_utils.get_app_version())</code></pre>
 
-      <h3><code>client_utils.get_version() -&gt; str</code></h3>
-      <p>Возвращает текущую версию клиента (например, <code>"7.4.3.3"</code>).</p>
-      <pre><code class="language-python">current_ver = client_utils.get_version()
-print(f"Версия приложения: {current_ver}")</code></pre>
+      <h2>Сообщения</h2>
+      <p><code>client_utils.send_text(peer_id, text, replyToMsg=None, parse_mode=None, account=None)</code> отправляет текст от выбранного аккаунта. <code>client_utils.get_current_dialog_id()</code> возвращает ID текущего диалога.</p>
+      <p><code>client_utils.send_message(params, parse_mode=None, account=None)</code> принимает словарь параметров. Для простого текста используйте <code>send_text</code>.</p>
 
-      <h2>Отправка и обработка сообщений</h2>
+      <h2>Настройки плагина</h2>
+      <p><code>BasePlugin.get_setting(key, default=None)</code> читает значение. <code>BasePlugin.set_setting(key, value, reload_settings=False)</code> сохраняет его в хранилище плагина.</p>
+      <pre><code class="language-python">class SettingsExample(BasePlugin):
+    def on_plugin_load(self):
+        count = self.get_setting(&quot;count&quot;, 0)
+        self.set_setting(&quot;count&quot;, count + 1)</code></pre>
 
-      <h3><code>client_utils.send_message(peer_id: int, text: str, reply_to: int = 0) -&gt; bool</code></h3>
-      <p>Отправляет текстовое сообщение в указанный чат или канал от имени текущего аккаунта.</p>
-      <pre><code class="language-python"># Отправка приветствия в диалог с пользователем
-client_utils.send_message(peer_id=12345678, text="Привет из плагина!")</code></pre>
-
-      <h3><code>client_utils.get_active_chat() -&gt; Optional[dict]</code></h3>
-      <p>Возвращает словарь с метаданными текущего открытого диалога (ID, тип чата, название, права) либо <code>None</code>, если чат не открыт.</p>
-      <pre><code class="language-python">chat = client_utils.get_active_chat()
-if chat:
-    print(f"Активен чат: {chat.get('title')} (ID: {chat.get('id')})")</code></pre>
-
-      <h2>Конфигурация и хранилище плагина</h2>
-
-      <h3><code>client_utils.get_setting(key: str, default: Any = None) -&gt; Any</code></h3>
-      <p>Извлекает сохраненное значение настройки из изолированного JSON-хранилища текущего плагина.</p>
-
-      <h3><code>client_utils.set_setting(key: str, value: Any) -&gt; None</code></h3>
-      <p>Атомарно сохраняет настройку плагина на диск.</p>
-      <pre><code class="language-python"># Чтение и запись пользовательских параметров
-is_enabled = client_utils.get_setting("auto_reply", default=True)
-client_utils.set_setting("auto_reply", not is_enabled)</code></pre>
-          <footer class="site-footer">
+      <h2>Изолированный API</h2>
+      <p>Плагин с <code>worker-v1</code> получает объект <code>api</code> в <code>on_start(api)</code>. Ему доступны <code>api.log(message)</code>, <code>api.get_setting(key)</code> и <code>api.set_setting(key, value)</code>. Совместимый режим обычных плагинов поддерживает отдельный набор API.</p>
+      <p>Ограничения описаны в <a href="publishing.html">разделе безопасности</a>.</p>
+      <footer class="site-footer">
         <div class="footer-inner">
           <div class="footer-brand">
             <img src="logo.png" alt="" width="36" height="36" class="footer-logo">
@@ -144,7 +131,7 @@ client_utils.set_setting("auto_reply", not is_enabled)</code></pre>
         <div class="footer-meta">
           <span id="footer-version" class="footer-version"><a href="https://github.com/nanodevmc/oxDesktop/releases/tag/v7.5.1" target="_blank" rel="noopener noreferrer">oxDesktop v7.5.1</a></span>
           <span class="meta-dot">·</span>
-          <span>oxDesktop SDK v1.0.0</span>
+          <span>oxDesktop SDK v1.4.6.5</span>
           <span class="meta-dot">·</span>
           <span>© 2026 NanoDev. Все права защищены.</span>
         </div>

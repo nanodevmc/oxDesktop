@@ -18,7 +18,7 @@
     </a>
     <nav class="header-nav">
       <a href="index.html">Документация</a>
-      <a href="manifest.html">Манифест</a>
+      <a href="manifest.html">Метаданные плагина</a>
       <a href="api-reference.html">API Reference</a>
       <a href="events.html">События</a>
       <a href="examples.html">Примеры</a>
@@ -47,14 +47,14 @@
         <div class="sidebar-title">Основы</div>
         <ul class="sidebar-links">
           <li><a href="index.html" class="active">Введение и установка</a></li>
-          <li><a href="manifest.html">Манифест (manifest.json)</a></li>
+          <li><a href="manifest.html">Метаданные плагина</a></li>
         </ul>
       </div>
 
       <div class="sidebar-group">
         <div class="sidebar-title">Разработка</div>
         <ul class="sidebar-links">
-          <li><a href="api-reference.html">Python SDK (client_utils)</a></li>
+          <li><a href="api-reference.html">Python SDK</a></li>
           <li><a href="events.html">События и хуки</a></li>
           <li><a href="examples.html">Примеры плагинов</a></li>
         </ul>
@@ -77,86 +77,40 @@
     </aside>
 
     <main class="content-area" id="main-content" tabindex="-1">
-      <h1>Введение в среду плагинов</h1>
-      <p class="lead">
-        Клиент оснащён встроенным движком расширений на базе Python 3.11. Плагины позволяют автоматизировать действия в чатах, добавлять команды, интерфейсные кнопки, интеграции с внешними API и модифицировать поведение клиента без перекомпиляции ядра C++.
-      </p>
+<h1>Введение в среду плагинов</h1>
+      <p class="lead">Плагины oxDesktop расширяют клиент с помощью Python. Они могут добавлять действия в меню, обрабатывать сообщения и менять поддерживаемые элементы интерфейса.</p>
 
       <div class="glass-card alert-tip">
-        <strong>Архитектура:</strong> Среда плагинов полностью совместима со стандартом oxDesktop SDK, обеспечивая плавную миграцию и расширенную поддержку десктопных возможностей.
+        <strong>Перед установкой</strong> проверьте автора и исходный код. Доступные возможности зависят от режима запуска плагина.
       </div>
 
       <h2>Форматы плагинов</h2>
-      <p>Движок поддерживает два формата создания и распространения плагинов:</p>
       <ul>
-        <li><strong>Однофайловые плагины (<code>.plugin</code>):</strong> идеальны для небольших и средних скриптов, команд и автоматизаций. Весь код и метаданные находятся внутри одного файла.</li>
-        <li><strong>Пакетные плагины (директория или архив <code>.oxd</code>):</strong> для комплексных проектов с несколькими модулями, ресурсами, иконками и файлом <code>manifest.json</code>.</li>
+        <li><strong>Однофайловый плагин</strong> хранит метаданные и код в файле <code>.plugin</code>.</li>
+        <li><strong>Пакет Elyx</strong> использует архив <code>.elyx</code> или <code>.eaf</code> с картой файлов и метаданными.</li>
       </ul>
 
-      <h2>Однофайловые плагины (.plugin)</h2>
-      <p>
-        Вы можете написать весь плагин в одном-единственном файле с расширением <code>.plugin</code> (или <code>.py</code>). Создавать отдельную папку или <code>manifest.json</code> не требуется — метаданные объявляются прямо в начале файла через глобальные константы:
-      </p>
+      <h2>Первый плагин</h2>
+      <p>Сохраните пример в файл <code>hello.plugin</code>. Класс наследуется от <code>BasePlugin</code> и получает вызов при загрузке.</p>
+      <pre><code class="language-python">__id__ = &quot;hello_example&quot;
+__name__ = &quot;Пример приветствия&quot;
+__version__ = &quot;1.0.0&quot;
+__author__ = &quot;Автор&quot;
+__description__ = &quot;Показывает уведомление при загрузке&quot;
+__permissions__ = [&quot;ui&quot;]
 
-      <pre><code class="language-python"># ping_pong.plugin
-__id__ = "ping_pong"
-__name__ = "Пинг-Понг Бот"
-__version__ = "1.0.0"
-__author__ = "@oxDesktop"
-__description__ = "Простой однофайловый плагин, отвечающий на команду !ping"
-__permissions__ = ["ui", "messages.read", "messages.send"]
+from base_plugin import BasePlugin
 
-import client_utils
+class HelloPlugin(BasePlugin):
+    def on_plugin_load(self):
+        self.toast(&quot;Плагин загружен&quot;)</code></pre>
 
-@client_utils.on_message
-def handle_message(message):
-    if message.get("text") == "!ping":
-        client_utils.send_message(message["peer_id"], "pong! 🏓")
-        client_utils.show_toast("Отправлен ответ на !ping")
-</code></pre>
+      <h2>Установка</h2>
+      <p>Откройте настройки плагинов в клиенте и импортируйте файл. В каталоге можно найти опубликованные плагины и перейти к их описанию. Проверьте запрошенные разрешения перед включением.</p>
 
-      <h3>Поддерживаемые метаданные в .plugin:</h3>
-      <ul>
-        <li><code>__id__</code> <em>(обязательно)</em> — уникальный идентификатор плагина (латиница, цифры, дефис, подчеркивание).</li>
-        <li><code>__name__</code> — отображаемое название плагина.</li>
-        <li><code>__version__</code> — версия плагина (например, <code>"1.0.0"</code>).</li>
-        <li><code>__author__</code> — автор (например, никнейм в Telegram).</li>
-        <li><code>__description__</code> — подробное описание возможностей.</li>
-        <li><code>__permissions__</code> — список требуемых прав (<code>["ui", "messages.read", "messages.send", "network", "files"]</code>).</li>
-        <li><code>__requirements__</code> — список зависимостей из PyPI (устанавливаются автоматически).</li>
-      </ul>
-
-      <h2>Пакетные плагины (папка или .oxd)</h2>
-      <p>Для крупных проектов плагин организуется в виде папки внутри <code>tdata/plugins/&lt;plugin_id&gt;/</code> или упаковывается в архив <code>.oxd</code>:</p>
-
-      <pre><code class="language-text">my_plugin/
-├── manifest.json       # Описание, авторство, версия и права доступа
-├── main.py             # Точка входа в плагин (Python 3.11)
-├── icon.png            # Иконка плагина в менеджере (опционально)
-└── README.md           # Документация плагина</code></pre>
-
-      <h3>Пример manifest.json:</h3>
-      <pre><code class="language-json">{
-  "id": "my_plugin",
-  "name": "Мой плагин",
-  "version": "1.0.0",
-  "author": "@oxDesktop",
-  "description": "Описание плагина.",
-  "main": "main.py",
-  "permissions": [
-    "ui",
-    "messages.read",
-    "messages.send"
-  ]
-}</code></pre>
-
-      <h2>Установка плагинов</h2>
-      <ol>
-        <li>Откройте <strong>Настройки → Движок плагинов</strong>.</li>
-        <li>Поместите файл <code>.plugin</code> или папку плагина в директорию <code>tdata/plugins/</code>, либо просто перетащите файл плагина в окно приложения.</li>
-        <li>Плагин появится в списке менеджера без перезапуска клиента.</li>
-      </ol>
-          <footer class="site-footer">
+      <h2>Изоляция</h2>
+      <p>Для совместимых плагинов клиент может использовать отдельный ограниченный процесс. Некоторые API и пакеты в нём недоступны. Подробности и ограничения описаны в <a href="publishing.html">разделе безопасности</a>.</p>
+      <footer class="site-footer">
         <div class="footer-inner">
           <div class="footer-brand">
             <img src="logo.png" alt="" width="36" height="36" class="footer-logo">
@@ -183,7 +137,7 @@ def handle_message(message):
         <div class="footer-meta">
           <span id="footer-version" class="footer-version"><a href="https://github.com/nanodevmc/oxDesktop/releases/tag/v7.5.1" target="_blank" rel="noopener noreferrer">oxDesktop v7.5.1</a></span>
           <span class="meta-dot">·</span>
-          <span>oxDesktop SDK v1.0.0</span>
+          <span>oxDesktop SDK v1.4.6.5</span>
           <span class="meta-dot">·</span>
           <span>© 2026 NanoDev. Все права защищены.</span>
         </div>
