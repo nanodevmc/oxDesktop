@@ -375,6 +375,22 @@ void CompanionModel::setAppearance(CompanionAppearance appearance) {
 		}
 	}
 
+	for (const auto sign : { -1.f, 1.f }) {
+		const auto arm = (sign < 0) ? Part::LeftArm : Part::RightArm;
+		ellipsoid({sign * .44f, -.61f, .22f}, {.075f, .085f, .035f},
+			Blend(primary, pink, .65f), arm);
+		ellipsoid({sign * .44f, -.50f, .19f}, {.045f, .045f, .03f},
+			Blend(primary, pink, .65f), arm);
+		if (model != 11) {
+			ellipsoid({sign * .22f, .61f, .37f}, {.105f, .025f, .045f},
+				Blend(primary, accent, .6f), head, sign * -12);
+		}
+		if (model != 9 && model != 10) {
+			ellipsoid({sign * .065f, .095f, .491f}, {.075f, .018f, .025f},
+				Blend(dark, pink, .4f), head, sign * 18);
+		}
+	}
+
 	switch (appearance.outfit) {
 	case 1:
 		ellipsoid({0, -.10f, .16f}, {.42f, .13f, .32f}, fabric, body);
@@ -399,12 +415,15 @@ void CompanionModel::setAppearance(CompanionAppearance appearance) {
 		for (auto i = -1; i <= 1; ++i) {
 			cone({i * .18f, .86f, .08f}, {i * .21f, 1.08f, .08f},
 				.105f, .01f, trim, head);
+			ellipsoid({i * .18f, .87f, .27f}, {.055f, .06f, .04f},
+				fabric, head);
 		}
 		break;
 	case 5:
 		ellipsoid({0, .84f, .02f}, {.43f, .08f, .32f}, fabric, head);
 		cone({0, .86f, .02f}, {-.12f, 1.38f, .02f}, .28f, .015f, fabric, head);
 		ellipsoid({0, .91f, .04f}, {.26f, .055f, .23f}, trim, head);
+		ellipsoid({-.06f, 1.10f, .19f}, {.065f, .085f, .035f}, trim, head);
 		break;
 	case 6:
 		ellipsoid({0, -.06f, .02f}, {.40f, .14f, .32f}, fabric, body);
@@ -491,16 +510,29 @@ void CompanionModel::paint(
 		return;
 	}
 	const auto moving = (phase >= 0);
-	const auto sway = moving ? std::sin(phase * 2.1f) : 0.f;
-	const auto bounce = moving ? std::max(0.f, std::sin(phase * 2.8f)) : 0.f;
-	const auto blink = moving && std::fmod(phase, 4.7f) > 4.55f;
+	const auto sway = moving ? std::sin(phase * (2 * kPi / 3.5f)) : 0.f;
+	const auto breath = moving ? (1 - std::cos(phase * (2 * kPi / 3.5f))) * .004f : 0.f;
+	const auto waveTime = moving ? std::fmod(phase, 14.f) : 0.f;
+	const auto glanceTime = std::clamp(
+		(std::fmod(waveTime, 7.f) - 2.f) / 2.f,
+		0.f,
+		1.f);
+	const auto glance = std::sin(glanceTime * kPi)
+		* (waveTime < 7.f ? 1.f : -1.f);
+	const auto waveProgress = std::clamp((waveTime - 9.f) / 2.f, 0.f, 1.f);
+	const auto wave = std::pow(std::sin(waveProgress * kPi), 2.f);
+	const auto flaps = (_appearance.model == 9
+		|| _appearance.model == 10
+		|| _appearance.model == 12);
+	const auto hops = (_appearance.model == 2 || _appearance.model == 11);
+	const auto blink = moving && std::fmod(phase, 5.2f) > 5.06f;
 	auto world = QMatrix4x4();
-	world.translate(0, .025f * bounce + .09f * reaction, 0);
-	world.rotate(rotation + sway * 5 + reaction * 12, 0, 1, 0);
+	world.translate(0, breath + .07f * reaction + (hops ? .07f * wave : 0), 0);
+	world.rotate(rotation + sway * 2 + reaction * 8, 0, 1, 0);
 	auto head = world;
 	head.translate(0, .29f, 0);
-	head.rotate(sway * 7 - reaction * 12, 0, 0, 1);
-	head.rotate(sway * 4, 0, 1, 0);
+	head.rotate(sway * 2 + glance * 4 - reaction * 9, 0, 0, 1);
+	head.rotate(glance * 13 + reaction * 5, 0, 1, 0);
 	head.translate(0, -.29f, 0);
 	auto eyes = head;
 	if (blink) {
@@ -510,15 +542,20 @@ void CompanionModel::paint(
 	}
 	auto left = world;
 	left.translate(-.38f, -.11f, 0);
-	left.rotate(sway * 9 + reaction * 48, 0, 0, 1);
+	left.rotate(sway * 4 + reaction * 28
+		+ (flaps ? wave * (34 + 9 * std::sin(waveTime * 11)) : 0),
+		0, 0, 1);
 	left.translate(.38f, .11f, 0);
 	auto right = world;
 	right.translate(.38f, -.11f, 0);
-	right.rotate(-sway * 9 - reaction * 70, 0, 0, 1);
+	right.rotate(
+		-sway * 4 - reaction * 70
+			- wave * (72 + 15 * std::sin(waveTime * 11)),
+		0, 0, 1);
 	right.translate(-.38f, .11f, 0);
 	auto tail = world;
 	tail.translate(.34f, -.62f, -.22f);
-	tail.rotate(sway * 15 + reaction * 12, 0, 1, 0);
+	tail.rotate(sway * 10 + reaction * 15 + wave * 14, 0, 1, 0);
 	tail.translate(-.34f, .62f, .22f);
 	const auto matrices = std::array<QMatrix4x4, 6>{
 		world, head, eyes, left, right, tail,

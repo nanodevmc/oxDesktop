@@ -14,6 +14,7 @@ static ICON_PNG: &[u8] = include_bytes!("../assets/delta_avatar.png");
 pub const INSTALLER_VERSION: &str = env!("OX_VERSION");
 const IMAGE: &str = "oxDesktop.AppImage";
 const VERSION: &str = "version.txt";
+const REVISION: &str = "git-revision.txt";
 
 pub fn run_linux_installer() {
     let args: Vec<String> = std::env::args().collect();
@@ -150,7 +151,7 @@ fn uninstall(install_dir: &Path, home: &str) -> Result<(), String> {
     let data_dir = data_home(home);
     let launcher = data_dir.join("applications/oxDesktop.desktop");
     let shortcut = PathBuf::from(home).join("Desktop/oxDesktop.desktop");
-    let mut files = vec![install_dir.join(VERSION)];
+    let mut files = vec![install_dir.join(VERSION), install_dir.join(REVISION)];
     let expected = desktop_entry(&install_dir);
     for path in [&launcher, &shortcut] {
         if !path.is_symlink() && fs::read_to_string(path).as_deref().ok() == Some(expected.as_str())
@@ -246,6 +247,31 @@ fn detect_installed_version(target_dir: &Path) -> Option<String> {
     None
 }
 
+fn build_details(target_dir: &Path) -> String {
+    use crate::revision::Revision;
+    let installed = detect_installed_version(target_dir).unwrap_or_else(|| "—".to_owned());
+    let current = Revision::from_appimage(&target_dir.join(IMAGE));
+    let incoming = Revision::bundled();
+    format!(
+        "Установлено: {} · {}\nК установке: v{} · {}",
+        installed,
+        Revision::display(current.as_ref()),
+        INSTALLER_VERSION.trim_start_matches('v'),
+        Revision::display(incoming.as_ref()),
+    )
+}
+
+fn older_build(target_dir: &Path, installed: &str) -> bool {
+    use crate::revision::Revision;
+    let same_version = installed.trim().trim_start_matches('v')
+        == INSTALLER_VERSION.trim().trim_start_matches('v');
+    is_downgrade_or_prerelease(installed, INSTALLER_VERSION)
+        || (same_version && Revision::older(
+            Revision::bundled().as_ref(),
+            Revision::from_appimage(&target_dir.join(IMAGE)).as_ref(),
+        ))
+}
+
 fn run_terminal_flow(
     target_dir: &Path,
     home: &str,
@@ -269,9 +295,10 @@ fn run_terminal_flow(
 
     println!("Каталог установки: \x1b[1m{}\x1b[0m", target_dir.display());
 
+    println!("{}", build_details(target_dir));
     let installed_ver = detect_installed_version(target_dir);
     if let Some(ref cur) = installed_ver {
-        if is_downgrade_or_prerelease(cur, INSTALLER_VERSION) && !silent {
+        if older_build(target_dir, cur) && !silent {
             let cur_clean = cur.strip_prefix('v').unwrap_or(cur);
             let target_clean = INSTALLER_VERSION
                 .strip_prefix('v')
@@ -331,7 +358,7 @@ fn run_terminal_flow(
 fn run_zenity_flow(target_dir: &Path, home: &str, repair: bool, components: Option<[u8; 3]>) {
     let installed_ver = detect_installed_version(target_dir);
     if let Some(ref cur) = installed_ver {
-        if is_downgrade_or_prerelease(cur, INSTALLER_VERSION) {
+        if older_build(target_dir, cur) {
             let warn_text = format!(
                 "Обнаружена более новая или предварительная (бета/dev) версия oxDesktop ({}).\n\nВы действительно хотите установить более раннюю версию (v{})?",
                 cur.strip_prefix('v').unwrap_or(cur),
@@ -362,11 +389,9 @@ fn run_zenity_flow(target_dir: &Path, home: &str, repair: bool, components: Opti
         "Установить"
     };
     let question = format!(
-        "{action} oxDesktop v{} в:\n{}\n\nКанал: t.me/oxDesktop",
-        INSTALLER_VERSION
-            .strip_prefix('v')
-            .unwrap_or(INSTALLER_VERSION),
-        target_dir.display()
+        "{action} oxDesktop?\n\n{}\n\n{}\n\nhttps://t.me/oxDesktop",
+        build_details(target_dir),
+        target_dir.display(),
     );
 
     let status = std::process::Command::new("zenity")
@@ -410,7 +435,7 @@ type Payload = ZipArchive<Cursor<&'static [u8]>>;
 
 fn payload() -> Result<Payload, String> {
     let mut archive = ZipArchive::new(Cursor::new(PAYLOAD_ZIP)).map_err(|e| e.to_string())?;
-    for name in [IMAGE, VERSION] {
+    for name in [IMAGE, VERSION, REVISION] {
         let entry = archive.by_name(name).map_err(|e| format!("{name}: {e}"))?;
         if !entry.is_file() || entry.size() == 0 {
             return Err(format!("В установщике отсутствует содержимое {name}"));
@@ -422,7 +447,7 @@ fn payload() -> Result<Payload, String> {
 fn verify_installation(dir: &Path) -> Result<(), String> {
     let root = fs::canonicalize(dir).map_err(|e| e.to_string())?;
     let mut archive = payload()?;
-    for name in [IMAGE, VERSION] {
+    for name in [IMAGE, VERSION, REVISION] {
         let path = root.join(name);
         validate_extraction_path(&root, &path)?;
         let mut entry = archive.by_name(name).map_err(|e| e.to_string())?;
@@ -570,7 +595,7 @@ fn install(target_dir: &Path, home: &str, components: Option<[u8; 3]>) -> Result
     let _lock = lock_installation(&root)?;
     check_free_space(&root, required)?;
     let mut changes = Vec::new();
-    for (name, mode) in [(IMAGE, 0o755), (VERSION, 0o644)] {
+    for (name, mode) in [(IMAGE, 0o755), (VERSION, 0o644), (REVISION, 0o644)] {
         let entry = archive.by_name(name).map_err(|e| e.to_string())?;
         let size = entry.size();
         changes.push(Replacement::stage(&root.join(name), entry, size, mode)?);

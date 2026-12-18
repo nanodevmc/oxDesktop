@@ -337,7 +337,7 @@ fn stage_payload(
         files.push(relative);
         report_progress(options, (index + 1) * 90 / count);
     }
-    if !["oxDesktop.exe", "uninstall.exe", "version.txt", "changelog.txt"]
+    if !["oxDesktop.exe", "uninstall.exe", "version.txt", "changelog.txt", "git-revision.txt"]
         .iter()
         .all(|name| files.iter().any(|f| f == Path::new(name)))
     {

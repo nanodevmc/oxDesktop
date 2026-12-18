@@ -7,6 +7,8 @@ on:
       - 'tools/ox_installer/**'
       - 'install.ps1'
       - 'install.sh'
+      - 'tools/stamp_git_revision.py'
+      - 'tools/test_stamp_git_revision.py'
       - 'version.txt'
       - 'changelog.txt'
       - '.github/workflows/installer.yml'
@@ -17,6 +19,8 @@ on:
       - 'tools/ox_installer/**'
       - 'install.ps1'
       - 'install.sh'
+      - 'tools/stamp_git_revision.py'
+      - 'tools/test_stamp_git_revision.py'
       - 'version.txt'
       - 'changelog.txt'
       - '.github/workflows/installer.yml'
@@ -50,6 +54,7 @@ jobs:
           mkdir -p payload
           cp ../../version.txt payload/version.txt
           cp ../../changelog.txt payload/changelog.txt
+          python ../../tools/stamp_git_revision.py metadata payload/git-revision.txt
           if [[ "$RUNNER_OS" == Windows ]]; then
             mkdir -p payload/python/extera payload/ocr/models
             for file in oxDesktop.exe oxWsProxy.exe python/python311.dll python/python.manifest \
@@ -64,10 +69,22 @@ jobs:
             bash -n ../../install.sh
             echo 'installer fixture' > payload/oxDesktop.AppImage
           fi
+      - name: Stamp the offline client fixture
+        shell: bash
+        run: |
+          if [[ "$RUNNER_OS" == Windows ]]; then
+            python ../../tools/stamp_git_revision.py append payload/oxDesktop.exe
+          else
+            python ../../tools/stamp_git_revision.py append payload/oxDesktop.AppImage
+          fi
+      - name: Test revision stamping
+        run: python -B -m unittest discover -s ../../tools -p test_stamp_git_revision.py
       - name: Compile the installer
         run: cargo build --locked --release --bin ox_installer
-      - name: Test installer version handling
-        run: cargo test --locked --release --bin ox_installer version::tests
+      - name: Test installer version and revision handling
+        run: |
+          cargo test --locked --release --bin ox_installer version::tests
+          cargo test --locked --release --bin ox_installer revision::tests
       - name: Verify install, rollback, repair and removal on Windows
         if: runner.os == 'Windows'
         shell: pwsh
@@ -88,6 +105,8 @@ jobs:
           $client = Join-Path $dest 'oxDesktop.exe'
           $version = Join-Path $dest 'version.txt'
           $changelog = Join-Path $dest 'changelog.txt'
+          $revision = Join-Path $dest 'git-revision.txt'
+          if ((Get-FileHash $revision).Hash -ne (Get-FileHash payload/git-revision.txt).Hash) { throw 'Installed revision differs' }
           if ((Get-Content $version -Raw).Trim() -ne (Get-Content ../../version.txt -Raw).Trim()) {
             throw 'Installed version does not match the package'
           }
@@ -136,6 +155,11 @@ jobs:
           test -x "$dest/oxDesktop.AppImage"
           mkdir -p "$dest/tdata"
           echo keep > "$dest/tdata/profile"
+          cmp payload/git-revision.txt "$dest/git-revision.txt"
+          echo damaged > "$dest/git-revision.txt"
+          if setup --verify; then exit 1; fi
+          setup --silent --repair
+          cmp payload/git-revision.txt "$dest/git-revision.txt"
           echo damaged > "$dest/oxDesktop.AppImage"
           if setup --verify; then exit 1; fi
           grep -qx damaged "$dest/oxDesktop.AppImage"

@@ -257,7 +257,7 @@ struct Preview {
 	Ui::FixedHeightWidget *widget = nullptr;
 	QTimer *timer = nullptr;
 	QElapsedTimer clock;
-	qint64 poke = -10000;
+	qint64 poke = 0;
 	QPointF press;
 	float rotation = 0;
 	float initialRotation = 0;
@@ -309,9 +309,8 @@ void AddPreview(Ui::GenericBox *box, Preview *preview) {
 			rect.height() * .09));
 		const auto elapsed = preview->clock.elapsed();
 		const auto since = (elapsed - preview->poke) / 1000.f;
-		const auto reaction = (preview->appearance.motion && since < 1.4f)
-			? std::max(0.f, 1.f - since / 1.4f)
-				* (.65f + .35f * std::abs(std::sin(since * 15)))
+		const auto reaction = (preview->appearance.motion && since >= 0 && since < 1.4f)
+			? std::sin(since * 3.14159265f / 1.4f)
 			: 0.f;
 		const auto factor = .78 + .11 * preview->appearance.size;
 		const auto bounds = rect.adjusted(

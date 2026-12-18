@@ -377,6 +377,9 @@ jobs:
                 GZIP="-9" tar -C pkg -czf "oxDesktop-linux-x64.$VERSION.tar.gz" oxDesktop
               '
           fi
+          python3 tools/stamp_git_revision.py stamp pkg/oxDesktop/oxDesktop-bin
+          python3 tools/stamp_git_revision.py metadata pkg/oxDesktop/git-revision.txt
+          test "$(pkg/oxDesktop/oxDesktop -hash-git)" = "$(head -n 1 pkg/oxDesktop/git-revision.txt)"
           bash tools/audit_linux_runtime.sh pkg/oxDesktop
           # Rebuild the tarball after any runtime libraries were bundled.
           GZIP="-9" tar -C pkg -czf "oxDesktop-linux-x64.$VERSION.tar.gz" oxDesktop
@@ -460,9 +463,14 @@ jobs:
           chmod +x appimagetool.AppImage
           ./appimagetool.AppImage --appimage-extract >/dev/null
           ARCH=x86_64 ./squashfs-root/AppRun AppDir "oxDesktop-linux-x64.$VERSION.AppImage"
+          python3 tools/stamp_git_revision.py append "oxDesktop-linux-x64.$VERSION.AppImage"
+          CHECK_DIR=$(mktemp -d)
+          (cd "$CHECK_DIR" && "$GITHUB_WORKSPACE/oxDesktop-linux-x64.$VERSION.AppImage" --appimage-extract >/dev/null)
+          test "$("$CHECK_DIR/squashfs-root/AppRun" -hash-git)" = "$(head -n 1 pkg/oxDesktop/git-revision.txt)"
           mkdir -p tools/ox_installer/payload
           cp "oxDesktop-linux-x64.$VERSION.AppImage" tools/ox_installer/payload/oxDesktop.AppImage
           printf '%s\n' "$VERSION" > tools/ox_installer/payload/version.txt
+          python3 tools/stamp_git_revision.py metadata tools/ox_installer/payload/git-revision.txt
           cargo build --release --locked --target x86_64-unknown-linux-musl --manifest-path tools/ox_installer/Cargo.toml
           cp tools/ox_installer/target/x86_64-unknown-linux-musl/release/ox_installer "oxDesktop-setup-linux-x64.$VERSION"
           chmod +x "oxDesktop-setup-linux-x64.$VERSION"

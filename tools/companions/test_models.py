@@ -25,7 +25,7 @@ class ModelTests(unittest.TestCase):
                 bin_size, bin_kind = struct.unpack_from("<2I", raw, 20 + size)
                 self.assertEqual(bin_kind, 0x004e4942)
                 self.assertEqual(bin_size, doc["buffers"][0]["byteLength"])
-                self.assertEqual(len(doc["animations"]), 2)
+                self.assertEqual([a["name"] for a in doc["animations"]], ["Idle", "Wave"])
                 self.assertIn(len(doc["meshes"]), (5, 6))
                 counts = [doc["accessors"][primitive["attributes"]["POSITION"]]["count"]
                           for mesh in doc["meshes"] for primitive in mesh["primitives"]]
@@ -49,6 +49,15 @@ class ModelTests(unittest.TestCase):
                 self.assertTrue(smooth)
                 for view in doc["bufferViews"]:
                     self.assertLessEqual(view.get("byteOffset", 0) + view["byteLength"], bin_size)
+                wave = doc["animations"][1]
+                arm = next(channel for channel in wave["channels"]
+                           if channel["target"] == {"node": 5, "path": "rotation"})
+                output = doc["accessors"][wave["samplers"][arm["sampler"]]["output"]]
+                view = doc["bufferViews"][output["bufferView"]]
+                offset = 28 + size + view.get("byteOffset", 0) + output.get("byteOffset", 0)
+                values = struct.unpack_from("<" + "f" * (output["count"] * 4), raw, offset)
+                self.assertTrue(any(abs(values[i] - values[i % 4]) > .01
+                                    for i in range(4, len(values))))
                 for animation in doc["animations"]:
                     for sampler in animation["samplers"]:
                         accessor = doc["accessors"][sampler["input"]]

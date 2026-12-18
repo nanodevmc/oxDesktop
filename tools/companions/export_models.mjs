@@ -8,6 +8,7 @@ const source = await fs.readFile(path.join(root,
 const names = ['fox', 'cat', 'rabbit', 'bear', 'panda', 'wolf', 'dog',
   'raccoon', 'otter', 'owl', 'penguin', 'frog', 'dragon', 'axolotl', 'capybara'];
 const outfits = [1, 1, 3, 2, 4, 6, 1, 3, 7, 5, 2, 2, 4, 5, 3];
+const palettesByModel = [1, 7, 5, 8, 7, 3, 8, 7, 8, 4, 3, 6, 2, 5, 8];
 const parts = ['Body', 'Head', 'Eyes', 'LeftArm', 'RightArm', 'Tail'];
 const pivots = [[0, 0, 0], [0, .29, 0], [0, .43, 0],
   [-.38, -.11, 0], [.38, -.11, 0], [.34, -.62, -.22]];
@@ -49,10 +50,10 @@ const Color = rgb;
 const QColor = (r, g, b) => [r, g, b];
 const Blend = (a, b, t) => a.map((v, i) => Math.round(v + (b[i] - v) * t));
 
-function geometry(model, outfit, color) {
+function geometry(model, outfit, color, palette) {
   const faces = [];
   const Part = Object.fromEntries(parts.map((p, i) => [p, i]));
-  const appearance = { model, outfit, palette: 0, customColor: color };
+  const appearance = { model, outfit, palette, customColor: color };
   function ellipsoid(center, radius, color, part, tilt = 0) {
     const c = Math.cos(tilt*pi/180), s = Math.sin(tilt*pi/180);
     const point = (r, i) => {
@@ -96,7 +97,7 @@ function geometry(model, outfit, color) {
   return faces;
 }
 
-function exportGlb(faces) {
+function exportGlb(faces, model) {
   const chunks = [], views = [], accessors = [], materials = [], meshes = [];
   let length = 0;
   function bytes(data) {
@@ -177,22 +178,40 @@ function exportGlb(faces) {
     const a = degrees*pi/360;
     return [...axis.map(v => v*Math.sin(a)), Math.cos(a)];
   };
-  const times = Array.from({length: 21}, (_, i) => i/4);
-  times.push(4.55, 4.65, 4.74); times.sort((a,b) => a-b);
-  const wave = t => Math.sin(t*2*pi/5);
+  const multiply = (a, b) => [
+    a[3]*b[0]+a[0]*b[3]+a[1]*b[2]-a[2]*b[1],
+    a[3]*b[1]-a[0]*b[2]+a[1]*b[3]+a[2]*b[0],
+    a[3]*b[2]+a[0]*b[1]-a[1]*b[0]+a[2]*b[3],
+    a[3]*b[3]-a[0]*b[0]-a[1]*b[1]-a[2]*b[2],
+  ];
+  const times = Array.from({length: 141}, (_, i) => i / 10);
+  const sway = t => Math.sin(t * 2 * pi / 3.5);
+  const glance = t => Math.sin(Math.max(0, Math.min(1, (t % 7 - 2) / 2)) * pi)
+    * (t % 14 < 7 ? 1 : -1);
+  const wave = t => Math.sin(Math.max(0, Math.min(1, (t % 14 - 9) / 2)) * pi) ** 2;
   const idle = animation('Idle', times, [
-    [0, 'translation', times.map(t => [0, .025*(1-Math.cos(t*4*pi/5)), 0]), 'VEC3'],
-    [2, 'rotation', times.map(t => quaternion([0,0,1], wave(t)*7)), 'VEC4'],
-    [3, 'scale', times.map(t => [1, t === 4.65 ? .08 : 1, 1]), 'VEC3'],
-    [4, 'rotation', times.map(t => quaternion([0,0,1], wave(t)*9)), 'VEC4'],
-    [5, 'rotation', times.map(t => quaternion([0,0,1], -wave(t)*9)), 'VEC4'],
-    [6, 'rotation', times.map(t => quaternion([0,1,0], wave(t)*15)), 'VEC4'],
+    [0, 'translation', times.map(t => [0, (1 - Math.cos(t * 2 * pi / 3.5)) * .004
+      + ([2,11].includes(model) ? .07 * wave(t) : 0), 0]), 'VEC3'],
+    [2, 'rotation', times.map(t => multiply(
+      quaternion([0,0,1], sway(t)*2 + glance(t)*4),
+      quaternion([0,1,0], glance(t)*13))), 'VEC4'],
+    [3, 'scale', times.map(t => [1, t % 5.2 > 5.06 ? .08 : 1, 1]), 'VEC3'],
+    [4, 'rotation', times.map(t => quaternion([0,0,1], sway(t)*4
+      + ([9,10,12].includes(model) ? wave(t)*(34 + 9*Math.sin((t % 14)*11)) : 0))), 'VEC4'],
+    [5, 'rotation', times.map(t => quaternion([0,0,1],
+      -sway(t)*4 - wave(t)*(72 + 15*Math.sin(t*11)))), 'VEC4'],
+    [6, 'rotation', times.map(t => quaternion([0,1,0], sway(t)*10 + wave(t)*14)), 'VEC4'],
   ]);
-  const waveTimes = [0,.25,.5,.75,1,1.25,1.5,1.75,2];
+  const waveTimes = Array.from({length: 21}, (_, i) => i / 10);
   const greeting = animation('Wave', waveTimes, [
+    [0, 'translation', waveTimes.map(t => [0,
+      [2,11].includes(model) ? .07 * Math.sin(t*pi/2)**2 : 0, 0]), 'VEC3'],
+    [4, 'rotation', waveTimes.map(t => quaternion([0,0,1],
+      [9,10,12].includes(model) ? Math.sin(t*pi/2)**2 * (34 + 9*Math.sin(t*pi*4)) : 0)), 'VEC4'],
     [5, 'rotation', waveTimes.map(t => quaternion([0,0,1],
-      -70*Math.sin(t*pi/2) - 15*Math.sin(t*pi*4))), 'VEC4'],
-    [2, 'rotation', waveTimes.map(t => quaternion([0,0,1], -10*Math.sin(t*pi/2))), 'VEC4'],
+      -(Math.sin(t*pi/2)**2) * (72 + 15*Math.sin(t*pi*4)))), 'VEC4'],
+    [2, 'rotation', waveTimes.map(t => quaternion([0,0,1],
+      8*Math.sin(t*pi/2))), 'VEC4'],
   ]);
   const bin = Buffer.concat(chunks);
   const doc = { asset: { version: '2.0', generator: 'oxDesktop companions' },
@@ -213,7 +232,7 @@ function exportGlb(faces) {
 const output = path.join(root, 'models/companions');
 await fs.mkdir(output, { recursive: true });
 for (let i = 0; i < names.length; ++i) {
-  const glb = exportGlb(geometry(i, outfits[i], -1));
+  const glb = exportGlb(geometry(i, outfits[i], -1, palettesByModel[i]), i);
   await fs.writeFile(path.join(output, names[i] + '.glb'), glb);
   process.stdout.write(names[i] + '\n');
 }
