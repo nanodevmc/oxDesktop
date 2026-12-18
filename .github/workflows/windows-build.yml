@@ -62,6 +62,10 @@ jobs:
           path: tdesktop
           fetch-depth: 2
 
+      - name: Checkout DexTrace
+        working-directory: tdesktop
+        run: git submodule update --init --depth 1 Telegram/ThirdParty/DexTrace
+
       - name: Validate bundled oxDesktop SDK
         working-directory: tdesktop
         run: python -B tools/package_sdk.py
