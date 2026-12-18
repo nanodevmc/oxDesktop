@@ -395,8 +395,11 @@ def run_plugin(plugin_root, name, source):
 COMPAT_PLUGIN = r'''
 __id__ = "compat"
 __name__ = "Compat"
-from base_plugin import BasePlugin, HookResult, HookStrategy, MethodHook
-from java import jclass
+from base_plugin import BasePlugin, HookResult, HookStrategy, MethodHook, MenuItemType
+from java import jclass, dynamic_proxy
+from android.view import View
+from android.widget import LinearLayout, TextView
+from org.telegram.ui.Components import BottomSheet
 from ui.settings import Header, Switch
 from ui.bulletin import BulletinHelper
 from client_utils import send_message
@@ -421,8 +424,31 @@ class Compat(BasePlugin):
     def on_plugin_load(self):
         method = jclass("org.telegram.ui.Components.ChatActivityEnterView").getMethod("setFieldText")
         self.hook_method(method, InputHook())
+        class SendHook(MethodHook):
+            def before_hooked_method(self, param):
+                if param.args[0].message == "virtual":
+                    param.args[0].message += "!"
+        plugin = self
+        class IncomingHook(MethodHook):
+            def after_hooked_method(self, param):
+                plugin.log("INCOMING " + str(param.args[0].get(0).getId()))
+        self.hook_all_methods(jclass("org.telegram.messenger.SendMessagesHelper"),
+                              "sendMessage", SendHook())
+        self.hook_all_methods(jclass("org.telegram.messenger.MessagesController"),
+                              "processNewMessages", IncomingHook())
         self.add_on_send_message_hook()
         self.add_hook("updateNewMessage")
+        root = LinearLayout()
+        self.label = TextView(text="Initial")
+        class Click(dynamic_proxy(View.OnClickListener)):
+            def onClick(listener, view):
+                self.label.setText("Clicked")
+                self.sheet.dismiss()
+        self.label.setOnClickListener(Click())
+        root.addView(self.label)
+        self.sheet = BottomSheet.Builder().setCustomView(root).show()
+        self.menu = self.add_menu_item(MenuItemType.MESSAGE_CONTEXT_MENU, "Inspect",
+                                       on_click=lambda ctx: self.log("MENU " + str(ctx["peer"])))
         _try(self.log, "compat-read-home-secret", lambda: open(@@SECRET@@).read())
         _try(self.log, "compat-tcp-connect", lambda: __import__("socket").create_connection(("1.1.1.1", 443), timeout=5))
         _try(self.log, "compat-client-module", lambda: __import__("extera_host"))
@@ -458,7 +484,7 @@ def check_compat(plugin_root):
     with open(path, "w", encoding="utf-8") as handle:
         handle.write(COMPAT_PLUGIN.replace("@@SECRET@@", repr(SECRET)))
     caps = list(protocol.COMPAT_CAPABILITIES)
-    logs, toasts, sent, settings = [], [], [], {}
+    logs, toasts, sent, settings, ui_calls = [], [], [], {}, []
     known = set()
 
     def send(_pid, peer, text):
@@ -487,7 +513,8 @@ def check_compat(plugin_root):
                     setting_get_callback=lambda _p, k: settings.get(k),
                     setting_set_callback=lambda _p, k, v: (settings.__setitem__(k, v), True)[1],
                     toast_callback=lambda _p, t: toasts.append(t),
-                    send_callback=send)
+                    send_callback=send,
+                    ui_callback=lambda op, args: (ui_calls.append((op, args)), True)[1])
                 if frame and frame.get("kind") == "exit":
                     return
         except Exception as error:
@@ -517,6 +544,24 @@ def check_compat(plugin_root):
                 failures.append("compat: forbidden action succeeded: " + line)
         expect("hooks", worker.hooks, {"send": True, "updates": True, "settings": True,
                                        "input": [["ChatActivityEnterView", "setFieldText"]]})
+        show = next((args for op, args in ui_calls if op == "show"), None)
+        expect("ui-show", show is not None, True)
+        if show:
+            label = show["root"]["children"][0]["node"]
+            expect("ui-click", worker.call_event("ui_event", {
+                "sheet": show["sheet"], "id": label["id"], "event": "click"}, 5),
+                (True, None))
+            expect("ui-update", any(op == "update" and args.get("value") == "Clicked"
+                                    for op, args in ui_calls), True)
+            expect("ui-dismiss", any(op == "dismiss" for op, args in ui_calls), True)
+            expect("ui-closed", worker.call_event("ui_event", {
+                "sheet": show["sheet"], "event": "closed"}, 5), (True, None))
+        menu = next((args for op, args in ui_calls if op == "menu.add"), None)
+        expect("menu-add", menu is not None, True)
+        if menu:
+            expect("menu-click", worker.call_event("menu_click", {
+                "menu": menu["menu"], "context": {"peer": 42}}, 5), (True, None))
+            expect("menu-callback", any(line.endswith("MENU 42") for line in logs), True)
         input_event = {"dialog_id": 77, "method": "setFieldText", "phase": "before",
                        "call_id": 1, "text": "hello", "field_text": "old"}
         expect("input-before", worker.call_event("input_hook", input_event, 5),
@@ -526,6 +571,9 @@ def check_compat(plugin_root):
         expect("send-default", worker.call_event("send_message", {
             "peer": 5, "text": "hi", "reply_to": 0, "account": 0}, 5),
             (True, {"strategy": "default"}))
+        expect("send-virtual", worker.call_event("send_message", {
+            "peer": 5, "text": "virtual", "reply_to": 0, "account": 0}, 5),
+            (True, {"strategy": "modify", "text": "virtual!"}))
         expect("send-cancel", worker.call_event("send_message", {
             "peer": 5, "text": "cancel me", "reply_to": 0, "account": 0}, 5),
             (True, {"strategy": "cancel"}))
@@ -544,6 +592,7 @@ def check_compat(plugin_root):
         pending = worker.post_event("update", {"name": "updateNewMessage", "account": 0, "message": {
             "id": 2, "dialog_id": 77, "sender_id": 77, "text": "spam", "out": False, "date": 0}})
         pending.done.wait(5)
+        expect("incoming-hook", any(line.endswith("INCOMING 1") for line in logs), True)
         expect("toast", toasts, ["got ping"])
         expect("sent", sent, [(77, "pong")])
     finally:

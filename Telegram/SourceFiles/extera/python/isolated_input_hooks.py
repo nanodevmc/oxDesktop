@@ -2,6 +2,8 @@
 
 METHODS = {
     "ChatActivity": frozenset(("onResume", "onPause")),
+    "SendMessagesHelper": frozenset(("sendMessage",)),
+    "MessagesController": frozenset(("processNewMessages",)),
     "ChatActivityEnterView": frozenset((
         "onAttachedToWindow", "checkSendButton", "sendMessage",
         "sendMessageInternal", "setEditingMessageObject", "setFieldText",
@@ -39,11 +41,14 @@ TARGETS = {
     ),
 }
 
-CLASS_NAMES = {
-    name: ("org.telegram.ui." if name == "ChatActivity" else
-           "org.telegram.ui.Components.") + name
+MESSAGE_CLASSES = frozenset(("SendMessagesHelper", "MessagesController"))
+CLASS_MODULES = {
+    name: ("org.telegram.messenger" if name in MESSAGE_CLASSES else
+           "org.telegram.ui" if name == "ChatActivity" else
+           "org.telegram.ui.Components")
     for name in METHODS
 }
+CLASS_NAMES = {name: module + "." + name for name, module in CLASS_MODULES.items()}
 MAX_HOOKS = 32
 
 
@@ -52,6 +57,7 @@ def valid_hooks(value):
         isinstance(value, list) and len(value) <= MAX_HOOKS
         and all(isinstance(item, list) and len(item) == 2
                 and isinstance(item[0], str) and isinstance(item[1], str)
+                and item[0] not in MESSAGE_CLASSES
                 and item[1] in METHODS.get(item[0], ())
                 for item in value)
     )
@@ -201,7 +207,7 @@ def modules():
     import types
     result = {}
     for name in ("java", "hook_utils", "org", "org.telegram", "org.telegram.ui",
-                 "org.telegram.ui.Components"):
+                 "org.telegram.ui.Components", "org.telegram.messenger"):
         module = types.ModuleType(name)
         module.__path__ = []
         result[name] = module
@@ -211,7 +217,7 @@ def modules():
     result["java"].jclass = InputClass
     result["hook_utils"].find_class = InputClass
     for name in METHODS:
-        module = "org.telegram.ui" if name == "ChatActivity" else "org.telegram.ui.Components"
+        module = CLASS_MODULES[name]
         setattr(result[module], name, InputClass(name))
     return result
 

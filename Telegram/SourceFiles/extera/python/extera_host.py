@@ -940,6 +940,8 @@ def _activate_isolated_worker(record, mode="v1"):
                 cancel_event=stop,
                 mode=mode,
             )
+            from isolated_ui_host import UiSession
+            ui_session = UiSession(worker.post_event)
             record.worker = worker
             worker.hooks_changed = lambda: _extera.run_on_main(
                 lambda: _worker_input_changed(record, worker, stop), 0)
@@ -957,6 +959,7 @@ def _activate_isolated_worker(record, mode="v1"):
                     setting_set_callback=_set_worker_setting,
                     toast_callback=_worker_toast,
                     send_callback=_worker_send,
+                    ui_callback=ui_session.request,
                 )
                 if frame is None:
                     continue
@@ -972,6 +975,8 @@ def _activate_isolated_worker(record, mode="v1"):
         except Exception as error:
             failure = "Isolated plugin worker failed: " + str(error)
         finally:
+            if "ui_session" in locals():
+                ui_session.close()
             if worker is not None:
                 try:
                     worker.close()
@@ -1454,11 +1459,17 @@ def _menu_list(args):
         result.append({"id": item_id, "text": str(text),
                        "subtext": str(data.subtext or ""),
                        "priority": data.priority})
+    from isolated_ui_host import menu_items
+    result.extend(menu_items(wanted))
     result.sort(key=lambda x: -x["priority"])
     return result
 
 
 def _menu_click(args):
+    from isolated_ui_host import menu_click
+    result = menu_click(args.get("id"), args.get("context"))
+    if result is not None:
+        return result
     entry = _menu_items.get(args.get("id"))
     if not entry:
         return False

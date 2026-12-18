@@ -25,7 +25,10 @@ MAX_MESSAGE_CHARS = 4096
 #   messages.send          - plain text to a dialog the plugin was shown in an
 #                            event; rate-limited by the broker.
 BASE_CAPABILITIES = ("host.log", "settings.get", "settings.set")
-COMPAT_CAPABILITIES = BASE_CAPABILITIES + ("ui.toast", "messages.send")
+COMPAT_CAPABILITIES = BASE_CAPABILITIES + (
+    "ui.toast", "messages.send", "ui.sheet.show", "ui.sheet.update", "ui.sheet.dismiss",
+    "ui.menu.add", "ui.menu.remove", "ui.theme.color", "ui.metrics.get",
+)
 CAPABILITIES = frozenset(COMPAT_CAPABILITIES)
 
 # Worker modes. "v1" runs on_start(api) once; "compat" hosts an ordinary
@@ -36,7 +39,7 @@ WORKER_MODES = ("v1", "compat")
 # event_result with the same id.
 EVENTS = frozenset((
     "send_message", "update", "app_event",
-    "settings", "setting_changed", "setting_click", "input_hook",
+    "settings", "setting_changed", "setting_click", "input_hook", "ui_event", "menu_click",
 ))
 
 
@@ -118,6 +121,11 @@ def _validate_request_args(capability: str, args: Any) -> None:
             raise ProtocolError("ui.toast expects only a string text")
         if not args["text"] or len(args["text"]) > MAX_TOAST_CHARS:
             raise ProtocolError("toast text is empty or exceeds limit")
+    elif capability.startswith(("ui.sheet.", "ui.menu.", "ui.theme.", "ui.metrics.")):
+        from isolated_ui_schema import valid_request
+        operation = capability[3:]
+        if not valid_request(operation[6:] if operation.startswith("sheet.") else operation, args):
+            raise ProtocolError("invalid isolated UI request")
     elif capability == "messages.send":
         if set(args) != {"peer", "text"} or not isinstance(args["text"], str):
             raise ProtocolError("messages.send expects a peer and a string text")
@@ -265,6 +273,7 @@ def dispatch_capability(
     setting_set_callback,
     toast_callback=None,
     send_callback=None,
+    ui_callback=None,
 ) -> bytes:
     """Validate and dispatch one request through explicit broker callbacks.
 
@@ -299,6 +308,12 @@ def dispatch_capability(
                 raise ProtocolError("capability is not brokered")
             toast_callback(plugin_id, args["text"])
             result = None
+        elif capability.startswith(("ui.sheet.", "ui.menu.", "ui.theme.", "ui.metrics.")):
+            if ui_callback is None:
+                raise ProtocolError("capability is not brokered")
+            operation = capability[3:]
+            result = ui_callback(
+                operation[6:] if operation.startswith("sheet.") else operation, args)
         elif capability == "messages.send":
             if send_callback is None:
                 raise ProtocolError("capability is not brokered")
