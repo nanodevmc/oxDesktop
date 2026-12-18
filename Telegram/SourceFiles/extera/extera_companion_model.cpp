@@ -4,17 +4,18 @@
 
 #include <QtGui/QMatrix4x4>
 #include <QtGui/QPainter>
-#include <QtGui/QPen>
+#include <QtGui/QImage>
 #include <QtGui/QPolygonF>
 #include <algorithm>
 #include <cmath>
+#include <limits>
 
 namespace Extera {
 namespace {
 
 constexpr auto kPi = 3.14159265f;
-constexpr auto kSegments = 20;
-constexpr auto kRings = 12;
+constexpr auto kSegments = 24;
+constexpr auto kRings = 16;
 
 struct Species {
 	uint32 primary;
@@ -61,11 +62,58 @@ QColor Blend(QColor a, QColor b, float amount) {
 		mix(a.blue(), b.blue()));
 }
 
-QColor Shade(QColor color, float light) {
-	const auto scale = [=](int value) {
-		return std::clamp(int(value * light), 0, 255);
-	};
-	return QColor(scale(color.red()), scale(color.green()), scale(color.blue()));
+struct Vertex {
+	float x = 0;
+	float y = 0;
+	float depth = 0;
+	float light = 0;
+};
+
+void Rasterize(
+		QImage &image,
+		std::vector<float> &depth,
+		const std::array<Vertex, 3> &v,
+		QColor color) {
+	const auto &a = v[0];
+	const auto &b = v[1];
+	const auto &c = v[2];
+	const auto area = (b.y - c.y) * (a.x - c.x)
+		+ (c.x - b.x) * (a.y - c.y);
+	if (std::abs(area) < .00001f) {
+		return;
+	}
+	const auto left = std::max(0, int(std::floor(std::min({a.x, b.x, c.x}))));
+	const auto right = std::min(image.width() - 1,
+		int(std::ceil(std::max({a.x, b.x, c.x}))));
+	const auto top = std::max(0, int(std::floor(std::min({a.y, b.y, c.y}))));
+	const auto bottom = std::min(image.height() - 1,
+		int(std::ceil(std::max({a.y, b.y, c.y}))));
+	const auto inverse = 1.f / area;
+	for (auto y = top; y <= bottom; ++y) {
+		auto row = reinterpret_cast<QRgb*>(image.scanLine(y));
+		for (auto x = left; x <= right; ++x) {
+			const auto dx = x + .5f - c.x;
+			const auto dy = y + .5f - c.y;
+			const auto u = ((b.y - c.y) * dx + (c.x - b.x) * dy) * inverse;
+			const auto w = ((c.y - a.y) * dx + (a.x - c.x) * dy) * inverse;
+			const auto t = 1.f - u - w;
+			if (u < 0 || w < 0 || t < 0) {
+				continue;
+			}
+			const auto z = u * a.depth + w * b.depth + t * c.depth;
+			const auto index = y * image.width() + x;
+			if (z <= depth[index]) {
+				continue;
+			}
+			depth[index] = z;
+			const auto light = u * a.light + w * b.light + t * c.light;
+			const auto channel = [=](int value) {
+				return std::clamp(int(value * light), 0, 255);
+			};
+			row[x] = qRgb(channel(color.red()), channel(color.green()),
+				channel(color.blue()));
+		}
+	}
 }
 
 } // namespace
@@ -89,11 +137,22 @@ void CompanionModel::ellipsoid(
 		const auto z = radius.z() * std::cos(t) * std::sin(a);
 		return center + QVector3D(x * c - y * s, x * s + y * c, z);
 	};
+	const auto normal = [=](int ring, int segment) {
+		const auto t = -kPi / 2 + kPi * ring / kRings;
+		const auto a = 2 * kPi * segment / kSegments;
+		const auto x = std::cos(t) * std::cos(a) / radius.x();
+		const auto y = std::sin(t) / radius.y();
+		const auto z = std::cos(t) * std::sin(a) / radius.z();
+		return QVector3D(x * c - y * s, x * s + y * c, z).normalized();
+	};
 	for (auto r = 0; r != kRings; ++r) {
 		for (auto i = 0; i != kSegments; ++i) {
 			_faces.push_back({{
 				point(r, i), point(r + 1, i),
 				point(r + 1, i + 1), point(r, i + 1),
+			}, {
+				normal(r, i), normal(r + 1, i),
+				normal(r + 1, i + 1), normal(r, i + 1),
 			}, color, part});
 		}
 	}
@@ -116,12 +175,20 @@ void CompanionModel::cone(
 		const auto a = 2 * kPi * i / kSegments;
 		return center + radius * (side * std::cos(a) + other * std::sin(a));
 	};
+	const auto normal = [=](int i) {
+		const auto a = 2 * kPi * i / kSegments;
+		const auto radial = side * std::cos(a) + other * std::sin(a);
+		return (radial * (top - bottom).length()
+			+ axis * (bottomRadius - topRadius)).normalized();
+	};
 	for (auto i = 0; i != kSegments; ++i) {
 		_faces.push_back({{
 			point(bottom, bottomRadius, i),
 			point(bottom, bottomRadius, i + 1),
 			point(top, topRadius, i + 1),
 			point(top, topRadius, i),
+		}, {
+			normal(i), normal(i + 1), normal(i + 1), normal(i),
 		}, color, part});
 	}
 }
@@ -136,9 +203,9 @@ void CompanionModel::setAppearance(CompanionAppearance appearance) {
 	const auto &spec = kSpecies[appearance.model];
 	const auto custom = appearance.customColor >= 0 && appearance.customColor <= 0xffffff;
 	const auto fabric = custom ? Color(appearance.customColor) : Color(kPalettes[appearance.palette]);
-	const auto primary = Blend(Color(spec.primary), fabric, custom ? .8f : .45f);
-	const auto light = Blend(Color(spec.light), fabric, custom ? .4f : .22f);
-	const auto accent = Blend(Color(spec.accent), fabric, .25f);
+	const auto primary = Blend(Color(spec.primary), fabric, custom ? .92f : .68f);
+	const auto light = Blend(Color(spec.light), fabric, custom ? .65f : .35f);
+	const auto accent = Blend(Color(spec.accent), fabric, custom ? .55f : .4f);
 	const auto trim = Blend(fabric, QColor(255, 230, 177), .55f);
 	const auto dark = QColor(42, 37, 46);
 	const auto pink = QColor(222, 130, 142);
@@ -456,15 +523,23 @@ void CompanionModel::paint(
 	const auto matrices = std::array<QMatrix4x4, 6>{
 		world, head, eyes, left, right, tail,
 	};
-	struct PaintedFace {
-		QPolygonF polygon;
-		QColor color;
-		float depth = 0;
-	};
-	auto faces = std::vector<PaintedFace>();
-	faces.reserve(_faces.size());
-	const auto scale = std::min(rect.width() / 3.5, rect.height() / 2.9);
-	const auto center = rect.center() + QPointF(0, rect.height() * .035);
+	const auto resolution = std::min(
+		float(p.device()->devicePixelRatioF() * 2),
+		768.f / float(std::max(rect.width(), rect.height())));
+	const auto width = std::max(1, int(std::ceil(rect.width() * resolution)));
+	const auto height = std::max(1, int(std::ceil(rect.height() * resolution)));
+	auto image = QImage(width, height, QImage::Format_ARGB32_Premultiplied);
+	if (image.isNull()) {
+		return;
+	}
+	image.fill(Qt::transparent);
+	auto depth = std::vector<float>(
+		width * height,
+		-std::numeric_limits<float>::infinity());
+	const auto scale = float(std::min(rect.width() / 3.5, rect.height() / 2.9))
+		* resolution;
+	const auto centerX = width / 2.f;
+	const auto centerY = height / 2.f + float(rect.height() * .035) * resolution;
 	const auto light = QVector3D(-.45f, .75f, 1.f).normalized();
 	for (const auto &face : _faces) {
 		const auto &matrix = matrices[static_cast<int>(face.part)];
@@ -480,35 +555,28 @@ void CompanionModel::paint(
 				points[2] - points[0],
 				points[3] - points[0]);
 		}
-		normal.normalize();
-		if (normal.z() < -.025f) {
+		if (QVector3D::dotProduct(normal, QVector3D(0, 0, 6) - points[0]) <= 0) {
 			continue;
 		}
-		auto polygon = QPolygonF();
-		auto depth = 0.f;
-		for (const auto &point : points) {
-			const auto perspective = 6.f / (6.f - point.z());
-			polygon.push_back(center + QPointF(
-				point.x() * scale * perspective,
-				-point.y() * scale * perspective));
-			depth += point.z() / 4;
+		auto vertices = std::array<Vertex, 4>();
+		for (auto i = 0; i != 4; ++i) {
+			const auto &point = points[i];
+			const auto inverse = 1.f / (6.f - point.z());
+			const auto n = matrix.mapVector(face.normals[i]).normalized();
+			vertices[i] = {
+				centerX + point.x() * scale * 6.f * inverse,
+				centerY - point.y() * scale * 6.f * inverse,
+				inverse,
+				.57f + .47f * std::max(0.f, QVector3D::dotProduct(n, light)),
+			};
 		}
-		const auto diffuse = std::max(0.f, QVector3D::dotProduct(normal, light));
-		const auto color = Shade(face.color, .57f + .47f * diffuse);
-		faces.push_back({std::move(polygon), color, depth});
+		Rasterize(image, depth, {vertices[0], vertices[1], vertices[2]}, face.color);
+		Rasterize(image, depth, {vertices[0], vertices[2], vertices[3]}, face.color);
 	}
-	std::sort(faces.begin(), faces.end(), [](const auto &a, const auto &b) {
-		return a.depth < b.depth;
-	});
 	p.save();
 	p.setClipRect(rect, Qt::IntersectClip);
-	p.setRenderHint(QPainter::Antialiasing);
-	p.setPen(Qt::NoPen);
-	for (const auto &face : faces) {
-		p.setBrush(face.color);
-		p.setPen(QPen(face.color, .65));
-		p.drawPolygon(face.polygon);
-	}
+	p.setRenderHint(QPainter::SmoothPixmapTransform);
+	p.drawImage(rect, image);
 	p.restore();
 }
 

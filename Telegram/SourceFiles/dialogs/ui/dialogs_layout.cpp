@@ -297,6 +297,11 @@ int PaintPinnedBadge(
 		icon.paint(p, right - icon.width(), top, context.width);
 		return icon.width() + st::dialogsUnreadPadding;
 	}
+	const auto inset = (context.active || context.selected)
+		&& ::Ui::MaterialDesign() && ::Ui::MaterialChatList()
+		? st::dialogsMaterialRowInset.right()
+		: 0;
+	right -= inset;
 	const auto height = st::dialogsUnreadHeight;
 	const auto width = std::max(height, icon.width() + style::ConvertScale(6));
 	const auto badgeTop = top - (height - icon.height()) / 2;
@@ -318,7 +323,7 @@ int PaintPinnedBadge(
 		radius,
 		radius);
 	icon.paintInCenter(p, badge);
-	return width + st::dialogsUnreadPadding;
+	return width + st::dialogsUnreadPadding + inset;
 }
 
 int PaintBadges(

@@ -877,6 +877,7 @@
 "lng_oxd_companion_refresh" = "Обновить значки";
 "lng_oxd_companion_no_badge" = "У вас нет подходящего значка. Если это ошибка, обновите клиент и обновите значки.";
 "lng_oxd_companion_hint" = "Нажмите на питомца для реакции. Перетаскивайте, чтобы вращать.";
+"lng_oxd_companion_request_sent" = "Запрос отправлен боту.";
 "lng_oxd_companion_publish_hint" = "Бот проверит ваш значок и опубликует настройки для других клиентов oxDesktop.";
 "lng_oxd_companion_restricted" = "Доступные варианты зависят от вашего значка.";
 "lng_oxd_companion_color_hint" = "Введите цвет в формате #RRGGBB.";

@@ -6,6 +6,7 @@ import oxd_java
 
 
 _views = {}
+_captions = {}
 _state = threading.local()
 
 
@@ -152,48 +153,93 @@ def notify(event):
     import base_plugin
     import extera_host
 
-    view = enter_view(event.get("dialog_id"))
-    if not view:
-        return
-    method = event.get("method")
+    dialog = int(event.get("dialog_id") or 0)
+    method = str(event.get("method") or "")
+    text = str(event.get("text") or "")
+    caption_methods = {
+        "captionCreate": "onCreate",
+        "captionSetFieldText": "setFieldText",
+        "captionOpenKeyboard": "openKeyboard",
+        "captionDestroy": "onDestroy",
+        "captionResume": "onResume",
+    }
+    caption = method in caption_methods
+    if caption:
+        if not dialog:
+            return {}
+        view = _captions.get(dialog)
+        if view is None:
+            view = _captions[dialog] = PhotoViewerCaptionEnterView()
+        method = caption_methods[method]
+        classes = (PhotoViewerCaptionEnterView, EditTextEmoji)
+    else:
+        view = enter_view(dialog)
+        if not view:
+            return {}
+        classes = (ChatActivityEnterView,)
+    target = view
+    if not caption and method == "setHintText":
+        target = view._edit
+        classes = (EditTextBoldCursor,)
     if method == "changed":
-        value = str(event.get("text") or "")
-        view._edit._props["text"] = value
-        android_views.dispatch_text_changed(view._edit._id, value)
-        method = "checkSendButton"
+        view._edit._props["text"] = text
+        android_views.dispatch_text_changed(view._edit._id, text)
+        return {}
     phase = event.get("phase")
-    entries = sorted(oxd_java._SHIM_HOOKS.get((ChatActivityEnterView, method), ()),
-                     key=lambda entry: -entry["priority"])
+    entries = sorted(
+        (entry for cls in classes for entry in oxd_java._SHIM_HOOKS.get((cls, method), ())),
+        key=lambda entry: -entry["priority"])
     if not entries:
-        return
+        if caption and method == "onDestroy" and phase == "after":
+            _captions.pop(dialog, None)
+        return {}
     if not hasattr(_state, "pending"):
         _state.pending = {}
-    key = (view._dialog, method)
-    if phase == "before" or key not in _state.pending:
+    key = (caption, dialog, method)
+    if phase == "before":
         args = [False] if method == "checkSendButton" else []
-        if method == "setEditingMessageObject":
-            args = [oxd_java.MessageObject(0, {"id": int(event.get("text") or 0)})]
-        param = base_plugin.VirtualParam(args, view, oxd_java.ShimMethod(ChatActivityEnterView, method))
-        if phase == "before":
-            _state.pending.setdefault(key, []).append(param)
+        if method == "setFieldText":
+            args = [text]
+        elif method == "setHintText":
+            args = [text, False]
+        elif method == "setEditingMessageObject":
+            args = [oxd_java.MessageObject(0, {"id": int(text or 0)})]
+        cls = classes[0]
+        param = base_plugin.VirtualParam(args, target, oxd_java.ShimMethod(cls, method))
+        called = []
         for entry in entries:
-            callback = getattr(entry["handler"], "before_hooked_method", None)
-            if callable(callback):
-                try:
-                    with extera_host._plugin_context(entry["plugin"]):
-                        callback(param)
-                except Exception as error:
-                    extera_host.log("Chat input hook failed: %r" % error)
-    else:
-        param = _state.pending[key].pop()
-        if not _state.pending[key]:
-            del _state.pending[key]
-    if phase == "after":
-        for entry in entries:
-            callback = getattr(entry["handler"], "after_hooked_method", None)
-            if callable(callback):
-                try:
-                    with extera_host._plugin_context(entry["plugin"]):
-                        callback(param)
-                except Exception as error:
-                    extera_host.log("Chat input hook failed: %r" % error)
+            called.append(entry)
+            before = getattr(entry["handler"], "before_hooked_method", None)
+            replace = getattr(entry["handler"], "replace_hooked_method", None)
+            try:
+                with extera_host._plugin_context(entry["plugin"]):
+                    if callable(replace):
+                        param.setResult(replace(param))
+                    elif callable(before):
+                        before(param)
+            except Exception as error:
+                extera_host.log("Chat input hook failed: %r" % error)
+            if param.returnEarly:
+                break
+        _state.pending.setdefault(key, []).append((param, called))
+        result = {"skip": bool(param.returnEarly)}
+        if method in ("setFieldText", "setHintText") and param.args:
+            result["text"] = str(param.args[0] or "")
+        return result
+    pending = _state.pending.get(key)
+    if phase != "after" or not pending:
+        return {}
+    param, called = pending.pop()
+    if not pending:
+        del _state.pending[key]
+    for entry in reversed(called):
+        callback = getattr(entry["handler"], "after_hooked_method", None)
+        if callable(callback):
+            try:
+                with extera_host._plugin_context(entry["plugin"]):
+                    callback(param)
+            except Exception as error:
+                extera_host.log("Chat input hook failed: %r" % error)
+    if caption and method == "onDestroy":
+        _captions.pop(dialog, None)
+    return {}

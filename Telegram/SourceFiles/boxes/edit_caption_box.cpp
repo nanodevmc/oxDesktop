@@ -34,6 +34,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "editor/editor_layer_widget.h"
 #include "editor/photo_editor.h"
 #include "editor/photo_editor_layer_widget.h"
+#include "extera/extera_plugins.h"
 #include "history/view/controls/history_view_compose_ai_button.h"
 #include "history/history.h"
 #include "history/history_drag_area.h"
@@ -70,10 +71,12 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "styles/style_menu_icons.h"
 
 #include <QtCore/QMimeData>
+#include <atomic>
 
 namespace {
 
 constexpr auto kChangesDebounceTimeout = crl::time(1000);
+std::atomic<int64> CaptionId = 0;
 
 [[nodiscard]] Ui::PreparedList ListFromMimeData(
 		not_null<const QMimeData*> data,
@@ -277,7 +280,12 @@ EditCaptionBox::EditCaptionBox(
 	}, lifetime());
 }
 
-EditCaptionBox::~EditCaptionBox() = default;
+EditCaptionBox::~EditCaptionBox() {
+	if (_pluginCaptionId) {
+		Extera::Plugins::NotifyChatInput(_pluginCaptionId, u"captionDestroy"_q, u"before"_q);
+		Extera::Plugins::NotifyChatInput(_pluginCaptionId, u"captionDestroy"_q, u"after"_q);
+	}
+}
 
 void EditCaptionBox::StartMediaReplace(
 		not_null<Window::SessionController*> controller,
@@ -403,6 +411,8 @@ void EditCaptionBox::StartMediaEdit(
 }
 
 void EditCaptionBox::showFinished() {
+	Extera::Plugins::NotifyChatInput(_pluginCaptionId, u"captionResume"_q, u"before"_q);
+	Extera::Plugins::NotifyChatInput(_pluginCaptionId, u"captionResume"_q, u"after"_q);
 	if (const auto raw = _autocomplete.get()) {
 		InvokeQueued(raw, [=] {
 			raw->raise();
@@ -458,6 +468,9 @@ void EditCaptionBox::prepare() {
 	updateBoxSize();
 
 	setupField();
+	_pluginCaptionId = ++CaptionId;
+	Extera::Plugins::NotifyChatInput(_pluginCaptionId, u"captionCreate"_q, u"before"_q);
+	Extera::Plugins::NotifyChatInput(_pluginCaptionId, u"captionCreate"_q, u"after"_q);
 	setupEmojiPanel();
 	setInitialText();
 
@@ -689,9 +702,17 @@ void EditCaptionBox::setupFieldAutocomplete() {
 }
 
 void EditCaptionBox::setInitialText() {
-	_field->setTextWithTags(
-		_initialText,
-		Ui::InputField::HistoryAction::Clear);
+	const auto result = Extera::Plugins::NotifyChatInput(
+		_pluginCaptionId, u"captionSetFieldText"_q, u"before"_q, _initialText.text);
+	const auto text = result.value(u"text"_q);
+	if (!result.value(u"skip"_q).toBool()) {
+		_field->setTextWithTags(
+			(text.isString() && text.toString() != _initialText.text)
+				? TextWithTags{ text.toString() }
+				: _initialText,
+			Ui::InputField::HistoryAction::Clear);
+	}
+	Extera::Plugins::NotifyChatInput(_pluginCaptionId, u"captionSetFieldText"_q, u"after"_q);
 	auto cursor = _field->textCursor();
 	cursor.movePosition(QTextCursor::End);
 	_field->setTextCursor(cursor);
@@ -1269,7 +1290,12 @@ void EditCaptionBox::resizeEvent(QResizeEvent *e) {
 }
 
 void EditCaptionBox::setInnerFocus() {
-	_field->setFocusFast();
+	const auto result = Extera::Plugins::NotifyChatInput(
+		_pluginCaptionId, u"captionOpenKeyboard"_q, u"before"_q);
+	if (!result.value(u"skip"_q).toBool()) {
+		_field->setFocusFast();
+	}
+	Extera::Plugins::NotifyChatInput(_pluginCaptionId, u"captionOpenKeyboard"_q, u"after"_q);
 }
 
 bool EditCaptionBox::validateLength(const QString &text) const {

@@ -1,6 +1,10 @@
-7.5.1.1 (14.12.2026)
+7.5.1.1 (18.12.2026)
 
 Ru:
+- Исправлено сохранение питомцев через бота и добавлено подтверждение отправки настроек.
+- Улучшены отрисовка нарядов, цветов и карточек питомцев в профиле.
+- Исправлены отступы значков закрепления и наложение элементов в предпросмотре стекла.
+- Расширены хуки поля ввода и подписи к фото. Ошибки изоляции плагинов показывают причины отказа.
 - Исправлена обработка хуков методов и конструкторов Java в общем SDK плагинов. Эмблема Delta обновлена в README.
 - Настройки питомцев сохраняются в основной ветке репозитория.
 - Обновлены модели питомцев, отображение нарядов и цветов. Питомцы получили отдельную карточку в профиле и сохраняются через бота.
@@ -19,6 +23,10 @@ Ru:
 - Расширены expressive-состояния MD3 для кнопок интерфейса клиента.
 
 En:
+- Fixed companion saving through the bot and added a request confirmation.
+- Improved companion outfits, colors and profile cards.
+- Fixed pinned badge spacing and overlapping glass preview elements.
+- Expanded input and photo caption hooks. Plugin isolation errors now show their reasons.
 - Fixed Java method and constructor hooks in the shared plugin SDK. Updated the Delta emblem in the README.
 - Companion settings now use the repository's main branch.
 - Refined companion models, outfits and colors. Companions have a profile card and can be saved through the bot.
