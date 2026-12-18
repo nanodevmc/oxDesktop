@@ -860,6 +860,21 @@ def _worker_toast(plugin_id, text):
     _extera.toast("%s: %s" % (name, text))
 
 
+def _worker_tags(plugin_id, capability, args):
+    record = _records.get(plugin_id)
+    if record is None or record.worker_mode != "compat":
+        raise PermissionError("Saved tags are unavailable")
+    if capability == "tags.get":
+        return _extera.saved_tag_name(args["kind"], args["value"])
+    now = time.monotonic()
+    record.worker_sent = [t for t in record.worker_sent if now - t < 60.0]
+    if len(record.worker_sent) >= WORKER_SEND_LIMIT_PER_MINUTE:
+        raise PermissionError("Saved tag update rate limit exceeded")
+    record.worker_sent.append(now)
+    _extera.rename_saved_tag(args["kind"], args["value"], args["title"])
+    return None
+
+
 def _worker_send(plugin_id, peer, text):
     """Plain text from an isolated plugin: only to dialogs the plugin was
     shown in an event (a message it hooked or received), rate-limited."""
@@ -960,6 +975,7 @@ def _activate_isolated_worker(record, mode="v1"):
                     toast_callback=_worker_toast,
                     send_callback=_worker_send,
                     ui_callback=ui_session.request,
+                    tags_callback=_worker_tags,
                 )
                 if frame is None:
                     continue
@@ -2268,6 +2284,7 @@ def _shutdown(args):
 
 
 _METHODS = {
+    "sdk_version": lambda args: __import__("sdk_bootstrap").active_version(),
     "init": _init,
     "shutdown": _shutdown,
     "reload": _reload,

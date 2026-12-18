@@ -32,7 +32,7 @@ permissions:
 jobs:
   linux:
     name: Rocky Linux 8
-    if: github.event_name != 'release' || (!startsWith(github.event.release.tag_name, 'ci-cache') && !contains(github.event.release.tag_name, 'cache'))
+    if: github.event_name != 'release' || (!startsWith(github.event.release.tag_name, 'ci-cache') && !contains(github.event.release.tag_name, 'cache') && !startsWith(github.event.release.tag_name, 'sdk-'))
     runs-on: ubuntu-latest
     timeout-minutes: 240
 
@@ -47,6 +47,9 @@ jobs:
         uses: actions/checkout@v4
         with:
           fetch-depth: 1
+
+      - name: Validate bundled oxDesktop SDK
+        run: python -B tools/package_sdk.py
 
       - name: Restore offline OCR cache
         id: cache-ocr

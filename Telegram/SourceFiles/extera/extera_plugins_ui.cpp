@@ -18,6 +18,7 @@
 #include "ui/image/image.h"
 #include "ui/text/text_entity.h"
 #include "core/application.h"
+#include "core/version.h"
 #include "styles/style_chat_helpers.h"
 #include "styles/style_boxes.h"
 #include "ui/chat/attach/attach_prepare.h"
@@ -66,6 +67,8 @@
 #include "styles/style_settings.h"
 
 #include <QtCore/QJsonArray>
+#include <QtCore/QJsonDocument>
+#include <QtCore/QSet>
 #include <QtCore/QFile>
 #include <QtCore/QStringList>
 #include <QtGui/QGuiApplication>
@@ -846,10 +849,38 @@ void SendPluginApiRequest(
 		const QString &name,
 		const QString &unsupportedMethods) {
 	const auto session = &controller->session();
-	const auto payload = u"/pl_query\nPlugin: "_q
-		+ name.left(128)
-		+ u"\nUnsupported APIs:\n"_q
-		+ unsupportedMethods.left(3000);
+	auto methods = QJsonArray();
+	auto seen = QSet<QString>();
+	for (auto method : unsupportedMethods.split('\n', Qt::SkipEmptyParts)) {
+		method = method.trimmed();
+		if (method.startsWith(QChar(0x2022))) {
+			method = method.mid(1).trimmed();
+		}
+		if (method.isEmpty() || method.size() > 96 || seen.contains(method)) {
+			continue;
+		}
+		seen.insert(method);
+		methods.append(method);
+		if (methods.size() == 32) {
+			break;
+		}
+	}
+#if defined Q_OS_WIN
+	const auto platform = u"windows"_q;
+#elif defined Q_OS_MAC
+	const auto platform = u"macos"_q;
+#else
+	const auto platform = u"linux"_q;
+#endif
+	const auto report = QJsonObject{
+		{ u"v"_q, 2 },
+		{ u"plugin"_q, name.simplified().left(128) },
+		{ u"apis"_q, methods },
+		{ u"client"_q, QString::fromLatin1(AppVersionStr) },
+		{ u"platform"_q, platform },
+	};
+	const auto payload = u"/pl_query "_q + QString::fromUtf8(
+		QJsonDocument(report).toJson(QJsonDocument::Compact));
 	const auto weak = base::make_weak(controller);
 	const auto send = [=](PeerData *peer) {
 		const auto strong = weak.get();

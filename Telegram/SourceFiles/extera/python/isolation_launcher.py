@@ -438,6 +438,7 @@ class WorkerProcess:
         self, *, timeout=10.0, plugin_id, allowed_capabilities,
         log_callback, setting_get_callback, setting_set_callback,
         return_on_timeout=False, toast_callback=None, send_callback=None, ui_callback=None,
+        tags_callback=None,
     ):
         with self._io_lock:
             if self._closed:
@@ -453,12 +454,14 @@ class WorkerProcess:
                 toast_callback=toast_callback,
                 send_callback=send_callback,
                 ui_callback=ui_callback,
+                tags_callback=tags_callback,
             )
 
     def _handle_next_frame_locked(
         self, *, timeout, plugin_id, allowed_capabilities,
         log_callback, setting_get_callback, setting_set_callback,
         return_on_timeout, toast_callback=None, send_callback=None, ui_callback=None,
+        tags_callback=None,
     ):
         """Handle one bounded worker request or return its exit frame."""
         callbacks = {
@@ -470,6 +473,7 @@ class WorkerProcess:
             "toast_callback": toast_callback,
             "send_callback": send_callback,
             "ui_callback": ui_callback,
+            "tags_callback": tags_callback,
         }
         self._deliver_events(callbacks)
         remaining = self._deadline - time.monotonic()

@@ -28,6 +28,7 @@ BASE_CAPABILITIES = ("host.log", "settings.get", "settings.set")
 COMPAT_CAPABILITIES = BASE_CAPABILITIES + (
     "ui.toast", "messages.send", "ui.sheet.show", "ui.sheet.update", "ui.sheet.dismiss",
     "ui.menu.add", "ui.menu.remove", "ui.theme.color", "ui.metrics.get",
+    "tags.get", "tags.rename",
 )
 CAPABILITIES = frozenset(COMPAT_CAPABILITIES)
 
@@ -126,6 +127,22 @@ def _validate_request_args(capability: str, args: Any) -> None:
         operation = capability[3:]
         if not valid_request(operation[6:] if operation.startswith("sheet.") else operation, args):
             raise ProtocolError("invalid isolated UI request")
+    elif capability in ("tags.get", "tags.rename"):
+        expected = {"kind", "value"} | ({"title"} if capability == "tags.rename" else set())
+        if set(args) != expected or args["kind"] not in ("emoji", "custom"):
+            raise ProtocolError("Invalid saved tag request")
+        value = args["value"]
+        if (not isinstance(value, str) or not 0 < len(value) <= 64
+                or any(ord(char) < 32 or ord(char) == 127 for char in value)):
+            raise ProtocolError("Invalid saved tag")
+        if args["kind"] == "custom" and (
+                not value.isascii() or not value.isdigit() or not 0 < int(value) < 2 ** 64):
+            raise ProtocolError("Invalid custom emoji")
+        if capability == "tags.rename":
+            title = args["title"]
+            if (not isinstance(title, str) or len(title) > 12
+                    or any(ord(char) < 32 or ord(char) == 127 for char in title)):
+                raise ProtocolError("Invalid saved tag title")
     elif capability == "messages.send":
         if set(args) != {"peer", "text"} or not isinstance(args["text"], str):
             raise ProtocolError("messages.send expects a peer and a string text")
@@ -274,6 +291,7 @@ def dispatch_capability(
     toast_callback=None,
     send_callback=None,
     ui_callback=None,
+    tags_callback=None,
 ) -> bytes:
     """Validate and dispatch one request through explicit broker callbacks.
 
@@ -314,6 +332,10 @@ def dispatch_capability(
             operation = capability[3:]
             result = ui_callback(
                 operation[6:] if operation.startswith("sheet.") else operation, args)
+        elif capability in ("tags.get", "tags.rename"):
+            if tags_callback is None:
+                raise ProtocolError("capability is not brokered")
+            result = tags_callback(plugin_id, capability, args)
         elif capability == "messages.send":
             if send_callback is None:
                 raise ProtocolError("capability is not brokered")

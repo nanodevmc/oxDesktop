@@ -3765,7 +3765,7 @@ void BuildPluginsEngine(SectionBuilder &builder) {
 			.id = u"extera/plugins_sdk"_q,
 			.title = tr::lng_oxd_plugins_sdk_version(),
 			.st = &st::settingsButtonNoIcon,
-			.label = rpl::single(QString::fromLatin1(Extera::Plugins::kSdkVersion)),
+			.label = rpl::single(Extera::Plugins::Call(u"sdk_version"_q).toString()),
 		});
 	});
 

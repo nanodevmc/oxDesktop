@@ -1,0 +1,37 @@
+name: Plugin API compatibility
+
+on:
+  push:
+    paths:
+      - 'Telegram/SourceFiles/extera/python/**'
+      - 'Telegram/SourceFiles/extera/extera_plugins.cpp'
+      - 'tools/check_plugin_native_api.py'
+      - 'tools/package_sdk.py'
+      - '.github/workflows/plugin-api-check.yml'
+  pull_request:
+    paths:
+      - 'Telegram/SourceFiles/extera/python/**'
+      - 'Telegram/SourceFiles/extera/extera_plugins.cpp'
+      - 'tools/check_plugin_native_api.py'
+      - 'tools/package_sdk.py'
+      - '.github/workflows/plugin-api-check.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Check Python calls against C++ exports
+        run: python -B tools/check_plugin_native_api.py
+      - name: Validate complete SDK bundle
+        run: python -B tools/package_sdk.py
+      - name: Test SDK and saved tags
+        run: |
+          python -B -m unittest discover -s Telegram/SourceFiles/extera/python/tests -p 'test_sdk_update.py'
+          python -B -m unittest discover -s Telegram/SourceFiles/extera/python/tests -p 'test_saved_tags.py'

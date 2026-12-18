@@ -1,0 +1,66 @@
+name: Publish oxDesktop SDK
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'Telegram/SourceFiles/extera/python/**'
+      - '!Telegram/SourceFiles/extera/python/tests/**'
+      - 'Telegram/SourceFiles/extera/extera_plugins.cpp'
+      - 'tools/package_sdk.py'
+      - 'tools/check_plugin_native_api.py'
+      - '.github/workflows/sdk-release.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: oxdesktop-sdk-release
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Test SDK bundles
+        run: python -B -m unittest discover -s Telegram/SourceFiles/extera/python/tests -p 'test_sdk_update.py'
+      - name: Check native plugin API
+        run: python -B tools/check_plugin_native_api.py
+      - name: Package SDK
+        run: python -B tools/package_sdk.py --output sdk-dist
+      - name: Publish prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          version=$(python -c 'import json; print(json.load(open("sdk-dist/oxdesktop-sdk.json"))["version"])')
+          if gh release view sdk-latest >/dev/null 2>&1; then
+            previous=$(mktemp -d)
+            gh release download sdk-latest --pattern oxdesktop-sdk.json --dir "$previous"
+            python - "$previous/oxdesktop-sdk.json" <<'PY'
+          import json, sys
+          old = json.load(open(sys.argv[1]))
+          new = json.load(open("sdk-dist/oxdesktop-sdk.json"))
+          if old["version"] == new["version"]:
+              if old != new:
+                  raise SystemExit("SDK changed without a version bump")
+          elif tuple(map(int, new["version"].split("."))) <= tuple(map(int, old["version"].split("."))):
+              raise SystemExit("SDK version must increase")
+          PY
+            if cmp -s "$previous/oxdesktop-sdk.json" sdk-dist/oxdesktop-sdk.json; then
+              echo "SDK release is already current"
+              exit 0
+            fi
+          else
+            gh release create sdk-latest --prerelease --target "$GITHUB_SHA" \
+              --title "oxDesktop SDK $version" --notes "Versioned oxDesktop plugin SDK."
+          fi
+          gh release upload sdk-latest sdk-dist/oxdesktop-sdk.zip --clobber
+          gh release upload sdk-latest sdk-dist/oxdesktop-sdk.json --clobber
+          gh release edit sdk-latest --title "oxDesktop SDK $version" --prerelease
