@@ -2804,10 +2804,23 @@ void PartPlugins2(SectionBuilder &builder) {
 
 void PartOther0(SectionBuilder &builder) {
 	[[maybe_unused]] const auto controller = builder.controller();
+	const auto self = controller->session().user();
+	const auto hasBadge = Extera::BadgeNumber(self) > 0
+		|| Extera::BadgeKindFor(self) != Extera::BadgeKind::None;
 
 	builder.addSkip();
 	builder.addSubsectionTitle(tr::lng_oxd_badge_title());
 	builder.card([&] {
+		if (!hasBadge) {
+			builder.addButton({
+				.id = u"extera/badge_buy"_q,
+				.title = tr::lng_oxd_badge_get(),
+				.icon = { &st::menuIconPremium },
+				.onClick = [=] { ShowBadgeInfoBox(controller); },
+				.keywords = { u"badge"_q, u"verified"_q },
+			});
+			return;
+		}
 		const auto mine = builder.addButton({
 			.id = u"extera/badge_mine"_q,
 			.title = tr::lng_oxd_badge_mine(),
@@ -2816,13 +2829,6 @@ void PartOther0(SectionBuilder &builder) {
 			.keywords = { u"badge"_q, u"my badge"_q },
 		});
 		mine->setColorOverride(st::windowActiveTextFg->c);
-		builder.addButton({
-			.id = u"extera/badge_buy"_q,
-			.title = tr::lng_oxd_badge_get(),
-			.icon = { &st::menuIconPremium },
-			.onClick = [=] { ShowBadgeInfoBox(controller); },
-			.keywords = { u"badge"_q, u"verified"_q },
-		});
 		const auto companion = builder.addButton({
 			.id = u"extera/companion_mine"_q,
 			.title = tr::lng_oxd_companion_mine(),
