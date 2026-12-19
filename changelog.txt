@@ -1,6 +1,7 @@
 7.5.3.1 (18.12.2026)
 
 Ru:
+- Windows использует папку данных oxDesktop для наборов иконок и значка приложения. Старые наборы копируются с сохранением исходных файлов.
 - Исправлен запуск изолированных compat-плагинов на Linux и проверка хуков тегов в Windows Actions.
 - Обновления SDK проверяются каждые 5 минут. Новая версия отображается в окне с кнопкой установки и доступна в настройках плагинов.
 - SDK 0.1.10 учитывает объявленную кодировку исходников плагинов при проверке и чтении метаданных.
@@ -49,6 +50,7 @@ Ru:
 - Расширены expressive-состояния MD3 для кнопок интерфейса клиента.
 
 En:
+- Windows now stores icon packs and the application icon under oxDesktop. Existing packs are copied without removing the originals.
 - Fixed isolated compat plugin startup on Linux and tag-hook checks in Windows Actions.
 - SDK updates are checked every five minutes. Available versions appear in an installation dialog and in plugin settings.
 - SDK 0.1.10 respects declared plugin source encodings during inspection and metadata parsing.

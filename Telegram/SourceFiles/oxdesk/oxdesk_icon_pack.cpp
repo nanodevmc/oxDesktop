@@ -4,6 +4,7 @@
 #include "core/application.h"
 #include "oxdesk/oxdesk_config.h"
 
+#include <QtCore/QCoreApplication>
 #include <QtCore/QDir>
 #include <QtCore/QFile>
 #include <QtCore/QFileInfo>
@@ -18,6 +19,7 @@
 #include <QtCore/QSet>
 #include <QtCore/QSettings>
 #include <QtCore/QStandardPaths>
+#include <QtCore/QTemporaryDir>
 #include <QtCore/QUuid>
 #include <QtCore/QVector>
 #include <QtGui/QImageReader>
@@ -91,9 +93,20 @@ QHash<QString, RegistryEntry> ActiveResourceFiles;
 bool RegistryReady = false;
 rpl::event_stream<> PackChanges;
 
+#ifdef Q_OS_WIN
+void MigrateLegacyPacks(const QString &path);
+#endif // Q_OS_WIN
+
 QString PacksDirectory() {
-	return QStandardPaths::writableLocation(
-		QStandardPaths::AppDataLocation) + u"/icon_packs"_q;
+	static const auto result = [] {
+		const auto path = QStandardPaths::writableLocation(
+			QStandardPaths::AppDataLocation) + u"/icon_packs"_q;
+#ifdef Q_OS_WIN
+		MigrateLegacyPacks(path);
+#endif // Q_OS_WIN
+		return path;
+	}();
+	return result;
 }
 
 QString EncodeActivePacks(const QStringList &ids) {
@@ -118,6 +131,63 @@ bool ValidPackId(const QString &id) {
 		&& !id.contains(u',')
 		&& SafeRelativePath(id);
 }
+
+#ifdef Q_OS_WIN
+bool CopyPackContents(const QString &source, const QString &destination) {
+	const auto info = QFileInfo(source);
+	if (!info.isDir() || info.isSymLink() || info.isJunction()) {
+		return false;
+	}
+	const auto entries = QDir(source).entryInfoList(
+		QDir::AllEntries | QDir::Hidden | QDir::System | QDir::NoDotAndDotDot);
+	for (const auto &entry : entries) {
+		if (entry.isSymLink() || entry.isJunction()) {
+			return false;
+		}
+		const auto target = QDir(destination).filePath(entry.fileName());
+		if (entry.isDir()) {
+			if (!QDir().mkdir(target)
+				|| !CopyPackContents(entry.absoluteFilePath(), target)) {
+				return false;
+			}
+		} else if (!entry.isFile() || !QFile::copy(entry.absoluteFilePath(), target)) {
+			return false;
+		}
+	}
+	return true;
+}
+
+void MigrateLegacyPacks(const QString &path) {
+	const auto legacy = QStandardPaths::writableLocation(
+		QStandardPaths::GenericDataLocation) + u"/TelegramDesktop/icon_packs"_q;
+	const auto marker = QDir(path).filePath(u".legacy-imported"_q);
+	if (!QFileInfo(legacy).isDir() || QFileInfo(legacy).isSymLink()
+		|| QFileInfo(legacy).isJunction() || QFileInfo::exists(marker)
+		|| !QDir().mkpath(path)) {
+		return;
+	}
+	const auto entries = QDir(legacy).entryInfoList(
+		QDir::Dirs | QDir::NoDotAndDotDot);
+	for (const auto &entry : entries) {
+		const auto id = entry.fileName();
+		const auto target = QDir(path).filePath(id);
+		if (!ValidPackId(id) || QFileInfo::exists(target)) {
+			continue;
+		}
+		auto staging = QTemporaryDir(QDir(path).filePath(u".import-XXXXXX"_q));
+		if (!staging.isValid()
+			|| !CopyPackContents(entry.absoluteFilePath(), staging.path())
+			|| !QDir().rename(staging.path(), target)) {
+			return;
+		}
+		staging.setAutoRemove(false);
+	}
+	auto saved = QSaveFile(marker);
+	if (saved.open(QIODevice::WriteOnly) && !saved.commit()) {
+		return;
+	}
+}
+#endif // Q_OS_WIN
 
 bool ValidResourceName(const QString &name) {
 	static const auto pattern = QRegularExpression(
@@ -913,8 +983,17 @@ QStringList ActivePacks() {
 	// Migrate the old QSettings value once. A version prefix distinguishes an
 	// intentionally empty active list from a profile that has not migrated yet.
 	QSettings settings;
-	const auto legacy = NormalizeActive(
-		settings.value(kActivePacksKey).toStringList());
+	auto legacy = NormalizeActive(settings.value(kActivePacksKey).toStringList());
+#ifdef Q_OS_WIN
+	if (legacy.isEmpty()) {
+		const auto previous = QSettings(
+			QSettings::NativeFormat,
+			QSettings::UserScope,
+			QCoreApplication::organizationName(),
+			u"TelegramDesktop"_q);
+		legacy = NormalizeActive(previous.value(kActivePacksKey).toStringList());
+	}
+#endif // Q_OS_WIN
 	config.setNow(
 		u"plugins_icon_packs_active"_q,
 		EncodeActivePacks(legacy));
