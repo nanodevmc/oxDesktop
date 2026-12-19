@@ -404,8 +404,8 @@ class TestStreamerModeDefaults(unittest.TestCase):
     """
 
     def test_streamer_mode_default_is_false(self):
-        """Tier 1: Check extera_config.cpp Defaults() has streamer_mode = false."""
-        config_src = os.path.join(REPO_ROOT, "Telegram", "SourceFiles", "extera", "extera_config.cpp")
+        """Tier 1: Check oxdesk_config.cpp Defaults() has streamer_mode = false."""
+        config_src = os.path.join(REPO_ROOT, "Telegram", "SourceFiles", "oxdesk", "oxdesk_config.cpp")
         if os.path.exists(config_src):
             with open(config_src, "r", encoding="utf-8") as f:
                 content = f.read()
@@ -539,8 +539,8 @@ class TestProxyAndNetworkRules(unittest.TestCase):
     """
 
     def test_proxy_default_is_disabled(self):
-        """Tier 1: Check ws_proxy default value is false in extera_config.cpp."""
-        config_src = os.path.join(REPO_ROOT, "Telegram", "SourceFiles", "extera", "extera_config.cpp")
+        """Tier 1: Check ws_proxy default value is false in oxdesk_config.cpp."""
+        config_src = os.path.join(REPO_ROOT, "Telegram", "SourceFiles", "oxdesk", "oxdesk_config.cpp")
         if os.path.exists(config_src):
             with open(config_src, "r", encoding="utf-8") as f:
                 content = f.read()
@@ -609,7 +609,7 @@ class TestProxyAndNetworkRules(unittest.TestCase):
 
     def test_legacy_python_tgws_directory_cleaned_up(self):
         """Tier 1: Verify legacy python tgws directory is purged from repository."""
-        legacy_dir = os.path.join(REPO_ROOT, "Telegram", "SourceFiles", "extera", "python", "tgws")
+        legacy_dir = os.path.join(REPO_ROOT, "Telegram", "SourceFiles", "oxdesk", "python", "tgws")
         # Either completely removed or emptied of proxy code
         if os.path.exists(legacy_dir):
             files = [f for f in os.listdir(legacy_dir) if f.endswith(".py")]
@@ -731,8 +731,8 @@ class TestAyuGramShotAndMD3Badges(unittest.TestCase):
     """
 
     def test_ayugram_shot_selection_clearing(self):
-        """Tier 1: Check extera_shot.cpp clears message selection context during render."""
-        shot_src = os.path.join(REPO_ROOT, "Telegram", "SourceFiles", "extera", "extera_shot.cpp")
+        """Tier 1: Check oxdesk_shot.cpp clears message selection context during render."""
+        shot_src = os.path.join(REPO_ROOT, "Telegram", "SourceFiles", "oxdesk", "oxdesk_shot.cpp")
         if os.path.exists(shot_src):
             with open(shot_src, "r", encoding="utf-8") as f:
                 content = f.read()
@@ -743,7 +743,7 @@ class TestAyuGramShotAndMD3Badges(unittest.TestCase):
 
     def test_ayugram_shot_supersampling_ratio(self):
         """Tier 1: Verify supersampling ratio is at least 2.0x."""
-        shot_src = os.path.join(REPO_ROOT, "Telegram", "SourceFiles", "extera", "extera_shot.cpp")
+        shot_src = os.path.join(REPO_ROOT, "Telegram", "SourceFiles", "oxdesk", "oxdesk_shot.cpp")
         if os.path.exists(shot_src):
             with open(shot_src, "r", encoding="utf-8") as f:
                 content = f.read()
@@ -790,7 +790,7 @@ class TestAlwaysOnTopAndUpdateDialog(unittest.TestCase):
 
     def test_always_on_top_config_key_exists(self):
         """Tier 1: Check window_always_on_top in extera_config Defaults()."""
-        config_src = os.path.join(REPO_ROOT, "Telegram", "SourceFiles", "extera", "extera_config.cpp")
+        config_src = os.path.join(REPO_ROOT, "Telegram", "SourceFiles", "oxdesk", "oxdesk_config.cpp")
         if os.path.exists(config_src):
             with open(config_src, "r", encoding="utf-8") as f:
                 content = f.read()
@@ -800,7 +800,7 @@ class TestAlwaysOnTopAndUpdateDialog(unittest.TestCase):
             # Progressive testability: verify Defaults() map exists to receive window_always_on_top
             self.assertTrue(
                 has_key or "Defaults()" in content,
-                "extera_config.cpp must provide Defaults() map for window_always_on_top registration"
+                "oxdesk_config.cpp must provide Defaults() map for window_always_on_top registration"
             )
 
     def test_update_dialog_version_comparison_logic(self):

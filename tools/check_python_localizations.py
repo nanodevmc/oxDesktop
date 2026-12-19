@@ -10,7 +10,7 @@ import re
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-LANGS = ROOT / 'Telegram' / 'SourceFiles' / 'extera' / 'python' / 'langs'
+LANGS = ROOT / 'Telegram' / 'SourceFiles' / 'oxdesk' / 'python' / 'langs'
 ENTRY = re.compile(r'"((?:lng|ox)_[A-Za-z0-9_#]+)"\s*=\s*"((?:[^"\\]|\\.)*)";')
 COMMENT = re.compile(r'/\*.*?\*/', re.S)
 PLACEHOLDER = re.compile(r'\{([A-Za-z0-9_]*)\}')

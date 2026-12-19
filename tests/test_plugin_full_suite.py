@@ -11,7 +11,7 @@ import tempfile
 import types
 
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-PYTHON_DIR = os.path.join(REPO_ROOT, "Telegram", "SourceFiles", "extera", "python")
+PYTHON_DIR = os.path.join(REPO_ROOT, "Telegram", "SourceFiles", "oxdesk", "python")
 sys.path.insert(0, PYTHON_DIR)
 import metadata_parser
 
