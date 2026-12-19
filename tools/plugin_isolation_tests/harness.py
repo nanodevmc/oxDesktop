@@ -19,6 +19,8 @@ APP_DIR = os.path.abspath(sys.argv[1])
 EXTERA_PY = os.path.abspath(sys.argv[2])
 IS_WINDOWS = os.name == "nt"
 if IS_WINDOWS:
+    sys.stdout.reconfigure(encoding="utf-8", errors="backslashreplace")
+if IS_WINDOWS:
     EXE = os.path.join(APP_DIR, "oxDesktop.exe")
 else:
     # The Linux package starts .oxDesktop-bin through a shell wrapper; the
