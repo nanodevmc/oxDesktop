@@ -35,8 +35,10 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/widgets/shadow.h"
 #include "ui/wrap/fade_wrap.h"
 #include "window/window_session_controller.h"
+#include "window/section_widget.h"
 
 #include "styles/style_media_player.h"
+
 
 namespace Media {
 namespace Player {
@@ -458,10 +460,24 @@ void Widget::updateControlsWrapVisibility() {
 }
 
 void Widget::paintEvent(QPaintEvent *e) {
-	auto p = QPainter(this);
 	auto fill = e->rect().intersected(
 		QRect(0, 0, width(), st::mediaPlayerHeight + st::lineWidth));
+	if (!fill.isEmpty() && Extera::MaterialPlayer()) {
+		Window::SectionWidget::PaintBackground(
+			_controller,
+			_controller->currentChatTheme(),
+			this,
+			fill);
+	}
+	auto p = QPainter(this);
 	if (!fill.isEmpty()) {
+		if (Extera::MaterialPlayer()) {
+			Window::SectionWidget::PaintBlurredBackdrop(
+				p,
+				_controller,
+				this,
+				fill);
+		}
 		if (!Extera::MaterialPlayer()) {
 			p.fillRect(fill, st::mediaPlayerBg);
 		}
