@@ -32,7 +32,7 @@ jobs:
     timeout-minutes: 15
     env:
       SCCACHE_GHA_ENABLED: "on"
-      SCCACHE_GHA_VERSION: windows-v1-probe-${{ github.run_id }}
+      SCCACHE_GHA_VERSION: windows-v2
       SCCACHE_MULTILEVEL_CHAIN: disk,gha
       SCCACHE_MULTILEVEL_WRITE_ERROR_POLICY: l0
       SCCACHE_LOG: sccache::cache::multilevel=debug
@@ -126,7 +126,7 @@ jobs:
       SCCACHE_DIRECT: "true"
       SCCACHE_IDLE_TIMEOUT: "0"
       SCCACHE_GHA_ENABLED: "on"
-      SCCACHE_GHA_VERSION: windows-v1
+      SCCACHE_GHA_VERSION: windows-v2
       SCCACHE_MULTILEVEL_CHAIN: disk,gha
       SCCACHE_MULTILEVEL_WRITE_ERROR_POLICY: l0
       # Forks have no ci-cache release of their own; read-only fallback to
