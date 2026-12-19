@@ -158,8 +158,11 @@ bool CopyPackContents(const QString &source, const QString &destination) {
 }
 
 void MigrateLegacyPacks(const QString &path) {
-	const auto legacy = QStandardPaths::writableLocation(
-		QStandardPaths::GenericDataLocation) + u"/TelegramDesktop/icon_packs"_q;
+	const auto roaming = qEnvironmentVariable("APPDATA");
+	if (roaming.isEmpty()) {
+		return;
+	}
+	const auto legacy = QDir(roaming).filePath(u"TelegramDesktop/icon_packs"_q);
 	const auto marker = QDir(path).filePath(u".legacy-imported"_q);
 	if (!QFileInfo(legacy).isDir() || QFileInfo(legacy).isSymLink()
 		|| QFileInfo(legacy).isJunction() || QFileInfo::exists(marker)
