@@ -51,6 +51,27 @@ def _to_bytes(data):
     return bytes(int(x) & 0xFF for x in data)
 
 
+class ColorUtils:
+    _java_name = "androidx.core.graphics.ColorUtils"
+
+    @staticmethod
+    def setAlphaComponent(color, alpha):
+        from oxd_java import Color
+        alpha = int(alpha)
+        if not 0 <= alpha <= 255:
+            raise ValueError("alpha must be between 0 and 255")
+        return Color._signed((int(color) & 0xFFFFFF) | (alpha << 24))
+
+    @staticmethod
+    def blendARGB(first, second, ratio):
+        from oxd_java import Color
+        ratio = max(0., min(1., float(ratio)))
+        return Color._signed(sum(
+            int(((int(first) >> shift) & 255) * (1 - ratio)
+                + ((int(second) >> shift) & 255) * ratio) << shift
+            for shift in (0, 8, 16, 24)))
+
+
 # Context
 
 class ClipData(JavaObject):
@@ -213,9 +234,18 @@ def _context_class():
 
 # Resources
 
+_resource_names = {}
+
+
+def resource_name(value):
+    return str(value) if isinstance(value, str) else _resource_names.get(value, "")
+
+
 class _ResId(str):
     def __int__(self):
-        return zlib.crc32(self.encode()) & 0x7FFFFFFF
+        value = zlib.crc32(self.encode()) & 0x7FFFFFFF
+        _resource_names[value] = str(self)
+        return value
 
     def __index__(self):
         return int(self)
@@ -1372,6 +1402,8 @@ class EGL14(JavaObject):
 # Install
 
 def install(shims):
+    import plugin_fragments
+    plugin_fragments.install(shims)
     import android_views
     import base_plugin
     import client_utils
@@ -1383,6 +1415,7 @@ def install(shims):
     group.LayoutParams = android_views.LayoutParams
     group.MarginLayoutParams = android_views.LayoutParams
     entries = {
+        "androidx.core.graphics": {"ColorUtils": ColorUtils},
         "android.content": {"Context": context, "ClipData": ClipData, "ClipboardManager": ClipboardManager,
                             "DialogInterface": DialogInterface},
         "android.os": {"Environment": Environment},

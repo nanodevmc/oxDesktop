@@ -7,8 +7,14 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread;
-use windows_sys::Win32::Foundation::HWND;
+use windows_sys::Win32::Foundation::{
+    CloseHandle, GetLastError, ERROR_NO_MORE_FILES, HWND, INVALID_HANDLE_VALUE,
+};
 use windows_sys::Win32::Storage::FileSystem::GetDiskFreeSpaceExW;
+use windows_sys::Win32::System::Diagnostics::ToolHelp::{
+    CreateToolhelp32Snapshot, Process32FirstW, Process32NextW, PROCESSENTRY32W,
+    TH32CS_SNAPPROCESS,
+};
 use windows_sys::Win32::UI::WindowsAndMessaging::PostMessageW;
 use zip::ZipArchive;
 
@@ -29,6 +35,8 @@ pub enum InstallError {
     SizeOverflow,
     SpaceQuery { path: PathBuf, code: u32 },
     InsufficientSpace { required: u64, available: u64 },
+    ClientRunning,
+    ProcessCheck,
 }
 
 impl InstallError {
@@ -42,6 +50,8 @@ impl InstallError {
                 .rollback_failed
                 .replace("{path}", &path.display().to_string()),
             Self::Integration => locale.integration_failed.to_string(),
+            Self::ClientRunning => locale.client_running.to_string(),
+            Self::ProcessCheck => locale.process_check_failed.to_string(),
             Self::FileOperation { path, error } => {
                 format!("{}\n\n{}: {}", locale.error_install, path.display(), error)
             }
@@ -62,6 +72,37 @@ impl InstallError {
                     .replace("{available}", &amount(*available))
             }
         }
+    }
+}
+
+pub fn ensure_client_closed() -> Result<(), InstallError> {
+    unsafe {
+        let snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
+        if snapshot == INVALID_HANDLE_VALUE {
+            return Err(InstallError::ProcessCheck);
+        }
+        let mut entry: PROCESSENTRY32W = std::mem::zeroed();
+        entry.dwSize = std::mem::size_of::<PROCESSENTRY32W>() as u32;
+        let mut found = Process32FirstW(snapshot, &mut entry);
+        let result = loop {
+            if found == 0 {
+                break if GetLastError() == ERROR_NO_MORE_FILES {
+                    Ok(())
+                } else {
+                    Err(InstallError::ProcessCheck)
+                };
+            }
+            let end = entry.szExeFile.iter().position(|&c| c == 0)
+                .unwrap_or(entry.szExeFile.len());
+            if String::from_utf16_lossy(&entry.szExeFile[..end])
+                .eq_ignore_ascii_case("oxDesktop.exe")
+            {
+                break Err(InstallError::ClientRunning);
+            }
+            found = Process32NextW(snapshot, &mut entry);
+        };
+        CloseHandle(snapshot);
+        result
     }
 }
 
@@ -450,6 +491,9 @@ fn commit_files(
 }
 
 pub fn run_install(options: &InstallOptions, cancel_flag: &AtomicBool) -> Result<(), InstallError> {
+    if !options.verify_only {
+        ensure_client_closed()?;
+    }
     let mut archive =
         ZipArchive::new(Cursor::new(PAYLOAD_ZIP)).map_err(|_| InstallError::Failed)?;
     let root = install_root(&options.target_dir, options.verify_only)?;
@@ -474,7 +518,10 @@ pub fn run_install(options: &InstallOptions, cancel_flag: &AtomicBool) -> Result
     let stage = work.join("new");
     let backup = work.join("old");
     let result = stage_payload(&root, Some(&stage), options, cancel_flag, &mut archive)
-        .and_then(|files| commit_files(&root, &stage, &backup, &files, options, cancel_flag));
+        .and_then(|files| {
+            ensure_client_closed()?;
+            commit_files(&root, &stage, &backup, &files, options, cancel_flag)
+        });
     if !matches!(&result, Err(InstallError::Rollback(_))) {
         let _ = fs::remove_dir_all(&work);
     }

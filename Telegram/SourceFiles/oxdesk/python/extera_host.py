@@ -451,6 +451,7 @@ class Record:
         self.requirements_done = False
         self.elyx = meta.get("format") == "elyx"
         self.unsupported = []
+        self.api_preflight = None
         self.worker = None
         self.worker_thread = None
         self.worker_stop = None
@@ -463,6 +464,9 @@ class Record:
         self.worker_sent = []
 
     def info(self):
+        if self.api_preflight is None:
+            import plugin_api_check
+            self.api_preflight = plugin_api_check.check_file(self.path, self.meta)
         enabled = is_enabled(self.id) and not self.isolation_blocked
         worker_running = (
             self.worker is not None and self.worker.process.poll() is None)
@@ -501,6 +505,7 @@ class Record:
             "isolation_reasons": _readable_isolation_reasons(self.isolation_reasons),
             "desktop": bool(self.meta.get("desktop")),
             "ported_from": self.meta.get("ported_from") or "",
+            "api_preflight": self.api_preflight,
             "unsupported": list(dict.fromkeys(
                 self.unsupported
                 + (list(getattr(self.instance, "__dict__", {}).get(

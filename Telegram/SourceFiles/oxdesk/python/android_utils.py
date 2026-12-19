@@ -4,6 +4,7 @@ Provides safe callback execution, UI thread dispatchers, and clipboard helpers.
 """
 
 import sys
+from contextlib import nullcontext
 from typing import Any, Callable
 
 import _compat
@@ -37,6 +38,19 @@ def safe_call(fn, *args, **kwargs):
         return None
 
 
+def plugin_owner():
+    host = sys.modules.get("extera_host")
+    current = getattr(host, "current_plugin_id", None)
+    return current() if current else None
+
+
+def call_for_plugin(owner, fn, *args):
+    host = sys.modules.get("extera_host")
+    context = host._plugin_context(owner) if host and owner else nullcontext()
+    with context:
+        return safe_call(fn, *args)
+
+
 # Runnables
 
 class _Runnable:
@@ -54,7 +68,8 @@ def R(fn):
 def run_on_ui_thread(func, delay=0):
     if func is None:
         return
-    _extera.run_on_main(lambda: safe_call(func), int(delay or 0))
+    owner = plugin_owner()
+    _extera.run_on_main(lambda: call_for_plugin(owner, func), int(delay or 0))
 
 
 # Listeners

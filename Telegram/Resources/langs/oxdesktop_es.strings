@@ -399,6 +399,7 @@
 "lng_oxd_ocr_assets_button" = "Componentes OCR";
 "lng_oxd_ocr_assets_extracting" = "Extrayendo OCR binario...";
 "lng_oxd_ocr_settings_about" = "Reconoce el texto de las imágenes. Desactivar OCR también desactiva los atajos de reconocimiento.";
+"lng_oxd_badge_mine" = "Mi insignia";
 "lng_oxd_badge_get" = "Obtener una insignia";
 "lng_oxd_badge_text" = "La insignia de oxDesktop se muestra junto a tu nombre en chats, la lista de chats y tu perfil para todos los usuarios de oxDesktop. Para obtener una insignia, póngase en contacto con el desarrollador.";
 "lng_oxd_badge_contact" = "Contactar al desarrollador";
@@ -781,6 +782,8 @@
 "lng_oxd_plugins_sort_enabled" = "Activados primero";
 "lng_oxd_plugin_unsupported_title" = "Algunas API de plugins no son compatibles";
 "lng_oxd_plugin_unsupported" = "Estas llamadas a la API no están implementadas en la versión de escritorio de oxDesktop:";
+"lng_oxd_plugin_preflight_title" = "API posiblemente no disponibles";
+"lng_oxd_plugin_preflight" = "La revisión del código encontró estas API sin implementación de escritorio. Algunas pueden usarse solo en funciones opcionales:";
 "lng_oxd_plugin_isolated" = "Aislado: sin acceso a tu cuenta ni a tus archivos";
 "lng_oxd_plugin_isolated_about" = "Este plugin se ejecuta en un proceso aislado (AppContainer en Windows, namespaces en Linux). No puede leer tus chats, archivos ni sesión y no tiene acceso a la red. Solo recibe lo que oxDesktop le pasa: los mensajes que intercepta, sus ajustes, notificaciones y el envío de texto a chats que se le mostraron (hasta 20 mensajes por minuto).";
 "lng_oxd_plugin_not_isolated" = "Se ejecuta sin aislamiento";
@@ -829,3 +832,11 @@
 "lng_oxd_sdk_update_ready" = "La versión {version} está instalada. Reinicia oxDesktop para activarla.";
 "lng_oxd_sdk_update_incompatible" = "La versión {version} requiere un oxDesktop más reciente.";
 "lng_oxd_sdk_update_downloading" = "Descargando e instalando el SDK...";
+"lng_oxd_companion_mine" = "Mi mascota";
+"lng_oxd_app_icon_ocean" = "Océano";
+"lng_oxd_app_icon_forest" = "Bosque";
+"lng_oxd_app_icon_violet" = "Violeta";
+"lng_oxd_app_icon_sunset" = "Atardecer";
+"lng_oxd_app_icon_rose" = "Rosa";
+"lng_oxd_app_icon_custom" = "Color personalizado";
+"lng_oxd_app_icon_radius" = "Radio de las esquinas";

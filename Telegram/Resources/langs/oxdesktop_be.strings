@@ -81,6 +81,8 @@
 "lng_oxd_plugins_sort_enabled" = "Спачатку ўключаныя";
 "lng_oxd_plugin_unsupported_title" = "Некаторыя API плагінаў не падтрымліваюцца";
 "lng_oxd_plugin_unsupported" = "Гэтыя выклікі API не рэалізаваныя ў настольнай версіі oxDesktop:";
+"lng_oxd_plugin_preflight_title" = "Магчыма недаступныя API";
+"lng_oxd_plugin_preflight" = "У зыходным кодзе знойдзены API без рэалізацыі для камп’ютара. Некаторыя могуць выкарыстоўвацца толькі ў неабавязковых функцыях:";
 "lng_oxd_plugin_isolated" = "Ізаляваны: няма доступу да акаўнта і файлаў";
 "lng_oxd_plugin_isolated_about" = "Плагін працуе ў асобным працэсе-пясочніцы (AppContainer у Windows, прасторы імёнаў у Linux). Ён не можа чытаць вашы чаты, файлы і сесію і не мае доступу да сеткі. Ён атрымлівае толькі тое, што перадае oxDesktop: паведамленні, якія перахоплівае, свае налады, апавяшчэнні і адпраўку тэксту ў чаты, якія яму паказалі (не больш за 20 паведамленняў у хвіліну).";
 "lng_oxd_plugin_not_isolated" = "Працуе без ізаляцыі";
@@ -133,3 +135,12 @@
 "lng_oxd_sdk_update_ready" = "Версія {version} усталявана. Перазапусціце oxDesktop для яе актывацыі.";
 "lng_oxd_sdk_update_incompatible" = "Для версіі {version} патрэбны навейшы oxDesktop.";
 "lng_oxd_sdk_update_downloading" = "Спампоўванне і ўсталяванне SDK...";
+"lng_oxd_badge_mine" = "Мой значок";
+"lng_oxd_companion_mine" = "Мой гадаванец";
+"lng_oxd_app_icon_ocean" = "Акіян";
+"lng_oxd_app_icon_forest" = "Лес";
+"lng_oxd_app_icon_violet" = "Фіялетавы";
+"lng_oxd_app_icon_sunset" = "Захад";
+"lng_oxd_app_icon_rose" = "Ружа";
+"lng_oxd_app_icon_custom" = "Свой колер";
+"lng_oxd_app_icon_radius" = "Радыус кутоў квадрата";

@@ -205,6 +205,10 @@ fn generate_locales(out_dir: &Path) {
                             extract_json_val(&content, "verify_failed"),
                             extract_json_val(&content, "rollback_failed"),
                             extract_json_val(&content, "integration_failed"),
+                            extract_json_val(&content, "folder_installed"),
+                            extract_json_val(&content, "folder_empty"),
+                            extract_json_val(&content, "client_running"),
+                            extract_json_val(&content, "process_check_failed"),
                         ));
                     }
                 }
@@ -259,6 +263,10 @@ fn generate_locales(out_dir: &Path) {
     code.push_str("    pub verify_failed: &'static str,\n");
     code.push_str("    pub rollback_failed: &'static str,\n");
     code.push_str("    pub integration_failed: &'static str,\n");
+    code.push_str("    pub folder_installed: &'static str,\n");
+    code.push_str("    pub folder_empty: &'static str,\n");
+    code.push_str("    pub client_running: &'static str,\n");
+    code.push_str("    pub process_check_failed: &'static str,\n");
     code.push_str("}\n\n");
 
     code.push_str("pub static AVAILABLE_LOCALES: &[LocaleStrings] = &[\n");
@@ -296,6 +304,10 @@ fn generate_locales(out_dir: &Path) {
         code.push_str(&format!("        verify_failed: {:?},\n", loc.29));
         code.push_str(&format!("        rollback_failed: {:?},\n", loc.30));
         code.push_str(&format!("        integration_failed: {:?},\n", loc.31));
+        code.push_str(&format!("        folder_installed: {:?},\n", loc.32));
+        code.push_str(&format!("        folder_empty: {:?},\n", loc.33));
+        code.push_str(&format!("        client_running: {:?},\n", loc.34));
+        code.push_str(&format!("        process_check_failed: {:?},\n", loc.35));
         code.push_str("    },\n");
     }
     code.push_str("];\n");

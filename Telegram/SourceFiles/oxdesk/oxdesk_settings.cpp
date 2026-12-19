@@ -1045,10 +1045,14 @@ void PaintGesturesPreview(
 		Extera::Int(u"double_click_outgoing"_q));
 }
 
-void ShowBadgeInfoBox(not_null<Window::SessionController*> controller) {
+void ShowBadgeInfoBox(
+		not_null<Window::SessionController*> controller,
+		bool personal = false) {
 	controller->show(Box([=](not_null<Ui::GenericBox*> box) {
 		box->setWidth(st::boxWideWidth);
-		box->setTitle(tr::lng_oxd_badge_title());
+		box->setTitle(personal
+			? tr::lng_oxd_badge_mine()
+			: tr::lng_oxd_badge_title());
 		box->addTopButton(st::boxTitleClose, [=] { box->closeBox(); });
 
 		const auto self = controller->session().user();
@@ -1076,7 +1080,7 @@ void ShowBadgeInfoBox(not_null<Window::SessionController*> controller) {
 		const auto arrowWidget = Ui::CreateChild<Extera::Arrow3DWidget>(header);
 		arrowWidget->setModel(Extera::Arrow3DWidget::Model::OxDelta);
 		arrowWidget->setSupporterNumber(
-			(selfNumber > 0) ? selfNumber : (isTeam ? 1 : 0));
+			personal ? ((selfNumber > 0) ? selfNumber : (isTeam ? 1 : 0)) : 0);
 		arrowWidget->setGeometry(6, (kHeaderHeight - 96) / 2, 96, 96);
 		arrowWidget->show();
 
@@ -1089,7 +1093,9 @@ void ShowBadgeInfoBox(not_null<Window::SessionController*> controller) {
 			const auto centerY = h / 2;
 			p.setFont(st::semiboldFont);
 			p.setPen(st::windowActiveTextFg->c);
-			p.drawText(textX, centerY - 6, tr::lng_oxd_badge_get(tr::now));
+			p.drawText(textX, centerY - 6, personal
+				? tr::lng_oxd_badge_mine(tr::now)
+				: tr::lng_oxd_badge_get(tr::now));
 
 			p.setFont(st::normalFont);
 			p.setPen(apiError
@@ -1097,111 +1103,121 @@ void ShowBadgeInfoBox(not_null<Window::SessionController*> controller) {
 				: (isPurchased
 					? st::boxTextFgGood->c
 					: st::attentionButtonFg->c));
-			p.drawText(
-				textX,
-				centerY + 18,
-				tr::lng_oxd_badge_status_label(tr::now)
-					+ u": "_q
-					+ badgeStatusStr);
+			if (personal) {
+				p.drawText(
+					textX,
+					centerY + 18,
+					tr::lng_oxd_badge_status_label(tr::now)
+						+ u": "_q
+						+ badgeStatusStr);
+			}
 		}, header->lifetime());
 
-		box->addRow(
-			object_ptr<Ui::FlatLabel>(
-				box,
-				tr::lng_oxd_badge_support_about(),
-				st::boxLabel),
-			style::margins(16, 2, 16, 6));
-
-		const auto card = box->addRow(
-			object_ptr<Ui::VerticalLayout>(box),
-			style::margins(16, 2, 16, 8));
-		card->paintRequest() | rpl::on_next([=] {
-			auto p = QPainter(card);
-			auto hq = PainterHighQualityEnabler(p);
-			const auto rect = QRectF(card->rect()).adjusted(0.5, 0.5, -0.5, -0.5);
-			p.setPen(QPen(st::windowBgRipple->c, 1.0));
-			p.setBrush(st::windowBgOver->c);
-			p.drawRoundedRect(rect, 10.0, 10.0);
-		}, card->lifetime());
-
-		const auto addPerk = [&](
-				const style::icon *icon,
-				const QString &title,
-				const QString &desc) {
-			const auto item = card->add(
-				object_ptr<Ui::VerticalLayout>(card),
-				style::margins(14, 5, 14, 5));
-			item->add(
+		if (!personal) {
+			box->addRow(
 				object_ptr<Ui::FlatLabel>(
-					item,
-					rpl::single(title),
-					st::boxTitle),
-				style::margins(28, 0, 0, 2));
-			item->add(
-				object_ptr<Ui::FlatLabel>(
-					item,
-					rpl::single(desc),
+					box,
+					tr::lng_oxd_badge_support_about(),
 					st::boxLabel),
-				style::margins(28, 0, 0, 0));
-			const auto iconWidget = Ui::CreateChild<Ui::RpWidget>(item);
-			iconWidget->resize(icon->width(), icon->height());
-			iconWidget->paintRequest() | rpl::on_next([=] {
-				auto p = QPainter(iconWidget);
-				icon->paint(p, 0, 0, iconWidget->width(), st::windowActiveTextFg->c);
-			}, iconWidget->lifetime());
-			iconWidget->moveToLeft(0, 2);
-		};
+				style::margins(16, 2, 16, 6));
 
-		addPerk(
-			&st::menuIconPremium,
-			tr::lng_oxd_badge_perk_badge_title(tr::now),
-			tr::lng_oxd_badge_perk_badge_about(tr::now));
+			const auto card = box->addRow(
+				object_ptr<Ui::VerticalLayout>(box),
+				style::margins(16, 2, 16, 8));
+			card->paintRequest() | rpl::on_next([=] {
+				auto p = QPainter(card);
+				auto hq = PainterHighQualityEnabler(p);
+				const auto rect = QRectF(card->rect()).adjusted(0.5, 0.5, -0.5, -0.5);
+				p.setPen(QPen(st::windowBgRipple->c, 1.0));
+				p.setBrush(st::windowBgOver->c);
+				p.drawRoundedRect(rect, 10.0, 10.0);
+			}, card->lifetime());
 
-		addPerk(
-			&st::menuIconChannel,
-			tr::lng_oxd_badge_perk_number_title(tr::now),
-			tr::lng_oxd_badge_perk_number_about(tr::now));
+			const auto addPerk = [&](
+					const style::icon *icon,
+					const QString &title,
+					const QString &desc) {
+				const auto item = card->add(
+					object_ptr<Ui::VerticalLayout>(card),
+					style::margins(14, 5, 14, 5));
+				item->add(
+					object_ptr<Ui::FlatLabel>(
+						item,
+						rpl::single(title),
+						st::boxTitle),
+					style::margins(28, 0, 0, 2));
+				item->add(
+					object_ptr<Ui::FlatLabel>(
+						item,
+						rpl::single(desc),
+						st::boxLabel),
+					style::margins(28, 0, 0, 0));
+				const auto iconWidget = Ui::CreateChild<Ui::RpWidget>(item);
+				iconWidget->resize(icon->width(), icon->height());
+				iconWidget->paintRequest() | rpl::on_next([=] {
+					auto p = QPainter(iconWidget);
+					icon->paint(p, 0, 0, iconWidget->width(), st::windowActiveTextFg->c);
+				}, iconWidget->lifetime());
+				iconWidget->moveToLeft(0, 2);
+			};
 
-		addPerk(
-			&st::menuIconFaq,
-			tr::lng_oxd_badge_perk_support_title(tr::now),
-			tr::lng_oxd_badge_perk_support_about(tr::now));
+			addPerk(
+				&st::menuIconPremium,
+				tr::lng_oxd_badge_perk_badge_title(tr::now),
+				tr::lng_oxd_badge_perk_badge_about(tr::now));
 
-		const auto nowPlayingLabel = box->addRow(
-			object_ptr<Ui::FlatLabel>(
-				box,
-				rpl::single(QString()),
-				st::exteraSubtitle),
-			style::margins(16, 4, 16, 4));
-		nowPlayingLabel->hide();
-		const auto boxWeak = QPointer<Ui::GenericBox>(box.get());
-		const auto labelWeak = QPointer(&*nowPlayingLabel);
-		Extera::RequestNowPlaying(self, [=](Extera::NowPlayingInfo info) {
-			if (!boxWeak || !labelWeak || !info.playing || info.title.isEmpty()) {
-				return;
-			}
-			const auto text = info.artist.isEmpty()
-				? (tr::lng_oxd_badge_now_playing(tr::now) + u": "_q + info.title)
-				: (tr::lng_oxd_badge_now_playing(tr::now)
-					+ u": "_q
-					+ info.artist
-					+ u" \u2014 "_q
-					+ info.title);
-			labelWeak->setText(text);
-			labelWeak->show();
-		});
+			addPerk(
+				&st::menuIconChannel,
+				tr::lng_oxd_badge_perk_number_title(tr::now),
+				tr::lng_oxd_badge_perk_number_about(tr::now));
+
+			addPerk(
+				&st::menuIconFaq,
+				tr::lng_oxd_badge_perk_support_title(tr::now),
+				tr::lng_oxd_badge_perk_support_about(tr::now));
+		}
+
+		if (personal) {
+			const auto nowPlayingLabel = box->addRow(
+				object_ptr<Ui::FlatLabel>(
+					box,
+					rpl::single(QString()),
+					st::exteraSubtitle),
+				style::margins(16, 4, 16, 4));
+			nowPlayingLabel->hide();
+			const auto boxWeak = QPointer<Ui::GenericBox>(box.get());
+			const auto labelWeak = QPointer(&*nowPlayingLabel);
+			Extera::RequestNowPlaying(self, [=](Extera::NowPlayingInfo info) {
+				if (!boxWeak || !labelWeak || !info.playing || info.title.isEmpty()) {
+					return;
+				}
+				const auto text = info.artist.isEmpty()
+					? (tr::lng_oxd_badge_now_playing(tr::now) + u": "_q + info.title)
+					: (tr::lng_oxd_badge_now_playing(tr::now)
+						+ u": "_q
+						+ info.artist
+						+ u" \u2014 "_q
+						+ info.title);
+				labelWeak->setText(text);
+				labelWeak->show();
+			});
+		}
 
 		box->addButton(
-			isPurchased ? tr::lng_oxd_badge_details() : tr::lng_oxd_badge_buy_in_bot(),
+			(personal && isPurchased)
+				? tr::lng_oxd_badge_details()
+				: tr::lng_oxd_badge_buy_in_bot(),
 			[=] {
-				UrlClickHandler::Open(isPurchased
+				UrlClickHandler::Open((personal && isPurchased)
 					? u"https://t.me/oxsup_bot?start=support"_q
 					: u"https://t.me/oxsup_bot?start=buy"_q);
 			});
-		box->addButton(tr::lng_oxd_companion_settings(), [=] {
-			box->closeBox();
-			Extera::ShowCompanionSettings(controller);
-		});
+		if (personal) {
+			box->addButton(tr::lng_oxd_companion_mine(), [=] {
+				box->closeBox();
+				Extera::ShowCompanionSettings(controller);
+			});
+		}
 	}));
 }
 
@@ -1228,11 +1244,17 @@ void ShowAppIconBox(not_null<Window::SessionController*> controller) {
 		struct State {
 			int selected = 0;
 			bool square = false;
+			int radius = 23;
+			QColor color;
 			std::vector<QImage> images;
 		};
 		const auto state = box->lifetime().make_state<State>();
 		state->selected = current;
 		state->square = currentSquare;
+		const auto currentRadius = std::clamp(Extera::Int(u"app_icon_radius"_q), 0, 50);
+		const auto currentColor = QColor(Extera::String(u"app_icon_color"_q));
+		state->radius = currentRadius;
+		state->color = currentColor.isValid() ? currentColor : QColor(121, 85, 200);
 		const auto ratio = style::DevicePixelRatio();
 		const auto size = st::exteraAppIconSize;
 		const auto render = [=] {
@@ -1241,7 +1263,9 @@ void ShowAppIconBox(not_null<Window::SessionController*> controller) {
 				auto image = Extera::AppIcon::Render(
 					size * ratio,
 					variant.id,
-					state->square);
+					state->square,
+					state->color,
+					state->radius);
 				image.setDevicePixelRatio(ratio);
 				state->images.push_back(std::move(image));
 			}
@@ -1272,7 +1296,7 @@ void ShowAppIconBox(not_null<Window::SessionController*> controller) {
 					p.setPen(QPen(st::windowActiveTextFg, st::lineWidth * 2));
 					const auto outer = rect.marginsAdded({ 4, 4, 4, 4 });
 					if (state->square) {
-						const auto radius = outer.width() * 0.25;
+						const auto radius = outer.width() * state->radius / 100.;
 						p.drawRoundedRect(outer, radius, radius);
 					} else {
 						p.drawEllipse(outer);
@@ -1311,6 +1335,24 @@ void ShowAppIconBox(not_null<Window::SessionController*> controller) {
 			grid->update();
 		}, grid->lifetime());
 
+		const auto color = box->addRow(
+			object_ptr<Ui::InputField>(
+				box,
+				st::defaultInputField,
+				rpl::single(u"#RRGGBB"_q),
+				state->color.name().toUpper()),
+			st::exteraAppIconGridPadding);
+		color->changes() | rpl::on_next([=] {
+			const auto text = color->getLastText().trimmed();
+			const auto value = QColor(text);
+			if (text.size() == 7 && text.startsWith('#') && value.isValid()) {
+				state->color = value;
+				state->selected = count - 1;
+				render();
+				grid->update();
+			}
+		}, color->lifetime());
+
 		const auto square = box->addRow(
 			object_ptr<Ui::Checkbox>(
 				box,
@@ -1324,16 +1366,64 @@ void ShowAppIconBox(not_null<Window::SessionController*> controller) {
 			grid->update();
 		}, square->lifetime());
 
+		box->addRow(
+			object_ptr<Ui::FlatLabel>(
+				box,
+				tr::lng_oxd_app_icon_radius(),
+				st::defaultSubsectionTitle),
+			st::exteraAppIconGridPadding);
+		auto rounding = MakeSliderWithLabel(
+			box,
+			st::settingsScale,
+			st::settingsScaleLabel,
+			st::normalFont->spacew * 2,
+			st::normalFont->width(u"50%"_q),
+			true);
+		const auto slider = rounding.slider;
+		const auto radiusLabel = rounding.label;
+		box->addRow(std::move(rounding.widget), st::exteraAppIconGridPadding);
+		radiusLabel->setText(QString::number(state->radius) + '%');
+		slider->setPseudoDiscrete(
+			51,
+			[](int index) { return index; },
+			state->radius,
+			[=](int value) {
+				if (!state->square) {
+					state->square = true;
+					square->setChecked(
+						true,
+						Ui::Checkbox::NotifyAboutChange::DontNotify);
+				}
+				state->radius = value;
+				radiusLabel->setText(QString::number(value) + '%');
+				render();
+				grid->update();
+			});
+
 		box->addButton(tr::lng_extera_app_icon_apply(), [=] {
 			const auto index = state->selected;
+			if (variants[index].id == u"custom"_q) {
+				const auto text = color->getLastText().trimmed();
+				if (text.size() != 7 || !text.startsWith('#') || !QColor(text).isValid()) {
+					color->showError();
+					return;
+				}
+			}
 			const auto changed = (index != current)
-				|| (state->square != currentSquare);
+				|| (state->square != currentSquare)
+				|| (state->radius != currentRadius)
+				|| (state->color != currentColor);
+			const auto squareValue = state->square;
+			const auto radiusValue = state->radius;
+			const auto colorValue = state->color;
 			box->closeBox();
 			if (!changed) {
 				return;
 			}
 			Config().setString(u"app_icon"_q, variants[index].id);
-			Config().setBool(u"app_icon_square"_q, state->square);
+			Config().setBool(u"app_icon_square"_q, squareValue);
+			Config().setString(u"app_icon_color"_q, colorValue.name());
+			Config().setInt(u"app_icon_radius"_q, radiusValue);
 			Extera::AppIcon::Apply();
 		});
 		box->addButton(tr::lng_cancel(), [=] { box->closeBox(); });
@@ -2906,6 +2996,14 @@ void PartOther0(SectionBuilder &builder) {
 	builder.addSkip();
 	builder.addSubsectionTitle(tr::lng_oxd_badge_title());
 	builder.card([&] {
+		const auto mine = builder.addButton({
+			.id = u"extera/badge_mine"_q,
+			.title = tr::lng_oxd_badge_mine(),
+			.icon = { &st::menuIconPremium },
+			.onClick = [=] { ShowBadgeInfoBox(controller, true); },
+			.keywords = { u"badge"_q, u"my badge"_q },
+		});
+		mine->setColorOverride(st::windowActiveTextFg->c);
 		builder.addButton({
 			.id = u"extera/badge_buy"_q,
 			.title = tr::lng_oxd_badge_get(),
@@ -2913,13 +3011,14 @@ void PartOther0(SectionBuilder &builder) {
 			.onClick = [=] { ShowBadgeInfoBox(controller); },
 			.keywords = { u"badge"_q, u"verified"_q },
 		});
-		builder.addButton({
-			.id = u"extera/badge_bot"_q,
-			.title = tr::lng_oxd_buy_arrow_button(),
-			.icon = { &st::menuIconBotCommands },
-			.onClick = [=] { UrlClickHandler::Open(u"https://t.me/exteraAuthBot?start=donate"_q); },
-			.keywords = { u"badge"_q, u"donate"_q, u"bot"_q },
+		const auto companion = builder.addButton({
+			.id = u"extera/companion_mine"_q,
+			.title = tr::lng_oxd_companion_mine(),
+			.icon = { &st::menuIconLike },
+			.onClick = [=] { Extera::ShowCompanionSettings(controller); },
+			.keywords = { u"companion"_q, u"pet"_q, u"my pet"_q },
 		});
+		companion->setColorOverride(st::windowActiveTextFg->c);
 	});
 }
 

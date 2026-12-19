@@ -98,8 +98,15 @@ def dispatch_click(view_id):
         view = _views.get(view_id)
     if view is None:
         return False
-    from android_utils import safe_call
-    safe_call(view._click)
+    from android_utils import call_for_plugin
+    listener = view._click
+    callback = getattr(listener, "onClick", None)
+    if callable(callback):
+        call_for_plugin(view._owner, callback, view)
+    elif callable(listener):
+        call_for_plugin(view._owner, listener, view)
+    else:
+        return False
     return True
 
 
@@ -108,9 +115,9 @@ def dispatch_text_changed(view_id, text):
         view = _views.get(view_id)
     if view is None:
         return False
-    from android_utils import safe_call
+    from android_utils import call_for_plugin
     for watcher in getattr(view, "_watchers", []):
-        safe_call(getattr(watcher, "afterTextChanged", None), str(text))
+        call_for_plugin(view._owner, getattr(watcher, "afterTextChanged", None), str(text))
     return True
 
 
@@ -123,8 +130,8 @@ def dispatch_editor_action(view_id, action_id=0):
     callback = getattr(listener, "onEditorAction", None)
     if callback is None:
         return False
-    from android_utils import safe_call
-    result = safe_call(callback, view, int(action_id), None)
+    from android_utils import call_for_plugin
+    result = call_for_plugin(view._owner, callback, view, int(action_id), None)
     return bool(result)
 
 
@@ -172,9 +179,9 @@ def dispatch_touch(view_id, action, x, y, raw_x=None, raw_y=None):
     callback = getattr(listener, "onTouch", None)
     if callback is None:
         return False
-    from android_utils import safe_call
+    from android_utils import call_for_plugin
     event = MotionEvent(action, x, y, raw_x, raw_y)
-    return bool(safe_call(callback, view, event))
+    return bool(call_for_plugin(view._owner, callback, view, event))
 
 
 def dispatch_seek_event(view_id, event, progress=0.0):
@@ -798,6 +805,8 @@ class View(metaclass=_UiClassMeta):
         return observer
 
     def __init__(self, context=None):
+        from android_utils import plugin_owner
+        self._owner = plugin_owner()
         self._id = _nid()
         with _lock:
             _views[self._id] = self
@@ -850,6 +859,16 @@ class View(metaclass=_UiClassMeta):
 
     def setClipChildren(self, value):
         pass
+
+    def setClipToPadding(self, value):
+        self._props["clip_to_padding"] = bool(value)
+
+    def setFocusableInTouchMode(self, value):
+        self._props["focusable"] = bool(value)
+
+    def setContentDescription(self, description):
+        self._set_prop("description", str(description or ""),
+                       {"op": "description", "value": str(description or "")})
 
     def setLayoutParams(self, params):
         if params is None:
@@ -1025,6 +1044,21 @@ class ScrollView(ViewGroup):
 
     def scrollTo(self, x, y):
         self._apply({"op": "scroll_to", "x": int(x), "y": int(y)})
+
+    def setFillViewport(self, value):
+        self._props["fill_viewport"] = bool(value)
+
+    def setVerticalScrollBarEnabled(self, value):
+        self._props["vertical_scrollbar"] = bool(value)
+
+    def setHorizontalScrollBarEnabled(self, value):
+        self._props["horizontal_scrollbar"] = bool(value)
+
+
+class HorizontalScrollView(ScrollView):
+    def __init__(self, context=None):
+        super().__init__(context)
+        self._props["type"] = "horizontalscrollview"
 
 
 class TextView(View):
@@ -1216,7 +1250,17 @@ class ImageView(View):
         if bitmap is None:
             return
         bitmap._render()
+        self._props["type"] = "imageview"
         self._set_prop("bitmap", bitmap._id, {"op": "bitmap", "value": bitmap._id})
+
+    def setImageResource(self, resource):
+        from oxd_android import resource_name
+        name = resource_name(resource)
+        self._props["bitmap"] = None
+        self._set_prop("resource", name, {"op": "resource", "value": name})
+
+    def setColorFilter(self, color, *args):
+        self._set_prop("tint", int(color), {"op": "tint", "value": int(color)})
 
 
 class TextWatcher:
@@ -1247,6 +1291,7 @@ def _params(params):
     return {
         "w": int(getattr(params, "width", -2)),
         "h": int(getattr(params, "height", -2)),
+        "weight": float(getattr(params, "weight", 0)),
         "gravity": int(gravity) if gravity is not None else None,
         "margins": [int(m) for m in getattr(params, "margins", [0, 0, 0, 0])],
     }
@@ -1477,11 +1522,18 @@ class _Theme(metaclass=_ThemeMeta):
     key_actionBarDefault = "titleFg"
 
     @staticmethod
-    def getColor(key):
+    def getColor(key, *args):
         try:
             return theme_color(key)
         except Exception:
             return 0
+
+    @staticmethod
+    def createSimpleSelectorRoundRectDrawable(radius, color, pressed, *args):
+        drawable = GradientDrawable().setColor(color).setCornerRadius(radius)
+        if len(args) >= 2:
+            drawable.setStroke(args[0], args[1])
+        return drawable
 
     @staticmethod
     def getCurrentThemeName():

@@ -326,7 +326,7 @@ void Badge::move(int left, int top, int bottom) {
 		return;
 	}
 	const auto &style = st();
-	const auto star = !_emojiStatus
+	const auto star = _content.text.isEmpty() && !_emojiStatus
 		&& (_content.badge == BadgeType::Premium
 			|| _content.badge == BadgeType::Verified);
 	const auto fake = !_emojiStatus
@@ -350,7 +350,7 @@ Data::CustomEmojiSizeTag Badge::sizeTag() const {
 	const auto &style = st();
 	return (style.sizeTag == 2)
 		? SizeTag::Isolated
-		: (style.sizeTag == 1)
+		: (style.sizeTag == 1 || _content.emojiStatusId.collectible)
 		? SizeTag::Large
 		: SizeTag::Normal;
 }

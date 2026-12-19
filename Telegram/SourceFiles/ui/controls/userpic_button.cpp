@@ -612,6 +612,11 @@ void UserpicButton::setupPeerViewers() {
 }
 
 void UserpicButton::paintEvent(QPaintEvent *e) {
+	const auto corners = UserpicCornersKey();
+	if (_cornersKey != corners) {
+		_cornersKey = corners;
+		prepareUserpicPixmap();
+	}
 	auto p = QPainter(this);
 
 	if (!_waiting && _notShownYet) {

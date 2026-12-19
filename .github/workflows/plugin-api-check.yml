@@ -25,6 +25,9 @@ jobs:
         run: |
           python -B -m unittest discover -s Telegram/SourceFiles/oxdesk/python/tests -p 'test_sdk_update.py'
           python -B -m unittest discover -s Telegram/SourceFiles/oxdesk/python/tests -p 'test_saved_tags.py'
+          python -B -m unittest discover -s Telegram/SourceFiles/oxdesk/python/tests -p 'test_plugin_api_check.py'
+          python -B -m unittest discover -s Telegram/SourceFiles/oxdesk/python/tests -p 'test_android_views_bridge.py'
+          python -B -m unittest discover -s Telegram/SourceFiles/oxdesk/python/tests -p 'test_isolated_ui.py'
           python -B -S -m unittest discover -s Telegram/SourceFiles/oxdesk/python/tests -p 'test_source_encodings.py'
           python -B -S -m unittest discover -s Telegram/SourceFiles/oxdesk/python/tests -p 'test_elyx_archive.py'
           python -B -S -m unittest discover -s Telegram/SourceFiles/oxdesk/python/tests -p 'test_android_widget_compat.py'

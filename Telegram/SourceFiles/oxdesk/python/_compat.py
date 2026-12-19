@@ -598,6 +598,17 @@ class _LaunchActivity:
 
 class _AndroidUtilities(Stub):
     @staticmethod
+    def isDarkColor(color):
+        from oxd_java import Color
+        def linear(channel):
+            value = channel / 255.
+            return value / 12.92 if value <= 0.04045 else ((value + 0.055) / 1.055) ** 2.4
+        luminance = (0.2126 * linear(Color.red(color))
+                     + 0.7152 * linear(Color.green(color))
+                     + 0.0722 * linear(Color.blue(color)))
+        return luminance < 0.179
+
+    @staticmethod
     def addToClipboard(text: Any) -> bool:
         _extera.copy(str(text))
         return True
@@ -713,6 +724,7 @@ def _build_widget_shims() -> Dict[str, Dict[str, Any]]:
             "LinearLayout": android_views.LinearLayout,
             "FrameLayout": android_views.FrameLayout,
             "ScrollView": android_views.ScrollView,
+            "HorizontalScrollView": android_views.HorizontalScrollView,
             "TextView": android_views.TextView,
             "EditText": android_views.EditText,
             "SeekBar": android_views.SeekBar,

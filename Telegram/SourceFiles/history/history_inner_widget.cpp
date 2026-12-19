@@ -3614,7 +3614,7 @@ void HistoryInner::showContextMenu(QContextMenuEvent *e, bool showFromTouch) {
 					this);
 				_menu->addAction(tr::lng_oxd_message_shot(tr::now), [=] {
 					Extera::TakeMessagesShot(_controller, selectedItemsForExport());
-				}, &st::menuIconCopy);
+				}, &st::menuIconCamera);
 			}
 			_menu->addAction(tr::lng_context_clear_selection(tr::now), [=] {
 				_widget->clearSelected();
@@ -3929,7 +3929,7 @@ void HistoryInner::showContextMenu(QContextMenuEvent *e, bool showFromTouch) {
 					this);
 				_menu->addAction(tr::lng_oxd_message_shot(tr::now), [=] {
 					Extera::TakeMessagesShot(_controller, selectedItemsForExport());
-				}, &st::menuIconCopy);
+				}, &st::menuIconCamera);
 			}
 			_menu->addAction(tr::lng_context_clear_selection(tr::now), [=] {
 				_widget->clearSelected();

@@ -48,6 +48,10 @@ int UserpicCorners() {
 	return Corners;
 }
 
+int UserpicCornersKey() {
+	return CornersKey();
+}
+
 float64 ForumUserpicRadiusMultiplier() {
 	return 0.3;
 }

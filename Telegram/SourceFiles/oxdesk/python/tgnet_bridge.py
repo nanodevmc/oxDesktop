@@ -374,6 +374,13 @@ class ChatActivity(_Instance):
     def getDialogId(self):
         return self._dialog_id
 
+    def getParentLayout(self):
+        return self
+
+    def presentFragment(self, fragment):
+        import plugin_fragments
+        return isinstance(fragment, plugin_fragments.UniversalFragment) and fragment.show()
+
     def getCurrentChat(self):
         return get_chat(self._dialog_id) if self._dialog_id < 0 else None
 
@@ -448,7 +455,7 @@ def current_fragment():
     except Exception:
         dialog = 0
     if not dialog:
-        return None
+        return DialogsActivity()
     return ChatActivity(dialog)
 
 

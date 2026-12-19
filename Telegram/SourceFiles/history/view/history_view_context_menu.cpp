@@ -1276,7 +1276,7 @@ void AddShotSelectedAction(
 	});
 	menu->addAction(tr::lng_oxd_message_shot(tr::now), [=] {
 		Extera::TakeMessagesShot(controller, items);
-	}, &st::menuIconCopy);
+	}, &st::menuIconCamera);
 }
 
 void AddReportAction(

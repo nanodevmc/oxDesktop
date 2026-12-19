@@ -10,6 +10,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "apiwrap.h"
 #include "boxes/share_box.h"
 #include "data/data_peer.h"
+#include "data/data_changes.h"
 #include "data/data_session.h"
 #include "data/data_stories.h"
 #include "data/data_user.h"
@@ -29,6 +30,10 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "info/info_controller.h"
 #include "info/info_memento.h"
 #include "main/main_session.h"
+#include "extera/extera_streamer.h"
+#include "oxdesk/oxdesk_badges.h"
+#include "oxdesk/oxdesk_companion.h"
+#include "oxdesk/oxdesk_config.h"
 #include "media/stories/media_stories_post.h"
 #include "mtproto/sender.h"
 #include "settings/settings_common.h"
@@ -41,6 +46,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/widgets/labels.h"
 #include "ui/widgets/popup_menu.h"
 #include "ui/wrap/slide_wrap.h"
+#include "ui/wrap/padding_wrap.h"
 #include "ui/wrap/vertical_layout.h"
 #include "ui/ui_utility.h"
 #include "ui/vertical_list.h"
@@ -317,6 +323,29 @@ void InnerWidget::createProfileTop() {
 		nullptr,
 		nullptr,
 		{ v::null });
+
+	if (_peer->isSelf() && !Extera::Streamer::HideProfile()) {
+		auto card = object_ptr<Ui::FixedHeightWidget>(
+			_top, st::companionProfileHeight);
+		Extera::SetupBadgeCompanionCard(
+			card.data(), _controller->parentController(), _peer);
+		const auto wrap = _top->add(
+			object_ptr<Ui::SlideWrap<Ui::FixedHeightWidget>>(
+				_top, std::move(card)));
+		const auto update = [=] {
+			wrap->toggle(
+				Extera::BadgeKindFor(_peer) != Extera::BadgeKind::None
+					&& Extera::HasBadgeCompanion(_peer),
+				anim::type::instant);
+		};
+		update();
+		rpl::merge(
+			_peer->session().changes().peerFlagsValue(
+				_peer, Data::PeerUpdate::Flag::EmojiStatus) | rpl::to_empty,
+			Extera::Config::Instance().boolChanges(u"companion_visible"_q)
+				| rpl::to_empty
+		) | rpl::on_next(update, wrap->lifetime());
+	}
 
 	blocks.addSeparator();
 	// Layout insertion shows even wrappers whose initial toggle is off.

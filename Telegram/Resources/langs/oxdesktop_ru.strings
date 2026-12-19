@@ -394,6 +394,7 @@
 "lng_oxd_ocr_assets_button" = "Компоненты OCR";
 "lng_oxd_ocr_assets_extracting" = "Распаковка OCR...";
 "lng_oxd_ocr_settings_about" = "Распознаёт текст на изображениях. При отключении OCR сочетания клавиш для распознавания тоже отключаются.";
+"lng_oxd_badge_mine" = "Мой бейджик";
 "lng_oxd_badge_get" = "Получить бейдж";
 "lng_oxd_badge_role_owner" = "Владелец";
 "lng_oxd_badge_role_developer" = "Разработчик";
@@ -802,6 +803,8 @@
 "lng_oxd_plugin_catalog_count#other" = "{count} плагинов";
 "lng_oxd_plugin_unsupported_title" = "Некоторые API плагина не поддерживаются";
 "lng_oxd_plugin_unsupported" = "Эти вызовы API не реализованы в десктопной версии oxDesktop:";
+"lng_oxd_plugin_preflight_title" = "Возможно недоступные API";
+"lng_oxd_plugin_preflight" = "В исходном коде найдены API без реализации для компьютера. Некоторые из них могут использоваться только в необязательных функциях:";
 "lng_oxd_plugin_isolated" = "Изолирован: нет доступа к аккаунту и файлам";
 "lng_oxd_plugin_isolated_about" = "Плагин работает в отдельном процессе-песочнице (AppContainer в Windows, пространства имён в Linux). Он не может читать ваши чаты, файлы и сессию и не имеет доступа к сети. Он получает только то, что передаёт oxDesktop: сообщения, которые он перехватывает, свои настройки, уведомления и отправку текста в чаты, которые ему показали (не больше 20 сообщений в минуту).";
 "lng_oxd_plugin_not_isolated" = "Работает без изоляции";
@@ -829,6 +832,14 @@
 "lng_oxd_scale_restart" = "Масштаб интерфейса: {percent}. Перезапустить сейчас, чтобы применить? (Ctrl + = и Ctrl + - меняют масштаб.)";
 "lng_oxd_scale_later" = "Позже";
 "lng_oxd_companion_title" = "Питомец";
+"lng_oxd_companion_mine" = "Мой питомец";
+"lng_oxd_app_icon_ocean" = "Океан";
+"lng_oxd_app_icon_forest" = "Лес";
+"lng_oxd_app_icon_violet" = "Фиолетовый";
+"lng_oxd_app_icon_sunset" = "Закат";
+"lng_oxd_app_icon_rose" = "Роза";
+"lng_oxd_app_icon_custom" = "Свой цвет";
+"lng_oxd_app_icon_radius" = "Радиус углов квадрата";
 "lng_oxd_companion_settings" = "Питомцы значков";
 "lng_oxd_companion_model" = "Модель";
 "lng_oxd_companion_outfit" = "Наряд";

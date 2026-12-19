@@ -286,8 +286,7 @@ Widget::Widget(
 , _chatsFilterForTopBarSuggestion(controller->activeChatsFilterCurrent())
 , _scroll(this)
 , _scrollToTop(_scroll, st::dialogsToUp)
-, _stories((_layout != Layout::Child
-		&& !Extera::Bool(u"hide_stories"_q))
+, _stories((_layout != Layout::Child)
 	? std::make_unique<Stories::List>(
 		this,
 		st::dialogsStoriesList,
@@ -626,6 +625,10 @@ Widget::Widget(
 	if (_stories) {
 		setupStories();
 		setupAddStory();
+		Extera::Config::Instance().boolChanges(u"hide_stories"_q
+		) | rpl::on_next([=] {
+			updateStoriesVisibility(anim::type::instant);
+		}, lifetime());
 	}
 
 	_searchForNarrowLayout->setAccessibleName(tr::lng_dlg_filter(tr::now));
@@ -2928,6 +2931,7 @@ void Widget::updateStoriesVisibility(anim::type animated) {
 	const auto pulledDown = _scroll->position().overscroll
 		< -st::dialogsFilterSkip;
 	const auto hiddenInstant = _showAnimation
+		|| Extera::Bool(u"hide_stories"_q)
 		|| _openedForum
 		|| _openedCommunity
 		|| showingSuggestionsDuringWidthAnimation()
@@ -4716,6 +4720,7 @@ void Widget::updateTopBarActionsVisibility(anim::type animated) {
 				< -st::dialogsFilterSkip);
 	const auto storyHiddenInstant = hiddenInstant
 		|| !_stories
+		|| Extera::Bool(u"hide_stories"_q)
 		|| hasStories
 		|| !session().data().stories().sourcesKnown(
 			Data::StorySourcesList::NotHidden)

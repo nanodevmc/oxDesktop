@@ -11,6 +11,7 @@
 #include "window/window_session_controller.h"
 #include "styles/palette.h"
 #include "styles/style_layers.h"
+#include "styles/style_menu_icons.h"
 #include "styles/style_window.h"
 
 #include <QtCore/QCoreApplication>
@@ -23,14 +24,17 @@
 #include <QtCore/QPointer>
 #include <QtCore/QSignalBlocker>
 #include <QtCore/QTimer>
+#include <QtCore/QVariant>
 #include <QtGui/QFontMetrics>
 #include <QtGui/QGuiApplication>
 #include <QtGui/QMouseEvent>
 #include <QtGui/QPainter>
 #include <QtWidgets/QLabel>
+#include <QtWidgets/QApplication>
 #include <QtWidgets/QLineEdit>
 #include <QtWidgets/QScrollArea>
 #include <QtWidgets/QSlider>
+#include <QtWidgets/QStyle>
 #include <QtWidgets/QVBoxLayout>
 
 #include <QGraphicsOpacityEffect>
@@ -278,6 +282,7 @@ void BuildChildren(
 		}
 		ApplySize(child, params);
 		const auto gravity = params.value(u"gravity"_q);
+		const auto weight = int(params.value(u"weight"_q).toDouble() * 100);
 		const auto margins = params.value(u"margins"_q).toArray();
 		auto wrapped = child;
 		if (margins.size() == 4
@@ -296,12 +301,12 @@ void BuildChildren(
 			wrapped = holder;
 		}
 		if (frame && gravity.isDouble()) {
-			layout->addWidget(wrapped, 0, AlignmentFromGravity(gravity.toInt()));
+			layout->addWidget(wrapped, weight, AlignmentFromGravity(gravity.toInt()));
 		} else if (!frame && node.contains(u"child_gravity"_q)) {
-			layout->addWidget(wrapped, 0, AlignmentFromGravity(
+			layout->addWidget(wrapped, weight, AlignmentFromGravity(
 				node.value(u"child_gravity"_q).toInt()));
 		} else {
-			layout->addWidget(wrapped);
+			layout->addWidget(wrapped, weight);
 		}
 	}
 }
@@ -318,6 +323,12 @@ void BuildChildren(
 
 void ApplyCommon(QWidget *widget, const QJsonObject &node) {
 	Widgets[int64(node.value(u"id"_q).toDouble())] = widget;
+	if (node.contains(u"description"_q)) {
+		widget->setAccessibleDescription(node.value(u"description"_q).toString());
+	}
+	if (node.value(u"focusable"_q).toBool()) {
+		widget->setFocusPolicy(Qt::StrongFocus);
+	}
 	if (node.value(u"touch_listener"_q).toBool()) {
 		SetTouchListenerEnabled(
 			widget,
@@ -350,6 +361,52 @@ void ApplyCommon(QWidget *widget, const QJsonObject &node) {
 	return QPixmap();
 }
 
+void RefreshResource(QLabel *label) {
+	const auto name = label->property("resource").toString().toLower();
+	if (name.isEmpty()) {
+		label->clear();
+		return;
+	}
+	const auto icon = name.contains(u"search"_q) ? &st::menuIconSearch
+		: name.contains(u"close"_q) || name.contains(u"clear"_q)
+		? &st::menuIconCancel
+		: name.contains(u"settings"_q) ? &st::menuIconSettings
+		: name.contains(u"fullscreen"_q) || name.contains(u"zoom"_q)
+		? &st::menuIconExpand
+		: name.contains(u"open"_q) || name.contains(u"website"_q)
+		? &st::menuIconLink
+		: name.contains(u"mute"_q) || name.contains(u"tone_off"_q)
+		? &st::menuIconMute
+		: name.contains(u"sound"_q) || name.contains(u"tone"_q)
+		? &st::menuIconUnmute
+		: &st::menuIconInfo;
+	auto pixmap = QPixmap(icon->size() * style::DevicePixelRatio());
+	pixmap.setDevicePixelRatio(style::DevicePixelRatio());
+	pixmap.fill(Qt::transparent);
+	{
+		auto p = QPainter(&pixmap);
+		icon->paint(p, 0, 0, icon->width(), st::windowSubTextFg->c);
+		if (const auto tint = label->property("tint"); tint.isValid()) {
+			p.setCompositionMode(QPainter::CompositionMode_SourceIn);
+			p.fillRect(pixmap.rect(), FromArgb(tint.toLongLong()));
+		}
+	}
+	if (name.contains(u"play"_q) || name.contains(u"pause"_q)) {
+		const auto style = QApplication::style();
+		pixmap = style->standardIcon(name.contains(u"pause"_q)
+			? QStyle::SP_MediaPause
+			: QStyle::SP_MediaPlay).pixmap(
+				style->pixelMetric(QStyle::PM_SmallIconSize),
+				style->pixelMetric(QStyle::PM_SmallIconSize));
+		if (const auto tint = label->property("tint"); tint.isValid()) {
+			auto p = QPainter(&pixmap);
+			p.setCompositionMode(QPainter::CompositionMode_SourceIn);
+			p.fillRect(pixmap.rect(), FromArgb(tint.toLongLong()));
+		}
+	}
+	label->setPixmap(pixmap);
+}
+
 [[nodiscard]] QWidget *BuildNode(
 		const QJsonObject &node,
 		QWidget *parent) {
@@ -357,17 +414,30 @@ void ApplyCommon(QWidget *widget, const QJsonObject &node) {
 	const auto type = node.value(u"type"_q).toString();
 	LOG(("PluginViews: build type=%1 id=%2 children=%3").arg(
 		type).arg(id).arg(node.value(u"children"_q).toArray().size()));
-	if (type == u"scrollview"_q) {
+	if (type == u"scrollview"_q || type == u"horizontalscrollview"_q) {
 		auto area = new Ui::ScrollArea(parent);
-		const auto inner = BuildNode(
-			node.value(u"children"_q).toArray().at(0)
-				.toObject().value(u"view"_q).toObject(),
-			nullptr);
+		const auto children = node.value(u"children"_q).toArray();
+		const auto horizontal = (type == u"horizontalscrollview"_q);
+		const auto inner = children.isEmpty() ? nullptr : BuildNode(
+			children[0].toObject().value(u"view"_q).toObject(), nullptr);
 		if (inner) {
 			area->setWidget(inner);
-			area->setWidgetResizable(true);
+			area->setWidgetResizable(!horizontal);
+			if (horizontal) {
+				inner->adjustSize();
+			}
 		}
-		area->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+		if (horizontal) {
+			area->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+			if (!node.value(u"horizontal_scrollbar"_q).toBool(true)) {
+				area->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+			}
+		} else {
+			area->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+			if (!node.value(u"vertical_scrollbar"_q).toBool(true)) {
+				area->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+			}
+		}
 		ApplyCommon(area, node);
 		Widgets[id] = area;
 		return area;
@@ -390,11 +460,7 @@ void ApplyCommon(QWidget *widget, const QJsonObject &node) {
 				});
 			});
 			ApplySize(edit, QJsonObject());
-			ApplyBackground(edit, node.value(u"bg"_q).toObject());
-			Widgets[id] = edit;
-			if (node.value(u"touch_listener"_q).toBool()) {
-				SetTouchListenerEnabled(edit, id, true);
-			}
+			ApplyCommon(edit, node);
 			return edit;
 		}
 		auto label = new ClickLabel(parent);
@@ -424,23 +490,29 @@ void ApplyCommon(QWidget *widget, const QJsonObject &node) {
 			});
 		};
 		ApplySize(label, QJsonObject());
-		Widgets[id] = label;
-		if (node.value(u"touch_listener"_q).toBool()) {
-			SetTouchListenerEnabled(label, id, true);
-		}
+		ApplyCommon(label, node);
 		return label;
 	}
 	if (type == u"imageview"_q) {
-		auto label = new QLabel(parent);
+		auto label = new ClickLabel(parent);
 		const auto bitmap = node.value(u"bitmap"_q);
 		if (bitmap.isDouble()) {
 			label->setPixmap(CanvasPixmap(int64(bitmap.toDouble())));
+		} else if (node.contains(u"resource"_q)) {
+			label->setProperty("resource", node.value(u"resource"_q).toString());
+			if (node.contains(u"tint"_q)) {
+				label->setProperty("tint", node.value(u"tint"_q).toInteger());
+			}
+			RefreshResource(label);
 		}
+		label->setAlignment(Qt::AlignCenter);
+		label->handler = [=] {
+			Extera::Plugins::Call(u"view_click"_q, QJsonObject{
+				{ u"id"_q, double(id) },
+			});
+		};
 		ApplySize(label, QJsonObject());
-		Widgets[id] = label;
-		if (node.value(u"touch_listener"_q).toBool()) {
-			SetTouchListenerEnabled(label, id, true);
-		}
+		ApplyCommon(label, node);
 		return label;
 	}
 	if (type == u"seekbar"_q) {
@@ -469,10 +541,7 @@ void ApplyCommon(QWidget *widget, const QJsonObject &node) {
 			});
 		});
 		ApplySize(slider, QJsonObject());
-		Widgets[id] = slider;
-		if (node.value(u"touch_listener"_q).toBool()) {
-			SetTouchListenerEnabled(slider, id, true);
-		}
+		ApplyCommon(slider, node);
 		return slider;
 	}
 	auto widget = new QWidget(parent);
@@ -609,6 +678,15 @@ void ApplyUpdate(const QJsonObject &payload) {
 				layout->itemAt(0)->setAlignment(
 					AlignmentFromGravity(gravity.toInt()));
 			}
+		}
+	} else if (op == u"description"_q) {
+		widget->setAccessibleDescription(payload.value(u"value"_q).toString());
+	} else if (op == u"resource"_q || op == u"tint"_q) {
+		if (const auto label = qobject_cast<QLabel*>(widget)) {
+			label->setProperty(
+				op == u"resource"_q ? "resource" : "tint",
+				payload.value(u"value"_q).toVariant());
+			RefreshResource(label);
 		}
 	} else if (op == u"text"_q) {
 		if (auto label = qobject_cast<QLabel*>(widget)) {

@@ -10005,6 +10005,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 "lng_oxd_ocr_assets_button" = "OCR components";
 "lng_oxd_ocr_assets_extracting" = "Extracting OCR binary...";
 "lng_oxd_ocr_settings_about" = "Recognize text from images. Disabling OCR also disables recognition shortcuts.";
+"lng_oxd_badge_mine" = "My badge";
 "lng_oxd_badge_get" = "Get a Badge";
 "lng_oxd_badge_role_owner" = "Owner";
 "lng_oxd_badge_role_developer" = "Developer";
@@ -10557,6 +10558,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 "lng_oxd_plugin_catalog_count#other" = "{count} plugins";
 "lng_oxd_plugin_unsupported_title" = "Some plugin APIs are unsupported";
 "lng_oxd_plugin_unsupported" = "These API calls are not implemented in the desktop version of oxDesktop:";
+"lng_oxd_plugin_preflight_title" = "Possibly unavailable APIs";
+"lng_oxd_plugin_preflight" = "A source check found these APIs without a desktop implementation. Some may only be used in optional code:";
 "lng_oxd_plugin_isolated" = "Isolated: no access to your account or files";
 "lng_oxd_plugin_isolated_about" = "This plugin runs in a separate sandboxed process (Windows AppContainer / Linux namespaces). It cannot read your chats, files or session and cannot use the network. It only gets what oxDesktop passes to it: the messages it hooks, its own settings, notifications, and sending text to chats it was shown (up to 20 messages a minute).";
 "lng_oxd_plugin_not_isolated" = "Runs without isolation";
@@ -10586,6 +10589,14 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 "lng_oxd_icon_packs_remove_confirm" = "Remove the icon pack {name}?";
 "lng_oxd_icon_packs_coverage" = "Packs apply to folder tabs and folder icon selection, composer controls, chat headers and profiles, media viewer actions, and some chat menu actions. Many other client icons are not replaced yet.";
 "lng_oxd_companion_title" = "Companion";
+"lng_oxd_companion_mine" = "My companion";
+"lng_oxd_app_icon_ocean" = "Ocean";
+"lng_oxd_app_icon_forest" = "Forest";
+"lng_oxd_app_icon_violet" = "Violet";
+"lng_oxd_app_icon_sunset" = "Sunset";
+"lng_oxd_app_icon_rose" = "Rose";
+"lng_oxd_app_icon_custom" = "Custom color";
+"lng_oxd_app_icon_radius" = "Rounded square corner radius";
 "lng_oxd_companion_settings" = "Badge companions";
 "lng_oxd_companion_model" = "Model";
 "lng_oxd_companion_outfit" = "Outfit";
