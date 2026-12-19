@@ -1,5 +1,6 @@
 #include "extera/extera_full_player.h"
 #include "extera/extera_config.h"
+#include "extera/extera_material_surface.h"
 #include "extera/extera_ws_proxy.h"
 #include "ui/widgets/popup_menu.h"
 #include "core/file_utilities.h"
@@ -1072,6 +1073,13 @@ void View::paintEvent(QPaintEvent *e) {
 
 void View::paintControls(QPainter &p) {
 	const auto cover = coverRect();
+	if (Extera::MaterialPlayer()) {
+		const auto top = sliderRect().top() - S(12);
+		const auto bottom = buttonCenter(Button::CopyLyrics).y() + S(24);
+		const auto surface = QRectF(cover.left() - S(12), top,
+			cover.width() + S(24), bottom - top);
+		Extera::PaintMaterialWash(p, surface, S(20), QColor(Qt::white));
+	}
 	p.setPen(Qt::white);
 	p.setFont(_titleFont->f);
 	p.drawText(

@@ -22,6 +22,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "media/player/media_player_instance.h"
 #include "media/player/media_player_volume_controller.h"
 #include "extera/extera_full_player.h"
+#include "extera/extera_material_surface.h"
 #include "history/history_item.h"
 #include "history/history_item_helpers.h"
 #include "media/view/media_view_playback_progress.h"
@@ -459,6 +460,22 @@ void Widget::paintEvent(QPaintEvent *e) {
 		QRect(0, 0, width(), st::mediaPlayerHeight + st::lineWidth));
 	if (!fill.isEmpty()) {
 		p.fillRect(fill, st::mediaPlayerBg);
+		if (Ui::MaterialDesign() && Ui::MaterialMenus()) {
+			const auto inset = st::mediaPlayerPadding / 2;
+			const auto surface = QRectF(0, 0, width(), st::mediaPlayerHeight)
+				.adjusted(inset, st::lineWidth, -inset, -st::lineWidth);
+			const auto radius = surface.height() / 2.;
+			p.save();
+			p.setRenderHint(QPainter::Antialiasing);
+			p.setPen(Qt::NoPen);
+			p.setBrush(st::windowBgOver);
+			p.drawRoundedRect(surface, radius, radius);
+			p.restore();
+			if (Extera::MaterialPlayer()) {
+				Extera::PaintMaterialWash(p, surface, radius,
+					st::windowActiveTextFg->c);
+			}
+		}
 	}
 }
 

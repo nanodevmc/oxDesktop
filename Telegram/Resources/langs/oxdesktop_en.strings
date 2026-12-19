@@ -889,3 +889,31 @@
 "lng_oxd_companion_small" = "Small";
 "lng_oxd_companion_medium" = "Medium";
 "lng_oxd_companion_large" = "Large";
+
+"lng_about_text1" = "Unofficial Telegram client based on {api_link}\nwith additional desktop features.";
+"lng_about_text2" = "This software is licensed under {gpl_link} version 3.\nSource code is available on {github_link}.";
+"lng_extera_lastseen_days#few" = "last seen {count} days ago";
+"lng_extera_lastseen_days#many" = "last seen {count} days ago";
+"lng_extera_seconds#few" = "{count} seconds";
+"lng_extera_seconds#many" = "{count} seconds";
+"lng_oxd_plugin_catalog_count#few" = "{count} plugins";
+"lng_oxd_plugin_catalog_count#many" = "{count} plugins";
+"lng_oxd_plugins_exported#few" = "{count} plugins exported.";
+"lng_oxd_plugins_exported#many" = "{count} plugins exported.";
+"lng_settings_send_silent_by_default" = "Send silently by default";
+
+"lng_oxd_md3_glass_headers" = "Glass on headers";
+"lng_oxd_md3_glass_media" = "Glass on media controls";
+"lng_oxd_md3_glass_player" = "Glass on player controls";
+"lng_oxd_md3_glass_profiles" = "Glass on profile cards";
+"lng_oxd_md3_motion" = "Expressive motion";
+"lng_oxd_monet_choose_image" = "Choose an image for Material You";
+"lng_oxd_monet_image" = "Image";
+"lng_oxd_monet_image_error" = "Could not extract a color from this image";
+"lng_oxd_monet_system" = "System";
+"lng_oxd_monet_theme" = "Theme";
+"lng_oxd_plugin_port_answer" = "Paste the AI response";
+"lng_oxd_plugin_port_fix_copied" = "The response needs changes. A correction prompt was copied; ask the AI again, then paste the corrected response here.";
+"lng_oxd_plugin_port_invalid" = "The response does not contain a valid plugin. Paste the complete Python plugin inside a ```python code block.";
+"lng_oxd_plugin_port_prompt_copied" = "The porting prompt was copied. Paste it into your AI assistant, then paste the full response here.";
+"lng_oxd_plugin_port_saved" = "The ported plugin was saved for review. You can install it from the opened folder.";

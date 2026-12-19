@@ -1,6 +1,8 @@
 7.5.1.1 (18.12.2026)
 
 Ru:
+- Оформление Material You и жидкого стекла расширено на шапки чатов, профилей и звонков, а также на плееры. Стекло шапок и плееров можно отключать отдельно.
+- Добавлена проверка переводов Crowdin на потерянные строки и ошибки подстановок.
 - Material You получает цветовую палитру из выбранного изображения. Добавлена проверка контраста цветовых ролей.
 - Расширены движения кнопок, переключателей, вкладок, меню и панели ввода. Движение Expressive можно отключить отдельно.
 - Добавлены стеклянные поверхности профилей и медиапросмотрщика с отдельными переключателями. На широких окнах сведения открываются сбоку.
@@ -41,6 +43,8 @@ Ru:
 - Расширены expressive-состояния MD3 для кнопок интерфейса клиента.
 
 En:
+- Extended Material You and glass styling to chat, profile and call headers and player controls. Header and player glass have separate switches.
+- Added a Crowdin check for lost translations and placeholder errors.
 - Material You can use a selected image for its palette and checks contrast for semantic color roles.
 - Expanded expressive motion across buttons, switches, tabs, menus and the message composer. Motion has its own toggle.
 - Added separate glass controls for profile cards and media overlays. Information panels open at the side on wide windows.

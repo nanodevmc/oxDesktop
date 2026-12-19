@@ -10270,6 +10270,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 "lng_oxd_monet_image" = "Image";
 "lng_oxd_md3_glass_media" = "Glass on media controls";
 "lng_oxd_md3_glass_profiles" = "Glass on profile cards";
+"lng_oxd_md3_glass_headers" = "Glass on headers";
+"lng_oxd_md3_glass_player" = "Glass on player controls";
 "lng_oxd_monet_choose_image" = "Choose an image for Material You";
 "lng_oxd_monet_image_error" = "Could not extract a color from this image";
 "lng_oxd_md3_glow_blur_percent" = "Glass blur strength";

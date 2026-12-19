@@ -7,6 +7,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "media/view/media_view_playback_controls.h"
 
+#include "extera/extera_material_surface.h"
 #include "media/audio/media_audio.h"
 #include "media/player/media_player_button.h"
 #include "media/player/media_player_dropdown.h"
@@ -538,6 +539,11 @@ void PlaybackControls::paintEvent(QPaintEvent *e) {
 		_childrenHidden = false;
 	}
 	Ui::FillRoundRect(p, rect(), st::mediaviewSaveMsgBg, Ui::MediaviewSaveCorners);
+	if (Extera::MaterialPlayer()) {
+		Extera::PaintMaterialWash(p, QRectF(rect()).adjusted(
+			st::lineWidth, st::lineWidth, -st::lineWidth, -st::lineWidth),
+			st::mediaviewCaptionRadius, QColor(Qt::white));
+	}
 }
 
 void PlaybackControls::mousePressEvent(QMouseEvent *e) {

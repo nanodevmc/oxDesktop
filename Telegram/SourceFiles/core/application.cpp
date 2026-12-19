@@ -7,6 +7,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "core/application.h"
 #include <QtGui/QFontDatabase>
+#include <QtWidgets/QApplication>
 #include "extera/extera_demo.h"
 #include "extera/extera_memory_trim.h"
 #include "extera/extera_update.h"
@@ -279,6 +280,17 @@ Application::Application()
 		Extera::Config::Instance().boolChanges(u"md3_menus_media"_q)
 	) | rpl::on_next([](bool settings, bool chats, bool profiles, bool menus) {
 		Ui::SetMaterialSurfaces(settings, chats, profiles, menus);
+	}, _lifetime);
+	rpl::combine(
+		Extera::Config::Instance().boolChanges(u"md3_glass_headers"_q),
+		Extera::Config::Instance().boolChanges(u"md3_glass_player"_q),
+		Extera::Config::Instance().boolChanges(u"ox_md3_glow"_q)
+	) | rpl::skip(1) | rpl::on_next([](bool, bool, bool) {
+		for (const auto widget : QApplication::allWidgets()) {
+			if (widget->isVisible()) {
+				widget->update();
+			}
+		}
 	}, _lifetime);
 	rpl::combine(
 		Extera::Config::Instance().intChanges(u"avatar_corners"_q),
