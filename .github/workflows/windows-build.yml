@@ -32,7 +32,7 @@ jobs:
     timeout-minutes: 15
     env:
       SCCACHE_GHA_ENABLED: "on"
-      SCCACHE_GHA_VERSION: windows-v1
+      SCCACHE_GHA_VERSION: windows-v1-probe-${{ github.run_id }}
       SCCACHE_MULTILEVEL_CHAIN: disk,gha
       SCCACHE_MULTILEVEL_WRITE_ERROR_POLICY: l0
       SCCACHE_LOG: sccache::cache::multilevel=debug
