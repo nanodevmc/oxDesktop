@@ -106,11 +106,9 @@ void VideoUserpic::paintLeft(
 		const auto now = paused ? crl::time(0) : crl::now();
 		const auto radius = VideoRadius(_peer, size);
 		p.save();
-		if (radius < size / 2.) {
-			auto path = QPainterPath();
-			path.addRoundedRect(QRectF(x, y, size, size), radius, radius);
-			p.setClipPath(path, Qt::IntersectClip);
-		}
+		auto path = QPainterPath();
+		path.addRoundedRect(QRectF(x, y, size, size), radius, radius);
+		p.setClipPath(path, Qt::IntersectClip);
 		p.drawImage(x, y, _video->current(request(size), now));
 		p.restore();
 	} else {
