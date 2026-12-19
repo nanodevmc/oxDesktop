@@ -28,7 +28,10 @@ def check(base: str, head: str) -> list[str]:
     problems = []
     for language in ('ru', 'es', 'be', 'uk'):
         old = entries(read_file(base, language))
-        new = entries(read_file(head, language))
+        localized = read_file(head, language)
+        if 'English Source' in localized.splitlines()[0]:
+            problems.append(f'{language}: English source header in translation')
+        new = entries(localized)
         for key, value in old.items():
             source = source_value_for_key(old_source, key)
             current_source = source_value_for_key(new_source, key)
