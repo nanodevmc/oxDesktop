@@ -14,11 +14,11 @@
     <a href="index.html" class="brand">
       <img src="logo.png" alt="" width="30" height="30" class="brand-logo">
       <span>oxDesktop</span>
-      <span class="badge-version">Plugins SDK</span>
+      <span class="badge-version">Docs</span>
     </a>
-    <nav class="header-nav">
-      <a href="index.html">Документация</a>
-      <a href="manifest.html">Метаданные плагина</a>
+    <nav class="header-nav" aria-label="Разделы документации">
+      <a href="index.html">Обзор</a>
+      <a href="plugins.html">Плагины</a>
       <a href="api-reference.html">API Reference</a>
       <a href="events.html">События</a>
       <a href="examples.html">Примеры</a>
@@ -40,38 +40,31 @@
   <div class="layout-container">
     <aside class="sidebar" id="site-sidebar">
       <div class="search-box">
-        <input type="search" aria-label="Поиск по документации" id="sidebar-search" name="search" autocomplete="off" class="search-input" placeholder="Поиск по документации…">
+        <input type="search" aria-label="Поиск по документации" id="sidebar-search" name="search" autocomplete="off" class="search-input" placeholder="Поиск по разделам…">
       </div>
-
       <div class="sidebar-group">
-        <div class="sidebar-title">Основы</div>
+        <div class="sidebar-title">Клиент</div>
         <ul class="sidebar-links">
-          <li><a href="index.html">Введение и установка</a></li>
+          <li><a href="index.html">Возможности и установка</a></li>
+        </ul>
+      </div>
+      <div class="sidebar-group">
+        <div class="sidebar-title">Плагины</div>
+        <ul class="sidebar-links">
+          <li><a href="plugins.html">Введение</a></li>
           <li><a href="manifest.html">Метаданные плагина</a></li>
-        </ul>
-      </div>
-
-      <div class="sidebar-group">
-        <div class="sidebar-title">Разработка</div>
-        <ul class="sidebar-links">
           <li><a href="api-reference.html">Python SDK</a></li>
-          <li><a href="events.html" class="active">События и хуки</a></li>
-          <li><a href="examples.html">Примеры плагинов</a></li>
+          <li><a href="ui-hooks.html">UI-стилизация</a></li>
+          <li><a href="events.html">События и хуки</a></li>
+          <li><a href="examples.html">Примеры</a></li>
+          <li><a href="publishing.html">Публикация</a></li>
         </ul>
       </div>
-
-      <div class="sidebar-group">
-        <div class="sidebar-title">Безопасность и релиз</div>
-        <ul class="sidebar-links">
-          <li><a href="publishing.html">Верификация и публикация</a></li>
-        </ul>
-      </div>
-
       <div class="sidebar-group mobile-only-group">
         <div class="sidebar-title">Ресурсы</div>
         <ul class="sidebar-links">
-          <li><a href="https://github.com/nanodevmc/oxDesktop" target="_blank">GitHub Репозиторий ↗</a></li>
-          <li><a href="https://t.me/oxDesktop" target="_blank">Telegram Канал ↗</a></li>
+          <li><a href="https://github.com/nanodevmc/oxDesktop">GitHub ↗</a></li>
+          <li><a href="https://t.me/oxDesktop">Telegram ↗</a></li>
         </ul>
       </div>
     </aside>
@@ -103,7 +96,6 @@ class SendExample(BasePlugin):
 
       <h2>Входящие события</h2>
       <p>Для запросов и обновлений используются <code>add_hook(name)</code>, <code>pre_request_hook</code>, <code>post_request_hook</code> и <code>on_update_hook</code>. Имена событий зависят от типа запроса или обновления.</p>
-      <p>В совместимом изолированном режиме входящие сообщения передаются снимком после обработки клиентом. Поддерживаемые хуки отправки могут менять текст или отменять отправку.</p>
 
       <h2>Удаление хуков</h2>
       <p>Используйте <code>remove_on_send_message_hook()</code> или <code>remove_hook(name)</code> для снятия регистрации. Освобождайте собственные ресурсы в <code>on_plugin_unload</code>.</p>
@@ -132,9 +124,9 @@ class SendExample(BasePlugin):
           </div>
         </div>
         <div class="footer-meta">
-          <span id="footer-version" class="footer-version"><a href="https://github.com/nanodevmc/oxDesktop/releases/tag/sdk-latest" target="_blank" rel="noopener noreferrer">oxDesktop vsdk-latest</a></span>
+          <span id="footer-version" class="footer-version"><a href="https://github.com/nanodevmc/oxDesktop/releases/tag/v7.5.1" target="_blank" rel="noopener noreferrer">oxDesktop v7.5.1</a></span>
           <span class="meta-dot">·</span>
-          <span>oxDesktop SDK v1.4.6.5</span>
+          <span>Python SDK</span>
           <span class="meta-dot">·</span>
           <span>© 2026 NanoDev. Все права защищены.</span>
         </div>

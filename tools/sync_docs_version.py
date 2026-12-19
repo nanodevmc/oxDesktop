@@ -26,15 +26,7 @@ def fetch_latest_release():
         "Accept": "application/vnd.github.v3+json"
     }
     
-    # Check if local gh_token or env GITHUB_TOKEN is available
     token = os.environ.get("GITHUB_TOKEN", "")
-    token_file = r"C:\Users\nanodev\Desktop\gh_token.txt"
-    if not token and os.path.exists(token_file):
-        try:
-            with open(token_file, "r", encoding="utf-8") as tf:
-                token = tf.read().strip()
-        except Exception:
-            pass
     if token:
         headers["Authorization"] = f"token {token}"
 
@@ -44,7 +36,7 @@ def fetch_latest_release():
             releases = json.loads(resp.read().decode("utf-8"))
             for r in releases:
                 tag = r.get("tag_name", "")
-                if re.fullmatch(r"[vV]?\d+(?:\.\d+){2,}", tag) and not r.get("draft", False):
+                if re.fullmatch(r"[vV]?\d+(?:\.\d+){2,}", tag) and not r.get("draft", False) and not r.get("prerelease", False):
                     version = re.sub(r"^[vV]", "", tag).strip()
                     return {
                         "version": version,

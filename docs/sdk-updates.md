@@ -20,12 +20,11 @@ manifest lists required native exports. Clients missing any export retain
 their bundled SDK until a compatible client release is installed. The
 active version appears under **Settings → Plugins → oxDesktop SDK**.
 The bundled SDK is used when the update is missing, incompatible or damaged.
-The isolated worker's host and protocol remain part of the client runtime.
 
 The update source is the official GitHub repository over HTTPS. Checksums
 detect incomplete or corrupted downloads. They do not authenticate a release
 against a compromised repository account. Changes to the native bridge or
-worker protocol require a client release and a new SDK runtime API number.
+plugin runtime require a client release and a new SDK runtime API number.
 The **Plugin API compatibility** workflow checks Python references to
 `_extera` against the C++ native method and constant registrations.
 

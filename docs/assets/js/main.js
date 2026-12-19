@@ -167,7 +167,7 @@ document.addEventListener('DOMContentLoaded', () => {
         return fetch('https://api.github.com/repos/nanodevmc/oxDesktop/releases?per_page=5')
           .then(r => r.json())
           .then(releases => {
-            const rel = releases.find(r => r.tag_name && r.tag_name !== 'ci-cache' && !r.draft);
+            const rel = releases.find(r => /^[vV]?\d+(?:\.\d+){2,}$/.test(r.tag_name) && !r.draft && !r.prerelease);
             if (!rel) return null;
             return {
               version: rel.tag_name.replace(/^[vV]/, ''),

@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#0f1012">
+  <title>Введение в плагины | oxDesktop</title>
+  <link rel="stylesheet" href="assets/css/style.css?v=7.5.1.1">
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Перейти к содержимому</a>
+  <header class="site-header">
+    <a href="index.html" class="brand">
+      <img src="logo.png" alt="" width="30" height="30" class="brand-logo">
+      <span>oxDesktop</span>
+      <span class="badge-version">Docs</span>
+    </a>
+    <nav class="header-nav" aria-label="Разделы документации">
+      <a href="index.html">Обзор</a>
+      <a href="plugins.html">Плагины</a>
+      <a href="api-reference.html">API Reference</a>
+      <a href="events.html">События</a>
+      <a href="examples.html">Примеры</a>
+      <a href="publishing.html">Публикация</a>
+    </nav>
+    <div class="header-actions">
+      <a href="https://github.com/nanodevmc/oxDesktop" target="_blank" rel="noopener noreferrer" class="btn-header-github" aria-label="GitHub Repository">
+        <svg aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path fill="currentColor" d="M12 2A10 10 0 0 0 2 12c0 4.42 2.87 8.17 6.84 9.5.5.08.66-.23.66-.5v-1.69c-2.77.6-3.36-1.34-3.36-1.34-.46-1.16-1.11-1.47-1.11-1.47-.91-.62.07-.6.07-.6 1 .07 1.53 1.03 1.53 1.03.87 1.52 2.34 1.07 2.91.83.1-.65.35-1.09.63-1.34-2.22-.25-4.55-1.11-4.55-4.92 0-1.11.38-2 1.03-2.71-.1-.25-.45-1.29.1-2.64 0 0 .84-.27 2.75 1.02.79-.22 1.65-.33 2.5-.33.85 0 1.71.11 2.5.33 1.91-1.29 2.75-1.02 2.75-1.02.55 1.35.2 2.39.1 2.64.65.71 1.03 1.6 1.03 2.71 0 3.82-2.34 4.66-4.57 4.91.36.31.69.92.69 1.85V21c0 .27.16.59.67.5C19.14 20.16 22 16.42 22 12A10 10 0 0 0 12 2Z"/></svg>
+      </a>
+      <button class="mobile-menu-toggle" id="mobile-menu-toggle" type="button" aria-label="Меню" aria-controls="site-sidebar" aria-expanded="false">
+        <svg aria-hidden="true" focusable="false" class="icon-menu" viewBox="0 0 24 24"><path fill="currentColor" d="M3 6h18v2H3V6m0 5h18v2H3v-2m0 5h18v2H3v-2Z"/></svg>
+        <svg aria-hidden="true" focusable="false" class="icon-close" viewBox="0 0 24 24"><path fill="currentColor" d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12 19 6.41Z"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <div class="sidebar-backdrop" id="sidebar-backdrop" aria-hidden="true"></div>
+
+  <div class="layout-container">
+    <aside class="sidebar" id="site-sidebar">
+      <div class="search-box">
+        <input type="search" aria-label="Поиск по документации" id="sidebar-search" name="search" autocomplete="off" class="search-input" placeholder="Поиск по разделам…">
+      </div>
+      <div class="sidebar-group">
+        <div class="sidebar-title">Клиент</div>
+        <ul class="sidebar-links">
+          <li><a href="index.html">Возможности и установка</a></li>
+        </ul>
+      </div>
+      <div class="sidebar-group">
+        <div class="sidebar-title">Плагины</div>
+        <ul class="sidebar-links">
+          <li><a href="plugins.html">Введение</a></li>
+          <li><a href="manifest.html">Метаданные плагина</a></li>
+          <li><a href="api-reference.html">Python SDK</a></li>
+          <li><a href="ui-hooks.html">UI-стилизация</a></li>
+          <li><a href="events.html">События и хуки</a></li>
+          <li><a href="examples.html">Примеры</a></li>
+          <li><a href="publishing.html">Публикация</a></li>
+        </ul>
+      </div>
+      <div class="sidebar-group mobile-only-group">
+        <div class="sidebar-title">Ресурсы</div>
+        <ul class="sidebar-links">
+          <li><a href="https://github.com/nanodevmc/oxDesktop">GitHub ↗</a></li>
+          <li><a href="https://t.me/oxDesktop">Telegram ↗</a></li>
+        </ul>
+      </div>
+    </aside>
+
+    <main class="content-area" id="main-content" tabindex="-1">
+<h1>Введение в среду плагинов</h1>
+      <p class="lead">Плагины oxDesktop расширяют клиент с помощью Python. Они могут добавлять действия в меню, обрабатывать сообщения и менять поддерживаемые элементы интерфейса.</p>
+
+      <div class="glass-card alert-tip">
+        <strong>Перед установкой</strong> проверьте автора и исходный код. Доступные возможности зависят от режима запуска плагина.
+      </div>
+
+      <h2>Форматы плагинов</h2>
+      <ul>
+        <li><strong>Однофайловый плагин</strong> хранит метаданные и код в файле <code>.plugin</code>.</li>
+        <li><strong>Пакет Elyx</strong> использует архив <code>.elyx</code> или <code>.eaf</code> с картой файлов и метаданными.</li>
+      </ul>
+
+      <h2>Первый плагин</h2>
+      <p>Сохраните пример в файл <code>hello.plugin</code>. Класс наследуется от <code>BasePlugin</code> и получает вызов при загрузке.</p>
+      <pre><code class="language-python">__id__ = &quot;hello_example&quot;
+__name__ = &quot;Пример приветствия&quot;
+__version__ = &quot;1.0.0&quot;
+__author__ = &quot;Автор&quot;
+__description__ = &quot;Показывает уведомление при загрузке&quot;
+__permissions__ = [&quot;ui&quot;]
+
+from base_plugin import BasePlugin
+
+class HelloPlugin(BasePlugin):
+    def on_plugin_load(self):
+        self.toast(&quot;Плагин загружен&quot;)</code></pre>
+
+      <h2>Установка</h2>
+      <p>Откройте настройки плагинов в клиенте и импортируйте файл. В каталоге можно найти опубликованные плагины и перейти к их описанию. Проверьте запрошенные разрешения перед включением.</p>
+
+      <p>Устанавливайте плагины из доверенных источников. Перед публикацией проверьте <a href="publishing.html">рекомендации по безопасности</a>.</p>
+      <footer class="site-footer">
+        <div class="footer-inner">
+          <div class="footer-brand">
+            <img src="logo.png" alt="" width="36" height="36" class="footer-logo">
+            <div class="footer-info">
+              <div class="footer-title">oxDesktop</div>
+              <div class="footer-subtitle">Modern Powerful Desktop Telegram Client</div>
+            </div>
+          </div>
+          <div class="footer-socials">
+            <a href="https://t.me/oxDesktop" target="_blank" rel="noopener noreferrer" class="social-link" title="Telegram Channel">
+              <svg aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path fill="currentColor" d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm4.64 6.8c-.15 1.58-.8 5.42-1.13 7.19-.14.75-.42 1-.68 1.03-.58.05-1.02-.38-1.58-.75-.88-.58-1.38-.94-2.23-1.5-.99-.65-.35-1.01.22-1.59.15-.15 2.71-2.48 2.76-2.69a.2.2 0 00-.05-.18c-.06-.05-.14-.03-.21-.02-.09.02-1.49.95-4.22 2.79-.4.27-.76.41-1.08.4-.36-.01-1.04-.2-1.55-.37-.63-.2-1.12-.31-1.08-.66.02-.18.27-.36.75-.55 2.92-1.27 4.86-2.11 5.83-2.51 2.78-1.16 3.35-1.36 3.73-1.36.08 0 .27.02.39.12.1.08.13.19.14.27-.01.06.01.24 0 .38z"/></svg>
+              <span>Telegram Канал</span>
+            </a>
+            <a href="https://github.com/nanodevmc/oxDesktop" target="_blank" rel="noopener noreferrer" class="social-link" title="GitHub Repository">
+              <svg aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path fill="currentColor" d="M12 2A10 10 0 0 0 2 12c0 4.42 2.87 8.17 6.84 9.5.5.08.66-.23.66-.5v-1.69c-2.77.6-3.36-1.34-3.36-1.34-.46-1.16-1.11-1.47-1.11-1.47-.91-.62.07-.6.07-.6 1 .07 1.53 1.03 1.53 1.03.87 1.52 2.34 1.07 2.91.83.1-.65.35-1.09.63-1.34-2.22-.25-4.55-1.11-4.55-4.92 0-1.11.38-2 1.03-2.71-.1-.25-.45-1.29.1-2.64 0 0 .84-.27 2.75 1.02.79-.22 1.65-.33 2.5-.33.85 0 1.71.11 2.5.33 1.91-1.29 2.75-1.02 2.75-1.02.55 1.35.2 2.39.1 2.64.65.71 1.03 1.6 1.03 2.71 0 3.82-2.34 4.66-4.57 4.91.36.31.69.92.69 1.85V21c0 .27.16.59.67.5C19.14 20.16 22 16.42 22 12A10 10 0 0 0 12 2Z"/></svg>
+              <span>GitHub Репозиторий</span>
+            </a>
+            <a href="https://t.me/radoqi" target="_blank" rel="noopener noreferrer" class="social-link" title="Developer Contact">
+              <svg aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path fill="currentColor" d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/></svg>
+              <span>NanoDev</span>
+            </a>
+          </div>
+        </div>
+        <div class="footer-meta">
+          <span id="footer-version" class="footer-version"><a href="https://github.com/nanodevmc/oxDesktop/releases/tag/v7.5.1" target="_blank" rel="noopener noreferrer">oxDesktop v7.5.1</a></span>
+          <span class="meta-dot">·</span>
+          <span>Python SDK</span>
+          <span class="meta-dot">·</span>
+          <span>© 2026 NanoDev. Все права защищены.</span>
+        </div>
+      </footer>
+    </main>
+  </div>
+
+  <script src="assets/js/prism.js"></script>
+  <script src="assets/js/main.js?v=7.5.1.1"></script>
+</body>
+</html>
