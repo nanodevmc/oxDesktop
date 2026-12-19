@@ -90,6 +90,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/effects/ripple_animation.h"
 #include "ui/widgets/fields/input_field.h"
 #include "ui/widgets/buttons.h"
+#include "ui/widgets/checkbox.h"
+#include "ui/widgets/pill_tabs.h"
 #include "ui/widgets/chat_filters_tabs_strip.h"
 #include "ui/widgets/elastic_scroll.h"
 #include "ui/widgets/popup_menu.h"
@@ -4822,17 +4824,59 @@ void Widget::oxdShowMediaFilterMenu() {
 		tr::lng_oxd_search_media_voice,
 		tr::lng_oxd_search_media_gifs,
 	};
-	for (auto i = 0; i != int(phrases.size()); ++i) {
-		_oxdMediaMenu->addAction(phrases[i](tr::now), [=] {
-			if (_oxdMediaFilterValue == i) {
-				return;
-			}
-			_oxdMediaFilterValue = i;
+	const auto setFilter = [=](int index) {
+		if (_oxdMediaFilterValue != index) {
+			_oxdMediaFilterValue = index;
 			_searchProcess.cache.clear();
 			searchRequested(SearchRequestDelay::Instant);
+		}
+	};
+	const auto segmented = Ui::MaterialDesign() && Ui::MaterialMenus();
+	for (auto i = segmented ? 3 : 0; i != int(phrases.size()); ++i) {
+		_oxdMediaMenu->addAction(phrases[i](tr::now), [=] {
+			setFilter(i);
 		}, (_oxdMediaFilterValue == i) ? &st::menuIconSelect : nullptr);
 	}
-	_oxdMediaMenu->popup(QCursor::pos());
+	if (segmented) {
+		const auto menu = _oxdMediaMenu.get();
+		const auto &tabsSt = st::popupMenuPillTabs;
+		const auto height = tabsSt.height;
+		const auto margin = tabsSt.margin;
+		const auto tabs = Ui::CreateChild<Ui::PillTabs>(
+			menu,
+			std::vector<QString>{
+				phrases[0](tr::now),
+				phrases[1](tr::now),
+				phrases[2](tr::now),
+			},
+			(_oxdMediaFilterValue < 3) ? _oxdMediaFilterValue : -1,
+			tabsSt);
+		auto padding = menu->additionalMenuPadding();
+		const auto margins = menu->additionalMenuMargins();
+		padding.setTop(padding.top() + height + margin);
+		menu->setAdditionalMenuPadding(padding, margins);
+		const auto position = QCursor::pos();
+		if (!menu->prepareGeometryFor(position)) {
+			return;
+		}
+		const auto reposition = [=] {
+			const auto inner = menu->inner();
+			tabs->setGeometry(QRect(
+				inner.x(),
+				inner.y() - height - margin,
+				inner.width(),
+				height));
+		};
+		reposition();
+		tabs->show();
+		tabs->activeIndexChanges() | rpl::on_next([=](int index) {
+			setFilter(index);
+			menu->hideMenu();
+		}, tabs->lifetime());
+		menu->popupPrepared();
+	} else {
+		_oxdMediaMenu->popup(QCursor::pos());
+	}
 }
 
 void Widget::updateControlsGeometry() {

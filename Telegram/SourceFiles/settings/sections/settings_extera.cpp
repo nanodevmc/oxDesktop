@@ -71,6 +71,7 @@
 #include "ui/widgets/checkbox.h"
 #include "ui/widgets/continuous_sliders.h"
 #include "ui/widgets/labels.h"
+#include "ui/widgets/pill_tabs.h"
 #include "ui/wrap/padding_wrap.h"
 #include "ui/wrap/slide_wrap.h"
 #include "ui/wrap/vertical_layout.h"
@@ -78,6 +79,7 @@
 #include "ui/vertical_list.h"
 #include "window/main_window.h"
 #include "window/window_session_controller.h"
+#include "window/themes/window_theme_monet.h"
 #include "styles/style_layers.h"
 #include "styles/style_menu_icons.h"
 #include "styles/style_settings.h"
@@ -86,6 +88,8 @@
 #include "styles/style_edit_peer_members.h"
 #include "styles/style_boxes.h"
 #include "styles/style_chat.h"
+
+#include <array>
 
 not_null<Ui::RpWidget*> AddInnerToggle(
 	not_null<Ui::VerticalLayout*> container,
@@ -123,7 +127,7 @@ void AddToggle(
 		.st = (withSubtitle
 			? &subtitleSt
 			: &st::settingsButtonNoIcon),
-		.toggled = rpl::single(Extera::Bool(key)),
+		.toggled = Config().boolChanges(key),
 		.keywords = std::move(keywords),
 	});
 	if (button) {
@@ -1948,6 +1952,81 @@ void PartAppearance2(SectionBuilder &builder) {
 
 void ShowIconPacksBox(not_null<Window::SessionController*> controller);
 
+void ChooseMonetImage(not_null<Window::SessionController*> controller) {
+	FileDialog::GetOpenPath(
+		Core::App().getFileDialogParent(),
+		tr::lng_oxd_monet_choose_image(tr::now),
+		u"Images (*.png *.jpg *.jpeg *.webp *.bmp)"_q,
+		[=](FileDialog::OpenResult &&result) {
+			if (result.paths.isEmpty()) {
+				return;
+			}
+			const auto path = result.paths.front();
+			crl::async([=] {
+				const auto seed = Window::Theme::MonetImageSeed(path);
+				crl::on_main(controller, [=] {
+					if (!seed) {
+						controller->showToast(tr::lng_oxd_monet_image_error(tr::now));
+						return;
+					}
+					Config().setInt(u"monet_image_seed"_q, seed->rgb() & 0xFFFFFF);
+					Config().setBool(u"monet_theme_accent"_q, false);
+					Config().setBool(u"monet_image_enabled"_q, true);
+					Config().setBool(u"monet_colors"_q, true);
+				});
+			});
+		});
+}
+
+void AddMonetSource(
+		SectionBuilder &builder,
+		not_null<Window::SessionController*> controller) {
+	builder.add([=](const WidgetContext &ctx) {
+		const auto source = [](bool theme, bool image) {
+			return image ? 2 : theme ? 1 : 0;
+		};
+		auto result = object_ptr<Ui::PillTabs>(ctx.container,
+			std::vector<QString>{
+				tr::lng_oxd_monet_system(tr::now),
+				tr::lng_oxd_monet_theme(tr::now),
+				tr::lng_oxd_monet_image(tr::now),
+			},
+			source(Extera::Bool(u"monet_theme_accent"_q),
+				Extera::Bool(u"monet_image_enabled"_q)));
+		const auto raw = result.data();
+		const auto syncing = raw->lifetime().make_state<bool>(false);
+		rpl::combine(
+			Config().boolChanges(u"monet_theme_accent"_q),
+			Config().boolChanges(u"monet_image_enabled"_q)
+		) | rpl::on_next([=](bool theme, bool image) {
+			*syncing = true;
+			raw->setActiveIndex(source(theme, image));
+			*syncing = false;
+		}, raw->lifetime());
+		raw->activeIndexChanges() | rpl::on_next([=](int index) {
+			if (*syncing) {
+				return;
+			}
+			if (index == 2 && Extera::Int(u"monet_image_seed"_q) < 0) {
+				*syncing = true;
+				raw->setActiveIndex(source(
+					Extera::Bool(u"monet_theme_accent"_q),
+					Extera::Bool(u"monet_image_enabled"_q)));
+				*syncing = false;
+				ChooseMonetImage(controller);
+				return;
+			}
+			Config().setBool(u"monet_image_enabled"_q, index == 2);
+			Config().setBool(u"monet_theme_accent"_q, index == 1);
+			Config().setBool(u"monet_colors"_q, true);
+		}, raw->lifetime());
+		return SectionBuilder::WidgetToAdd{
+			.widget = std::move(result),
+			.margin = st::exteraPreviewPadding,
+		};
+	});
+}
+
 void ImportIconPack(not_null<Window::SessionController*> controller) {
 	FileDialog::GetOpenPath(
 		Core::App().getFileDialogParent(),
@@ -2183,8 +2262,8 @@ void PartAppearance4(SectionBuilder &builder) {
 				{ u"md3_expressive_cards"_q, &tr::lng_extera_md3_containers },
 				{ u"md3_switches"_q, &tr::lng_extera_md3_switches },
 				{ u"ox_md3_chats"_q, &tr::lng_oxd_md3_chats },
-				{ u"ox_md3_glow"_q, &tr::lng_oxd_md3_glow },
 			});
+		AddToggle(builder, u"md3_motion"_q, tr::lng_oxd_md3_motion());
 		AddSwitchGroup(
 			builder,
 			u"md3_surfaces"_q,
@@ -2196,10 +2275,15 @@ void PartAppearance4(SectionBuilder &builder) {
 				{ u"md3_menus_media"_q, &tr::lng_extera_md3_menus_media },
 			});
 		AddToggle(builder, u"monet_colors"_q, tr::lng_extera_monet());
-		AddToggle(
-			builder,
-			u"monet_theme_accent"_q,
-			tr::lng_extera_monet_theme_accent());
+		AddMonetSource(builder, controller);
+		builder.addButton({
+			.id = u"extera/monet_image"_q,
+			.title = tr::lng_oxd_monet_choose_image(),
+			.onClick = [=] { ChooseMonetImage(controller); },
+		});
+		AddToggle(builder, u"ox_md3_glow"_q, tr::lng_oxd_md3_glow());
+		AddToggle(builder, u"md3_glass_media"_q, tr::lng_oxd_md3_glass_media());
+		AddToggle(builder, u"md3_glass_profiles"_q, tr::lng_oxd_md3_glass_profiles());
 		auto blurPercentValues = std::vector<int>();
 		for (auto value = 0; value <= 100; value += 5) {
 			blurPercentValues.push_back(value);
@@ -2223,6 +2307,7 @@ void PartAppearance4(SectionBuilder &builder) {
 				u"md3_sliders"_q,
 				u"md3_expressive_cards"_q,
 				u"md3_switches"_q,
+				u"md3_motion"_q,
 				u"ox_md3_chats"_q,
 				u"ox_md3_glow"_q,
 				u"ox_md3_glow_blur_percent"_q,

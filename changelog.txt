@@ -1,6 +1,9 @@
 7.5.1.1 (18.12.2026)
 
 Ru:
+- Material You получает цветовую палитру из выбранного изображения. Добавлена проверка контраста цветовых ролей.
+- Расширены движения кнопок, переключателей, вкладок, меню и панели ввода. Движение Expressive можно отключить отдельно.
+- Добавлены стеклянные поверхности профилей и медиапросмотрщика с отдельными переключателями. На широких окнах сведения открываются сбоку.
 - Добавлен мост хуков для методов DEX и расширена совместимость Java API в плагинах.
 - Исправлено чтение YAML в архивах EAF и Elyx. Добавлено частичное выполнение Android DEX через DexTrace.
 - Версия SDK берётся из второй строки version.txt. Версия клиента использует первую.
@@ -38,6 +41,9 @@ Ru:
 - Расширены expressive-состояния MD3 для кнопок интерфейса клиента.
 
 En:
+- Material You can use a selected image for its palette and checks contrast for semantic color roles.
+- Expanded expressive motion across buttons, switches, tabs, menus and the message composer. Motion has its own toggle.
+- Added separate glass controls for profile cards and media overlays. Information panels open at the side on wide windows.
 - Added hooks for DEX methods and expanded Java API compatibility for plugins.
 - Fixed YAML metadata and localization in EAF and Elyx archives. Added partial Android DEX execution through DexTrace.
 - The SDK reads its version from the second line of version.txt. The client uses the first.

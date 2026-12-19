@@ -13,6 +13,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "extera/extera_icon_pack.h"
 #include "ui/effects/ripple_animation.h"
 #include "ui/effects/send_ai_style_effect.h"
+#include "ui/widgets/checkbox.h"
 #include "ui/text/format_values.h"
 #include "ui/text/text_utilities.h"
 #include "ui/painter.h"
@@ -24,6 +25,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 
 #include <QtGui/QPainterPath>
 
+#include <algorithm>
+
 namespace Ui {
 namespace {
 
@@ -32,7 +35,16 @@ constexpr auto kVoiceToRoundIndex = 0;
 constexpr auto kRoundToVoiceIndex = 1;
 constexpr auto kForbiddenOpacity = 0.5;
 
-QRectF PaintComposerActionBackground(QPainter &p, QRect bounds, bool over) {
+float64 ComposerShape(SendButton::Type type) {
+	return (type == SendButton::Type::Record || type == SendButton::Type::Round)
+		? 0. : 1.;
+}
+
+QRectF PaintComposerActionBackground(
+		QPainter &p,
+		QRect bounds,
+		bool over,
+		float64 shape) {
 	const auto side = std::min(bounds.width(), bounds.height()) - style::ConvertScale(10);
 	const auto circle = QRectF(
 		bounds.center().x() - side / 2.,
@@ -45,7 +57,8 @@ QRectF PaintComposerActionBackground(QPainter &p, QRect bounds, bool over) {
 	}
 	p.setPen(Qt::NoPen);
 	p.setBrush(color);
-	p.drawEllipse(circle);
+	const auto radius = side * (0.5 - 0.16 * shape);
+	p.drawRoundedRect(circle, radius, radius);
 	return circle;
 }
 
@@ -67,6 +80,21 @@ void SendButton::setState(State state) {
 
 	const auto previousType = _state.type;
 	const auto newType = state.type;
+	if (ComposerShape(previousType) != ComposerShape(newType)) {
+		const auto from = _materialShapeAnimation.value(ComposerShape(previousType));
+		if (MaterialDesign() && MaterialMotion()
+			&& Extera::Bool(u"ox_md3_chats"_q, true)
+			&& !anim::Disabled()) {
+			_materialShapeAnimation.start(
+				[=] { update(); },
+				from,
+				ComposerShape(newType),
+				st::universalDuration,
+				anim::materialSpatial);
+		} else {
+			_materialShapeAnimation.stop();
+		}
+	}
 	const auto voiceRoundTransition = isVoiceRoundTransition(
 		previousType,
 		newType);
@@ -180,8 +208,17 @@ void SendButton::setState(State state) {
 
 void SendButton::finishAnimating() {
 	_stateChangeAnimation.stop();
+	_materialShapeAnimation.stop();
 	updateSize();
 	update();
+}
+
+QRectF SendButton::paintMaterialAction(QPainter &p, bool over) {
+	const auto final = ComposerShape(_state.type);
+	const auto shape = MaterialMotion()
+		? std::clamp(_materialShapeAnimation.value(final), 0., 1.)
+		: final;
+	return PaintComposerActionBackground(p, rect(), over, shape);
 }
 
 void SendButton::setAiStyleStars(bool shown) {
@@ -329,7 +366,7 @@ void SendButton::paintRecord(QPainter &p, bool over) {
 		if (isDisabled() || _state.forbidden) {
 			p.setOpacity(kForbiddenOpacity);
 		}
-		const auto circle = PaintComposerActionBackground(p, rect(), over);
+		const auto circle = paintMaterialAction(p, over);
 		p.save();
 		p.translate(circle.center());
 		p.scale(circle.width() / 32., circle.height() / 32.);
@@ -380,7 +417,7 @@ void SendButton::paintRound(QPainter &p, bool over) {
 		if (isDisabled() || _state.forbidden) {
 			p.setOpacity(kForbiddenOpacity);
 		}
-		const auto circle = PaintComposerActionBackground(p, rect(), over);
+		const auto circle = paintMaterialAction(p, over);
 		p.save();
 		p.translate(circle.center());
 		p.scale(circle.width() / 32., circle.height() / 32.);
@@ -475,7 +512,7 @@ void SendButton::paintSend(QPainter &p, bool over) {
 		if (isDisabled()) {
 			p.setOpacity(kForbiddenOpacity);
 		}
-		const auto circle = PaintComposerActionBackground(p, rect(), over);
+		const auto circle = paintMaterialAction(p, over);
 		p.save();
 		p.translate(circle.center());
 		p.scale(circle.width() / 32., circle.height() / 32.);
@@ -847,7 +884,7 @@ void SendButton::paintVoiceRoundIcon(QPainter &p, bool over) {
 	const auto material = Extera::Bool(u"material_design"_q)
 		&& Extera::Bool(u"ox_md3_chats"_q, true);
 	if (material) {
-		PaintComposerActionBackground(p, rect(), over);
+		paintMaterialAction(p, over);
 	}
 	if (!isDisabled() && !_state.forbidden) {
 		paintRipple(

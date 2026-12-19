@@ -671,6 +671,8 @@ private:
 	int _collapsedPressed = -1;
 	bool _skipTopDialog = false;
 	Row *_selected = nullptr;
+	Key _animatedHoverKey;
+	Ui::Animations::Simple _hoverAnimation;
 	Row *_pressed = nullptr;
 	MsgId _pressedTopicJumpRootId;
 	PeerId _pressedSublistJumpPeerId;

@@ -84,6 +84,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/text/text_utilities.h"
 #include "ui/widgets/menu/menu_add_action_callback_factory.h"
 #include "ui/widgets/buttons.h"
+#include "ui/widgets/checkbox.h"
 #include "ui/widgets/popup_menu.h"
 #include "ui/widgets/scroll_area.h"
 #include "ui/delayed_activation.h"
@@ -1342,6 +1343,11 @@ void InnerWidget::paintEvent(QPaintEvent *e) {
 			: _chatPreviewRow.key
 			? (row->key() == _chatPreviewRow.key)
 			: selected;
+		context.selectionProgress = (context.selected && !_menuRow.key
+			&& !_chatPreviewRow.key && row->key() == _animatedHoverKey
+			&& Ui::MaterialMotion())
+			? _hoverAnimation.value(1.)
+			: 1.;
 		context.topicJumpSelected = selected
 			&& _selectedTopicJump
 			&& (!_pressed || _pressedTopicJump);
@@ -2508,6 +2514,18 @@ void InnerWidget::selectByMouse(QPoint globalPosition) {
 			|| _selectedTopicJump != selectedTopicJump
 			|| _selectedRightButton != selectedRightButton) {
 			updateSelectedRow();
+			if (_selected != selected) {
+				_hoverAnimation.stop();
+				_animatedHoverKey = selected ? selected->key() : Key();
+				if (selected && Ui::MaterialDesign() && Ui::MaterialChatList()
+					&& Ui::MaterialMotion() && !anim::Disabled()) {
+					const auto top = offset + selected->top();
+					const auto height = selected->height();
+					_hoverAnimation.start([=] {
+						update(0, top, width(), height);
+					}, 0., 1., crl::time(150), anim::easeOutCubic);
+				}
+			}
 			_selected = selected;
 			_communitySelected = communitySelected;
 			_selectedTopicJump = selectedTopicJump;

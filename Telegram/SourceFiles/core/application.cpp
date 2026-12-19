@@ -227,6 +227,7 @@ Application::Application()
 	Extera::Config::Instance().setWorkingDir(cWorkingDir());
 	Ui::SetMaterialSwitches(Extera::Bool(u"md3_switches"_q));
 	Ui::SetMaterialDesign(Extera::Bool(u"material_design"_q));
+	Ui::SetMaterialMotion(Extera::Bool(u"md3_motion"_q, true));
 	Ui::SetMaterialExpressiveCards(
 		Extera::Bool(u"md3_expressive_cards"_q, true));
 	Ui::SetMaterialSurfaces(
@@ -260,6 +261,11 @@ Application::Application()
 		u"material_design"_q
 	) | rpl::on_next([=](bool enabled) {
 		Ui::SetMaterialDesign(enabled);
+	}, _lifetime);
+	Extera::Config::Instance().boolChanges(
+		u"md3_motion"_q
+	) | rpl::on_next([](bool enabled) {
+		Ui::SetMaterialMotion(enabled);
 	}, _lifetime);
 	Extera::Config::Instance().boolChanges(
 		u"md3_expressive_cards"_q

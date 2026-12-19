@@ -11,6 +11,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 
 #include <QtGui/QLinearGradient>
 
+#include <algorithm>
+
 #include "extera/extera_config.h"
 #include "extera/extera_ocr.h"
 
@@ -436,6 +438,29 @@ void RefreshCaptionQuoteCaches(
 	return std::max(Extera::Int(u"video_seek_step"_q), 1) * crl::time(1000);
 }
 
+bool PaintMediaGlass(QPainter &p, QRectF rect, double radius, QColor base) {
+	if (!Ui::MaterialDesign() || !Ui::MaterialMenus()
+		|| !Extera::Bool(u"ox_md3_glow"_q, true)
+		|| !Extera::Bool(u"md3_glass_media"_q, true)
+		|| PowerSaving::On(PowerSaving::kAnimations)) {
+		return false;
+	}
+	const auto strength = std::clamp(
+		Extera::Int(u"ox_md3_glow_blur_percent"_q), 0, 100);
+	base.setAlpha(190 + strength * 40 / 100);
+	auto light = base;
+	light.setRed(std::min(255, light.red() + 12));
+	light.setGreen(std::min(255, light.green() + 12));
+	light.setBlue(std::min(255, light.blue() + 12));
+	auto gradient = QLinearGradient(rect.topLeft(), rect.bottomRight());
+	gradient.setColorAt(0., light);
+	gradient.setColorAt(1., base);
+	p.setPen(Qt::NoPen);
+	p.setBrush(gradient);
+	p.drawRoundedRect(rect, radius, radius);
+	return true;
+}
+
 } // namespace
 
 class OverlayWidget::SponsoredButton : public Ui::RippleButton {
@@ -468,11 +493,14 @@ protected:
 		{
 			auto hq = PainterHighQualityEnabler(p);
 			p.setPen(Qt::NoPen);
-			p.setBrush((over || down) ? st.textBgOver : st.textBg);
 			const auto radius = (Ui::MaterialDesign() && Ui::MaterialMenus())
 				? rect().height() / 2.
 				: float64(st::mediaviewCaptionRadius);
-			p.drawRoundedRect(rect(), radius, radius);
+			const auto bg = (over || down) ? st.textBgOver : st.textBg;
+			if (!PaintMediaGlass(p, rect(), radius, bg->c)) {
+				p.setBrush((over || down) ? st.textBgOver : st.textBg);
+				p.drawRoundedRect(rect(), radius, radius);
+			}
 		}
 
 		Ui::RippleButton::paintRipple(p, 0, 0);
@@ -2275,8 +2303,10 @@ void OverlayWidget::refreshPollVotersWidget() {
 
 		const auto radius = st::mediaviewCaptionRadius;
 		p.setPen(Qt::NoPen);
-		p.setBrush(st::mediaviewCaptionBg);
-		p.drawRoundedRect(raw->rect(), radius, radius);
+		if (!PaintMediaGlass(p, raw->rect(), radius, st::mediaviewCaptionBg->c)) {
+			p.setBrush(st::mediaviewCaptionBg);
+			p.drawRoundedRect(raw->rect(), radius, radius);
+		}
 
 		auto left = padding.left();
 
@@ -7817,17 +7847,10 @@ void OverlayWidget::paintCaptionContent(
 	} else {
 		p.setOpacity(opacity);
 		p.setPen(Qt::NoPen);
-		if (Ui::MaterialDesign() && Ui::MaterialMenus()) {
-			const auto base = st::mediaviewCaptionBg->c;
-			auto gradient = QLinearGradient(outer.topLeft(), outer.bottomRight());
-			gradient.setColorAt(0., base);
-			gradient.setColorAt(1., base.darker(115));
-			p.setBrush(gradient);
-			const auto radius = std::min(
-				st::mediaviewCaptionRadius * 2,
-				outer.height() / 2);
-			p.drawRoundedRect(outer, radius, radius);
-		} else {
+		const auto glassRadius = std::min(
+			st::mediaviewCaptionRadius * 2,
+			outer.height() / 2);
+		if (!PaintMediaGlass(p, outer, glassRadius, st::mediaviewCaptionBg->c)) {
 			p.setBrush(st::mediaviewCaptionBg);
 			p.drawRoundedRect(
 				outer,

@@ -398,7 +398,9 @@ Ui::RpWidget *SetupTabBarBackground(
 			inner->rect() + QMargins(0, 0, 0, radius),
 			radius,
 			radius);
-		if (Ui::MaterialDesign() && Ui::MaterialProfiles()) {
+		if (Ui::MaterialDesign() && Ui::MaterialProfiles()
+			&& Extera::Bool(u"ox_md3_glow"_q, true)
+			&& Extera::Bool(u"md3_glass_profiles"_q, true)) {
 			auto tint = st::windowActiveTextFg->c;
 			tint.setAlpha(20);
 			auto clear = tint;
