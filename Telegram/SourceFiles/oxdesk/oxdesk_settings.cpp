@@ -1031,15 +1031,16 @@ void ShowBadgeInfoBox(
 			});
 		}
 
-		box->addButton(
-			(personal && isPurchased)
-				? tr::lng_oxd_badge_details()
-				: tr::lng_oxd_badge_buy_in_bot(),
-			[=] {
-				UrlClickHandler::Open((personal && isPurchased)
-					? u"https://t.me/oxsup_bot?start=support"_q
-					: u"https://t.me/oxsup_bot?start=buy"_q);
+		if (!isPurchased && !apiError) {
+			box->addButton(tr::lng_oxd_badge_buy_in_bot(), [=] {
+				UrlClickHandler::Open(u"https://t.me/oxsup_bot?start=buy"_q);
 			});
+		} else if (isPurchased && !personal) {
+			box->addButton(tr::lng_oxd_badge_mine(), [=] {
+				box->closeBox();
+				ShowBadgeInfoBox(controller, true);
+			});
+		}
 		if (personal) {
 			box->addButton(tr::lng_oxd_companion_mine(), [=] {
 				box->closeBox();
