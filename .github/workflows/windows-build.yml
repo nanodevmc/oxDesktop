@@ -190,6 +190,7 @@ jobs:
                 ($_ -match '^(Telegram/SourceFiles/|Telegram/Resources/|Telegram/ThirdParty/|Telegram/build/(prepare|patches)/|Telegram/(lib_[^/]+|codegen)$|Telegram/(CMakeLists\.txt$|cmake/)|CMakeLists\.txt$|cmake/|tools/patch_qt_schannel\.py$|version\.(txt|h\.in)$|build_(linux|mac)\.sh$|build_win\.bat$)') -and
                 ($_ -notmatch '^Telegram/SourceFiles/oxdesk/rust/') -and
                 ($_ -notmatch '^Telegram/SourceFiles/oxdesk/python/') -and
+                ($_ -ne 'Telegram/SourceFiles/oxdesk/oxDesktop-launcher.sh') -and
               ($_ -notmatch '^Telegram/ThirdParty/DexTrace$') -and
                 ($_ -ne 'version.txt' -or $appVersionChanged)
               })
