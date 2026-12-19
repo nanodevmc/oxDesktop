@@ -14,6 +14,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "info/profile/info_profile_values.h"
 #include "extera/extera_icon_pack.h"
 #include "extera/extera_icon_button.h"
+#include "extera/extera_material_surface.h"
 #include "storage/storage_shared_media.h"
 #include "boxes/delete_messages_box.h"
 #include "dialogs/ui/dialogs_stories_list.h"
@@ -539,6 +540,12 @@ void TopBar::paintEvent(QPaintEvent *e) {
 			p,
 			rect(),
 			RectPart::TopLeft | RectPart::TopRight);
+	}
+	if (Extera::MaterialHeaders() && Ui::MaterialProfiles()) {
+		const auto surface = QRectF(rect()).adjusted(
+			st::lineWidth, st::lineWidth, -st::lineWidth, -st::lineWidth);
+		Extera::PaintMaterialWash(p, surface, height() / 2.,
+			st::windowActiveTextFg->c);
 	}
 }
 

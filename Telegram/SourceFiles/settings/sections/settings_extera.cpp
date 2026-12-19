@@ -2284,6 +2284,8 @@ void PartAppearance4(SectionBuilder &builder) {
 		AddToggle(builder, u"ox_md3_glow"_q, tr::lng_oxd_md3_glow());
 		AddToggle(builder, u"md3_glass_media"_q, tr::lng_oxd_md3_glass_media());
 		AddToggle(builder, u"md3_glass_profiles"_q, tr::lng_oxd_md3_glass_profiles());
+		AddToggle(builder, u"md3_glass_headers"_q, tr::lng_oxd_md3_glass_headers());
+		AddToggle(builder, u"md3_glass_player"_q, tr::lng_oxd_md3_glass_player());
 		auto blurPercentValues = std::vector<int>();
 		for (auto value = 0; value <= 100; value += 5) {
 			blurPercentValues.push_back(value);

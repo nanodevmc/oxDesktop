@@ -8,6 +8,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "history/view/history_view_top_bar_widget.h"
 
 #include "extera/extera_config.h"
+#include "extera/extera_material_surface.h"
 #include "extera/extera_icon_pack.h"
 #include "extera/extera_plugins.h"
 
@@ -631,24 +632,10 @@ void TopBarWidget::paintEvent(QPaintEvent *e) {
 			surface.height() / 2.,
 			double(style::ConvertScale(22)));
 		p.setRenderHint(QPainter::Antialiasing);
-		// With "Glow and Translucency" the chat renders its messages under
-		// the bar, so a blurred wallpaper copy would hide them again.
-		const auto seeThrough = Extera::Bool(u"ox_md3_glow"_q, true);
-		if (_activeChat.key && !seeThrough) {
-			p.save();
-			QPainterPath clip;
-			clip.addRoundedRect(surface, radius, radius);
-			p.setClipPath(clip);
-			Window::SectionWidget::PaintBlurredBackdrop(
-				p,
-				_controller,
-				this,
-				surface.toAlignedRect());
-			p.restore();
-		}
+		const auto seeThrough = Extera::MaterialHeaders();
 		p.setPen(Qt::NoPen);
 		auto background = st::topBarBg->c;
-		background.setAlpha(seeThrough ? 128 : 164);
+		background.setAlpha(seeThrough ? 128 : 255);
 		p.setBrush(background);
 		p.drawRoundedRect(surface, radius, radius);
 		if (topOverride) {
@@ -665,25 +652,18 @@ void TopBarWidget::paintEvent(QPaintEvent *e) {
 				std::max(0., radius - 1.));
 		}
 
-		auto tint = st::windowSubTextFg->c;
-		tint.setAlpha(8);
-		auto wash = QLinearGradient(surface.topLeft(), surface.bottomLeft());
-		wash.setColorAt(0., tint);
-		tint.setAlpha(0);
-		wash.setColorAt(1., tint);
-		p.setBrush(wash);
-		p.drawRoundedRect(
-			surface.adjusted(1., 1., -1., -1.),
-			std::max(0., radius - 1.),
-			std::max(0., radius - 1.));
+		if (seeThrough) {
+			Extera::PaintMaterialWash(p,
+				surface.adjusted(1., 1., -1., -1.),
+				std::max(0., radius - 1.),
+				st::windowActiveTextFg->c);
+		}
 
-		auto line = (topOverride && topOverride->borderColor)
-			? *topOverride->borderColor
-			: st::windowSubTextFg->c;
-		line.setAlpha(Extera::Bool(u"ox_md3_glow"_q, true) ? 42 : 28);
-		p.setBrush(Qt::NoBrush);
-		p.setPen(QPen(line, 1.));
-		p.drawRoundedRect(surface, radius, radius);
+		if (topOverride && topOverride->borderColor) {
+			p.setBrush(Qt::NoBrush);
+			p.setPen(QPen(*topOverride->borderColor, 1.));
+			p.drawRoundedRect(surface, radius, radius);
+		}
 	} else {
 		p.fillRect(rect(), st::topBarBg->c);
 	}
