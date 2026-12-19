@@ -48,13 +48,21 @@ inline void PaintSeeThroughBand(
 		100);
 	const auto rendering = QScopedValueRollback<bool>(RenderingSeeThroughBand, true);
 	if (percent == 0) {
+		const auto visible = source.intersected(list->rect());
+		if (visible.isEmpty()) {
+			return;
+		}
 		auto image = QImage(
 			target.size(),
 			QImage::Format_ARGB32_Premultiplied);
 		image.fill(Qt::transparent);
 		{
 			auto q = QPainter(&image);
-			list->render(&q, QPoint(), QRegion(source), QWidget::DrawChildren);
+			list->render(
+				&q,
+				visible.topLeft() - source.topLeft(),
+				QRegion(visible),
+				QWidget::DrawChildren);
 		}
 		p.drawImage(target, image);
 		return;
@@ -67,6 +75,13 @@ inline void PaintSeeThroughBand(
 		std::max((target.width() + kDown - 1) / kDown, 1),
 		std::max((target.height() + kDown - 1) / kDown, 1));
 	const auto pad = std::max(style::ConvertScale(8) / kDown, 2);
+	const auto logicalPad = pad * kDown;
+	const auto expanded = source.adjusted(
+		-logicalPad, -logicalPad, logicalPad, logicalPad);
+	const auto visible = expanded.intersected(list->rect());
+	if (visible.isEmpty()) {
+		return;
+	}
 	auto image = QImage(
 		small + QSize(2 * pad, 2 * pad),
 		QImage::Format_ARGB32_Premultiplied);
@@ -74,15 +89,10 @@ inline void PaintSeeThroughBand(
 	{
 		auto q = QPainter(&image);
 		q.scale(1. / kDown, 1. / kDown);
-		const auto logicalPad = pad * kDown;
 		list->render(
 			&q,
-			QPoint(logicalPad, logicalPad),
-			QRegion(source.adjusted(
-				-logicalPad,
-				-logicalPad,
-				logicalPad,
-				logicalPad)),
+			visible.topLeft() - expanded.topLeft(),
+			QRegion(visible),
 			QWidget::DrawChildren);
 	}
 	const auto crop = QRect(QPoint(pad, pad), small);
@@ -154,12 +164,14 @@ inline void PaintSeeThroughBands(
 			strongerAtBottom,
 			target);
 	};
-	band(QRect(0, 0, width, viewport.y()), false);
+	if (Bool(u"md3_glass_headers"_q, true)) {
+		band(QRect(0, 0, width, viewport.y()), true);
+	}
 	band(QRect(
 		0,
 		viewport.y() + viewport.height(),
 		width,
-		height - viewport.y() - viewport.height()), true);
+		height - viewport.y() - viewport.height()), false);
 	p.restore();
 }
 

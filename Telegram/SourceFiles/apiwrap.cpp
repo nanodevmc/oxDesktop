@@ -1118,6 +1118,7 @@ void ApiWrap::requestBotDialogs(Data::Folder *folder) {
 		}
 		refreshDialogsLoadBlocked();
 		_session->data().chatsListChanged(nullptr);
+		_initialDialogs = InitialDialogs::FirstPage;
 	}));
 }
 

@@ -3,7 +3,9 @@
 METHODS = {
     "ChatActivity": frozenset(("onResume", "onPause")),
     "SendMessagesHelper": frozenset(("sendMessage",)),
-    "MessagesController": frozenset(("processNewMessages",)),
+    "MessagesController": frozenset((
+        "processNewMessages", "getSavedTagName", "renameSavedReactionTag",
+    )),
     "ChatActivityEnterView": frozenset((
         "onAttachedToWindow", "checkSendButton", "sendMessage",
         "sendMessageInternal", "setEditingMessageObject", "setFieldText",
@@ -113,6 +115,19 @@ class InputClass:
     getMethod = getDeclaredMethod
 
 
+def resolve_method(name):
+    owner, _, method = name.rpartition(".")
+    matches = [
+        InputClass(key).getDeclaredMethod(method)
+        for key, names in METHODS.items()
+        if method in names and (
+            not owner or owner in (key, CLASS_NAMES[key]))
+    ]
+    if len(matches) != 1:
+        raise LookupError("Hook method is missing or ambiguous: " + name)
+    return matches[0]
+
+
 class InputMessage:
     def __init__(self, message_id):
         self.id = message_id
@@ -209,6 +224,79 @@ class InputParam:
         return self.thisObject
 
 
+class _JavaInteger(int):
+    TYPE = "int"
+
+    def intValue(self):
+        return int(self)
+
+    longValue = intValue
+
+    @classmethod
+    def valueOf(cls, value):
+        return cls(value)
+
+
+class _JavaLong(_JavaInteger):
+    TYPE = "long"
+
+
+class _JavaFloat(float):
+    TYPE = "float"
+
+    def floatValue(self):
+        return float(self)
+
+    @classmethod
+    def valueOf(cls, value):
+        return cls(value)
+
+
+class _JavaBoolean(int):
+    TYPE = "boolean"
+    TRUE = True
+    FALSE = False
+
+    def booleanValue(self):
+        return bool(self)
+
+    @classmethod
+    def valueOf(cls, value):
+        return cls(str(value).lower() == "true" if isinstance(value, str) else bool(value))
+
+
+class _JavaClass:
+    @staticmethod
+    def forName(name):
+        return InputClass(str(name))
+
+
+class _JavaLocale:
+    def __init__(self, language="", country=""):
+        self.language, self.country = str(language), str(country)
+
+    @classmethod
+    def getDefault(cls):
+        import locale
+        parts = (locale.getlocale()[0] or "").split("_", 1)
+        return cls(*parts)
+
+    def getLanguage(self):
+        return self.language
+
+    def getCountry(self):
+        return self.country
+
+    def toString(self):
+        return "_".join(part for part in (self.language, self.country) if part)
+
+
+def _java_array(_kind):
+    def create(values):
+        return [0] * values if isinstance(values, int) else list(values)
+    return create
+
+
 def modules():
     import types
     result = {}
@@ -230,6 +318,21 @@ def modules():
         return InputClass(name)
 
     result["java"].jclass = find_class
+    result["java"].jarray = _java_array
+    result["java"].cast = lambda _kind, value: value
+    result["java"].jint = result["java"].jlong = result["java"].jbyte = int
+    result["java"].jfloat = result["java"].jdouble = float
+    result["java"].jboolean = bool
+    for name in ("java.lang", "java.util"):
+        module = types.ModuleType(name)
+        result[name] = module
+        setattr(result["java"], name.rsplit(".", 1)[-1], module)
+    result["java.lang"].Integer = _JavaInteger
+    result["java.lang"].Long = _JavaLong
+    result["java.lang"].Float = _JavaFloat
+    result["java.lang"].Boolean = _JavaBoolean
+    result["java.lang"].Class = _JavaClass
+    result["java.util"].Locale = _JavaLocale
     result["hook_utils"].find_class = find_class
     for name in METHODS:
         module = CLASS_MODULES[name]

@@ -119,7 +119,9 @@ void AddToggle(
 		rpl::producer<QString> subtitle = nullptr,
 		bool longSubtitle = false) {
 	const auto withSubtitle = bool(subtitle);
-	const auto &subtitleSt = st::exteraButtonWithSubtitle;
+	const auto &subtitleSt = longSubtitle
+        ? st::exteraButtonWithLongSubtitle
+        : st::exteraButtonWithSubtitle;
 	auto titleCopy = rpl::duplicate(title);
 	const auto button = builder.addButton({
 		.id = u"extera/"_q + key,
@@ -161,7 +163,7 @@ void AddToggle(
 				label->height() - st::exteraSubtitle.style.font->height,
 				0);
 			auto padding = st.padding;
-			padding.setBottom(padding.bottom() + extra);
+			padding.setBottom(padding.bottom() + extra + st::exteraSubtitleSkip);
 			button->setPaddingOverride(padding);
 		}, label->lifetime());
 	}
@@ -1200,7 +1202,6 @@ void ShowBadgeInfoBox(not_null<Window::SessionController*> controller) {
 			box->closeBox();
 			Extera::ShowCompanionSettings(controller);
 		});
-		box->addButton(tr::lng_close(), [=] { box->closeBox(); });
 	}));
 }
 
@@ -2282,10 +2283,16 @@ void PartAppearance4(SectionBuilder &builder) {
 			.onClick = [=] { ChooseMonetImage(controller); },
 		});
 		AddToggle(builder, u"ox_md3_glow"_q, tr::lng_oxd_md3_glow());
-		AddToggle(builder, u"md3_glass_media"_q, tr::lng_oxd_md3_glass_media());
-		AddToggle(builder, u"md3_glass_profiles"_q, tr::lng_oxd_md3_glass_profiles());
-		AddToggle(builder, u"md3_glass_headers"_q, tr::lng_oxd_md3_glass_headers());
-		AddToggle(builder, u"md3_glass_player"_q, tr::lng_oxd_md3_glass_player());
+		AddSwitchGroup(
+			builder,
+			u"md3_glass_surfaces"_q,
+			tr::lng_oxd_md3_glass_surfaces,
+			{
+				{ u"md3_glass_media"_q, &tr::lng_oxd_md3_glass_media },
+				{ u"md3_glass_profiles"_q, &tr::lng_oxd_md3_glass_profiles },
+				{ u"md3_glass_headers"_q, &tr::lng_oxd_md3_glass_headers },
+				{ u"md3_glass_player"_q, &tr::lng_oxd_md3_glass_player },
+			});
 		auto blurPercentValues = std::vector<int>();
 		for (auto value = 0; value <= 100; value += 5) {
 			blurPercentValues.push_back(value);
@@ -3876,38 +3883,51 @@ void BuildPluginsEngine(SectionBuilder &builder) {
 	});
 	builder.addSkip();
 	builder.addSubsectionTitle(tr::lng_oxd_trusted_sources());
-	builder.card([&] {
-		for (const auto &source : Extera::PluginTrust::Sources()) {
-			const auto bare = source.id;
-			const auto username = source.username;
-			if (username.compare(u"exteraPluginRepo"_q, Qt::CaseInsensitive) == 0) {
-				continue;
-			}
-			const auto channel = controller
-				? controller->session().data().channelLoaded(ChannelId(bare))
-				: nullptr;
-			builder.addButton({
-				.id = u"extera/trusted_"_q + QString::number(bare),
-				.title = rpl::single(channel
-					? channel->name()
-					: !username.isEmpty()
-					? (u"@"_q + username)
-					: tr::lng_oxd_trusted_channel(
-						tr::now,
-						lt_id,
-						QString::number(bare))),
-				.icon = { &st::menuIconOxdPuzzle },
-				.onClick = [=] {
-					if (channel) {
-						controller->showPeerHistory(
-							channel,
-							Window::SectionShow::Way::Forward);
-					} else if (!username.isEmpty()) {
-						UrlClickHandler::Open(u"https://t.me/"_q + username);
+	builder.add([=](const WidgetContext &ctx) {
+		auto list = object_ptr<Ui::VerticalLayout>(ctx.container);
+		const auto raw = list.data();
+		if (controller) {
+			const auto weak = base::make_weak(controller);
+			const auto rebuild = [=] {
+				raw->clear();
+				const auto controller = weak.get();
+				if (!controller) {
+					return;
+				}
+				for (const auto &source : Extera::PluginTrust::Sources()) {
+					const auto channel = controller->session().data().channelLoaded(
+						ChannelId(source.id));
+					const auto username = !source.username.isEmpty()
+						? source.username
+						: channel ? channel->username() : QString();
+					if (username.compare(u"exteraPluginRepo"_q, Qt::CaseInsensitive) == 0) {
+						continue;
 					}
-				},
-			});
+					const auto title = channel
+						? channel->name()
+						: !username.isEmpty()
+						? (u"@"_q + username)
+						: tr::lng_oxd_trusted_channel(
+							tr::now, lt_id, QString::number(source.id));
+					const auto row = raw->add(object_ptr<Ui::SettingsButton>(
+						raw, rpl::single(title), st::settingsButtonNoIcon));
+					row->setClickedCallback([=] {
+						if (const auto controller = weak.get()) {
+							if (channel) {
+								controller->showPeerHistory(channel, Window::SectionShow::Way::Forward);
+							} else if (!username.isEmpty()) {
+								UrlClickHandler::Open(u"https://t.me/"_q + username);
+							}
+						}
+					});
+				}
+			};
+			rebuild();
+			Extera::PluginTrust::SourcesChanges() | rpl::on_next(
+				[=](bool) { rebuild(); }, raw->lifetime());
+			Extera::PluginTrust::RefreshCatalogSources(&controller->session());
 		}
+		return SectionBuilder::WidgetToAdd{ .widget = std::move(list) };
 	});
 	AddAbout(builder, tr::lng_oxd_trusted_sources_about());
 }

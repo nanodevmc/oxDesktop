@@ -114,7 +114,9 @@ class JavaSdkTests(unittest.TestCase):
         self.assertTrue(os.path.isdir(file.getAbsolutePath()))
 
     def test_loader_and_reflection(self):
-        loader = oxd_java.DexClassLoader("unused.dex", None, None, oxd_java.ClassLoader())
+        with self.assertRaises(PermissionError):
+            oxd_java.DexClassLoader("unused.dex", None, None, oxd_java.ClassLoader())
+        loader = oxd_java.ClassLoader()
         cls = loader.loadClass("java.io.File")
         file = cls("example")
         method = cls.getMethod("getAbsolutePath")
@@ -160,6 +162,26 @@ class IsolationRoutingTests(unittest.TestCase):
             extera_host._activate(record)
         worker.assert_called_once_with(record, mode="compat")
         instantiate.assert_not_called()
+
+    def test_compat_manifest_routes_to_worker(self):
+        record = extera_host.Record("test.plugin", {"id": "test", "isolation": "compat"})
+        with patch.object(extera_host, "_blocked_reason", return_value=None), \
+                patch.object(extera_host, "_auto_isolation_compatible", return_value=True), \
+                patch.object(extera_host, "_activate_isolated_worker") as worker, \
+                patch.object(extera_host, "_instantiate") as instantiate:
+            extera_host._activate(record)
+        worker.assert_called_once_with(record, mode="compat")
+        instantiate.assert_not_called()
+
+    def test_compat_manifest_cannot_bypass_classification(self):
+        record = extera_host.Record("test.plugin", {"id": "test", "isolation": "compat"})
+        with patch.object(extera_host, "_blocked_reason", return_value=None), \
+                patch.object(extera_host, "_auto_isolation_compatible", return_value=False), \
+                patch.object(extera_host, "_activate_isolated_worker") as worker:
+            extera_host._activate(record)
+        self.assertTrue(record.isolation_blocked)
+        self.assertTrue(record.error)
+        worker.assert_not_called()
 
     def test_switch_restarts_enabled_plugins(self):
         record = extera_host.Record("test.plugin", {"id": "test"})

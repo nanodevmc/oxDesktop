@@ -136,6 +136,8 @@ class Stub:
         known = _api_member(object.__getattribute__(self, "_name"), item)
         if known is not _NO_MEMBER:
             return known
+        if item.startswith("_"):
+            raise AttributeError(item)
         _note_unsupported(f"{object.__getattribute__(self, '_name')}.{item}")
         return lenient(self._name, item)
 
@@ -556,7 +558,7 @@ class _Browser:
 
 class LenientMeta(type):
     def __getattr__(cls, item: str) -> Any:
-        if item.startswith("__") and item.endswith("__") or item in ("_java_name", "_oxd_reflection"):
+        if item.startswith("_"):
             raise AttributeError(item)
         java_name = next((base.__dict__["_java_name"] for base in cls.__mro__
                           if isinstance(base.__dict__.get("_java_name"), str)), None)

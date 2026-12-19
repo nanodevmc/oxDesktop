@@ -6,6 +6,7 @@
 #include "apiwrap.h"
 #include "base/random.h"
 #include "base/weak_ptr.h"
+#include <crl/crl_async.h>
 #include "data/data_session.h"
 #include "data/data_peer.h"
 #include "data/data_user.h"
@@ -36,6 +37,7 @@
 #include <QtNetwork/QNetworkAccessManager>
 #include <QtNetwork/QNetworkReply>
 #include <algorithm>
+#include <atomic>
 #include <cmath>
 #include <functional>
 #include <memory>
@@ -44,7 +46,84 @@ namespace Extera {
 namespace {
 
 constexpr auto kRefreshInterval = 30 * 1000;
-constexpr auto kFrameInterval = 65;
+constexpr auto kFrameInterval = 33;
+constexpr auto kFrameCount = 90;
+constexpr auto kFrameWidth = 240;
+constexpr auto kFrameHeight = 174;
+
+struct FrameCache {
+	std::atomic<bool> cancelled = false;
+	std::vector<QImage> images;
+
+	void paint(QPainter &p, const QRectF &rect, qint64 elapsed) const {
+		if (images.empty() || rect.isEmpty()) {
+			return;
+		}
+		const auto index = std::min(
+			int(images.size()) - 1,
+			int((elapsed / kFrameInterval) % kFrameCount));
+		auto size = QSizeF(kFrameWidth, kFrameHeight);
+		size.scale(rect.size(), Qt::KeepAspectRatio);
+		const auto target = QRectF(rect.center() - QPointF(
+			size.width() / 2,
+			size.height() / 2), size);
+		p.save();
+		p.setRenderHint(QPainter::SmoothPixmapTransform);
+		p.drawImage(target, images[index]);
+		p.restore();
+	}
+};
+
+void ClearFrames(std::shared_ptr<FrameCache> &frames) {
+	if (frames) {
+		frames->cancelled.store(true);
+		frames.reset();
+	}
+}
+
+std::shared_ptr<FrameCache> PrepareFrames(
+		Ui::RpWidget *widget,
+		CompanionAppearance appearance,
+		float rotation = 0) {
+	auto frames = std::make_shared<FrameCache>();
+	const auto target = QPointer<Ui::RpWidget>(widget);
+	const auto weak = std::weak_ptr<FrameCache>(frames);
+	QObject::connect(widget, &QObject::destroyed, [weak] {
+		if (const auto frames = weak.lock()) {
+			frames->cancelled.store(true);
+		}
+	});
+	const auto moving = appearance.motion && !anim::Disabled();
+	crl::async([=] {
+		auto model = CompanionModel();
+		model.setAppearance(appearance);
+		for (auto i = 0; i != (moving ? kFrameCount : 1); ++i) {
+			if (frames->cancelled.load()) {
+				return;
+			}
+			auto image = QImage(kFrameWidth, kFrameHeight,
+				QImage::Format_ARGB32_Premultiplied);
+			if (image.isNull()) {
+				return;
+			}
+			image.fill(Qt::transparent);
+			{
+				auto p = QPainter(&image);
+				model.paint(p, QRectF(image.rect()), moving ? i / 30.f : -1.f,
+					rotation, 0.f);
+			}
+			crl::on_main([=, image = std::move(image)]() mutable {
+				if (!target || frames->cancelled.load()) {
+					return;
+				}
+				frames->images.push_back(std::move(image));
+				target->update();
+			});
+		}
+	});
+	return frames;
+}
+
 constexpr auto kMaxProfileBytes = 8192;
 
 std::vector<QString> ModelNames() {
@@ -254,10 +333,11 @@ QImage TileImage(CompanionModel &model, int index, int size, float ratio) {
 struct Preview {
 	CompanionAppearance appearance;
 	CompanionModel model;
+	std::shared_ptr<FrameCache> frames;
 	Ui::FixedHeightWidget *widget = nullptr;
 	QTimer *timer = nullptr;
 	QElapsedTimer clock;
-	qint64 poke = 0;
+	qint64 poke = -2000;
 	QPointF press;
 	float rotation = 0;
 	float initialRotation = 0;
@@ -266,6 +346,12 @@ struct Preview {
 
 void UpdatePreview(Preview *preview) {
 	preview->model.setAppearance(preview->appearance);
+	ClearFrames(preview->frames);
+	if (preview->widget && preview->widget->isVisible()) {
+		preview->frames = PrepareFrames(
+			preview->widget, preview->appearance, preview->rotation);
+		preview->clock.restart();
+	}
 	if (preview->timer) {
 		if (preview->appearance.motion && !anim::Disabled()
 			&& preview->widget->isVisible()) {
@@ -286,6 +372,7 @@ void AddPreview(Ui::GenericBox *box, Preview *preview) {
 	preview->widget = widget;
 	preview->clock.start();
 	preview->timer = new QTimer(widget);
+	preview->timer->setTimerType(Qt::PreciseTimer);
 	QObject::connect(preview->timer, &QTimer::timeout, widget, [=] {
 		widget->update();
 	});
@@ -316,27 +403,36 @@ void AddPreview(Ui::GenericBox *box, Preview *preview) {
 		const auto reaction = (preview->appearance.motion && since >= 0 && since < 1.4f)
 			? std::sin(since * 3.14159265f / 1.4f)
 			: 0.f;
-		const auto factor = .78 + .11 * preview->appearance.size;
+		const auto factor = .90 + .05 * preview->appearance.size;
 		const auto bounds = rect.adjusted(
 			rect.width() * (1 - factor) / 2,
 			rect.height() * (1 - factor) / 2,
 			-rect.width() * (1 - factor) / 2,
 			-rect.height() * (1 - factor) / 2);
-		preview->model.paint(
-			p,
-			bounds,
-			(preview->appearance.motion && !anim::Disabled()) ? elapsed / 1000.f : -1,
-			preview->rotation,
-			reaction);
+		if (preview->dragging) {
+			preview->model.paint(p, bounds, -1.f, preview->rotation, 0.f);
+		} else if (preview->frames) {
+			p.save();
+			p.translate(bounds.center());
+			p.rotate(reaction * -5);
+			p.scale(1 + reaction * .04, 1 + reaction * .04);
+			p.translate(-bounds.center());
+			preview->frames->paint(p, bounds, elapsed);
+			p.restore();
+		}
 	}, widget->lifetime());
 	widget->events() | rpl::on_next([=](not_null<QEvent*> event) {
 		switch (event->type()) {
 		case QEvent::Show:
+			if (!preview->frames) {
+				UpdatePreview(preview);
+			}
 			if (preview->appearance.motion && !anim::Disabled()) {
 				preview->timer->start(kFrameInterval);
 			}
 			break;
 		case QEvent::Hide:
+			ClearFrames(preview->frames);
 			preview->timer->stop();
 			break;
 		case QEvent::MouseButtonPress: {
@@ -345,6 +441,7 @@ void AddPreview(Ui::GenericBox *box, Preview *preview) {
 				preview->press = mouse->position();
 				preview->initialRotation = preview->rotation;
 				preview->dragging = true;
+				preview->timer->stop();
 			}
 		} break;
 		case QEvent::MouseMove:
@@ -363,6 +460,7 @@ void AddPreview(Ui::GenericBox *box, Preview *preview) {
 					preview->poke = preview->clock.elapsed();
 				}
 				preview->dragging = false;
+				UpdatePreview(preview);
 				widget->update();
 			}
 			break;
@@ -562,7 +660,7 @@ void SetupBadgeCompanionCard(
 		Window::SessionController *controller,
 		PeerData *peer) {
 	struct Card {
-		CompanionModel model;
+		std::shared_ptr<FrameCache> frames;
 		CompanionAppearance appearance;
 		QElapsedTimer clock;
 		QTimer *timer = nullptr;
@@ -570,12 +668,17 @@ void SetupBadgeCompanionCard(
 	const auto card = widget->lifetime().make_state<Card>();
 	card->clock.start();
 	card->timer = new QTimer(widget);
+	card->timer->setTimerType(Qt::PreciseTimer);
 	QObject::connect(card->timer, &QTimer::timeout, widget, [=] {
 		widget->update();
 	});
 	const auto rebuild = [=](CompanionAppearance value) {
 		card->appearance = value;
-		card->model.setAppearance(value);
+		ClearFrames(card->frames);
+		card->clock.restart();
+		if (widget->isVisible()) {
+			card->frames = PrepareFrames(widget, value);
+		}
 		if (value.motion && !anim::Disabled() && widget->isVisible()) {
 			card->timer->start(kFrameInterval);
 		} else {
@@ -637,23 +740,24 @@ void SetupBadgeCompanionCard(
 		p.drawText(QRectF(textRect.x(), top + titleHeight, textRect.width(), detailHeight),
 			Qt::AlignVCenter | (rtl ? Qt::AlignRight : Qt::AlignLeft),
 			st::normalFont->elided(name, int(textRect.width())));
-		const auto factor = .78 + .11 * card->appearance.size;
+		const auto factor = .90 + .05 * card->appearance.size;
 		const auto scaled = modelRect.adjusted(
 			modelRect.width() * (1 - factor) / 2,
 			modelRect.height() * (1 - factor) / 2,
 			-modelRect.width() * (1 - factor) / 2,
 			-modelRect.height() * (1 - factor) / 2);
-		card->model.paint(p, scaled,
-			(card->appearance.motion && !anim::Disabled())
-				? card->clock.elapsed() / 1000.f : -1,
-			0, 0);
+		if (card->frames) {
+			card->frames->paint(p, scaled, card->clock.elapsed());
+		}
 	}, widget->lifetime());
 	const auto weak = base::make_weak(controller);
 	widget->events() | rpl::on_next([=](not_null<QEvent*> event) {
-		if (event->type() == QEvent::Show && card->appearance.motion
-			&& !anim::Disabled()) {
-			card->timer->start(kFrameInterval);
+		if (event->type() == QEvent::Show) {
+			if (!card->frames) {
+				rebuild(card->appearance);
+			}
 		} else if (event->type() == QEvent::Hide) {
+			ClearFrames(card->frames);
 			card->timer->stop();
 		}
 		const auto click = event->type() == QEvent::MouseButtonRelease
@@ -778,8 +882,8 @@ void ShowCompanionSettings(Window::SessionController *controller) {
 		const auto motion = box->addRow(object_ptr<Ui::Checkbox>(
 			box,
 			tr::lng_oxd_companion_motion(tr::now),
-			true,
-			st::defaultBoxCheckbox));
+			editor->preview.appearance.motion,
+			st::defaultBoxCheckbox), st::companionCheckboxPadding);
 		motion->checkedChanges() | rpl::on_next([=](bool enabled) {
 			editor->dirty = true;
 			editor->preview.appearance.motion = enabled;
@@ -789,7 +893,7 @@ void ShowCompanionSettings(Window::SessionController *controller) {
 			box,
 			tr::lng_oxd_companion_visible(tr::now),
 			Bool(u"companion_visible"_q),
-			st::defaultBoxCheckbox));
+			st::defaultBoxCheckbox), st::companionCheckboxPadding);
 		visible->checkedChanges() | rpl::on_next([=](bool enabled) {
 			Config::Instance().setBool(u"companion_visible"_q, enabled);
 		}, visible->lifetime());

@@ -281,11 +281,14 @@ Application::Application()
 	) | rpl::on_next([](bool settings, bool chats, bool profiles, bool menus) {
 		Ui::SetMaterialSurfaces(settings, chats, profiles, menus);
 	}, _lifetime);
-	rpl::combine(
-		Extera::Config::Instance().boolChanges(u"md3_glass_headers"_q),
-		Extera::Config::Instance().boolChanges(u"md3_glass_player"_q),
-		Extera::Config::Instance().boolChanges(u"ox_md3_glow"_q)
-	) | rpl::skip(1) | rpl::on_next([](bool, bool, bool) {
+	Extera::Config::Instance().changes() | rpl::filter([](const QString &key) {
+		return key == u"md3_glass_headers"_q
+			|| key == u"md3_glass_player"_q
+			|| key == u"md3_glass_profiles"_q
+			|| key == u"md3_glass_media"_q
+			|| key == u"ox_md3_glow"_q
+			|| key == u"ox_md3_glow_blur_percent"_q;
+	}) | rpl::on_next([](const QString &) {
 		for (const auto widget : QApplication::allWidgets()) {
 			if (widget->isVisible()) {
 				widget->update();

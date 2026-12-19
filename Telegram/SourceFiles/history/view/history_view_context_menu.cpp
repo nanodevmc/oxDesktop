@@ -9,6 +9,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 
 #include "oxdesk/oxdesk_config.h"
 #include "extera/extera_menu.h"
+#include "extera/extera_plugins.h"
 #include "oxdesk/oxdesk_ocr.h"
 #include "oxdesk/oxdesk_shot.h"
 
@@ -1549,7 +1550,20 @@ void EditTagBox(
 			return;
 		}
 		const auto weak = base::make_weak(box);
-		controller->session().data().reactions().renameTag(id, text);
+		auto handled = false;
+		if (Extera::Plugins::Started() && !Extera::Plugins::Bypassing()) {
+			const auto custom = id.custom();
+			const auto result = Extera::Plugins::Call(u"event"_q, {
+				{ u"type"_q, u"saved_tag_rename"_q },
+				{ u"kind"_q, custom ? u"custom"_q : u"emoji"_q },
+				{ u"value"_q, custom ? QString::number(custom) : id.emoji() },
+				{ u"title"_q, text },
+			});
+			handled = result.toBool();
+		}
+		if (!handled) {
+			controller->session().data().reactions().renameTag(id, text);
+		}
 		if (const auto strong = weak.get()) {
 			strong->closeBox();
 		}

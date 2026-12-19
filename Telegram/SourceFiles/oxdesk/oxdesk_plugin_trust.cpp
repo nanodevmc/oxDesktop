@@ -19,6 +19,11 @@ namespace {
 
 base::flat_set<uint64> CatalogChannels;
 
+rpl::event_stream<bool> &CatalogChanges() {
+	static auto result = rpl::event_stream<bool>();
+	return result;
+}
+
 constexpr auto kChunk = 512 * 1024;
 constexpr auto kMaxSize = int64(8 * 1024 * 1024);
 
@@ -184,15 +189,53 @@ void Search(
 } // namespace
 
 std::vector<Source> Sources() {
-	if (const auto &remote = Extera::TrustedSources(); remote && !remote->empty()) {
-		auto result = std::vector<Source>();
-		result.reserve(remote->size());
+	auto result = std::vector<Source>();
+	if (const auto remote = Extera::TrustedSources()) {
 		for (const auto &source : *remote) {
 			result.push_back({ .id = source.id, .username = source.username });
 		}
-		return result;
 	}
-	return {};
+	for (const auto channel : CatalogChannels) {
+		if (channel && !ranges::contains(result, channel, &Source::id)) {
+			result.push_back({ .id = channel });
+		}
+	}
+	return result;
+}
+
+rpl::producer<bool> SourcesChanges() {
+	return CatalogChanges().events();
+}
+
+QString VerifiedCatalogInvite() {
+	return u"pPhOtEq00KhjYTc6"_q;
+}
+
+void RefreshCatalogSources(not_null<Main::Session*> session) {
+	session->api().request(MTPchatlists_CheckChatlistInvite(
+		MTP_string(VerifiedCatalogInvite())
+	)).done(crl::guard(session, [=](const MTPchatlists_ChatlistInvite &result) {
+		auto &owner = session->data();
+		auto peers = std::vector<MTPPeer>();
+		result.match([&](const MTPDchatlists_chatlistInvite &data) {
+			owner.processUsers(data.vusers());
+			owner.processChats(data.vchats());
+			peers.assign(data.vpeers().v.begin(), data.vpeers().v.end());
+		}, [&](const MTPDchatlists_chatlistInviteAlready &data) {
+			owner.processUsers(data.vusers());
+			owner.processChats(data.vchats());
+			peers.assign(data.valready_peers().v.begin(), data.valready_peers().v.end());
+			peers.insert(peers.end(), data.vmissing_peers().v.begin(), data.vmissing_peers().v.end());
+		});
+		auto channels = std::vector<uint64>();
+		for (const auto &mtpPeer : peers) {
+			const auto peer = owner.peer(peerFromMTP(mtpPeer));
+			if (peer->isChannel()) {
+				channels.push_back(uint64(peerToChannel(peer->id).bare));
+			}
+		}
+		SetCatalogTrustedChannels(channels);
+	})).send();
 }
 
 std::vector<uint64> TrustedChannels() {
@@ -215,6 +258,7 @@ void SetCatalogTrustedChannels(const std::vector<uint64> &channels) {
 			CatalogChannels.emplace(channel);
 		}
 	}
+	CatalogChanges().fire(true);
 }
 
 DocumentId TrustedEmoji() {

@@ -719,6 +719,8 @@ mtpRequestId FetchIds(
 // Walks the shared id sequence of private chats and basic groups down from
 // the scan cursor, window by window, until `enough` says so or `windows`
 // requests were made. Every found message lands in the cache.
+void ApplyDialogs(not_null<Main::Session*> session, const Dialogs &dialogs);
+
 mtpRequestId ScanCommonBox(
 		not_null<Main::Session*> session,
 		int windows,
@@ -740,9 +742,19 @@ mtpRequestId ScanCommonBox(
 		ids.push_back(id);
 	}
 	return FetchIds(session, nullptr, std::move(ids), crl::guard(session, [=](
-			Collected) {
+			Collected collected) {
 		if (const auto tracker = Find(session)) {
 			tracker->setScanCursor(till);
+			auto peers = std::vector<PeerId>();
+			for (const auto &message : collected.messages) {
+				const auto peer = PeerFromMessage(message);
+				if (peer && !ranges::contains(peers, peer)) {
+					peers.push_back(peer);
+				}
+			}
+			if (!peers.empty()) {
+				ApplyDialogs(session, tracker->cachedDialogs(peers));
+			}
 		}
 		ScanCommonBox(session, windows - 1, enough, done);
 	}));
@@ -840,7 +852,7 @@ void Track(not_null<Main::Session*> session) {
 	// after the first chat list request on a fresh login.
 	base::call_delayed(5 * crl::time(1000), session, [=] {
 		const auto tracker = Find(session);
-		if (!tracker || tracker->scanCursor()) {
+		if (!tracker) {
 			return;
 		}
 		RefreshDialogs(session, crl::guard(session, [=] {
@@ -861,19 +873,7 @@ void LoadDialogs(
 		return;
 	}
 	auto cached = tracker->cachedDialogs();
-	if (!cached.dialogs.isEmpty()) {
-		done(std::move(cached));
-		RefreshDialogs(session, crl::guard(session, [=] {
-			if (const auto tracker = Find(session)) {
-				ApplyDialogs(session, tracker->cachedDialogs());
-			}
-		}));
-		return;
-	}
-	RefreshDialogs(session, crl::guard(session, [=] {
-		const auto tracker = Find(session);
-		done(tracker ? tracker->cachedDialogs() : Dialogs());
-	}));
+	done(std::move(cached));
 }
 
 void LoadDialogEntries(

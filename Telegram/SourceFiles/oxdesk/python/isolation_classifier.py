@@ -12,6 +12,9 @@ is contained by the OS policy whatever it does.
 """
 
 import ast
+import io
+import os
+import zipfile
 
 
 # Pure standard-library modules that need no client or OS access beyond what
@@ -24,13 +27,17 @@ _STDLIB = frozenset((
     "hmac", "uuid", "copy", "decimal", "fractions", "statistics", "bisect",
     "heapq", "struct", "zlib", "difflib", "secrets", "traceback", "abc",
     "contextlib", "types", "warnings", "inspect", "locale", "pprint",
-    "__future__",
+    "threading", "pathlib", "weakref", "__future__",
 ))
 
 _SDK = frozenset(("base_plugin", "ui", "ui.settings", "ui.bulletin"))
 
 _MODULE_ATTRS = {
-    "java": frozenset(("jclass", "dynamic_proxy")),
+    "java": frozenset(("jclass", "dynamic_proxy", "jarray", "cast", "jint", "jlong",
+                       "jbyte", "jfloat", "jdouble", "jboolean")),
+    "java.lang": frozenset(("Class", "Boolean", "Integer", "Long", "Float")),
+    "java.util": frozenset(("Locale",)),
+    "gc": frozenset(("collect",)),
     "android.view": frozenset(("View", "ViewGroup", "Gravity")),
     "android.widget": frozenset(("TextView", "EditText", "LinearLayout", "FrameLayout", "ScrollView")),
     "android.graphics.drawable": frozenset(("ColorDrawable", "GradientDrawable")),
@@ -71,6 +78,7 @@ _FORBIDDEN_METHODS = frozenset((
 _UPDATE_HOOKS = frozenset(("updateNewMessage", "TL_updateNewMessage", "on_send_message_hook"))
 
 MAX_SOURCE = 2 * 1024 * 1024
+MAX_ARCHIVE = 16 * 1024 * 1024
 
 
 def _module_allowed(name):
@@ -83,11 +91,9 @@ def check(source, meta=None):
     reasons = []
     if meta.get("requirements"):
         reasons.append("external requirements")
-    if meta.get("format") == "elyx" or meta.get("is_archive"):
-        reasons.append("archive plugin")
     if isinstance(source, bytes):
         try:
-            source = source.decode("utf-8")
+            source = source.decode("utf-8-sig")
         except UnicodeDecodeError:
             return False, reasons + ["source is not UTF-8"]
     if len(source) > MAX_SOURCE:
@@ -232,10 +238,47 @@ def describe(reasons, tr):
     return lines + other[:4]
 
 
+def archive_source(snapshot, layout):
+    """Read a self-contained archive entry without extracting files."""
+    if not isinstance(layout, dict) or not layout.get("main") or not layout.get("metainfo"):
+        raise ValueError("archive layout is unavailable")
+    if len(snapshot) > MAX_ARCHIVE:
+        raise ValueError("archive is too large")
+    try:
+        with zipfile.ZipFile(io.BytesIO(snapshot)) as archive:
+            entries = archive.infolist()
+            if len(entries) > 4096 or any(entry.flag_bits & 1 for entry in entries):
+                raise ValueError("archive entries are unsupported")
+            names = [entry.filename for entry in entries if not entry.is_dir()]
+            if len(names) != len(set(names)):
+                raise ValueError("archive contains duplicate entries")
+            allowed = {layout["main"], layout["metainfo"]}
+            refmaps = {"refmap.yaml", "refmap.yml", "refmap.json"}
+            if any(name not in allowed and os.path.basename(name).lower() not in refmaps
+                   for name in names):
+                raise ValueError("archive contains additional files")
+            entry = archive.getinfo(layout["main"])
+            if entry.file_size > MAX_SOURCE:
+                raise ValueError("source is too large")
+            with archive.open(entry) as source:
+                result = source.read(MAX_SOURCE + 1)
+            if len(result) > MAX_SOURCE:
+                raise ValueError("source is too large")
+            return result
+    except (OSError, KeyError, zipfile.BadZipFile, RuntimeError) as error:
+        raise ValueError("archive cannot be read") from error
+
+
 def check_file(path, meta=None):
+    meta = meta or {}
+    archive = meta.get("format") == "elyx" or meta.get("is_archive")
     try:
         with open(path, "rb") as handle:
-            source = handle.read(MAX_SOURCE + 1)
+            source = handle.read((MAX_ARCHIVE if archive else MAX_SOURCE) + 1)
+        if archive:
+            source = archive_source(source, (meta.get("elyx") or {}).get("layout"))
     except OSError:
         return False, ["source cannot be read"]
+    except ValueError as error:
+        return False, [str(error)]
     return check(source, meta)

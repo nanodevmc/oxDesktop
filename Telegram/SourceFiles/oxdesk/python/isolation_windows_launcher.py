@@ -362,7 +362,7 @@ def _final_path(kernel32, handle):
     raise WindowsIsolationUnavailable("worker source path exceeds Windows path limits")
 
 
-def read_plugin_snapshot(path, plugin_root, limit):
+def read_plugin_snapshot(path, plugin_root, limit, archive=False):
     """Read a stable regular source file under the canonical plugin root."""
     kernel32, _userenv, _advapi32 = _apis()
     source = os.path.abspath(os.fspath(path))
@@ -398,9 +398,11 @@ def read_plugin_snapshot(path, plugin_root, limit):
         size = (source_info.nFileSizeHigh << 32) | source_info.nFileSizeLow
         if (source_info.dwFileAttributes & (_FILE_ATTRIBUTE_DIRECTORY | _FILE_ATTRIBUTE_REPARSE_POINT)
                 or source_info.nNumberOfLinks != 1
-                or size > limit or not source.lower().endswith((".py", ".plugin"))):
+                or size > limit or not source.lower().endswith(
+                    (".elyx", ".elyx.zip", ".eaf", ".eaf.zip") if archive
+                    else (".py", ".plugin"))):
             raise WindowsIsolationUnavailable(
-                "plugin source is not a singly-linked bounded regular .py/.plugin file")
+                "plugin source is not a singly-linked bounded regular file")
         canonical_source = _final_path(kernel32, source_handle)
         if not canonical_source.startswith(canonical_root.rstrip("\\") + "\\"):
             raise WindowsIsolationUnavailable("plugin source resolves outside the approved root")

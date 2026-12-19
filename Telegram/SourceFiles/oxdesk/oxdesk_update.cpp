@@ -3,6 +3,7 @@
 #include "oxdesk/oxdesk_changelog.h"
 #include "version_generated.h"
 #include "core/application.h"
+#include "storage/localstorage.h"
 #include "oxdesk/oxdesk_config.h"
 #include <QtCore/QCoreApplication>
 #include <QtCore/QCryptographicHash>
@@ -489,14 +490,22 @@ void ShowUpdateBox(not_null<Window::SessionController*> controller) {
 
 		const auto currentStatusText = [=] {
 			if (Instance().available.current()) {
-				return u"Доступно обновление "_q + Instance().version;
+				return tr::lng_settings_update_ready(tr::now)
+					+ u" "_q + Instance().version;
 			}
-			const auto remoteVer = Parse(Instance().version.isEmpty() ? VersionText() : Instance().version);
-			const auto currentVer = Current();
-			if (currentVer > remoteVer) {
-				return u"У вас установлена предварительная версия"_q;
+			if (Instance().version.isEmpty()) {
+				return tr::lng_settings_current_version(
+					tr::now, lt_version, VersionText());
 			}
-			return u"У вас установлена последняя версия"_q;
+			const auto current = Current();
+			const auto latest = Parse(Instance().version);
+			if (current > latest) {
+				return tr::lng_oxd_update_latest_release(
+					tr::now, lt_version, Instance().version);
+			} else if (current == latest) {
+				return tr::lng_settings_latest_installed(tr::now);
+			}
+			return tr::lng_settings_update_ready(tr::now) + u" "_q + Instance().version;
 		};
 
 		const auto statusLabel = statusCard->add(
@@ -551,6 +560,7 @@ void ShowUpdateBox(not_null<Window::SessionController*> controller) {
 			const auto previous = Extera::String(u"last_sync_time"_q);
 			config.setString(u"last_sync_time"_q, now);
 			if (config.saveNow()) {
+				Local::writeSettings();
 				syncTimeLabel->setText(getSyncText());
 				syncBtn->setText(tr::lng_oxd_settings_local_saved(tr::now));
 			} else {
@@ -583,10 +593,8 @@ void ShowUpdateBox(not_null<Window::SessionController*> controller) {
 						statusLabel->setText(tr::lng_settings_update_ready(tr::now) + u" "_q + Instance().version);
 						actionBtn->setText(tr::lng_update_telegram());
 					} else if (res == CheckResult::Beta) {
-						statusLabel->setText(tr::lng_settings_current_version(
-							tr::now,
-							lt_version,
-							Instance().version));
+						statusLabel->setText(tr::lng_oxd_update_latest_release(
+							tr::now, lt_version, Instance().version));
 						actionBtn->setText(tr::lng_settings_check_now());
 					} else if (res == CheckResult::Latest) {
 						statusLabel->setText(tr::lng_settings_latest_installed(tr::now));

@@ -1,6 +1,8 @@
 7.5.3.1 (18.12.2026)
 
 Ru:
+- SDK 0.1.9 исправляет обработку строковых хуков и переименование сохранённых тегов. Улучшена диагностика ограничений изоляции.
+- Исправлены отступы и стеклянные поверхности интерфейса, загрузка списка ботов и анимация питомцев.
 - Обновлена основа Telegram Desktop до 7.5.3, включая запись голосовых сообщений и исправления сбоев.
 - Оформление Material You и жидкого стекла расширено на шапки чатов, профилей и звонков, а также на плееры. Стекло шапок и плееров можно отключать отдельно.
 - Добавлена проверка переводов Crowdin на потерянные строки и ошибки подстановок.
@@ -44,6 +46,8 @@ Ru:
 - Расширены expressive-состояния MD3 для кнопок интерфейса клиента.
 
 En:
+- SDK 0.1.9 fixes named hooks and saved tag renaming. Isolation diagnostics now show the reason for incompatibility.
+- Improved interface spacing and glass surfaces, bot list loading, and companion animation.
 - Updated the Telegram Desktop base to 7.5.3, including voice recording and crash fixes.
 - Extended Material You and glass styling to chat, profile and call headers and player controls. Header and player glass have separate switches.
 - Added a Crowdin check for lost translations and placeholder errors.

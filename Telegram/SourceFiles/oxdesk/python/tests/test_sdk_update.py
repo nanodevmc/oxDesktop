@@ -16,7 +16,13 @@ import package_sdk
 sdk = package_sdk.sdk
 
 
-def newer_bundle(version="0.1.9", extra=None):
+def next_version(increment=1):
+    major, minor, patch = sdk.version_parts(sdk._BUNDLED_VERSION)
+    return f"{major}.{minor}.{patch + increment}"
+
+
+def newer_bundle(version=None, extra=None):
+    version = version or next_version()
     files = package_sdk.source_files()
     files["version.txt"] = f"\n{version}\n".encode()
     stream = io.BytesIO()
@@ -44,7 +50,7 @@ class SdkUpdateTests(unittest.TestCase):
 
     def test_manifest_must_match_version_file(self):
         manifest, data = newer_bundle()
-        manifest["version"] = "0.1.10"
+        manifest["version"] = next_version(2)
         with tempfile.TemporaryDirectory() as directory:
             with self.assertRaises(ValueError):
                 sdk.install_bundle(directory, manifest, data)

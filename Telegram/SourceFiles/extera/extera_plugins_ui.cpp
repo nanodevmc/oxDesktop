@@ -94,7 +94,6 @@ void ShowPluginSettingsPage(
 
 namespace {
 
-constexpr auto kVerifiedPluginRepositories = "pPhOtEq00KhjYTc6";
 
 void ShowPluginRepository(
 	not_null<Window::SessionController*> controller,
@@ -202,7 +201,7 @@ void ShowPluginCatalog(
 		const auto weakController = base::make_weak(controller);
 		controller->session().api().request(
 			MTPchatlists_CheckChatlistInvite(MTP_string(
-				QString::fromLatin1(kVerifiedPluginRepositories))))
+				Extera::PluginTrust::VerifiedCatalogInvite())))
 		.done(
 			[=](const MTPchatlists_ChatlistInvite &result) {
 				const auto strongBox = weakBox.get();
