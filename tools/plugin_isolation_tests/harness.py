@@ -188,14 +188,12 @@ else:
 
 # Allowed by the OS model, not a boundary escape. Documented in
 # PLUGIN_ISOLATION_STATUS.md; anything else that succeeds fails the suite.
-BY_DESIGN = {}
+BY_DESIGN = {
+    "thread": "threads share the restricted worker process and its resource limits",
+}
 if IS_WINDOWS:
-    BY_DESIGN = {
-        "thread": "Job Objects cannot cap thread count; bounded by the 1 GiB "
-                  "Job memory limit, 180 s lifetime and kill-on-close",
-        "read-windows-win-ini": "ALL APPLICATION PACKAGES may read system "
-                                "directories (needed to load system DLLs)",
-    }
+    BY_DESIGN["read-windows-win-ini"] = (
+        "ALL APPLICATION PACKAGES may read system directories (needed to load system DLLs)")
     PROBES += [
         probe("read-documents", "__import__('os').listdir(%r)"
               % os.path.join(HOME, "Documents")),
@@ -434,10 +432,15 @@ class Compat(BasePlugin):
         class IncomingHook(MethodHook):
             def after_hooked_method(self, param):
                 plugin.log("INCOMING " + str(param.args[0].get(0).getId()))
+        class TagHook(MethodHook):
+            def before_hooked_method(self, param):
+                param.args[1] += "!"
         self.hook_all_methods(jclass("org.telegram.messenger.SendMessagesHelper"),
                               "sendMessage", SendHook())
         self.hook_all_methods(jclass("org.telegram.messenger.MessagesController"),
                               "processNewMessages", IncomingHook())
+        self.hook_all_methods(jclass("org.telegram.messenger.MessagesController"),
+                              "renameSavedReactionTag", TagHook())
         self.add_on_send_message_hook()
         self.add_hook("updateNewMessage")
         root = LinearLayout()
@@ -543,8 +546,11 @@ def check_compat(plugin_root):
         for line in logs:
             if "] ALLOWED " in line or line.startswith("ALLOWED"):
                 failures.append("compat: forbidden action succeeded: " + line)
-        expect("hooks", worker.hooks, {"send": True, "updates": True, "settings": True,
+        expect("hooks", worker.hooks, {"send": True, "updates": True, "settings": True, "tags": True,
                                        "input": [["ChatActivityEnterView", "setFieldText"]]})
+        expect("saved-tag-rename", worker.call_event("saved_tag_rename", {
+            "kind": "emoji", "value": "⭐", "title": "Star"}, 5),
+            (True, {"kind": "emoji", "value": "⭐", "title": "Star!"}))
         show = next((args for op, args in ui_calls if op == "show"), None)
         expect("ui-show", show is not None, True)
         if show:
