@@ -35,6 +35,7 @@ jobs:
       SCCACHE_GHA_VERSION: windows-v1
       SCCACHE_MULTILEVEL_CHAIN: disk,gha
       SCCACHE_MULTILEVEL_WRITE_ERROR_POLICY: l0
+      SCCACHE_LOG: sccache::cache::multilevel=debug
     steps:
       - name: Configure GitHub compiler cache
         uses: actions/github-script@v7
@@ -51,13 +52,18 @@ jobs:
           $object = Join-Path $env:RUNNER_TEMP 'oxdesktop-cache-probe.obj'
           Set-Content -LiteralPath $source -Value 'int oxdesktop_cache_probe(void) { return 42; }' -Encoding ascii
           $env:SCCACHE_DIR = Join-Path $env:RUNNER_TEMP 'oxdesktop-cache-probe-first'
+          $firstLog = Join-Path $env:RUNNER_TEMP 'oxdesktop-cache-probe-first.log'
+          $env:SCCACHE_ERROR_LOG = $firstLog
           sccache --start-server
           if ($LASTEXITCODE -ne 0) { throw 'Could not start compiler cache' }
           sccache cl.exe /nologo /c $source "/Fo$object"
           if ($LASTEXITCODE -ne 0) { throw 'Initial compilation failed' }
+          Start-Sleep -Seconds 3
           sccache --stop-server
           if ($LASTEXITCODE -ne 0) { throw 'Could not flush compiler cache' }
           $env:SCCACHE_DIR = Join-Path $env:RUNNER_TEMP 'oxdesktop-cache-probe-second'
+          $secondLog = Join-Path $env:RUNNER_TEMP 'oxdesktop-cache-probe-second.log'
+          $env:SCCACHE_ERROR_LOG = $secondLog
           sccache --start-server
           if ($LASTEXITCODE -ne 0) { throw 'Could not restart compiler cache' }
           sccache cl.exe /nologo /c $source "/Fo$object"
@@ -65,7 +71,16 @@ jobs:
           $stats = sccache --show-stats --stats-format json | ConvertFrom-Json
           $hits = ($stats.stats.cache_hits.counts.PSObject.Properties | Measure-Object -Property Value -Sum).Sum
           sccache --stop-server
-          if (-not $hits) { throw 'GitHub compiler cache did not return a hit' }
+          if (-not $hits) {
+            foreach ($log in @($firstLog, $secondLog)) {
+              if (Test-Path $log) {
+                Get-Content $log | Where-Object { $_ -match 'write to level .* failed|Error checking cache level' } | ForEach-Object {
+                  $_ -replace 'https?://\S+', '[url]' -replace '[A-Za-z0-9_=-]{32,}', '[redacted]'
+                }
+              }
+            }
+            throw 'GitHub compiler cache did not return a hit'
+          }
           Write-Host "GitHub compiler cache hits: $hits"
 
   proxy:
