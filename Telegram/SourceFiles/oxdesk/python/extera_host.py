@@ -1711,6 +1711,33 @@ def _virtual_incoming(account, update):
                 break
 
 
+def _saved_tag_name(args):
+    import oxd_java
+    import tgnet_bridge
+    from saved_tags import ReactionsLayoutInBubble
+
+    kind, value, title = args.get("kind"), args.get("value"), args.get("title")
+    if (kind not in ("emoji", "custom") or not isinstance(value, str)
+            or not 0 < len(value) <= 128 or not isinstance(title, str)):
+        return None
+    if kind == "custom" and (len(value) > 20 or not value.isascii()
+                             or not value.isdecimal() or not 0 < int(value) < 2 ** 64):
+        return None
+    for record in _compat_workers("tag_names"):
+        ok, result = record.worker.call_event(
+            "saved_tag_name", {"kind": kind, "value": value, "title": title}, 0.25)
+        if ok and isinstance(result, str):
+            title = result[:256]
+    controller = tgnet_bridge.MessagesController
+    if oxd_java.has_shim_hooks(controller, "getSavedTagName"):
+        reaction = (ReactionsLayoutInBubble.VisibleReaction.fromCustomEmoji(int(value))
+                    if kind == "custom" else ReactionsLayoutInBubble.VisibleReaction.fromEmojicon(value))
+        result = controller.getInstance().getSavedTagName(reaction)
+        if isinstance(result, str):
+            title = result[:256]
+    return title
+
+
 def _saved_tag_rename(args):
     import oxd_java
     import tgnet_bridge
@@ -1760,6 +1787,8 @@ def _event(args):
     kind = args.get("type")
     account = args.get("account", 0)
     base = _base()
+    if kind == "saved_tag_name":
+        return _saved_tag_name(args)
     if kind == "saved_tag_rename":
         return _saved_tag_rename(args)
     if kind == "update":

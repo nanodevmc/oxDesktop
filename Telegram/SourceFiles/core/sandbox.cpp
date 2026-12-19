@@ -929,11 +929,6 @@ MTP::ProxyData Sandbox::sandboxProxy() const {
 void Sandbox::closeApplication() {
 	if (CurrentLaunchState() == LaunchState::QuitProcessed) {
 		return;
-	} else if (CurrentLaunchState() == LaunchState::Running && _application) {
-		// Nobody asked to quit, yet the event loop is going away. Keep the
-		// working marker so the next launch shows the crash notice.
-		LOG(("Sandbox Error: event loop finished without a quit request."));
-		CrashReports::KeepMarkerOnFinish();
 	}
 	SetLaunchState(LaunchState::QuitProcessed);
 
