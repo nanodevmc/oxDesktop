@@ -13,6 +13,7 @@ is contained by the OS policy whatever it does.
 
 import ast
 import io
+import importlib.util
 import os
 import zipfile
 
@@ -93,9 +94,9 @@ def check(source, meta=None):
         reasons.append("external requirements")
     if isinstance(source, bytes):
         try:
-            source = source.decode("utf-8-sig")
-        except UnicodeDecodeError:
-            return False, reasons + ["source is not UTF-8"]
+            source = importlib.util.decode_source(source)
+        except (SyntaxError, UnicodeError, LookupError):
+            return False, reasons + ["source encoding is invalid"]
     if len(source) > MAX_SOURCE:
         return False, reasons + ["source is too large"]
     try:

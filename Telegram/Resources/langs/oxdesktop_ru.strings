@@ -910,3 +910,7 @@
 "lng_oxd_monet_theme" = "Тема";
 "lng_oxd_md3_glass_surfaces" = "Области стекла";
 "lng_oxd_update_latest_release" = "Последний релиз {version}";
+"lng_oxd_sdk_update_available" = "Доступна версия {version}.";
+"lng_oxd_sdk_update_ready" = "Версия {version} установлена. Перезапустите oxDesktop для её активации.";
+"lng_oxd_sdk_update_incompatible" = "Для версии {version} нужен более новый oxDesktop.";
+"lng_oxd_sdk_update_downloading" = "Скачивание и установка SDK...";

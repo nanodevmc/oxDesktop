@@ -1,5 +1,6 @@
 import ast
 import base64
+import importlib.util
 import json
 import re
 import struct
@@ -587,15 +588,19 @@ def _append_opaque_evidence(findings: Dict[str, List[str]], item: str) -> None:
 
 
 def _is_compiled_bytecode(filename: str, content: bytes) -> bool:
-    if filename.endswith(".pyc"):
+    if filename.lower().endswith((".pyc", ".pyo")):
         return True
-    if len(content) >= 4 and content[2:4] == b"\r\n":
-        return False
+    return len(content) >= 4 and content[2:4] == b"\r\n" and b"\0" in content[:16]
+
+
+def _scan_source_bytes(data: bytes) -> Dict[str, List[str]]:
     try:
-        content.decode("utf-8")
-    except UnicodeDecodeError:
-        return True
-    return False
+        source = importlib.util.decode_source(data)
+    except (SyntaxError, UnicodeError, LookupError):
+        findings = _scan_source_string(data.decode("utf-8", errors="replace"))
+        _append_opaque_evidence(findings, "invalid source encoding")
+        return findings
+    return _scan_source_string(source)
 
 
 def _scan_zip_container(path: str) -> Dict[str, List[str]]:
@@ -639,7 +644,7 @@ def _scan_zip_container(path: str) -> Dict[str, List[str]]:
             if was_truncated:
                 _append_opaque_evidence(findings, f"truncated source ({entry.filename})")
 
-            _merge_dictionaries(findings, _scan_source_string(raw_data.decode("utf-8", errors="replace")))
+            _merge_dictionaries(findings, _scan_source_bytes(raw_data))
 
     return {k: v for k, v in findings.items() if v}
 
@@ -659,7 +664,7 @@ def scan(path: str) -> Dict[str, List[str]]:
     if _is_compiled_bytecode(path, raw_data):
         return {KEY_OBFUSCATION: ["compiled bytecode"]}
 
-    results = _scan_source_string(raw_data.decode("utf-8", errors="replace"))
+    results = _scan_source_bytes(raw_data)
     if truncated:
         _append_opaque_evidence(results, "truncated source")
     return results
@@ -676,13 +681,14 @@ def _read_candidate_sources(path: str) -> List[str]:
                 if entry.filename.endswith(".py") and not entry.is_dir():
                     try:
                         with zf.open(entry) as stream:
-                            texts.append(stream.read(_MAX_FILE_BYTES).decode("utf-8", errors="replace"))
+                            data = stream.read(_MAX_FILE_BYTES)
+                            texts.append(importlib.util.decode_source(data))
                     except Exception:
                         continue
         return texts
     try:
         with open(path, "rb") as handle:
-            return [handle.read(_MAX_FILE_BYTES).decode("utf-8", errors="replace")]
+            return [importlib.util.decode_source(handle.read(_MAX_FILE_BYTES))]
     except Exception:
         return []
 

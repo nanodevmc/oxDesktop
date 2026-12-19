@@ -1,6 +1,7 @@
 #include "oxdesk/oxdesk_update.h"
 
 #include "oxdesk/oxdesk_changelog.h"
+#include "extera/extera_plugins.h"
 #include "version_generated.h"
 #include "core/application.h"
 #include "storage/localstorage.h"
@@ -434,6 +435,66 @@ QString AvailableVersion() {
 
 QString Changelog() {
 	return Instance().changelog;
+}
+
+void ShowSdkUpdateBox(not_null<Window::SessionController*> controller) {
+	controller->show(Box([=](not_null<Ui::GenericBox*> box) {
+		box->setTitle(tr::lng_oxd_plugins_sdk_version());
+		const auto content = box->verticalLayout();
+		const auto label = content->add(
+			object_ptr<Ui::FlatLabel>(content, QString(), st::boxLabel),
+			st::exteraSdkUpdateLabelPadding);
+		const auto button = content->add(
+			object_ptr<Ui::RoundButton>(
+				content, tr::lng_settings_check_now(), st::exteraInstallButton),
+			st::exteraSdkUpdateButtonPadding);
+		button->setFullRadius(true);
+		button->setTextTransform(Ui::RoundButtonTextTransform::NoTransform);
+		const auto read = [] {
+			return Plugins::Call(u"sdk_update_status"_q).toObject();
+		};
+		const auto refresh = [=] {
+			const auto status = read();
+			const auto state = status.value(u"state"_q).toString();
+			const auto version = status.value(u"version"_q).toString();
+			const auto current = status.value(u"current"_q).toString();
+			auto text = tr::lng_settings_current_version(tr::now, lt_version, current);
+			if (state == u"available"_q) {
+				text += u"\n"_q + tr::lng_oxd_sdk_update_available(tr::now, lt_version, version);
+			} else if (state == u"ready"_q) {
+				text += u"\n"_q + tr::lng_oxd_sdk_update_ready(tr::now, lt_version, version);
+			} else if (state == u"incompatible"_q) {
+				text += u"\n"_q + tr::lng_oxd_sdk_update_incompatible(tr::now, lt_version, version);
+			} else if (state == u"checking"_q) {
+				text += u"\n"_q + tr::lng_settings_update_checking(tr::now);
+			} else if (state == u"downloading"_q) {
+				text += u"\n"_q + tr::lng_oxd_sdk_update_downloading(tr::now);
+			} else if (state == u"error"_q) {
+				text += u"\n"_q + tr::lng_settings_update_fail(tr::now);
+			} else if (state == u"latest"_q) {
+				text += u"\n"_q + tr::lng_settings_latest_installed(tr::now);
+			}
+			label->setText(text);
+			button->setText(state == u"available"_q
+				? tr::lng_oxd_auto_update_install()
+				: state == u"ready"_q
+				? tr::lng_settings_restart_now()
+				: tr::lng_settings_check_now());
+		};
+		button->setClickedCallback([=] {
+			const auto state = read().value(u"state"_q).toString();
+			if (state == u"ready"_q) {
+				box->closeBox();
+				Core::Restart();
+			} else if (state == u"available"_q) {
+				Plugins::Call(u"sdk_update_install"_q);
+			} else if (state != u"checking"_q && state != u"downloading"_q) {
+				Plugins::Call(u"sdk_update_check"_q);
+			}
+		});
+		refresh();
+		Plugins::listChanges() | rpl::on_next(refresh, box->lifetime());
+	}));
 }
 
 void ShowUpdateBox(not_null<Window::SessionController*> controller) {

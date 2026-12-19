@@ -13,12 +13,14 @@ The workflow rejects changed SDK content with an unchanged version and rejects
 version downgrades. The Windows and Linux builds validate the same bundle and
 include the bundled SDK as a fallback.
 
-The client checks the official repository on startup and every 24 hours.
-It verifies the archive and individual file checksums, rejects unsafe
-archive paths and activates a compatible update on the next launch. The
-manifest lists required native exports. Clients missing any export retain
+The client checks the official repository on startup and every five minutes.
+An available version opens an update dialog. You can also select **Settings →
+Plugins → oxDesktop SDK** to check manually. Download and installation start
+when you select **Download and install**. Restart the client to activate it.
+The client verifies archive and individual file checksums and rejects unsafe
+archive paths. The manifest lists required native exports. Clients missing any export retain
 their bundled SDK until a compatible client release is installed. The
-active version appears under **Settings → Plugins → oxDesktop SDK**.
+active version appears in the same settings row.
 The bundled SDK is used when the update is missing, incompatible or damaged.
 
 The update source is the official GitHub repository over HTTPS. Checksums

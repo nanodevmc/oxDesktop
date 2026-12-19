@@ -16,7 +16,8 @@ fake.settings_changed = lambda plugin_id: None
 fake.toast = lambda message: None
 fake.chat_input_events = lambda enabled: None
 fake.clear_ui_override = lambda plugin, target: None
-sys.modules.setdefault("_extera", fake)
+from _native_stub import register
+fake = register(fake)
 
 import extera_host
 import hook_utils

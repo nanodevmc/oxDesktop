@@ -30,6 +30,9 @@ mock_extera.send_raw_request = lambda b64, cb: raw_requests.append(b64) or 1001
 mock_extera.run_on_main = lambda fn, d=0: fn()
 mock_extera.show_alert = lambda s: None
 mock_extera.settings_changed = lambda s: None
+mock_extera.chat_input_events = lambda enabled: None
+mock_extera.clear_ui_override = lambda plugin, target: None
+mock_extera.plugins_changed = lambda: None
 mock_extera.current_peer = lambda: 123456789
 mock_extera.get_selected_account = lambda: 0
 mock_extera.self_id = lambda: 99999
@@ -192,27 +195,21 @@ class Plugin(BasePlugin):
     def create_settings(self):
         return [s.Switch(key="sw", title="Switch")]
 ''')
-        init_res = json.loads(extera_host.dispatch("init", json.dumps({
-            "plugins": p_dir,
-            "settings": s_dir,
-            "safe_mode": False,
-            "unknown_sources": True
-        })))
+        from unittest.mock import patch
+        with patch.object(extera_host, "_enable_fault_log"):
+            init_res = json.loads(extera_host.dispatch("init", json.dumps({
+                "plugins": p_dir,
+                "settings": s_dir,
+                "safe_mode": False,
+                "unknown_sources": True
+            })))
         assert init_res["ok"]
         list_res = json.loads(extera_host.dispatch("list", "{}"))
         assert len(list_res["result"]) == 1
         assert list_res["result"][0]["id"] == "test_plug"
 
         del_res = json.loads(extera_host.dispatch("delete", json.dumps({"id": "test_plug"})))
-        assert del_res["ok"]
-        # _init() enables faulthandler against this test's temporary plugin
-        # directory. Close the process-wide stream before TemporaryDirectory
-        # removes it; Windows refuses to delete an open file.
-        import faulthandler
-        faulthandler.disable()
-        if extera_host._fault_log is not None:
-            extera_host._fault_log.close()
-            extera_host._fault_log = None
+        assert del_res["ok"], del_res.get("error")
     print("  -> PASSED")
 
 

@@ -2345,6 +2345,9 @@ def _shutdown(args):
 
 _METHODS = {
     "sdk_version": lambda args: __import__("sdk_bootstrap").active_version(),
+    "sdk_update_status": lambda args: __import__("sdk_bootstrap").status(),
+    "sdk_update_check": lambda args: __import__("sdk_bootstrap").request_check(),
+    "sdk_update_install": lambda args: __import__("sdk_bootstrap").request_install(),
     "init": _init,
     "shutdown": _shutdown,
     "reload": _reload,

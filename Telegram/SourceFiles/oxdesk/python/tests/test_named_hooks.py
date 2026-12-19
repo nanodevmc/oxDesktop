@@ -10,7 +10,8 @@ native.log = lambda *args: None
 native.chat_input_events = lambda *args: None
 native.saved_tag_name = lambda kind, value: "Original"
 native.rename_saved_tag = lambda *args: None
-sys.modules.setdefault("_extera", native)
+from _native_stub import register
+native = register(native)
 
 import _compat
 import base_plugin

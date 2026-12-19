@@ -930,6 +930,8 @@ logoutIconContactSupport: icon {{ "logout/contact_support-24x24", menuIconColor 
 settingsToastStarIcon: icon {{ "toast/star", toastFg }};
 
 exteraInstallWidth: 420px;
+exteraSdkUpdateLabelPadding: margins(24px, 16px, 24px, 16px);
+exteraSdkUpdateButtonPadding: margins(20px, 0px, 20px, 20px);
 exteraInstallBox: Box(defaultBox) {
 	buttonPadding: margins(0px, 0px, 0px, 0px);
 	buttonHeight: 0px;

@@ -825,3 +825,7 @@
 "lng_oxd_auto_update_confirm" = "Preguntar antes de descargar";
 "lng_oxd_md3_glass_surfaces" = "Superficies de cristal";
 "lng_oxd_update_latest_release" = "Última versión publicada {version}";
+"lng_oxd_sdk_update_available" = "La versión {version} está disponible.";
+"lng_oxd_sdk_update_ready" = "La versión {version} está instalada. Reinicia oxDesktop para activarla.";
+"lng_oxd_sdk_update_incompatible" = "La versión {version} requiere un oxDesktop más reciente.";
+"lng_oxd_sdk_update_downloading" = "Descargando e instalando el SDK...";

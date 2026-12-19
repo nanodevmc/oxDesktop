@@ -16,7 +16,8 @@ native.toast = lambda message: None
 native.clear_ui_override = lambda plugin, target: None
 native.chat_input_events = lambda enabled: None
 native.views_update = lambda op: None
-sys.modules.setdefault("_extera", native)
+from _native_stub import register
+native = register(native)
 
 import base_plugin
 import chat_input_compat as chat

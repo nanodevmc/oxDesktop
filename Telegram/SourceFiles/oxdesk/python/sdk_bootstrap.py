@@ -31,10 +31,17 @@ RELEASE_URL = (
 )
 MAX_ARCHIVE = 16 * 1024 * 1024
 MAX_FILE = 4 * 1024 * 1024
+CHECK_INTERVAL = 5 * 60
 _BUNDLED_VERSION = _sdk_version.__version__
 _RUNTIME_API = _sdk_version.SDK_RUNTIME_API
 _active_version = _BUNDLED_VERSION
 _started = False
+_lock = threading.Lock()
+_directory = None
+_state = "idle"
+_version = ""
+_pending = None
+_busy = False
 
 
 def version_parts(value):
@@ -65,13 +72,14 @@ def valid_file_name(name):
             and name.endswith((".py", ".strings", ".tl", ".json.gz", ".md")))
 
 
-def validate_manifest(manifest):
+def validate_manifest(manifest, allow_incompatible_runtime=False):
     if (not isinstance(manifest, dict)
             or set(manifest) != {
                 "schema", "version", "runtime_api", "sha256", "files", "native_api"}
             or type(manifest["schema"]) is not int or manifest["schema"] != 1
             or type(manifest["runtime_api"]) is not int
-            or manifest["runtime_api"] != _RUNTIME_API):
+            or manifest["runtime_api"] < 1
+            or (not allow_incompatible_runtime and manifest["runtime_api"] != _RUNTIME_API)):
         raise ValueError("Incompatible SDK manifest")
     version_parts(manifest["version"])
     hashes = [manifest["sha256"]]
@@ -244,18 +252,86 @@ def update(directory):
     return install_bundle(directory, manifest, _download("oxdesktop-sdk.zip", MAX_ARCHIVE))
 
 
+def status():
+    with _lock:
+        return {"current": _active_version, "state": _state, "version": _version}
+
+
+def _notify():
+    try:
+        import _extera
+        if _extera.sdk_update_ui:
+            _extera.plugins_changed()
+    except (ImportError, AttributeError):
+        pass
+
+
+def _check(directory):
+    manifest = validate_manifest(json.loads(_download("oxdesktop-sdk.json", 65536)),
+                                 allow_incompatible_runtime=True)
+    version = manifest["version"]
+    try:
+        installed = _installed(directory)
+    except (OSError, ValueError, UnicodeError, TypeError, RecursionError):
+        installed = None
+    if installed and version_parts(installed[1]) > version_parts(_active_version):
+        if version_parts(installed[1]) >= version_parts(version) and native_compatible(installed[2]):
+            return "ready", installed[1], None
+    if version_parts(version) <= version_parts(_active_version):
+        return "latest", version, None
+    if manifest["runtime_api"] != _RUNTIME_API or not native_compatible(manifest):
+        return "incompatible", version, None
+    return "available", version, manifest
+
+
+def _request(install=False):
+    global _busy, _state, _version, _pending
+    with _lock:
+        if _busy or _directory is None or (install and _pending is None):
+            return False
+        directory, manifest = _directory, _pending
+        _busy = True
+        _state = "downloading" if install else "checking"
+    _notify()
+
+    def run():
+        global _busy, _state, _version, _pending
+        try:
+            if install:
+                archive = _download("oxdesktop-sdk.zip", MAX_ARCHIVE)
+                install_bundle(directory, manifest, archive)
+                state, version, pending = "ready", manifest["version"], None
+            else:
+                state, version, pending = _check(directory)
+        except Exception:
+            state, version, pending = "error", "", None
+        with _lock:
+            _state, _version, _pending, _busy = state, version, pending, False
+        _notify()
+
+    threading.Thread(target=run, name="oxDesktop SDK request", daemon=True).start()
+    return True
+
+
+def request_check():
+    return _request()
+
+
+def request_install():
+    return _request(install=True)
+
+
 def start(directory):
-    global _started
+    global _started, _directory
     if _started:
         return
     _started = True
+    _directory = Path(directory)
+    request_check()
 
     def run():
-        while True:
-            try:
-                update(directory)
-            except (OSError, ValueError, TypeError, SyntaxError, zipfile.BadZipFile, RecursionError):
-                pass
-            threading.Event().wait(24 * 60 * 60)
+        interval = threading.Event()
+        while not interval.wait(CHECK_INTERVAL):
+            request_check()
 
     threading.Thread(target=run, name="oxDesktop SDK updater", daemon=True).start()

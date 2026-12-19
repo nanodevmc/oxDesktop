@@ -3853,17 +3853,6 @@ void BuildPluginsEngine(SectionBuilder &builder) {
 
 
 	builder.addSkip();
-	builder.addSubsectionTitle(tr::lng_oxd_plugins_sdk());
-	builder.card([&] {
-		builder.addButton({
-			.id = u"extera/plugins_sdk"_q,
-			.title = tr::lng_oxd_plugins_sdk_version(),
-			.st = &st::settingsButtonNoIcon,
-			.label = rpl::single(Extera::Plugins::Call(u"sdk_version"_q).toString()),
-		});
-	});
-
-	builder.addSkip();
 	builder.addSubsectionTitle(tr::lng_extera_links());
 	builder.card([&] {
 		AddLink(
@@ -4167,6 +4156,23 @@ void BuildPlugins(SectionBuilder &builder) {
 		PartPlugins2(builder);
 		PartChats1(builder);
 	});
+	const auto controller = builder.controller();
+	builder.addSkip();
+	builder.addSubsectionTitle(tr::lng_oxd_plugins_sdk());
+	builder.card([&] {
+		builder.addButton({
+			.id = u"extera/plugins_sdk"_q,
+			.title = tr::lng_oxd_plugins_sdk_version(),
+			.st = &st::settingsButtonNoIcon,
+			.label = rpl::single(Extera::Plugins::Call(u"sdk_version"_q).toString()),
+			.onClick = [=] {
+				if (controller) {
+					Extera::Update::ShowSdkUpdateBox(controller);
+				}
+			},
+		});
+	});
+
 }
 
 void PartSmartGhost(SectionBuilder &builder) {
