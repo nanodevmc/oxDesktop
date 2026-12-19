@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const source = await fs.readFile(path.join(root,
-  'Telegram/SourceFiles/extera/extera_companion_model.cpp'), 'utf8').then(s => s.replace(/\r\n/g, '\n'));
+  'Telegram/SourceFiles/oxdesk/oxdesk_companion_model.cpp'), 'utf8').then(s => s.replace(/\r\n/g, '\n'));
 const names = ['fox', 'cat', 'rabbit', 'bear', 'panda', 'wolf', 'dog',
   'raccoon', 'otter', 'owl', 'penguin', 'frog', 'dragon', 'axolotl', 'capybara'];
 const outfits = [1, 1, 3, 2, 4, 6, 1, 3, 7, 5, 2, 2, 4, 5, 3];

@@ -86,7 +86,7 @@ static PyObject *InitNativeModule() {
 
 int main(int argc, char **argv) {
     fs::path repoDir = fs::current_path();
-    fs::path pythonDir = repoDir / "Telegram" / "SourceFiles" / "extera" / "python";
+    fs::path pythonDir = repoDir / "Telegram" / "SourceFiles" / "oxdesk" / "python";
     if (!fs::exists(pythonDir / "extera_host.py")) {
         std::cerr << "Cannot find extera_host.py in " << pythonDir << std::endl;
         return 1;

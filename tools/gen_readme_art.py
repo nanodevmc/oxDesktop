@@ -13,7 +13,7 @@ OUT = sys.argv[1]
 os.makedirs(OUT, exist_ok=True)
 
 # Brand palette of the client's "Aero Delta" theme
-# (Telegram/Resources/aero-delta.tdesktop-theme, extera_app_icon.cpp):
+# (Telegram/Resources/aero-delta.tdesktop-theme, oxdesk_app_icon.cpp):
 #   #DA3018 windowBgActive / activeButtonBg / app icon
 #   #9E1F0E msgOutBg / dialogsBgActive (the dusky brand red)
 #   #FF5A43 windowActiveTextFg, #FF6C2A icon gradient
