@@ -64,7 +64,8 @@ TopBar::TopBar(
 	if (_st.radius) {
 		_roundRect.emplace(_st.radius, _st.bg);
 	}
-	setAttribute(Qt::WA_OpaquePaintEvent, !_roundRect);
+	setAttribute(Qt::WA_OpaquePaintEvent, false);
+	setAttribute(Qt::WA_NoSystemBackground, true);
 	setSelectedItems(std::move(selectedItems));
 	updateControlsVisibility(anim::type::instant);
 }
@@ -533,19 +534,26 @@ void TopBar::updateStoriesGeometry(int newWidth) {
 void TopBar::paintEvent(QPaintEvent *e) {
 	auto p = QPainter(this);
 
-	if (!_roundRect) {
+	const auto glass = Extera::MaterialHeaders()
+		&& Ui::MaterialProfiles();
+	if (glass) {
+		const auto surface = QRectF(rect()).adjusted(
+			st::lineWidth, st::lineWidth, -st::lineWidth, -st::lineWidth);
+		auto color = _st.bg->c;
+		color.setAlpha(190);
+		p.setRenderHint(QPainter::Antialiasing);
+		p.setPen(Qt::NoPen);
+		p.setBrush(color);
+		p.drawRoundedRect(surface, height() / 2., height() / 2.);
+		Extera::PaintMaterialWash(p, surface, height() / 2.,
+			st::windowActiveTextFg->c);
+	} else if (!_roundRect) {
 		p.fillRect(e->rect(), _st.bg);
 	} else {
 		_roundRect->paintSomeRounded(
 			p,
 			rect(),
 			RectPart::TopLeft | RectPart::TopRight);
-	}
-	if (Extera::MaterialHeaders() && Ui::MaterialProfiles()) {
-		const auto surface = QRectF(rect()).adjusted(
-			st::lineWidth, st::lineWidth, -st::lineWidth, -st::lineWidth);
-		Extera::PaintMaterialWash(p, surface, height() / 2.,
-			st::windowActiveTextFg->c);
 	}
 }
 
