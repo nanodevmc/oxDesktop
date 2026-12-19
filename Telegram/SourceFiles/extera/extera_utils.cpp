@@ -1,6 +1,6 @@
 #include "extera/extera_utils.h"
 
-#include "extera/extera_config.h"
+#include "oxdesk/oxdesk_config.h"
 
 #include "ui/text/text_entity.h"
 

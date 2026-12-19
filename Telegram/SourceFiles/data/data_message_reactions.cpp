@@ -7,7 +7,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "data/data_message_reactions.h"
 
-#include "extera/extera_config.h"
+#include "oxdesk/oxdesk_config.h"
 
 #include "api/api_global_privacy.h"
 #include "apiwrap.h"

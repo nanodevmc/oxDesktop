@@ -10,7 +10,7 @@ import zipfile
 
 
 ROOT = Path(__file__).resolve().parents[1]
-SOURCE = ROOT / "Telegram/SourceFiles/extera/python"
+SOURCE = ROOT / "Telegram/SourceFiles/oxdesk/python"
 DEXTRACE = ROOT / "Telegram/ThirdParty/DexTrace"
 sys.path.insert(0, str(SOURCE))
 import sdk_bootstrap as sdk

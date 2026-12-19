@@ -10,7 +10,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "history/history_item.h"
 #include "history/view/history_view_element.h"
 
-#include "extera/extera_config.h"
+#include "oxdesk/oxdesk_config.h"
 
 #include "api/api_chat_participants.h"
 #include "api/api_common.h"

@@ -126,7 +126,7 @@
 #           rm -rf "$APP/Contents/Resources/python311/lib/python3.11/config-3.11-darwin"
 #           find "$APP" -type l ! -exec test -e {} \; -print -delete
 #           mkdir -p "$APP/Contents/MacOS/python/extera"
-#           cp -r "$GITHUB_WORKSPACE/tdesktop/Telegram/SourceFiles/extera/python/." "$APP/Contents/MacOS/python/extera/"
+#           cp -r "$GITHUB_WORKSPACE/tdesktop/Telegram/SourceFiles/oxdesk/python/." "$APP/Contents/MacOS/python/extera/"
 #           rm -rf oxDesktop.app
 #           mv "$APP" oxDesktop.app
 #           codesign --force --deep --sign - oxDesktop.app

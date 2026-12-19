@@ -7,7 +7,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "core/crash_report_window.h"
 
-#include "extera/extera_crash_handler.h"
+#include "oxdesk/oxdesk_crash_handler.h"
 #include "core/crash_reports.h"
 #include "core/application.h"
 #include "core/sandbox.h"

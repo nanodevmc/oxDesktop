@@ -7,7 +7,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "iv/iv_rich_page.h"
 
-#include "extera/extera_config.h"
+#include "oxdesk/oxdesk_config.h"
 
 #include "base/algorithm.h"
 #include "base/flat_map.h"

@@ -19,7 +19,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/painter.h"
 #include "ui/round_rect.h"
 #include "ui/ui_utility.h"
-#include "extera/extera_config.h"
+#include "oxdesk/oxdesk_config.h"
 #include "window/window_session_controller.h"
 
 #include <algorithm>

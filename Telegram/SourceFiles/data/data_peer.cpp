@@ -7,9 +7,9 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "data/data_peer.h"
 #include "extera/extera_utils.h"
-#include "extera/extera_config.h"
+#include "oxdesk/oxdesk_config.h"
 #include "extera/extera_streamer.h"
-#include "extera/extera_app_icon.h"
+#include "oxdesk/oxdesk_app_icon.h"
 
 #include "api/api_chat_participants.h"
 #include "api/api_sensitive_content.h"

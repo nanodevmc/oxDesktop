@@ -10,7 +10,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/effects/ripple_animation.h"
 #include "ui/unread_badge_paint.h"
 #include "ui/painter.h"
-#include "extera/extera_config.h"
+#include "oxdesk/oxdesk_config.h"
 #include "extera/extera_plugins.h"
 #include "styles/style_chat_helpers.h"
 

@@ -7,7 +7,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "ui/filter_icons.h"
 
-#include "extera/extera_icon_pack.h"
+#include "oxdesk/oxdesk_icon_pack.h"
 #include "ui/emoji_config.h"
 #include "data/data_chat_filters.h"
 #include "ui/emoji_config.h"

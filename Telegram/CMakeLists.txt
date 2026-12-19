@@ -2176,39 +2176,39 @@ PRIVATE
     settings/cloud_password/settings_cloud_password_validate_icon.h
     settings/sections/settings_active_sessions.cpp
     settings/sections/settings_active_sessions.h
-    extera/extera_app_icon.cpp
-    extera/extera_app_icon.h
-    extera/extera_icon_pack.cpp
-    extera/extera_icon_pack.h
-    extera/extera_config.h
+    oxdesk/oxdesk_app_icon.cpp
+    oxdesk/oxdesk_app_icon.h
+    oxdesk/oxdesk_icon_pack.cpp
+    oxdesk/oxdesk_icon_pack.h
+    oxdesk/oxdesk_config.h
     extera/extera_lastseen.cpp
     extera/extera_lastseen.h
-    extera/extera_bot_account.cpp
-    extera/extera_bot_account.h
-    extera/extera_intro_bot.cpp
-    extera/extera_intro_bot.h
+    oxdesk/oxdesk_bot_account.cpp
+    oxdesk/oxdesk_bot_account.h
+    oxdesk/oxdesk_intro_bot.cpp
+    oxdesk/oxdesk_intro_bot.h
     extera/extera_ghost.h
-    extera/extera_full_player.cpp
-    extera/extera_full_player.h
+    oxdesk/oxdesk_full_player.cpp
+    oxdesk/oxdesk_full_player.h
     extera/extera_lang.h
-    extera/extera_pdf_viewer.cpp
-    extera/extera_pdf_viewer.h
-    extera/extera_plugin_trust.cpp
-    extera/extera_plugin_trust.h
+    oxdesk/oxdesk_pdf_viewer.cpp
+    oxdesk/oxdesk_pdf_viewer.h
+    oxdesk/oxdesk_plugin_trust.cpp
+    oxdesk/oxdesk_plugin_trust.h
     extera/extera_round_video.cpp
     extera/extera_round_video.h
-    extera/extera_ws_proxy.cpp
-    extera/extera_ws_proxy.h
-    extera/extera_arrow_3d.cpp
-    extera/extera_arrow_3d.h
-    extera/extera_ocr.cpp
-    extera/extera_ocr.h
-    extera/extera_badges.cpp
-    extera/extera_badges.h
-    extera/extera_companion.cpp
-    extera/extera_companion.h
-    extera/extera_companion_model.cpp
-    extera/extera_companion_model.h
+    oxdesk/oxdesk_ws_proxy.cpp
+    oxdesk/oxdesk_ws_proxy.h
+    oxdesk/oxdesk_arrow_3d.cpp
+    oxdesk/oxdesk_arrow_3d.h
+    oxdesk/oxdesk_ocr.cpp
+    oxdesk/oxdesk_ocr.h
+    oxdesk/oxdesk_badges.cpp
+    oxdesk/oxdesk_badges.h
+    oxdesk/oxdesk_companion.cpp
+    oxdesk/oxdesk_companion.h
+    oxdesk/oxdesk_companion_model.cpp
+    oxdesk/oxdesk_companion_model.h
     extera/extera_ai_chat.cpp
     extera/extera_ai_chat.h
     extera/extera_emoji.cpp
@@ -2219,49 +2219,49 @@ PRIVATE
     extera/extera_navigation.h
     extera/extera_streamer.cpp
     extera/extera_streamer.h
-    extera/extera_update.cpp
-    extera/extera_update.h
+    oxdesk/oxdesk_update.cpp
+    oxdesk/oxdesk_update.h
     extera/extera_utils.h
-    extera/extera_changelog.cpp
-    extera/extera_changelog.h
-    extera/extera_cross_send.cpp
-    extera/extera_cross_send.h
-    extera/extera_crash_handler.cpp
-    extera/extera_crash_handler.h
-    extera/extera_memory_trim.cpp
-    extera/extera_memory_trim.h
+    oxdesk/oxdesk_changelog.cpp
+    oxdesk/oxdesk_changelog.h
+    oxdesk/oxdesk_cross_send.cpp
+    oxdesk/oxdesk_cross_send.h
+    oxdesk/oxdesk_crash_handler.cpp
+    oxdesk/oxdesk_crash_handler.h
+    oxdesk/oxdesk_memory_trim.cpp
+    oxdesk/oxdesk_memory_trim.h
     extera/extera_menu.cpp
     extera/extera_menu.h
-    extera/extera_shot.cpp
-    extera/extera_shot.h
+    oxdesk/oxdesk_shot.cpp
+    oxdesk/oxdesk_shot.h
     extera/extera_plugins.cpp
     extera/extera_plugins.h
-    extera/extera_plugin_install_review.cpp
-    extera/extera_plugin_install_review.h
+    oxdesk/oxdesk_plugin_install_review.cpp
+    oxdesk/oxdesk_plugin_install_review.h
     extera/extera_plugins_ui.cpp
     extera/extera_plugins_ui.h
-    extera/extera_views.cpp
-    extera/extera_views.h
-    extera/extera_welcome.cpp
-    extera/extera_welcome.h
+    oxdesk/oxdesk_views.cpp
+    oxdesk/oxdesk_views.h
+    oxdesk/oxdesk_welcome.cpp
+    oxdesk/oxdesk_welcome.h
     extera/extera_regdate.cpp
     extera/extera_regdate.h
     extera/extera_ip_info.cpp
     extera/extera_ip_info.h
-    extera/extera_lyrics.cpp
-    extera/extera_lyrics.h
+    oxdesk/oxdesk_lyrics.cpp
+    oxdesk/oxdesk_lyrics.h
     extera/extera_security.cpp
     extera/extera_security.h
     extera/extera_platform.cpp
     extera/extera_platform.h
     extera/extera_search_filter.cpp
     extera/extera_search_filter.h
-    extera/extera_media_cache.cpp
-    extera/extera_media_cache.h
-    extera/extera_demo.cpp
-    extera/extera_demo.h
-    settings/sections/settings_extera.cpp
-    settings/sections/settings_extera.h
+    oxdesk/oxdesk_media_cache.cpp
+    oxdesk/oxdesk_media_cache.h
+    oxdesk/oxdesk_demo.cpp
+    oxdesk/oxdesk_demo.h
+    oxdesk/oxdesk_settings.cpp
+    oxdesk/oxdesk_settings.h
     settings/sections/settings_advanced.cpp
     settings/sections/settings_advanced.h
     settings/sections/settings_chat.cpp
@@ -3353,7 +3353,7 @@ if (WIN32)
     add_custom_command(TARGET Telegram POST_BUILD
         COMMAND ${CMAKE_COMMAND} -E copy_directory ${libs_loc}/python311/embed $<TARGET_FILE_DIR:Telegram>/python
         COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CMAKE_CURRENT_BINARY_DIR}/python.manifest" $<TARGET_FILE_DIR:Telegram>/python/python.manifest
-        COMMAND ${CMAKE_COMMAND} -E copy_directory ${CMAKE_CURRENT_SOURCE_DIR}/SourceFiles/extera/python $<TARGET_FILE_DIR:Telegram>/python/extera
+        COMMAND ${CMAKE_COMMAND} -E copy_directory ${CMAKE_CURRENT_SOURCE_DIR}/SourceFiles/oxdesk/python $<TARGET_FILE_DIR:Telegram>/python/extera
         COMMAND ${CMAKE_COMMAND} -E copy_directory ${CMAKE_CURRENT_SOURCE_DIR}/ThirdParty/DexTrace/src/dextrace $<TARGET_FILE_DIR:Telegram>/python/extera/dextrace
         COMMAND ${CMAKE_COMMAND} -E copy_if_different ${CMAKE_CURRENT_SOURCE_DIR}/ThirdParty/DexTrace/LICENSE $<TARGET_FILE_DIR:Telegram>/python/extera/dextrace/LICENSE.md
     )
@@ -3362,7 +3362,7 @@ else()
     target_include_directories(Telegram PRIVATE ${Python3_INCLUDE_DIRS})
     target_link_libraries(Telegram PRIVATE ${Python3_LIBRARIES})
     add_custom_command(TARGET Telegram POST_BUILD
-        COMMAND ${CMAKE_COMMAND} -E copy_directory ${CMAKE_CURRENT_SOURCE_DIR}/SourceFiles/extera/python $<TARGET_FILE_DIR:Telegram>/python/extera
+        COMMAND ${CMAKE_COMMAND} -E copy_directory ${CMAKE_CURRENT_SOURCE_DIR}/SourceFiles/oxdesk/python $<TARGET_FILE_DIR:Telegram>/python/extera
         COMMAND ${CMAKE_COMMAND} -E copy_directory ${CMAKE_CURRENT_SOURCE_DIR}/ThirdParty/DexTrace/src/dextrace $<TARGET_FILE_DIR:Telegram>/python/extera/dextrace
         COMMAND ${CMAKE_COMMAND} -E copy_if_different ${CMAKE_CURRENT_SOURCE_DIR}/ThirdParty/DexTrace/LICENSE $<TARGET_FILE_DIR:Telegram>/python/extera/dextrace/LICENSE.md
     )

@@ -37,7 +37,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "apiwrap.h"
 #include "boxes/peer_list_controllers.h"
 #include "data/data_changes.h"
-#include "extera/extera_config.h"
+#include "oxdesk/oxdesk_config.h"
 
 namespace Data {
 

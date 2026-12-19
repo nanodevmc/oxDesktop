@@ -5,7 +5,7 @@
 #include "data/data_peer.h"
 #include "data/data_session.h"
 #include "data/stickers/data_custom_emoji.h"
-#include "extera/extera_config.h"
+#include "oxdesk/oxdesk_config.h"
 #include "history/history.h"
 #include "history/history_item.h"
 #include "main/main_session.h"

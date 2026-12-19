@@ -7,10 +7,10 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "data/data_document_resolver.h"
 
-#include "extera/extera_pdf_viewer.h"
+#include "oxdesk/oxdesk_pdf_viewer.h"
 
 #include "extera/extera_plugins.h"
-#include "extera/extera_plugin_install_review.h"
+#include "oxdesk/oxdesk_plugin_install_review.h"
 
 #include "base/platform/base_platform_info.h"
 #include "boxes/abstract_box.h" // Ui::show().

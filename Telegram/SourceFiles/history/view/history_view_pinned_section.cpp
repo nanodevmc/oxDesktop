@@ -7,7 +7,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "history/view/history_view_pinned_section.h"
 
-#include "extera/extera_config.h"
+#include "oxdesk/oxdesk_config.h"
 #include "api/api_messages_search.h"
 #include "apiwrap.h"
 #include "core/application.h"

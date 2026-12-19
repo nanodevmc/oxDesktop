@@ -6,11 +6,11 @@ For license and copyright information please follow this link:
 https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "history/view/controls/history_view_compose_controls.h"
-#include "extera/extera_see_through.h"
+#include "oxdesk/oxdesk_see_through.h"
 
-#include "extera/extera_config.h"
-#include "extera/extera_icon_button.h"
-#include "extera/extera_icon_pack.h"
+#include "oxdesk/oxdesk_config.h"
+#include "oxdesk/oxdesk_icon_button.h"
+#include "oxdesk/oxdesk_icon_pack.h"
 
 #include "history/view/controls/history_view_bot_menu_button.h"
 

@@ -16,7 +16,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "history/history_item.h"
 #include "lang/translate_mtproto_provider.h"
 #include "lang/translate_url_provider.h"
-#include "extera/extera_config.h"
+#include "oxdesk/oxdesk_config.h"
 #include "platform/platform_translate_provider.h"
 
 namespace {

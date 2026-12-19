@@ -8,19 +8,19 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "core/application.h"
 #include <QtGui/QFontDatabase>
 #include <QtWidgets/QApplication>
-#include "extera/extera_demo.h"
-#include "extera/extera_memory_trim.h"
-#include "extera/extera_update.h"
-#include "extera/extera_changelog.h"
-#include "extera/extera_ws_proxy.h"
+#include "oxdesk/oxdesk_demo.h"
+#include "oxdesk/oxdesk_memory_trim.h"
+#include "oxdesk/oxdesk_update.h"
+#include "oxdesk/oxdesk_changelog.h"
+#include "oxdesk/oxdesk_ws_proxy.h"
 #include "extera/extera_streamer.h"
 #include "extera/extera_plugins.h"
 
 #include "ui/widgets/checkbox.h"
 
-#include "extera/extera_config.h"
-#include "extera/extera_welcome.h"
-#include "extera/extera_badges.h"
+#include "oxdesk/oxdesk_config.h"
+#include "oxdesk/oxdesk_welcome.h"
+#include "oxdesk/oxdesk_badges.h"
 #include "extera/extera_plugins.h"
 #include "ui/userpic_view.h"
 #include "ui/widgets/chat_filters_tabs_mode.h"

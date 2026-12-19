@@ -23,8 +23,8 @@ jobs:
         run: python -B tools/package_sdk.py
       - name: Test SDK and saved tags
         run: |
-          python -B -m unittest discover -s Telegram/SourceFiles/extera/python/tests -p 'test_sdk_update.py'
-          python -B -m unittest discover -s Telegram/SourceFiles/extera/python/tests -p 'test_saved_tags.py'
-          python -B -S -m unittest discover -s Telegram/SourceFiles/extera/python/tests -p 'test_elyx_archive.py'
-          python -B -S -m unittest discover -s Telegram/SourceFiles/extera/python/tests -p 'test_android_widget_compat.py'
-          python -B -S -m unittest discover -s Telegram/SourceFiles/extera/python/tests -p 'test_dex_bridge.py'
+          python -B -m unittest discover -s Telegram/SourceFiles/oxdesk/python/tests -p 'test_sdk_update.py'
+          python -B -m unittest discover -s Telegram/SourceFiles/oxdesk/python/tests -p 'test_saved_tags.py'
+          python -B -S -m unittest discover -s Telegram/SourceFiles/oxdesk/python/tests -p 'test_elyx_archive.py'
+          python -B -S -m unittest discover -s Telegram/SourceFiles/oxdesk/python/tests -p 'test_android_widget_compat.py'
+          python -B -S -m unittest discover -s Telegram/SourceFiles/oxdesk/python/tests -p 'test_dex_bridge.py'

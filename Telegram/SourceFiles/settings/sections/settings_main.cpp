@@ -7,11 +7,11 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "settings/sections/settings_main.h"
 
-#include "settings/sections/settings_extera.h"
-#include "extera/extera_bot_account.h"
-#include "extera/extera_config.h"
-#include "extera/extera_icon_button.h"
-#include "extera/extera_icon_pack.h"
+#include "oxdesk/oxdesk_settings.h"
+#include "oxdesk/oxdesk_bot_account.h"
+#include "oxdesk/oxdesk_config.h"
+#include "oxdesk/oxdesk_icon_button.h"
+#include "oxdesk/oxdesk_icon_pack.h"
 #include "extera/extera_streamer.h"
 
 #include "settings/settings_common_session.h"

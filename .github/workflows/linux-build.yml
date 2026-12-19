@@ -35,10 +35,10 @@ jobs:
           path: |
             ~/.cargo/registry
             ~/.cargo/git
-            Telegram/SourceFiles/extera/rust/ox_ws_proxy_v2/target
-          key: proxy-linux-${{ hashFiles('Telegram/SourceFiles/extera/rust/ox_ws_proxy_v2/Cargo.lock') }}-${{ hashFiles('Telegram/SourceFiles/extera/rust/ox_ws_proxy_v2/Cargo.toml', 'Telegram/SourceFiles/extera/rust/ox_ws_proxy_v2/src/**') }}
+            Telegram/SourceFiles/oxdesk/rust/ox_ws_proxy_v2/target
+          key: proxy-linux-${{ hashFiles('Telegram/SourceFiles/oxdesk/rust/ox_ws_proxy_v2/Cargo.lock') }}-${{ hashFiles('Telegram/SourceFiles/oxdesk/rust/ox_ws_proxy_v2/Cargo.toml', 'Telegram/SourceFiles/oxdesk/rust/ox_ws_proxy_v2/src/**') }}
           restore-keys: |
-            proxy-linux-${{ hashFiles('Telegram/SourceFiles/extera/rust/ox_ws_proxy_v2/Cargo.lock') }}-
+            proxy-linux-${{ hashFiles('Telegram/SourceFiles/oxdesk/rust/ox_ws_proxy_v2/Cargo.lock') }}-
       - name: Build native proxy
         env:
           CC_x86_64_unknown_linux_musl: musl-gcc
@@ -47,12 +47,12 @@ jobs:
           sudo apt-get update -o Acquire::Retries=3
           sudo apt-get install -y musl-tools
           rustup target add x86_64-unknown-linux-musl
-          cargo build --release --locked --target x86_64-unknown-linux-musl --manifest-path Telegram/SourceFiles/extera/rust/ox_ws_proxy_v2/Cargo.toml
+          cargo build --release --locked --target x86_64-unknown-linux-musl --manifest-path Telegram/SourceFiles/oxdesk/rust/ox_ws_proxy_v2/Cargo.toml
       - name: Upload proxy
         uses: actions/upload-artifact@v4
         with:
           name: oxWsProxy-linux-build
-          path: Telegram/SourceFiles/extera/rust/ox_ws_proxy_v2/target/x86_64-unknown-linux-musl/release/oxWsProxy
+          path: Telegram/SourceFiles/oxdesk/rust/ox_ws_proxy_v2/target/x86_64-unknown-linux-musl/release/oxWsProxy
           if-no-files-found: error
           retention-days: 1
 
@@ -121,7 +121,7 @@ jobs:
                 RAW_DIFF=$(echo "$RAW_DIFF" | grep -vx 'version.txt' || true)
               fi
             fi
-            CPP_DIFF=$(echo "$RAW_DIFF" | grep -E '^(Telegram/SourceFiles/|Telegram/Resources/|Telegram/ThirdParty/|Telegram/build/(prepare|patches)/|Telegram/(lib_[^/]+|codegen)$|Telegram/(CMakeLists\.txt$|cmake/)|CMakeLists\.txt$|cmake/|tools/patch_qt_schannel\.py$|version\.(txt|h\.in)$|build_(linux|mac)\.sh$|build_win\.bat$|tools/audit_linux_runtime\.sh$)' | grep -v '^Telegram/SourceFiles/extera/rust/' | grep -v '^Telegram/SourceFiles/extera/python/' | grep -vx 'Telegram/ThirdParty/DexTrace' || true)
+            CPP_DIFF=$(echo "$RAW_DIFF" | grep -E '^(Telegram/SourceFiles/|Telegram/Resources/|Telegram/ThirdParty/|Telegram/build/(prepare|patches)/|Telegram/(lib_[^/]+|codegen)$|Telegram/(CMakeLists\.txt$|cmake/)|CMakeLists\.txt$|cmake/|tools/patch_qt_schannel\.py$|version\.(txt|h\.in)$|build_(linux|mac)\.sh$|build_win\.bat$|tools/audit_linux_runtime\.sh$)' | grep -v '^Telegram/SourceFiles/oxdesk/rust/' | grep -v '^Telegram/SourceFiles/oxdesk/python/' | grep -vx 'Telegram/ThirdParty/DexTrace' || true)
             else
               CPP_DIFF="Unable to compare the previous build"
             fi
@@ -365,7 +365,7 @@ jobs:
             chmod +x "$PKG/oxWsProxy"
             rm -rf "$PKG/python/extera"
             mkdir -p "$PKG/python/extera"
-            cp -r Telegram/SourceFiles/extera/python/. "$PKG/python/extera/"
+            cp -r Telegram/SourceFiles/oxdesk/python/. "$PKG/python/extera/"
             cp version.txt "$PKG/python/extera/version.txt"
             # Developer regression scripts are not part of the user package.
             rm -rf "$PKG/python/extera/tests"
@@ -408,7 +408,7 @@ jobs:
                 find "$PKG/python311" -name "__pycache__" -type d -prune -exec rm -rf {} +
                 ln -sf lib "$PKG/python311/lib64"
                 mkdir -p "$PKG/python/extera"
-                cp -r Telegram/SourceFiles/extera/python/. "$PKG/python/extera/"
+                cp -r Telegram/SourceFiles/oxdesk/python/. "$PKG/python/extera/"
                 cp version.txt "$PKG/python/extera/version.txt"
                 # Developer regression scripts are not part of the user package.
                 rm -rf "$PKG/python/extera/tests"
@@ -416,7 +416,7 @@ jobs:
                   cp -r ocr_runtime "$PKG/ocr"
                   chmod +x "$PKG/ocr/RapidOcrOnnx" || true
                 fi
-                cp Telegram/SourceFiles/extera/oxDesktop-launcher.sh "$PKG/oxDesktop"
+                cp Telegram/SourceFiles/oxdesk/oxDesktop-launcher.sh "$PKG/oxDesktop"
                 chmod +x "$PKG/oxDesktop" "$PKG/oxDesktop-bin"
                 GZIP="-9" tar -C pkg -czf "oxDesktop-linux-x64.$VERSION.tar.gz" oxDesktop
               '

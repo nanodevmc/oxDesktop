@@ -6,7 +6,7 @@ For license and copyright information please follow this link:
 https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "history/view/controls/history_view_top_controls.h"
-#include "extera/extera_see_through.h"
+#include "oxdesk/oxdesk_see_through.h"
 
 #include "apiwrap.h"
 #include "base/call_delayed.h"

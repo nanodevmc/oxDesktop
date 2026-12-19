@@ -47,7 +47,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/vertical_list.h"
 #include "window/themes/window_theme.h"
 #include "window/notifications_manager.h"
-#include "extera/extera_config.h"
+#include "oxdesk/oxdesk_config.h"
 #include "core/file_utilities.h"
 #include "window/section_widget.h"
 #include "window/window_session_controller.h"

@@ -7,9 +7,9 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "window/main_window.h"
 
-#include "extera/extera_app_icon.h"
+#include "oxdesk/oxdesk_app_icon.h"
 
-#include "extera/extera_config.h"
+#include "oxdesk/oxdesk_config.h"
 #include "window/window_peer_menu.h"
 #include "base/event_filter.h"
 

@@ -1,6 +1,6 @@
 #include "extera/extera_ip_info.h"
 
-#include "extera/extera_ws_proxy.h"
+#include "oxdesk/oxdesk_ws_proxy.h"
 #include "lang/lang_keys.h"
 #include "ui/layers/generic_box.h"
 #include "ui/widgets/labels.h"

@@ -1,6 +1,6 @@
 ﻿#include "extera/extera_lastseen.h"
 
-#include "extera/extera_config.h"
+#include "oxdesk/oxdesk_config.h"
 
 #include "base/timer.h"
 

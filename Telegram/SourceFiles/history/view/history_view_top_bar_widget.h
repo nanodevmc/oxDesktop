@@ -8,7 +8,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #pragma once
 
 #include "ui/rp_widget.h"
-#include "extera/extera_icon_button.h"
+#include "oxdesk/oxdesk_icon_button.h"
 #include "ui/unread_badge.h"
 #include "ui/effects/animations.h"
 #include "base/timer.h"

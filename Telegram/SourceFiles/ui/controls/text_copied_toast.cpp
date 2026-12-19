@@ -8,7 +8,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/controls/text_copied_toast.h"
 
 #include "base/timer.h"
-#include "extera/extera_config.h"
+#include "oxdesk/oxdesk_config.h"
 #include "lang/lang_keys.h"
 #include "ui/effects/animations.h"
 #include "ui/effects/radial_animation.h"

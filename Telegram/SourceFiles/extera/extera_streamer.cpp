@@ -5,7 +5,7 @@
 #include "data/data_peer.h"
 #include "data/data_session.h"
 #include "data/data_user.h"
-#include "extera/extera_config.h"
+#include "oxdesk/oxdesk_config.h"
 #include "lang/lang_keys.h"
 #include "main/main_account.h"
 #include "main/main_domain.h"

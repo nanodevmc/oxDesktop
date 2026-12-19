@@ -101,7 +101,7 @@ jobs:
           mkdir app && tar -C app -xzf pkg/*.tar.gz
           ls -la app/oxDesktop
           # Overlay the checkout's worker/broker sources onto the package.
-          cp -r Telegram/SourceFiles/extera/python/. app/oxDesktop/python/extera/
+          cp -r Telegram/SourceFiles/oxdesk/python/. app/oxDesktop/python/extera/
           cp version.txt app/oxDesktop/python/extera/version.txt
           rm -rf app/oxDesktop/python/extera/tests
       - name: Prepare unprivileged sandbox prerequisites
@@ -117,7 +117,7 @@ jobs:
           ldd app/oxDesktop/oxDesktop-bin | grep -i "not found" || echo "ldd: all libraries resolved"
           echo "--- worker mode outside the sandbox (expected to refuse) ---"
           set +e; echo "" | timeout 20 app/oxDesktop/oxDesktop-bin --oxd-isolated-plugin-worker; echo "direct exit=$?"; set -e
-          python tools/plugin_isolation_tests/harness.py app/oxDesktop Telegram/SourceFiles/extera/python
+          python tools/plugin_isolation_tests/harness.py app/oxDesktop Telegram/SourceFiles/oxdesk/python
 
   windows:
     needs: targets
@@ -140,11 +140,11 @@ jobs:
           $zip = Get-ChildItem pkg -Filter *.zip | Select-Object -First 1
           Expand-Archive $zip.FullName -DestinationPath app
           Get-ChildItem app | Select-Object Name
-          Copy-Item Telegram/SourceFiles/extera/python/* app/python/extera/ -Recurse -Force
+          Copy-Item Telegram/SourceFiles/oxdesk/python/* app/python/extera/ -Recurse -Force
           Copy-Item version.txt app/python/extera/version.txt -Force
           Remove-Item app/python/extera/tests -Recurse -Force -ErrorAction SilentlyContinue
       - name: Run isolation probes
         shell: pwsh
         run: |
           whoami /groups | Select-String -Pattern 'Mandatory Label|Administrators'
-          python tools/plugin_isolation_tests/harness.py app Telegram/SourceFiles/extera/python
+          python tools/plugin_isolation_tests/harness.py app Telegram/SourceFiles/oxdesk/python

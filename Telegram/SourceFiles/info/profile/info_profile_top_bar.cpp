@@ -7,15 +7,15 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "info/profile/info_profile_top_bar.h"
 
-#include "settings/sections/settings_extera.h"
+#include "oxdesk/oxdesk_settings.h"
 
-#include "extera/extera_badges.h"
-#include "extera/extera_companion.h"
-#include "extera/extera_config.h"
-#include "extera/extera_icon_pack.h"
-#include "extera/extera_icon_button.h"
-#include "extera/extera_arrow_3d.h"
-#include "extera/extera_plugin_trust.h"
+#include "oxdesk/oxdesk_badges.h"
+#include "oxdesk/oxdesk_companion.h"
+#include "oxdesk/oxdesk_config.h"
+#include "oxdesk/oxdesk_icon_pack.h"
+#include "oxdesk/oxdesk_icon_button.h"
+#include "oxdesk/oxdesk_arrow_3d.h"
+#include "oxdesk/oxdesk_plugin_trust.h"
 
 #include "api/api_news_feed.h"
 #include "api/api_peer_colors.h"

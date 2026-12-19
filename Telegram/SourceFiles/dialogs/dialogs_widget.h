@@ -7,7 +7,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #pragma once
 
-#include "extera/extera_icon_button.h"
+#include "oxdesk/oxdesk_icon_button.h"
 #include "api/api_peer_search.h"
 #include "api/api_single_message_search.h"
 #include "base/timer.h"

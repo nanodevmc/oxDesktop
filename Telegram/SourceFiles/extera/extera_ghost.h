@@ -1,7 +1,7 @@
 #pragma once
 
 #include "data/data_peer.h"
-#include "extera/extera_config.h"
+#include "oxdesk/oxdesk_config.h"
 
 namespace Extera {
 

@@ -6,7 +6,7 @@ For license and copyright information please follow this link:
 https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "core/update_checker.h"
-#include "extera/extera_update.h"
+#include "oxdesk/oxdesk_update.h"
 
 #include "platform/platform_specific.h"
 #include "base/platform/base_platform_info.h"

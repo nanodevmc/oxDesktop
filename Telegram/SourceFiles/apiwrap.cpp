@@ -6,7 +6,7 @@ For license and copyright information please follow this link:
 https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "apiwrap.h"
-#include "extera/extera_bot_account.h"
+#include "oxdesk/oxdesk_bot_account.h"
 #include "extera/extera_ghost.h"
 #include "extera/extera_emoji.h"
 #include "extera/extera_plugins.h"
@@ -1094,7 +1094,7 @@ void ApiWrap::requestMoreDialogs(Data::Folder *folder) {
 
 void ApiWrap::requestBotDialogs(Data::Folder *folder) {
 	// Bots cannot call messages.getDialogs: the chat list is rebuilt from
-	// the chats this bot session has seen (extera/extera_bot_account.h).
+	// the chats this bot session has seen (oxdesk/oxdesk_bot_account.h).
 	const auto state = dialogsLoadState(folder);
 	if (folder) {
 		state->listReceived = state->pinnedReceived = true;

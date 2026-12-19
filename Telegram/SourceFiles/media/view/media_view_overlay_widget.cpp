@@ -13,8 +13,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 
 #include <algorithm>
 
-#include "extera/extera_config.h"
-#include "extera/extera_ocr.h"
+#include "oxdesk/oxdesk_config.h"
+#include "oxdesk/oxdesk_ocr.h"
 
 #include "apiwrap.h"
 #include "api/api_attached_stickers.h"

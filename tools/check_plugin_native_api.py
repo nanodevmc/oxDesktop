@@ -8,7 +8,7 @@ import sys
 
 
 ROOT = Path(__file__).resolve().parents[1]
-PYTHON = ROOT / "Telegram/SourceFiles/extera/python"
+PYTHON = ROOT / "Telegram/SourceFiles/oxdesk/python"
 NATIVE = ROOT / "Telegram/SourceFiles/extera/extera_plugins.cpp"
 
 
