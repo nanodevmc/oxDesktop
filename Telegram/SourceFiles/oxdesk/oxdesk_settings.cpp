@@ -640,7 +640,7 @@ void PaintGlassPreview(QPainter &p, QRect frame) {
 	if (glass && percent > 0) {
 		auto blurred = Images::BlurLargeImage(
 			image.copy(),
-			std::max(style::ConvertScale(6) * percent / 100, 1));
+			std::max(style::ConvertScale(24) * percent / 100, 1));
 		auto mask = QPainter(&blurred);
 		auto fade = QLinearGradient(bar.bottomLeft(), area.bottomLeft());
 		auto opaque = QColor(Qt::white);
@@ -1786,6 +1786,20 @@ void PartGeneral7(SectionBuilder &builder) {
 }
 
 void PartAppearance0(SectionBuilder &builder) {
+	builder.card([&] {
+		auto widths = std::vector<int>();
+		for (auto width = 274; width <= 394; width += 20) {
+			widths.push_back(width);
+		}
+		AddSlider(
+			builder,
+			u"main_menu_width"_q,
+			tr::lng_oxd_main_menu_width,
+			std::move(widths),
+			{},
+			[](int value) { return QString::number(value); });
+	});
+
 	[[maybe_unused]] const auto controller = builder.controller();
 
 	builder.addSkip();

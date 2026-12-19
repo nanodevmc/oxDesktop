@@ -214,16 +214,6 @@ void DecorateMd3Button(
 				active ? (over ? 0.09 : 0.05) : 0.08));
 			p.drawRoundedRect(pill, radius, radius);
 		}
-		p.setBrush(Qt::NoBrush);
-		p.setPen(QPen(
-			anim::with_alpha(
-				st::windowSubTextFg->c,
-				over ? 0.34 : 0.20),
-			1.));
-		p.drawRoundedRect(
-			pill.adjusted(0.5, 0.5, -0.5, -0.5),
-			radius,
-			radius);
 	}, overlay->lifetime());
 }
 
@@ -610,9 +600,7 @@ MainMenu::MainMenu(
 					lt_version,
 					currentVersionShortText()),
 			1) // Link 1.
-		.append(QChar(' '))
-		.append(QChar(8211))
-		.append(QChar(' '))
+		.append(QChar('\n'))
 		.append(tr::link(tr::lng_menu_about(tr::now), 2))); // Link 2.
 	_version->resizeToWidth(std::max(
 		_footer->width() - 2 * st::mainMenuFooterLeft,
@@ -885,7 +873,11 @@ void MainMenu::setupSetEmojiStatus() {
 }
 
 void MainMenu::parentResized() {
-	resize(st::mainMenuWidth, parentWidget()->height());
+	const auto configured = Extera::Int(u"main_menu_width"_q);
+	const auto width = configured
+		? style::ConvertScale(std::clamp(configured, 274, 394))
+		: st::mainMenuWidth;
+	resize(std::min(width, parentWidget()->width()), parentWidget()->height());
 }
 
 void MainMenu::showFinished() {
@@ -1349,14 +1341,6 @@ void MainMenu::paintEvent(QPaintEvent *e) {
 			p.setBrush(cardFill);
 			p.drawRoundedRect(cardRect, 16., 16.);
 
-			const auto userpicRect = QRectF(
-				_userpicButton->geometry()).adjusted(-2., -2., 2., 2.);
-			if (userpicRect.width() > 4.) {
-				p.setPen(
-					QPen(anim::with_alpha(st::windowBgActive->c, 0.30), 1.));
-				p.setBrush(Qt::NoBrush);
-				p.drawEllipse(userpicRect);
-			}
 
 			const auto toggleHot = _toggleAccounts->isOver()
 				|| _toggleAccounts->isDown();
@@ -1377,14 +1361,10 @@ void MainMenu::paintEvent(QPaintEvent *e) {
 						pillRect.height() * 0.5);
 					auto pillFill = anim::color(
 						cardFill,
-						st::windowBgActive->c,
-						toggleHot ? 0.16 : 0.10);
+						st::windowFg->c,
+						toggleHot ? 0.08 : 0.05);
 					pillFill.setAlpha(255);
-					p.setPen(QPen(
-						anim::with_alpha(
-							st::windowBgActive->c,
-							toggleHot ? 0.34 : 0.22),
-						1.));
+					p.setPen(Qt::NoPen);
 					p.setBrush(pillFill);
 					p.drawRoundedRect(pillRect, pillRadius, pillRadius);
 				}

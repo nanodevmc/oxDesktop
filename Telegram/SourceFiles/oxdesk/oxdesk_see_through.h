@@ -74,7 +74,11 @@ inline void PaintSeeThroughBand(
 	const auto small = QSize(
 		std::max((target.width() + kDown - 1) / kDown, 1),
 		std::max((target.height() + kDown - 1) / kDown, 1));
-	const auto pad = std::max(style::ConvertScale(8) / kDown, 2);
+	const auto blurRadius = std::max(
+		(style::ConvertScale(24) * percent + 100 * kDown - 1)
+			/ (100 * kDown),
+		1);
+	const auto pad = blurRadius * 2 + 2;
 	const auto logicalPad = pad * kDown;
 	const auto expanded = source.adjusted(
 		-logicalPad, -logicalPad, logicalPad, logicalPad);
@@ -99,7 +103,7 @@ inline void PaintSeeThroughBand(
 	const auto sharp = image.copy(crop);
 	auto blurred = Images::BlurLargeImage(
 		std::move(image),
-		std::max(style::ConvertScale(6) * percent / 100 / kDown, 1));
+		blurRadius);
 	auto original = sharp;
 	blurred = blurred.copy(crop);
 	// Gradually blend the blur out as the band gets farther from its bar.

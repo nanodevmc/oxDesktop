@@ -2486,6 +2486,22 @@ void HistoryItem::applyEdition(HistoryMessageEdition &&edition) {
 		_flags &= ~MessageFlag::InvertMedia;
 	}
 
+	if (edition.editDate > 0 && !editingMedia
+		&& originalText().text != edition.textWithEntities.text) {
+		const auto previous = Get<HistoryMessageEdited>();
+		const auto previousDate = (previous && previous->date)
+			? previous->date
+			: date();
+		const auto previousText = originalText();
+		if (!previous) {
+			AddComponents(HistoryMessageEdited::Bit());
+		}
+		const auto edited = Get<HistoryMessageEdited>();
+		if (edited->revisions.size() == 20) {
+			edited->revisions.erase(edited->revisions.begin());
+		}
+		edited->revisions.push_back({ previousDate, previousText });
+	}
 	if (edition.editDate != -1) {
 		//_flags |= MTPDmessage::Flag::f_edit_date;
 		if (!Has<HistoryMessageEdited>()) {

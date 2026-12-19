@@ -1124,7 +1124,7 @@ void SetupPluginIcon(
 		if (!image) {
 			image = state->media->thumbnailInline();
 		}
-		if (!image) {
+		if (!image || image->original().isNull()) {
 			return;
 		}
 		const auto ratio = style::DevicePixelRatio();
@@ -1147,7 +1147,7 @@ void SetupPluginIcon(
 		const auto rect = QRect(left, 0, size, size);
 		const auto radius = st::exteraInstallIconRadius;
 		p.setPen(Qt::NoPen);
-		if (state->failed && state->image.isNull()) {
+		if (state->image.isNull()) {
 			p.setBrush(st::windowBgActive);
 			p.drawRoundedRect(rect, radius, radius);
 			st::exteraIconPlugins.paintInCenter(

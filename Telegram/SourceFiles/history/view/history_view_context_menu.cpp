@@ -1142,6 +1142,24 @@ bool AddDeleteMessageAction(
 	const auto item = request.item;
 	if (!request.selectedItems.empty()) {
 		return false;
+	} else if (item && item->isDeleted()) {
+		const auto owner = &item->history()->owner();
+		const auto controller = list->controller();
+		const auto itemId = item->fullId();
+		menu->addAction(tr::lng_theme_delete(tr::now), crl::guard(controller, [=] {
+			controller->show(Ui::MakeConfirmBox({
+				.text = tr::lng_oxd_delete_local_copy(),
+				.confirmed = crl::guard(controller, [=] {
+					if (const auto current = owner->message(itemId)) {
+						if (current->isDeleted()) {
+							current->destroy();
+						}
+					}
+				}),
+				.confirmText = tr::lng_theme_delete(tr::now),
+			}));
+		}), &st::menuIconDelete);
+		return true;
 	} else if (!item || !item->canDelete()) {
 		return false;
 	}
@@ -2673,6 +2691,26 @@ void AddWhenEditedForwardedAuthorActionHelper(
 				Api::WhenOriginal(item->from(), forwarded->originalDate)));
 		}
 	} else if (const auto edited = item->Get<HistoryMessageEdited>()) {
+		if (!edited->revisions.empty()) {
+			const auto revisions = edited->revisions;
+			menu->addAction(tr::lng_oxd_edit_history(tr::now), [=] {
+				auto text = QString();
+				for (auto i = int(revisions.size()) - 1; i >= 0; --i) {
+					const auto &revision = revisions[i];
+					if (!text.isEmpty()) {
+						text += u"\n\n"_q;
+					}
+					text += QLocale().toString(
+						base::unixtime::parse(revision.date),
+						QLocale::ShortFormat);
+					text += u"\n"_q + revision.text.text;
+				}
+				controller->show(Ui::MakeInformBox({
+					.text = text,
+					.title = tr::lng_oxd_edit_history(),
+				}));
+			});
+		}
 		if (!item->hideEditedBadge()) {
 			if (insertSeparator && !menu->empty()) {
 				menu->addSeparator(&st::expandedMenuSeparator);

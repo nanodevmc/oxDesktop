@@ -9919,6 +9919,9 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 "lng_oxd_other_methods" = "Other methods";
 "lng_oxd_ghost_hide_typing" = "Hide the typing status";
 "lng_oxd_ghost_hide_typing_about" = "Don't send the typing or voice-recording indicator to the other side.";
+"lng_oxd_main_menu_width" = "Main menu width";
+"lng_oxd_delete_local_copy" = "Remove the locally saved copy of this message?";
+"lng_oxd_edit_history" = "Edit history";
 "lng_oxd_anti_delete_section" = "Message anti-deletion";
 "lng_oxd_anti_delete_toggle" = "Keep deleted messages";
 "lng_oxd_anti_delete_about" = "Keep messages deleted by the other side and mark them at the end.";
