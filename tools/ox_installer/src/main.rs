@@ -205,16 +205,31 @@ unsafe extern "system" fn wnd_proc(
             0
         }
         WM_APP_ERROR => {
+            let error = unpacker::take_install_error();
             let locale = app
                 .as_ref()
                 .map(|app| app.locale())
                 .unwrap_or(&crate::i18n::FALLBACK_LOCALE);
-            let err_title = to_wide_null(locale.error_title);
-            let err_msg = to_wide_null(&unpacker::take_install_error().message(locale));
-            MessageBoxW(hwnd, err_msg.as_ptr(), err_title.as_ptr(), MB_ICONERROR);
+            let offer_repair = app.as_ref().is_some_and(|app| app.verifying)
+                && matches!(&error, unpacker::InstallError::Mismatch(_));
+            let title = to_wide_null(if offer_repair {
+                locale.verify
+            } else {
+                locale.error_title
+            });
+            let message = to_wide_null(&error.message(locale));
+            let flags = if offer_repair {
+                MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2
+            } else {
+                MB_OK | MB_ICONERROR
+            };
+            let answer = MessageBoxW(hwnd, message.as_ptr(), title.as_ptr(), flags);
             if let Some(app) = app {
                 app.verifying = false;
                 app.screen = Screen::Welcome;
+                if offer_repair && answer == IDYES {
+                    app.start_installation(hwnd, false);
+                }
                 InvalidateRect(hwnd, std::ptr::null(), 0);
             }
             0

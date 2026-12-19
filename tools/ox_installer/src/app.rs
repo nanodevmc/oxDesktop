@@ -845,6 +845,48 @@ impl InstallerApp {
         }
     }
 
+    pub fn start_installation(&mut self, hwnd: HWND, verify_only: bool) -> bool {
+        if !verify_only && self.is_downgrade {
+            let title = self.locale().downgrade_title;
+            let msg = self.locale().downgrade_msg;
+
+            let title_wide = to_wide_null(title);
+            let msg_wide = to_wide_null(msg);
+            let ret = unsafe {
+                MessageBoxW(
+                    hwnd,
+                    msg_wide.as_ptr(),
+                    title_wide.as_ptr(),
+                    MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2,
+                )
+            };
+            if ret != IDYES {
+                return false;
+            }
+        }
+        let mut components = crate::components::Components::load(&self.target_dir);
+        if !verify_only {
+            let Some(chosen) = components.choose(hwnd, self.locale().code) else {
+                return false;
+            };
+            components = chosen;
+        }
+        self.verifying = verify_only;
+        self.screen = Screen::Installing;
+        self.progress_percent = 0;
+        let options = InstallOptions {
+            verify_only,
+            components,
+            target_dir: self.target_dir.clone(),
+            locale_code: self.locale().code.to_string(),
+            create_desktop_shortcut: self.create_desktop_shortcut,
+            create_start_menu_shortcut: self.create_start_menu_shortcut,
+            hwnd: crate::unpacker::SendHwnd(hwnd),
+        };
+        start_installation(options, self.cancel_flag.clone());
+        true
+    }
+
     pub fn on_lbutton_up(&mut self, x: i32, y: i32, hwnd: HWND) -> bool {
         let hit = self.hit_test(x, y);
         let Some(btn) = hit else {
@@ -853,46 +895,7 @@ impl InstallerApp {
 
         match btn {
             ButtonId::Verify | ButtonId::Install => {
-                let verify_only = btn == ButtonId::Verify;
-                if !verify_only && self.is_downgrade {
-                    let title = self.locale().downgrade_title;
-                    let msg = self.locale().downgrade_msg;
-
-                    let title_wide = to_wide_null(title);
-                    let msg_wide = to_wide_null(msg);
-                    let ret = unsafe {
-                        MessageBoxW(
-                            hwnd,
-                            msg_wide.as_ptr(),
-                            title_wide.as_ptr(),
-                            MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2,
-                        )
-                    };
-                    if ret != IDYES {
-                        return false;
-                    }
-                }
-                let mut components = crate::components::Components::load(&self.target_dir);
-                if !verify_only {
-                    let Some(chosen) = components.choose(hwnd, self.locale().code) else {
-                        return false;
-                    };
-                    components = chosen;
-                }
-                self.verifying = verify_only;
-                self.screen = Screen::Installing;
-                self.progress_percent = 0;
-                let options = InstallOptions {
-                    verify_only,
-                    components,
-                    target_dir: self.target_dir.clone(),
-                    locale_code: self.locale().code.to_string(),
-                    create_desktop_shortcut: self.create_desktop_shortcut,
-                    create_start_menu_shortcut: self.create_start_menu_shortcut,
-                    hwnd: crate::unpacker::SendHwnd(hwnd),
-                };
-                start_installation(options, self.cancel_flag.clone());
-                true
+                self.start_installation(hwnd, btn == ButtonId::Verify)
             }
             ButtonId::Cancel => {
                 self.cancel_flag.store(true, Ordering::Relaxed);

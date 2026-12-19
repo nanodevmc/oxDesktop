@@ -4,7 +4,7 @@
   "repair": "Reparar",
   "checking": "Verificando archivos…",
   "verify_ok": "Todos los archivos coinciden con este instalador.",
-  "verify_failed": "Falta un archivo, no se puede leer o no coincide con esta versión: {path}.\nPulsa Reparar o Instalar.",
+  "verify_failed": "Falta un archivo, no se puede leer o no coincide con esta versión: {path}.\n\n¿Reparar con este instalador?",
   "rollback_failed": "No se pudieron restaurar todos los archivos. Copias de seguridad en {path}.",
   "integration_failed": "Se instalaron los archivos, pero no se pudieron crear los accesos directos o la entrada de desinstalación.",
   "error_title": "Error de instalación",

@@ -1,6 +1,7 @@
-7.5.1.1 (18.12.2026)
+7.5.3.1 (18.12.2026)
 
 Ru:
+- Обновлена основа Telegram Desktop до 7.5.3, включая запись голосовых сообщений и исправления сбоев.
 - Оформление Material You и жидкого стекла расширено на шапки чатов, профилей и звонков, а также на плееры. Стекло шапок и плееров можно отключать отдельно.
 - Добавлена проверка переводов Crowdin на потерянные строки и ошибки подстановок.
 - Material You получает цветовую палитру из выбранного изображения. Добавлена проверка контраста цветовых ролей.
@@ -43,6 +44,7 @@ Ru:
 - Расширены expressive-состояния MD3 для кнопок интерфейса клиента.
 
 En:
+- Updated the Telegram Desktop base to 7.5.3, including voice recording and crash fixes.
 - Extended Material You and glass styling to chat, profile and call headers and player controls. Header and player glass have separate switches.
 - Added a Crowdin check for lost translations and placeholder errors.
 - Material You can use a selected image for its palette and checks contrast for semantic color roles.

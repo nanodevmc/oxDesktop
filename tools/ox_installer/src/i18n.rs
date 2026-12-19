@@ -23,7 +23,7 @@ pub static FALLBACK_LOCALE: LocaleStrings = LocaleStrings {
     repair: "Repair",
     checking: "Checking files…",
     verify_ok: "All installed files match this installer.",
-    verify_failed: "File missing, unreadable or different from this installer: {path}.\nUse Repair or Install to restore the files.",
+    verify_failed: "File missing, unreadable or different from this installer: {path}.\n\nRepair using this installer?",
     rollback_failed: "Could not restore every file. Backups are in {path}.",
     integration_failed: "The files were installed, but some shortcuts or the uninstall entry could not be created.",
     error_title: "Installation error",
