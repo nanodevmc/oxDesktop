@@ -462,7 +462,7 @@ void AddMessageMenuActions(
 		not_null<Window::SessionController*> controller) {
 	menu->addAction(tr::lng_oxd_message_shot(tr::now), [=] {
 		Extera::TakeMessageShot(controller, item);
-	}, &st::menuIconCopy);
+	}, &st::menuIconCamera);
 
 	if (const auto media = item->media()) {
 		if (const auto photo = Bool(u"menu_copy_photo"_q)

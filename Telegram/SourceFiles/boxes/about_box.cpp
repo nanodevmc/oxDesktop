@@ -58,14 +58,22 @@ rpl::producer<TextWithEntities> Text2() {
 }
 
 rpl::producer<TextWithEntities> Text3() {
+	return tr::lng_oxd_about_links(
+		lt_site_link,
+		rpl::single(tr::link(u"GitHub"_q, u"https://github.com/nanodevmc/oxDesktop"_q)),
+		lt_channel_link,
+		rpl::single(tr::link(u"@oxDesktop"_q, u"https://t.me/oxDesktop"_q)),
+		lt_chat_link,
+		rpl::single(tr::link(u"@oxDesktopChat"_q, u"https://t.me/oxDesktopChat"_q)),
+		tr::marked);
+}
+
+rpl::producer<TextWithEntities> Text4() {
 	auto result = TextWithEntities();
-	result.append(u"Channel: "_q)
-		.append(tr::link(u"@oxDesktop"_q, u"https://t.me/oxDesktop"_q))
-		.append(u"  |  Changelog: "_q)
-		.append(tr::link(u"@oxDesktop_Cl"_q, u"https://t.me/oxDesktop_Cl"_q))
-		.append(u"\nTikTok: "_q)
-		.append(tr::link(u"tiktok.com/@oxDesktop"_q, u"https://tiktok.com/@oxDesktop"_q))
-		.append(u"  |  Dev: "_q)
+	result.append(tr::link(u"@oxDesktop_Cl"_q, u"https://t.me/oxDesktop_Cl"_q))
+		.append(u"  |  "_q)
+		.append(tr::link(u"TikTok"_q, u"https://tiktok.com/@oxDesktop"_q))
+		.append(u"  |  "_q)
 		.append(tr::link(u"@radoqi"_q, u"https://t.me/radoqi"_q));
 	return rpl::single(result);
 }
@@ -133,8 +141,12 @@ void AboutBox(not_null<Ui::GenericBox*> box) {
 	};
 
 	addText(Text1());
+	addText(tr::lng_oxd_project_information_about() | rpl::map([](QString text) {
+		return TextWithEntities{ text };
+	}));
 	addText(Text2());
 	addText(Text3());
+	addText(Text4());
 
 	box->addButton(tr::lng_close(), [=] { box->closeBox(); });
 
