@@ -37,7 +37,7 @@ class IsolatedThreadingTests(unittest.TestCase):
 
     def test_invalid_archive_source_is_reported_as_source(self):
         self.assertEqual(classifier.check(b"\xff", {"format": "elyx"}),
-                         (False, ["source is not UTF-8"]))
+                         (False, ["source encoding is invalid"]))
 
     def test_reader_routes_events_and_concurrent_requests(self):
         incoming = queue.Queue()

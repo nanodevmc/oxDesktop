@@ -227,17 +227,20 @@ def _file_stat_key(path: str) -> Optional[Tuple[int, int]]:
 
 
 def read_source(path: str) -> str:
-    if os.path.isfile(path) and zipfile.is_zipfile(path):
-        with zipfile.ZipFile(path, "r") as zf:
-            names = zf.namelist()
-            for candidate in ("plugin.py", "main.py", "__init__.py"):
-                if candidate in names:
-                    return zf.read(candidate).decode("utf-8", errors="replace")
-            for entry in names:
-                if entry.endswith("/plugin.py") or entry.endswith("/main.py"):
-                    return zf.read(entry).decode("utf-8", errors="replace")
-    with open(path, "r", encoding="utf-8", errors="replace") as handle:
-        return handle.read()
+    try:
+        if os.path.isfile(path) and zipfile.is_zipfile(path):
+            with zipfile.ZipFile(path, "r") as zf:
+                names = zf.namelist()
+                for candidate in ("plugin.py", "main.py", "__init__.py"):
+                    if candidate in names:
+                        return importlib.util.decode_source(zf.read(candidate))
+                for entry in names:
+                    if entry.endswith("/plugin.py") or entry.endswith("/main.py"):
+                        return importlib.util.decode_source(zf.read(entry))
+        with open(path, "rb") as handle:
+            return importlib.util.decode_source(handle.read())
+    except (SyntaxError, UnicodeError, LookupError) as error:
+        raise PluginMetadataError(f"invalid plugin source encoding: {path!r}") from error
 
 
 def _extract_ast_constants(path: str) -> Dict[str, Any]:

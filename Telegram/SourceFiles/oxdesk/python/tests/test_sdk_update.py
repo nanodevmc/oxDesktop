@@ -42,6 +42,76 @@ def newer_bundle(version=None, extra=None):
 
 
 class SdkUpdateTests(unittest.TestCase):
+    def test_check_interval_and_available_version(self):
+        version = next_version()
+        manifest = {"version": version, "runtime_api": sdk._RUNTIME_API}
+        with patch.object(sdk, "_download", return_value=json.dumps(manifest).encode()) as download, \
+                patch.object(sdk, "validate_manifest", side_effect=lambda value, **kwargs: value), \
+                patch.object(sdk, "_installed", return_value=None), \
+                patch.object(sdk, "native_compatible", return_value=True):
+            self.assertEqual(sdk._check(Path("unused")), ("available", version, manifest))
+        download.assert_called_once_with("oxdesktop-sdk.json", 65536)
+        self.assertEqual(sdk.CHECK_INTERVAL, 300)
+
+    def test_check_reports_incompatible_and_installed_versions(self):
+        version = next_version()
+        manifest = {"version": version, "runtime_api": sdk._RUNTIME_API}
+        with patch.object(sdk, "_download", return_value=json.dumps(manifest).encode()), \
+                patch.object(sdk, "validate_manifest", side_effect=lambda value, **kwargs: value), \
+                patch.object(sdk, "_installed", return_value=None), \
+                patch.object(sdk, "native_compatible", return_value=False):
+            self.assertEqual(sdk._check(Path("unused")), ("incompatible", version, None))
+        with patch.object(sdk, "_download", return_value=json.dumps(manifest).encode()), \
+                patch.object(sdk, "validate_manifest", side_effect=lambda value, **kwargs: value), \
+                patch.object(sdk, "_installed", return_value=(Path("unused"), version, manifest)), \
+                patch.object(sdk, "native_compatible", return_value=True):
+            self.assertEqual(sdk._check(Path("unused")), ("ready", version, None))
+
+    def test_new_runtime_is_reported_as_incompatible(self):
+        manifest, _ = newer_bundle()
+        manifest["runtime_api"] += 1
+        with patch.object(sdk, "_download", return_value=json.dumps(manifest).encode()), \
+                patch.object(sdk, "_installed", return_value=None):
+            self.assertEqual(sdk._check(Path("unused")),
+                             ("incompatible", manifest["version"], None))
+        with self.assertRaises(ValueError):
+            sdk.validate_manifest(manifest)
+
+    def test_install_requires_a_discovered_update(self):
+        with patch.multiple(sdk, _directory=Path("unused"), _busy=False, _pending=None):
+            self.assertFalse(sdk.request_install())
+
+    def test_check_then_install_reports_ready(self):
+        version = next_version()
+        manifest = {"version": version}
+        with patch.multiple(sdk, _directory=Path("unused"), _busy=False,
+                            _state="idle", _version="", _pending=None), \
+                patch.object(sdk, "_notify") as notify, \
+                patch.object(sdk, "_check", return_value=("available", version, manifest)), \
+                patch.object(sdk, "_download", return_value=b"archive"), \
+                patch.object(sdk, "install_bundle") as install, \
+                patch.object(sdk.threading, "Thread") as thread:
+            thread.return_value.start.side_effect = lambda: thread.call_args.kwargs["target"]()
+            self.assertTrue(sdk.request_check())
+            self.assertEqual(sdk.status()["state"], "available")
+            self.assertEqual(sdk.status()["version"], version)
+            self.assertTrue(sdk.request_install())
+            self.assertEqual(sdk.status()["state"], "ready")
+            install.assert_called_once_with(Path("unused"), manifest, b"archive")
+            self.assertEqual(notify.call_count, 4)
+
+    def test_failed_check_can_be_retried(self):
+        with patch.multiple(sdk, _directory=Path("unused"), _busy=False,
+                            _state="idle", _version="", _pending=None), \
+                patch.object(sdk, "_notify"), \
+                patch.object(sdk, "_check", side_effect=OSError("offline")), \
+                patch.object(sdk.threading, "Thread") as thread:
+            thread.return_value.start.side_effect = lambda: thread.call_args.kwargs["target"]()
+            self.assertTrue(sdk.request_check())
+            self.assertEqual(sdk.status()["state"], "error")
+            self.assertTrue(sdk.request_check())
+            self.assertFalse(sdk._busy)
+
     def test_version_uses_second_line(self):
         self.assertEqual(sdk.source_version(b"7.5.1.1\r\n0.1.8\r\n"), "0.1.8")
         for contents in (b"7.5.1.1", b"7.5.1.1\ninvalid\n", b"7.5.1.1\n1.2.3.4\n"):

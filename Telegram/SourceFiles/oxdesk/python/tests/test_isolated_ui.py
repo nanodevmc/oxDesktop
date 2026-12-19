@@ -10,7 +10,8 @@ if PARENT not in sys.path:
 
 native = types.ModuleType("_extera")
 native.log = lambda message: None
-sys.modules.setdefault("_extera", native)
+from _native_stub import register
+native = register(native)
 
 import android_views as views
 import isolated_ui as ui

@@ -129,3 +129,7 @@
 "lng_oxd_auto_update_confirm" = "Запитувати перед завантаженням";
 "lng_oxd_md3_glass_surfaces" = "Області скла";
 "lng_oxd_update_latest_release" = "Останній випуск {version}";
+"lng_oxd_sdk_update_available" = "Доступна версія {version}.";
+"lng_oxd_sdk_update_ready" = "Версію {version} встановлено. Перезапустіть oxDesktop для її активації.";
+"lng_oxd_sdk_update_incompatible" = "Для версії {version} потрібен новіший oxDesktop.";
+"lng_oxd_sdk_update_downloading" = "Завантаження й установлення SDK...";

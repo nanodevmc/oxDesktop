@@ -215,6 +215,8 @@ void TakeMessagesShot(
 				rect,
 				rect,
 				true);
+			context.selection = TextSelection();
+			context.fullMessageSelected = false;
 			context.outbg = view->hasOutLayout();
 			p.translate(0, y);
 			view->draw(p, context);

@@ -18,7 +18,8 @@ native.chat_input_events = lambda enabled: None
 native.chat_input = lambda *args: None
 native.run_on_main = lambda callback, delay: callback()
 native.plugins_changed = lambda: None
-sys.modules.setdefault("_extera", native)
+from _native_stub import register
+native = register(native)
 
 import chat_input_compat as chat
 import extera_host

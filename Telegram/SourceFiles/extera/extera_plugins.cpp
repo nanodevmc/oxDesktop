@@ -1,5 +1,6 @@
 #include "oxdesk/oxdesk_box_buttons.h"
 #include "extera/extera_plugins.h"
+#include "oxdesk/oxdesk_update.h"
 #include "extera/extera_plugins_ui.h"
 #include "core/file_utilities.h"
 #include "extera/extera_menu.h"
@@ -120,6 +121,8 @@ struct State {
 	PyObject *dispatch = nullptr;
 	rpl::event_stream<> listChanges;
 	rpl::event_stream<QString> settingsChanges;
+	QString sdkNotified;
+	bool sdkRetry = false;
 	bool eventInFlight = false;
 	bool intentInFlight = false;
 	std::deque<QJsonObject> recent;
@@ -556,6 +559,29 @@ void ShowToast(const QString &text) {
 	}
 }
 
+void NotifySdkUpdate() {
+	auto &state = Instance();
+	if (!state.started) {
+		return;
+	}
+	const auto status = Call(u"sdk_update_status"_q).toObject();
+	const auto version = status.value(u"version"_q).toString();
+	if (status.value(u"state"_q).toString() != u"available"_q
+		|| version.isEmpty() || version == state.sdkNotified) {
+		return;
+	}
+	if (const auto controller = ActiveController()) {
+		state.sdkNotified = version;
+		Update::ShowSdkUpdateBox(controller);
+	} else if (!state.sdkRetry) {
+		state.sdkRetry = true;
+		QTimer::singleShot(10000, qApp, [] {
+			Instance().sdkRetry = false;
+			NotifySdkUpdate();
+		});
+	}
+}
+
 [[nodiscard]] PeerData *ResolveDialog(
 		not_null<Main::Session*> session,
 		int64 dialogId) {
@@ -912,7 +938,10 @@ PyObject *NativeGetCacheDir(PyObject *self, PyObject *args) {
 }
 
 PyObject *NativePluginsChanged(PyObject *self, PyObject *args) {
-	crl::on_main([] { Instance().listChanges.fire({}); });
+	crl::on_main([] {
+		NotifySdkUpdate();
+		Instance().listChanges.fire({});
+	});
 	Py_RETURN_NONE;
 }
 
@@ -1590,6 +1619,7 @@ PyObject *InitNativeModule() {
 	if (m) {
 		PyModule_AddStringConstant(m, "APP_VERSION", AppVersionStr);
 		PyModule_AddIntConstant(m, "APP_VERSION_FULL", AppVersion);
+		PyModule_AddIntConstant(m, "sdk_update_ui", 1);
 	}
 	return m;
 }
@@ -1932,7 +1962,7 @@ void Start() {
 	}
 	if (!HasInstalledPlugins()) {
 		state.deferred = true;
-		LOG(("Plugins: no plugins installed, Python runtime start deferred."));
+		QTimer::singleShot(5000, qApp, [] { StartDeferred(); });
 		return;
 	}
 	StartNow();
@@ -1976,7 +2006,7 @@ void StartNow() {
 		LOG(("Plugins Error: %1").arg(state.error));
 		return;
 	}
-	const auto sdk = PyImport_ImportModule("sdk_bootstrap");
+	auto sdk = PyImport_ImportModule("sdk_bootstrap");
 	const auto sdkDirectory = (QStandardPaths::writableLocation(
 		QStandardPaths::AppLocalDataLocation) + u"/sdk"_q).toUtf8();
 	if (sdk) {
@@ -1984,6 +2014,13 @@ void StartNow() {
 			sdk, "activate", "s", sdkDirectory.constData());
 		if (activated) {
 			Py_DECREF(activated);
+			PyDict_DelItemString(PyImport_GetModuleDict(), "sdk_bootstrap");
+			PyErr_Clear();
+			Py_DECREF(sdk);
+			sdk = PyImport_ImportModule("sdk_bootstrap");
+			if (!sdk) {
+				PyErr_Clear();
+			}
 		} else {
 			PyErr_Clear();
 		}
@@ -2015,6 +2052,7 @@ void StartNow() {
 	if (!state.started) {
 		return;
 	}
+	NotifySdkUpdate();
 	QDir().mkpath(DataPath() + u"plugins"_q);
 	const auto hadHangMarker = QFile::exists(HangMarkerPath());
 	const auto hadPluginCallMarker = QFile::exists(PluginCallMarkerPath());

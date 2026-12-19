@@ -212,7 +212,11 @@ class TestVersionConsistency(unittest.TestCase):
                 content = f.read()
             self.assertIn("AppVersion", content)
             self.assertIn("AppVersionStr", content)
-            self.assertTrue(re.search(r"AppVersionStr\s+7\.4\.(?:4(?:\.1)?|6(?:\.\d+)?)", content))
+            with open(os.path.join(REPO_ROOT, "version.txt"), encoding="utf-8") as f:
+                version = f.readline().strip()
+            match = re.search(r"^AppVersionStr\s+(\S+)", content, re.MULTILINE)
+            self.assertIsNotNone(match)
+            self.assertEqual(match.group(1), version)
 
     def test_changelog_structure_and_links(self):
         """Tier 1: Check changelog.txt has recent release header and descriptive links."""
@@ -221,7 +225,9 @@ class TestVersionConsistency(unittest.TestCase):
         with open(changelog_path, "r", encoding="utf-8") as f:
             content = f.read()
         # Must have top version header
-        self.assertTrue(re.search(r"7\.4\.(?:4(?:\.1)?|6(?:\.\d+)?)\s*\(\d{2}\.\d{2}\.\d{4}\)", content),
+        with open(os.path.join(REPO_ROOT, "version.txt"), encoding="utf-8") as f:
+            version = f.readline().strip()
+        self.assertTrue(re.match(rf"{re.escape(version)}\s*\(\d{{2}}\.\d{{2}}\.\d{{4}}\)", content),
                         "changelog.txt must contain a valid release header")
         self.assertIn("Ru:", content, "changelog.txt must contain Russian section")
         self.assertIn("En:", content, "changelog.txt must contain English section")

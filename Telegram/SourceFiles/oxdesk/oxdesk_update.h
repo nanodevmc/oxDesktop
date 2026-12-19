@@ -23,5 +23,6 @@ void CheckNow(Fn<void(CheckResult)> done);
 void OpenRelease();
 void Install();
 void ShowUpdateBox(not_null<Window::SessionController*> controller);
+void ShowSdkUpdateBox(not_null<Window::SessionController*> controller);
 
 } // namespace Extera::Update

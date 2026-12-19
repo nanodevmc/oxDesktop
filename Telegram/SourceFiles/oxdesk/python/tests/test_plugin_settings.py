@@ -23,7 +23,8 @@ _fake.plugins_changed = lambda: None
 _fake.run_on_main = lambda callback, delay: callback()
 _fake.settings_changed = lambda plugin_id: None
 _fake.toast = lambda message: None
-sys.modules.setdefault("_extera", _fake)
+from _native_stub import register
+_fake = register(_fake)
 
 import plugin_settings
 import extera_host
