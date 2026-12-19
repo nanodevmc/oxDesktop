@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "id": "6114324770",
+  "role": "bughelper",
+  "appearance": {
+    "model": 5,
+    "outfit": 2,
+    "palette": 2,
+    "color": -1,
+    "motion": true,
+    "size": 1
+  }
+}
