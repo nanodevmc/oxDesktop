@@ -112,7 +112,7 @@ class WorkerProcess:
         """Drain the blocking Windows pipe into a bounded queue."""
         while True:
             try:
-                chunk = self.process.stdout.read(8192)
+                chunk = self.process.stdout.readline(protocol.MAX_FRAME_BYTES + 2)
             except (OSError, ValueError):
                 chunk = b""
             while not self._windows_reader_stop.is_set():
