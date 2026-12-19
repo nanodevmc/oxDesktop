@@ -57,7 +57,8 @@ being restarted inside the client process.
 ## Platform checks
 
 The Linux launcher uses OS namespaces and requires the configured sandbox
-launcher. The Windows launcher uses an AppContainer and a Job Object.
+launcher. It permits shared-process threads while blocking new processes and
+namespace changes. The Windows launcher uses an AppContainer and a Job Object.
 Both require successful policy setup and runtime checks. Failure leaves the
 worker unavailable.
 
@@ -76,5 +77,5 @@ replacement.
 
 Linux checks require an unprivileged user with bubblewrap and user namespaces.
 Windows checks must verify the AppContainer token, restricted staging access
-and Job cleanup. The Job limits processes and memory. It does not impose a
-thread-count limit.
+and Job cleanup. The Job limits processes and memory. Neither platform imposes
+a separate thread-count limit.

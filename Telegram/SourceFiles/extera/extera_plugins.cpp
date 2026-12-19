@@ -361,11 +361,32 @@ std::atomic<bool> ChatInputEvents = false;
 	deny(__NR_clone3, ENOSYS);
 #endif
 #ifdef __NR_clone
-	// This first worker protocol is synchronous. Disallow threads as well as
-	// processes so plugin-created background work cannot race the JSONL IPC
-	// stream or outlive the broker's startup callback.
-	jump(BPF_JMP | BPF_JEQ | BPF_K, __NR_clone, 0, 1);
+	constexpr auto kThreadFlags = uint32_t(
+		CLONE_VM | CLONE_FS | CLONE_FILES | CLONE_SIGHAND | CLONE_THREAD
+		| CLONE_SYSVSEM | CLONE_SETTLS | CLONE_PARENT_SETTID
+		| CLONE_CHILD_CLEARTID | CLONE_CHILD_SETTID);
+	constexpr auto kRequiredFlags = uint32_t(
+		CLONE_VM | CLONE_SIGHAND | CLONE_THREAD);
+	constexpr auto kFlagsOffset = offsetof(struct seccomp_data, args);
+#if __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__
+	constexpr auto kLowOffset = kFlagsOffset;
+	constexpr auto kHighOffset = kFlagsOffset + sizeof(uint32_t);
+#else
+	constexpr auto kLowOffset = kFlagsOffset + sizeof(uint32_t);
+	constexpr auto kHighOffset = kFlagsOffset;
+#endif
+	// Allow shared-process threads while rejecting process and namespace flags.
+	jump(BPF_JMP | BPF_JEQ | BPF_K, __NR_clone, 0, 10);
+	statement(BPF_LD | BPF_W | BPF_ABS, kHighOffset);
+	jump(BPF_JMP | BPF_JEQ | BPF_K, 0, 0, 6);
+	statement(BPF_LD | BPF_W | BPF_ABS, kLowOffset);
+	statement(BPF_ALU | BPF_AND | BPF_K, ~kThreadFlags);
+	jump(BPF_JMP | BPF_JEQ | BPF_K, 0, 0, 3);
+	statement(BPF_LD | BPF_W | BPF_ABS, kLowOffset);
+	statement(BPF_ALU | BPF_AND | BPF_K, kRequiredFlags);
+	jump(BPF_JMP | BPF_JEQ | BPF_K, kRequiredFlags, 1, 0);
 	statement(BPF_RET | BPF_K, SECCOMP_RET_ERRNO | EPERM);
+	statement(BPF_RET | BPF_K, SECCOMP_RET_ALLOW);
 #endif
 	statement(BPF_RET | BPF_K, SECCOMP_RET_ALLOW);
 	const auto program = sock_fprog{
