@@ -123,6 +123,7 @@ void AddToggle(
         ? st::exteraButtonWithLongSubtitle
         : st::exteraButtonWithSubtitle;
 	auto titleCopy = rpl::duplicate(title);
+	auto layoutTitle = rpl::duplicate(title);
 	const auto button = builder.addButton({
 		.id = u"extera/"_q + key,
 		.title = std::move(title),
@@ -143,27 +144,35 @@ void AddToggle(
 		}
 	}
 	if (button && withSubtitle) {
+		button->setAllowTextLines();
+		auto layoutSubtitle = rpl::duplicate(subtitle);
 		const auto label = Ui::CreateChild<Ui::FlatLabel>(
 			button,
 			std::move(subtitle),
 			st::exteraSubtitle);
 		label->setAttribute(Qt::WA_TransparentForMouseEvents);
 		const auto &st = subtitleSt;
-		button->widthValue(
-		) | rpl::on_next([=, &st](int width) {
-			label->resizeToWidth(width
+		rpl::combine(
+			button->widthValue(),
+			std::move(layoutTitle),
+			std::move(layoutSubtitle)
+		) | rpl::on_next([=, &st](int width, const QString &, const QString &) {
+			auto padding = st.padding;
+			padding.setBottom(st::settingsButtonNoIcon.padding.bottom());
+			button->setPaddingOverride(padding);
+			const auto titleHeight = button->height()
+				- padding.top()
+				- padding.bottom();
+			label->resizeToWidth(std::max(width
 				- st.padding.left()
 				- st.padding.right()
 				- st.toggleSkip
-				- st.toggle.diameter * 2);
+				- st.toggle.diameter * 2, 1));
 			label->moveToLeft(
 				st.padding.left(),
-				st.padding.top() + st.height + st::exteraSubtitleSkip);
-			const auto extra = std::max(
-				label->height() - st::exteraSubtitle.style.font->height,
-				0);
-			auto padding = st.padding;
-			padding.setBottom(padding.bottom() + extra + st::exteraSubtitleSkip);
+				padding.top() + titleHeight + st::exteraSubtitleSkip);
+			padding.setBottom(
+				padding.bottom() + label->height() + st::exteraSubtitleSkip);
 			button->setPaddingOverride(padding);
 		}, label->lifetime());
 	}
@@ -854,7 +863,8 @@ void PaintLastSeenPreview(QPainter &p, QRect frame) {
 	const auto top = frame.y() + (frame.height() - size) / 2;
 	p.setPen(Qt::NoPen);
 	p.setBrush(st::activeButtonBg);
-	p.drawEllipse(QRect(frame.x() + skip, top, size, size));
+	const auto radius = Ui::UserpicRadius(size);
+	p.drawRoundedRect(QRectF(frame.x() + skip, top, size, size), radius, radius);
 	const auto left = frame.x() + skip * 2 + size;
 	PaintTextBars(
 		p,
@@ -1909,7 +1919,7 @@ void PartGeneral6(SectionBuilder &builder) {
 			builder,
 			[] { return st::exteraPreviewAvatarHeight; },
 			PaintLastSeenPreview,
-			{ u"relative_last_seen"_q });
+			{ u"relative_last_seen"_q, u"avatar_corners"_q });
 		AddToggle(
 			builder,
 			u"hide_phone"_q,

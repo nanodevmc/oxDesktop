@@ -15,12 +15,24 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "data/data_session.h"
 #include "dialogs/ui/dialogs_layout.h"
 #include "dialogs/dialogs_entry.h"
+#include "ui/userpic_view.h"
 
 #include "styles/style_dialogs.h"
 
 #include <QtGui/QPainter>
+#include <QtGui/QPainterPath>
 
 namespace Dialogs::Ui {
+namespace {
+
+[[nodiscard]] float64 VideoRadius(not_null<PeerData*> peer, int size) {
+	const auto shape = peer->userpicShape();
+	return (shape == ::Ui::PeerUserpicShape::Monoforum)
+		? size / 2.
+		: ::Ui::UserpicRadius(size, shape);
+}
+
+} // namespace
 
 VideoUserpic::VideoUserpic(not_null<PeerData*> peer, Fn<void()> repaint)
 : _peer(peer)
@@ -92,7 +104,15 @@ void VideoUserpic::paintLeft(
 		startReady();
 
 		const auto now = paused ? crl::time(0) : crl::now();
+		const auto radius = VideoRadius(_peer, size);
+		p.save();
+		if (radius < size / 2.) {
+			auto path = QPainterPath();
+			path.addRoundedRect(QRectF(x, y, size, size), radius, radius);
+			p.setClipPath(path, Qt::IntersectClip);
+		}
 		p.drawImage(x, y, _video->current(request(size), now));
+		p.restore();
 	} else {
 		_peer->paintUserpicLeft(p, view, x, y, w, size);
 	}
@@ -103,7 +123,9 @@ Media::Clip::FrameRequest VideoUserpic::request(int size) const {
 		.frame = { size, size },
 		.outer = { size, size },
 		.factor = style::DevicePixelRatio(),
-		.radius = ImageRoundRadius::Ellipse,
+		.radius = (VideoRadius(_peer, size) < size / 2.)
+			? ImageRoundRadius::None
+			: ImageRoundRadius::Ellipse,
 	};
 }
 

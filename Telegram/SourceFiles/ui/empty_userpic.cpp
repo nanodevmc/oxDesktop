@@ -12,6 +12,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/effects/animation_value.h"
 #include "ui/emoji_config.h"
 #include "ui/painter.h"
+#include "ui/userpic_view.h"
 #include "ui/ui_utility.h"
 
 #include "styles/style_chat.h"
@@ -24,6 +25,11 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 
 namespace Ui {
 namespace {
+
+void PaintUserpicBackground(QPainter &p, int x, int y, int size) {
+	const auto radius = UserpicRadius(size);
+	p.drawRoundedRect(QRectF(x, y, size, size), radius, radius);
+}
 
 [[nodiscard]] bool IsExternal(const QString &name) {
 	return !name.isEmpty()
@@ -407,7 +413,7 @@ void EmptyUserpic::PaintSavedMessages(
 	auto hq = PainterHighQualityEnabler(p);
 	p.setBrush(std::move(bg));
 	p.setPen(Qt::NoPen);
-	p.drawEllipse(x, y, size, size);
+	PaintUserpicBackground(p, x, y, size);
 
 	PaintSavedMessagesInner(p, x, y, size, fg);
 }
@@ -446,7 +452,7 @@ void EmptyUserpic::PaintRepliesMessages(
 	auto hq = PainterHighQualityEnabler(p);
 	p.setBrush(bg);
 	p.setPen(Qt::NoPen);
-	p.drawEllipse(x, y, size, size);
+	PaintUserpicBackground(p, x, y, size);
 
 	PaintRepliesMessagesInner(p, x, y, size, fg);
 }
@@ -485,7 +491,7 @@ void EmptyUserpic::PaintHiddenAuthor(
 	auto hq = PainterHighQualityEnabler(p);
 	p.setBrush(bg);
 	p.setPen(Qt::NoPen);
-	p.drawEllipse(x, y, size, size);
+	PaintUserpicBackground(p, x, y, size);
 
 	PaintHiddenAuthorInner(p, x, y, size, fg);
 }
@@ -518,7 +524,7 @@ void EmptyUserpic::PaintMyNotes(
 	auto hq = PainterHighQualityEnabler(p);
 	p.setBrush(bg);
 	p.setPen(Qt::NoPen);
-	p.drawEllipse(x, y, size, size);
+	PaintUserpicBackground(p, x, y, size);
 
 	PaintMyNotesInner(p, x, y, size, fg);
 }

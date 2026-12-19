@@ -61,6 +61,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "dialogs/dialogs_search_tags.h"
 #include "dialogs/dialogs_three_state_icon.h"
 #include "dialogs/dialogs_widget.h"
+#include "ui/userpic_view.h"
 #include "history/view/media/history_view_save_document_action.h"
 #include "history/view/history_view_context_menu.h"
 #include "history/view/history_view_subsection_tabs.h"
@@ -1255,6 +1256,13 @@ void InnerWidget::paintEvent(QPaintEvent *e) {
 			&& !expanding
 			&& !childListShown.shown
 			&& (fullWidth > 0);
+		if (cacheAllowed) {
+			const auto cached = _cachedRows.find(cacheKey);
+			if (cached != end(_cachedRows)
+				&& cached->second.corners != ::Ui::UserpicCornersKey()) {
+				invalidateCachedRow(cacheKey);
+			}
+		}
 		if (cacheAllowed && _rowsScrollCache.hasFresh(cacheKey, cacheSize)) {
 			context.topicsExpanded = 0.;
 			context.active = false;
@@ -1375,6 +1383,7 @@ void InnerWidget::paintEvent(QPaintEvent *e) {
 						? view->lastPaintGeometry()
 						: QRect();
 					cached.video = (videoUserpic != nullptr);
+					cached.corners = ::Ui::UserpicCornersKey();
 					cached.userpic = history
 						? history->peer->userpicUniqueKey(
 							row->userpicView())
