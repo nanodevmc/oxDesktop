@@ -113,6 +113,7 @@ private:
 	void paintVoiceRoundIcon(QPainter &p, bool over);
 	[[nodiscard]] static bool isVoiceRoundTransition(Type from, Type to);
 	void paintLottieIcon(QPainter &p, int index, bool over);
+	QRectF paintMaterialAction(QPainter &p, bool over);
 
 	const style::SendButton &_st;
 
@@ -120,6 +121,7 @@ private:
 	QPixmap _contentFrom, _contentTo;
 
 	Ui::Animations::Simple _stateChangeAnimation;
+	Ui::Animations::Simple _materialShapeAnimation;
 	int _stateChangeFromWidth = 0;
 
 	QString _slowmodeDelayText;

@@ -87,6 +87,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/chat/chat_theme.h"
 #include "ui/color_int_conversion.h"
 #include "ui/painter.h"
+#include "ui/widgets/checkbox.h"
 #include "ui/power_saving.h"
 #include "history/history.h"
 #include "history/history_item.h"
@@ -172,8 +173,59 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include <QtGui/QLinearGradient>
 #include <QtGui/QPainterPath>
 
+#include <algorithm>
+
 namespace HistoryView {
 namespace {
+
+class AttachButton final : public Extera::IconPackButton {
+public:
+	using IconPackButton::IconPackButton;
+
+protected:
+	void onStateChanged(State was, StateChangeSource source) override {
+		IconPackButton::onStateChanged(was, source);
+		const auto target = isDisabled() ? 0. : isDown() ? 1.
+			: (isOver() || hasFocus()) ? 0.45 : 0.;
+		if (target == _target) {
+			return;
+		}
+		const auto from = _shape.value(_target);
+		_target = target;
+		if (Ui::MaterialDesign() && Ui::MaterialMotion() && !anim::Disabled()) {
+			_shape.start([=] { update(); }, from, target,
+				crl::time(220), anim::materialSpatial);
+		} else {
+			_shape.stop();
+		}
+		update();
+	}
+
+	void paintEvent(QPaintEvent *event) override {
+		if (Ui::MaterialDesign() && Extera::Bool(u"ox_md3_chats"_q, true)) {
+			const auto shape = std::clamp(
+				Ui::MaterialMotion() ? _shape.value(_target) : _target, 0., 1.);
+			if (shape > 0.) {
+				auto p = QPainter(this);
+				auto hq = PainterHighQualityEnabler(p);
+				const auto &style = st();
+				const auto area = QRectF(style.rippleAreaPosition,
+					QSize(style.rippleAreaSize, style.rippleAreaSize));
+				auto color = st::windowActiveTextFg->c;
+				color.setAlphaF(shape * 0.12);
+				p.setPen(Qt::NoPen);
+				p.setBrush(color);
+				const auto radius = area.height() * (0.5 - shape * 0.16);
+				p.drawRoundedRect(area, radius, radius);
+			}
+		}
+		IconPackButton::paintEvent(event);
+	}
+
+private:
+	Ui::Animations::Simple _shape;
+	float64 _target = 0.;
+};
 
 constexpr auto kSaveDraftTimeout = crl::time(1000);
 constexpr auto kSaveDraftAnywayTimeout = 5 * crl::time(1000);
@@ -1317,7 +1369,7 @@ ComposeControls::ComposeControls(
 	: nullptr)
 , _chosenStarsCount(_features.editMessageStars ? 0 : std::optional<int>())
 , _attachToggle(_features.attachments
-	? Ui::CreateChild<Extera::IconPackButton>(_wrap.get(), _st.attach)
+	? Ui::CreateChild<AttachButton>(_wrap.get(), _st.attach)
 	: nullptr)
 , _tabbedSelectorToggle(Ui::CreateChild<Ui::EmojiButton>(
 	_wrap.get(),
@@ -1819,7 +1871,7 @@ void ComposeControls::updateFeatures(ChatHelpers::ComposeFeatures features) {
 		if (!features.attachments) {
 			delete base::take(_attachToggle);
 		} else {
-			_attachToggle = Ui::CreateChild<Extera::IconPackButton>(
+			_attachToggle = Ui::CreateChild<AttachButton>(
 				_wrap.get(),
 				_st.attach);
 			updateControlsVisibility();

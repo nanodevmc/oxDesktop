@@ -182,6 +182,9 @@ void PaintMd3RowBackground(
 		-inset.bottom());
 	const auto radius = context.active ? card.height() / 2. : card.height() / 3.;
 	p.save();
+	if (!context.active) {
+		p.setOpacity(p.opacity() * context.selectionProgress);
+	}
 	p.setPen(Qt::NoPen);
 	p.setBrush(bg);
 	p.drawRoundedRect(card, radius, radius);

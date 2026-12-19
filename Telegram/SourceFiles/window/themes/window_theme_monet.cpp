@@ -28,9 +28,11 @@ custom themes alike, and turning it off brings the theme back as it was.
 #include <QtCore/QJsonDocument>
 #include <QtCore/QJsonObject>
 #include <QtGui/QGuiApplication>
+#include <QtGui/QImageReader>
 #include <QtGui/QPalette>
 #include <QtWidgets/QApplication>
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <map>
@@ -315,6 +317,12 @@ constexpr auto kWhiteZ = 1.08883;
 [[nodiscard]] std::optional<Roles> CurrentRoles(
 		bool dark,
 		const QByteArray &base) {
+	if (Extera::Bool(u"monet_image_enabled"_q)) {
+		const auto seed = Extera::Int(u"monet_image_seed"_q);
+		if (seed >= 0 && seed <= 0xFFFFFF) {
+			return RolesFromSeed(QColor::fromRgb(uint(seed)), dark);
+		}
+	}
 	if (Extera::Bool(u"monet_theme_accent"_q)) {
 		const auto seed = ColorOf(base, QLatin1String("windowActiveTextFg"));
 		if (seed.isValid() && ToLabLch(seed).c >= 8.) {
@@ -327,6 +335,39 @@ constexpr auto kWhiteZ = 1.08883;
 		return RolesFromSeed(*seed, dark);
 	}
 	return std::nullopt;
+}
+
+[[nodiscard]] double Luminance(const QColor &color) {
+	return 0.2126 * ToLinear(color.redF())
+		+ 0.7152 * ToLinear(color.greenF())
+		+ 0.0722 * ToLinear(color.blueF());
+}
+
+[[nodiscard]] double Contrast(const QColor &a, const QColor &b) {
+	const auto x = Luminance(a);
+	const auto y = Luminance(b);
+	return (std::max(x, y) + 0.05) / (std::min(x, y) + 0.05);
+}
+
+void EnsureRoleContrast(Roles &roles) {
+	const auto ensure = [&](const QString &foreground, const QString &background) {
+		const auto fg = roles.find(foreground);
+		const auto bg = roles.find(background);
+		if (fg == end(roles) || bg == end(roles)
+			|| Contrast(fg->second, bg->second) >= 4.5) {
+			return;
+		}
+		const auto black = QColor(Qt::black);
+		const auto white = QColor(Qt::white);
+		fg->second = (Contrast(black, bg->second) > Contrast(white, bg->second))
+			? black : white;
+	};
+	ensure(u"on_surface"_q, u"surface"_q);
+	for (const auto &name : { u"primary"_q, u"secondary"_q,
+			u"tertiary"_q, u"error"_q }) {
+		ensure(u"on_"_q + name, name);
+		ensure(u"on_"_q + name + u"_container"_q, name + u"_container"_q);
+	}
 }
 
 [[nodiscard]] bool HasRoles(const Roles &roles, std::initializer_list<QString> keys) {
@@ -649,8 +690,24 @@ void Monet::start() {
 	}, _lifetime);
 	Extera::Config::Instance().boolChanges(
 		u"monet_theme_accent"_q
-	) | rpl::on_next([=] {
-		refresh();
+	) | rpl::skip(1) | rpl::on_next([=](bool enabled) {
+		if (enabled) {
+			Extera::Config::Instance().setBool(u"monet_image_enabled"_q, false);
+		}
+		_timer.callOnce(kRefreshDelay);
+	}, _lifetime);
+	Extera::Config::Instance().boolChanges(
+		u"monet_image_enabled"_q
+	) | rpl::skip(1) | rpl::on_next([=](bool enabled) {
+		if (enabled) {
+			Extera::Config::Instance().setBool(u"monet_theme_accent"_q, false);
+		}
+		_timer.callOnce(kRefreshDelay);
+	}, _lifetime);
+	Extera::Config::Instance().intChanges(
+		u"monet_image_seed"_q
+	) | rpl::skip(1) | rpl::on_next([=] {
+		_timer.callOnce(kRefreshDelay);
 	}, _lifetime);
 }
 
@@ -667,11 +724,12 @@ void Monet::refresh() {
 		return;
 	}
 	const auto dark = IsDark(_base);
-	const auto roles = CurrentRoles(dark, _base);
+	auto roles = CurrentRoles(dark, _base);
 	if (!roles) {
 		restore();
 		return;
 	}
+	EnsureRoleContrast(*roles);
 	const auto content = BuildPalette(_base, *roles, dark);
 	if (content.isEmpty() || (_applied && content == _content)) {
 		return;
@@ -730,6 +788,51 @@ void Monet::watchMatugen() {
 }
 
 } // namespace
+
+std::optional<QColor> MonetImageSeed(const QString &path) {
+	auto reader = QImageReader(path);
+	const auto size = reader.size();
+	if (!size.isValid() || qint64(size.width()) * size.height() > 100000000) {
+		return std::nullopt;
+	}
+	reader.setAutoTransform(true);
+	reader.setScaledSize(size.scaled(QSize(96, 96), Qt::KeepAspectRatio));
+	const auto image = reader.read().convertToFormat(QImage::Format_RGB32);
+	if (image.isNull()) {
+		return std::nullopt;
+	}
+	struct Bucket {
+		double weight = 0.;
+		double red = 0.;
+		double green = 0.;
+		double blue = 0.;
+	};
+	auto buckets = std::array<Bucket, 24>();
+	for (auto y = 0; y != image.height(); ++y) {
+		for (auto x = 0; x != image.width(); ++x) {
+			const auto color = image.pixelColor(x, y);
+			const auto lch = ToLabLch(color);
+			if (lch.c < 12. || lch.l < 10. || lch.l > 95.) {
+				continue;
+			}
+			auto &bucket = buckets[std::min(
+				int(lch.h / 15.), int(buckets.size()) - 1)];
+			bucket.weight += lch.c;
+			bucket.red += color.redF() * lch.c;
+			bucket.green += color.greenF() * lch.c;
+			bucket.blue += color.blueF() * lch.c;
+		}
+	}
+	const auto best = std::max_element(buckets.begin(), buckets.end(),
+		[](const Bucket &a, const Bucket &b) { return a.weight < b.weight; });
+	if (best == end(buckets) || best->weight <= 0.) {
+		return std::nullopt;
+	}
+	return QColor::fromRgbF(
+		best->red / best->weight,
+		best->green / best->weight,
+		best->blue / best->weight);
+}
 
 void StartMonet() {
 	// lives as long as the process; the theme machinery it listens to does too

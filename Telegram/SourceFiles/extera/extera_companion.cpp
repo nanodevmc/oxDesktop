@@ -267,7 +267,8 @@ struct Preview {
 void UpdatePreview(Preview *preview) {
 	preview->model.setAppearance(preview->appearance);
 	if (preview->timer) {
-		if (preview->appearance.motion && preview->widget->isVisible()) {
+		if (preview->appearance.motion && !anim::Disabled()
+			&& preview->widget->isVisible()) {
 			preview->timer->start(kFrameInterval);
 		} else {
 			preview->timer->stop();
@@ -288,6 +289,9 @@ void AddPreview(Ui::GenericBox *box, Preview *preview) {
 	QObject::connect(preview->timer, &QTimer::timeout, widget, [=] {
 		widget->update();
 	});
+	anim::Disables() | rpl::skip(1) | rpl::on_next([=] {
+		UpdatePreview(preview);
+	}, widget->lifetime());
 	widget->setFocusPolicy(Qt::StrongFocus);
 	widget->setAccessibleName(tr::lng_oxd_companion_hint(tr::now));
 	widget->setCursor(style::cur_pointer);
@@ -321,14 +325,14 @@ void AddPreview(Ui::GenericBox *box, Preview *preview) {
 		preview->model.paint(
 			p,
 			bounds,
-			preview->appearance.motion ? elapsed / 1000.f : -1,
+			(preview->appearance.motion && !anim::Disabled()) ? elapsed / 1000.f : -1,
 			preview->rotation,
 			reaction);
 	}, widget->lifetime());
 	widget->events() | rpl::on_next([=](not_null<QEvent*> event) {
 		switch (event->type()) {
 		case QEvent::Show:
-			if (preview->appearance.motion) {
+			if (preview->appearance.motion && !anim::Disabled()) {
 				preview->timer->start(kFrameInterval);
 			}
 			break;
@@ -572,7 +576,7 @@ void SetupBadgeCompanionCard(
 	const auto rebuild = [=](CompanionAppearance value) {
 		card->appearance = value;
 		card->model.setAppearance(value);
-		if (value.motion && widget->isVisible()) {
+		if (value.motion && !anim::Disabled() && widget->isVisible()) {
 			card->timer->start(kFrameInterval);
 		} else {
 			card->timer->stop();
@@ -580,6 +584,9 @@ void SetupBadgeCompanionCard(
 		widget->update();
 	};
 	rebuild(CompanionForBadge(BadgeKindFor(peer)));
+	anim::Disables() | rpl::skip(1) | rpl::on_next([=] {
+		rebuild(card->appearance);
+	}, widget->lifetime());
 	new CompanionFeed(widget, peer, rebuild);
 	widget->setFocusPolicy(Qt::StrongFocus);
 	widget->setCursor(style::cur_pointer);
@@ -588,25 +595,39 @@ void SetupBadgeCompanionCard(
 		auto p = QPainter(widget);
 		p.setRenderHint(QPainter::Antialiasing);
 		const auto rect = QRectF(widget->rect());
-		auto gradient = QLinearGradient(rect.topLeft(), rect.bottomRight());
-		gradient.setColorAt(0, st::windowBgOver->c);
-		gradient.setColorAt(1, st::boxBg->c);
 		p.setPen(Qt::NoPen);
-		p.setBrush(gradient);
+		if (Ui::MaterialDesign() && Ui::MaterialProfiles()
+			&& Bool(u"ox_md3_glow"_q, true)
+			&& Bool(u"md3_glass_profiles"_q, true)) {
+			auto tint = (card->appearance.customColor >= 0)
+				? QColor::fromRgb(uint(card->appearance.customColor))
+				: st::windowActiveTextFg->c;
+			tint.setAlpha(25);
+			auto gradient = QLinearGradient(rect.topLeft(), rect.bottomRight());
+			gradient.setColorAt(0., st::windowBgOver->c);
+			gradient.setColorAt(1., st::boxBg->c);
+			p.setBrush(gradient);
+			p.drawRoundedRect(rect, st::companionRadius, st::companionRadius);
+			p.setBrush(tint);
+		} else {
+			p.setBrush(st::boxBg);
+		}
 		p.drawRoundedRect(rect, st::companionRadius, st::companionRadius);
 		const auto modelWidth = std::min(rect.height() * 1.4, rect.width() * .48);
-		const auto modelRect = QRectF(rect.right() - modelWidth, rect.top(),
+		const auto rtl = style::RightToLeft();
+		const auto modelRect = QRectF(rtl ? rect.left() : rect.right() - modelWidth, rect.top(),
 			modelWidth, rect.height());
-		const auto textRect = QRectF(rect.left() + st::companionPadding.left(),
+		const auto textRect = QRectF((rtl ? rect.left() + modelWidth : rect.left())
+			+ st::companionPadding.left(),
 			rect.top(), std::max(0., rect.width() - modelWidth
-				- st::companionPadding.left()), rect.height());
+				- 2 * st::companionPadding.left()), rect.height());
 		const auto titleHeight = st::semiboldFont->height;
 		const auto detailHeight = st::normalFont->height;
 		const auto top = textRect.center().y() - (titleHeight + detailHeight) / 2.;
 		p.setPen(st::windowFg->c);
 		p.setFont(st::semiboldFont);
 		p.drawText(QRectF(textRect.x(), top, textRect.width(), titleHeight),
-			Qt::AlignVCenter | Qt::AlignLeft,
+			Qt::AlignVCenter | (rtl ? Qt::AlignRight : Qt::AlignLeft),
 			st::semiboldFont->elided(tr::lng_oxd_companion_title(tr::now),
 				int(textRect.width())));
 		p.setPen(st::windowSubTextFg->c);
@@ -614,7 +635,7 @@ void SetupBadgeCompanionCard(
 		const auto names = ModelNames();
 		const auto name = names[card->appearance.model];
 		p.drawText(QRectF(textRect.x(), top + titleHeight, textRect.width(), detailHeight),
-			Qt::AlignVCenter | Qt::AlignLeft,
+			Qt::AlignVCenter | (rtl ? Qt::AlignRight : Qt::AlignLeft),
 			st::normalFont->elided(name, int(textRect.width())));
 		const auto factor = .78 + .11 * card->appearance.size;
 		const auto scaled = modelRect.adjusted(
@@ -623,12 +644,14 @@ void SetupBadgeCompanionCard(
 			-modelRect.width() * (1 - factor) / 2,
 			-modelRect.height() * (1 - factor) / 2);
 		card->model.paint(p, scaled,
-			card->appearance.motion ? card->clock.elapsed() / 1000.f : -1,
+			(card->appearance.motion && !anim::Disabled())
+				? card->clock.elapsed() / 1000.f : -1,
 			0, 0);
 	}, widget->lifetime());
 	const auto weak = base::make_weak(controller);
 	widget->events() | rpl::on_next([=](not_null<QEvent*> event) {
-		if (event->type() == QEvent::Show && card->appearance.motion) {
+		if (event->type() == QEvent::Show && card->appearance.motion
+			&& !anim::Disabled()) {
 			card->timer->start(kFrameInterval);
 		} else if (event->type() == QEvent::Hide) {
 			card->timer->stop();

@@ -39,6 +39,8 @@ oxDesktop keeps everything you know from Telegram Desktop and adds what people k
 **Appearance**
 - Material 3 Expressive elements: rounded surfaces, a translucent message bar, tonal colors
 - Material 3 and Liquid Glass controls, including adjustable blur strength
+- Material You palettes from system colors, the current theme or an image
+- Separate expressive motion and glass controls for profiles and media
 - Custom accent colors, themes and application icons
 - Avatar shapes, sticker size, system fonts and emoji
 - Optional "All chats" tab
