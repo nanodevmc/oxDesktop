@@ -8,16 +8,7 @@ from datetime import datetime, timezone
 REPO = "nanodevmc/oxDesktop"
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DOCS_DIR = os.path.join(ROOT, "docs")
-VERSION_TXT = os.path.join(ROOT, "version.txt")
 VERSION_JSON = os.path.join(DOCS_DIR, "version.json")
-
-def get_fallback_version():
-    if os.path.exists(VERSION_TXT):
-        with open(VERSION_TXT, "r", encoding="utf-8") as f:
-            v = f.readline().strip()
-            if v:
-                return v
-    return "7.4.6"
 
 def fetch_latest_release():
     url = f"https://api.github.com/repos/{REPO}/releases?per_page=10"
@@ -46,16 +37,9 @@ def fetch_latest_release():
                         "name": r.get("name", tag),
                     }
     except Exception as e:
-        print(f"Warning: Failed to fetch from GitHub API ({e}). Falling back to version.txt.")
-    
-    fallback = get_fallback_version()
-    return {
-        "version": fallback,
-        "tag_name": f"v{fallback}",
-        "published_at": datetime.now(timezone.utc).isoformat(),
-        "html_url": f"https://github.com/{REPO}/releases",
-        "name": f"oxDesktop v{fallback}",
-    }
+        print(f"Warning: Failed to fetch from GitHub API ({e}).")
+
+    return None
 
 def update_docs_html(version_info):
     version = version_info["version"]
@@ -92,13 +76,25 @@ def update_docs_html(version_info):
 def main():
     print("Fetching latest release info from GitHub API...")
     info = fetch_latest_release()
-    info["updated_at"] = datetime.now(timezone.utc).isoformat()
-    
-    os.makedirs(DOCS_DIR, exist_ok=True)
-    with open(VERSION_JSON, "w", encoding="utf-8") as f:
-        json.dump(info, f, indent=2, ensure_ascii=False)
-    print(f"Written {VERSION_JSON}: version={info['version']}, tag={info['tag_name']}")
-    
+    if info is None:
+        print("Keeping the existing docs release version.")
+        return
+
+    try:
+        with open(VERSION_JSON, "r", encoding="utf-8") as f:
+            previous = json.load(f)
+    except (OSError, ValueError):
+        previous = {}
+
+    if all(previous.get(key) == value for key, value in info.items()):
+        info = previous
+    else:
+        info["updated_at"] = datetime.now(timezone.utc).isoformat()
+        os.makedirs(DOCS_DIR, exist_ok=True)
+        with open(VERSION_JSON, "w", encoding="utf-8") as f:
+            json.dump(info, f, indent=2, ensure_ascii=False)
+        print(f"Written {VERSION_JSON}: version={info['version']}, tag={info['tag_name']}")
+
     update_docs_html(info)
     print("Docs version sync completed successfully.")
 

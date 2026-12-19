@@ -165,6 +165,8 @@ def main():
     cargo_version = f"{major}.{minor}.{patch}"
     for name in ("Cargo.toml", "Cargo.lock"):
         path = os.path.join(installer_dir, name)
+        if not os.path.exists(path):
+            continue
         with open(path, "r", encoding="utf-8") as f:
             content = f.read()
         if name == "Cargo.toml":
