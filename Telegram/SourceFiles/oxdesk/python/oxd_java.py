@@ -1890,6 +1890,10 @@ class LocaleController(JavaObject):
         return LocaleController._instance
 
     @staticmethod
+    def getCurrentLocaleInfo():
+        return LocaleController.getInstance().getCurrentLocaleInfo()
+
+    @staticmethod
     def getString(*args):
         for value in args:
             if isinstance(value, str):
@@ -2194,6 +2198,20 @@ class Signature(JavaObject):
         return _hmac.compare_digest(actual, expected)
 
 
+class Modifier(JavaObject):
+    _java_name = "java.lang.reflect.Modifier"
+    STATIC = 8
+    ABSTRACT = 1024
+
+    @staticmethod
+    def isStatic(modifiers):
+        return bool(int(modifiers) & Modifier.STATIC)
+
+    @staticmethod
+    def isAbstract(modifiers):
+        return bool(int(modifiers) & Modifier.ABSTRACT)
+
+
 # Registry
 
 _CLASSES = {}
@@ -2213,7 +2231,7 @@ _register(Object, Runnable, Integer, Long, Short, Byte, Float, Double, Boolean, 
           _BuildCodes, Build, Looper, Handler, Bundle, SystemClock, TypedValue, MotionEvent, Log,
           Base64, TextUtils, UserObject, ChatObject, BuildVars, FileLog, Utilities, LocaleController,
           MessageObject, Objects, ReflectiveOperationException, NoSuchMethodException, NoSuchFieldException,
-          KeyFactory, Signature, X509EncodedKeySpec)
+          KeyFactory, Signature, X509EncodedKeySpec, Modifier)
 for _alias, _cls in (("java.util.LinkedList", ArrayList), ("java.util.List", ArrayList),
                      ("java.util.Vector", ArrayList), ("java.util.LinkedHashMap", HashMap),
                      ("java.util.TreeMap", HashMap), ("java.util.Map", HashMap),
