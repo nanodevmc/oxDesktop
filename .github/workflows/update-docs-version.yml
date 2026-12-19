@@ -32,6 +32,8 @@ jobs:
         with:
           python-version: '3.11'
 
+      - name: Test docs release synchronization
+        run: python -B -m unittest discover -s tests -p test_sync_docs_version.py
       - name: Sync docs release version from GitHub API
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
