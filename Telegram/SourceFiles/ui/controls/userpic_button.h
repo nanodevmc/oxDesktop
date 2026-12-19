@@ -189,6 +189,7 @@ private:
 	bool _notShownYet = true;
 	bool _waiting = false;
 	QPixmap _userpic, _oldUserpic;
+	int _cornersKey = -1;
 	bool _userpicHasImage = false;
 	bool _showPeerUserpic = false;
 	InMemoryKey _userpicUniqueKey;

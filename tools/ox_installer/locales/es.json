@@ -30,5 +30,9 @@
   "launch_now": "Iniciar oxDesktop ahora",
   "finish": "Listo",
   "downgrade_title": "Aviso de versión anterior",
-  "downgrade_msg": "Se detectó una versión más reciente o beta de oxDesktop ya instalada.\n\n¿Realmente desea instalar una versión anterior?"
+  "downgrade_msg": "Se detectó una versión más reciente o beta de oxDesktop ya instalada.\n\n¿Realmente desea instalar una versión anterior?",
+  "folder_installed": "Cliente instalado en esta carpeta",
+  "folder_empty": "Cliente no instalado en esta carpeta",
+  "client_running": "Cierra oxDesktop antes de instalar o actualizar y vuelve a intentarlo.",
+  "process_check_failed": "No se pudo comprobar si oxDesktop está abierto. La instalación se ha detenido."
 }

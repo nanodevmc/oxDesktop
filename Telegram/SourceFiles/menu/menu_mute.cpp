@@ -127,10 +127,9 @@ void MuteItem::paintEvent(QPaintEvent *e) {
 		st::menuIconAttentionColor,
 		st::boxTextFgGood,
 		progress);
-	p.setPen(color);
-
 	Action::paintBackground(p, Action::isSelected());
 	RippleButton::paintRipple(p, 0, 0);
+	p.setPen(Action::isSelected() ? st().itemFgOver : st().itemFg);
 	Action::paintText(p);
 
 	const auto &icon = _isMuted ? st::menuIconUnmute : st::menuIconMute;

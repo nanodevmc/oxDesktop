@@ -7,6 +7,7 @@ pub const COLOR_BORDER: u32 = 0xFF27313F;
 
 // Aero Delta Flame Orange (matches delta_avatar.png)
 pub const COLOR_ACCENT: u32 = 0xFFF55C25;
+pub const COLOR_INSTALLED: u32 = 0xFF53C795;
 pub const COLOR_ACCENT_HOVER: u32 = 0xFFFF6F3D;
 pub const COLOR_ACCENT_PRESSED: u32 = 0xFFDE371A;
 

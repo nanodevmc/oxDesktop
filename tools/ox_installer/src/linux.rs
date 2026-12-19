@@ -253,7 +253,12 @@ fn build_details(target_dir: &Path) -> String {
     let current = Revision::from_appimage(&target_dir.join(IMAGE));
     let incoming = Revision::bundled();
     format!(
-        "Установлено: {} · {}\nК установке: v{} · {}",
+        "{}\nУстановлено: {} · {}\nК установке: v{} · {}",
+        if target_dir.join(IMAGE).is_file() {
+            "Клиент установлен в эту папку"
+        } else {
+            "Клиент не установлен в эту папку"
+        },
         installed,
         Revision::display(current.as_ref()),
         INSTALLER_VERSION.trim_start_matches('v'),
@@ -295,7 +300,10 @@ fn run_terminal_flow(
 
     println!("Каталог установки: \x1b[1m{}\x1b[0m", target_dir.display());
 
-    println!("{}", build_details(target_dir));
+    let details = build_details(target_dir);
+    let (status, versions) = details.split_once('\n').unwrap_or(("", ""));
+    let color = if target_dir.join(IMAGE).is_file() { "32" } else { "33" };
+    println!("\x1b[{color}m{status}\x1b[0m\n{versions}");
     let installed_ver = detect_installed_version(target_dir);
     if let Some(ref cur) = installed_ver {
         if older_build(target_dir, cur) && !silent {
@@ -578,7 +586,42 @@ fn lock_installation(root: &Path) -> Result<File, String> {
     Ok(lock)
 }
 
+fn ensure_client_closed(target_dir: &Path) -> Result<(), String> {
+    let target = fs::canonicalize(target_dir.join(IMAGE)).ok();
+    let processes = fs::read_dir("/proc").map_err(|error| error.to_string())?;
+    for process in processes.flatten() {
+        let name = process.file_name();
+        if !name.to_string_lossy().bytes().all(|c| c.is_ascii_digit())
+            || name == std::process::id().to_string().as_str()
+        {
+            continue;
+        }
+        let path = process.path();
+        let Ok(exe) = fs::read_link(path.join("exe")) else {
+            continue;
+        };
+        let name = exe.file_name().unwrap_or_default().to_string_lossy().to_lowercase();
+        if matches!(name.as_str(), "oxdesktop" | "oxdesktop-bin" | "oxdesktop.appimage") {
+            return Err("Закройте oxDesktop перед установкой или обновлением.".to_owned());
+        }
+        if name == "telegram" {
+            if let (Some(target), Ok(environment)) = (target.as_ref(), fs::read(path.join("environ"))) {
+                if environment.split(|&c| c == 0).any(|value| {
+                    value.strip_prefix(b"APPIMAGE=").is_some_and(|image| {
+                        fs::canonicalize(Path::new(std::ffi::OsStr::from_bytes(image)))
+                            .is_ok_and(|image| &image == target)
+                    })
+                }) {
+                    return Err("Закройте oxDesktop перед установкой или обновлением.".to_owned());
+                }
+            }
+        }
+    }
+    Ok(())
+}
+
 fn install(target_dir: &Path, home: &str, components: Option<[u8; 3]>) -> Result<(), String> {
+    ensure_client_closed(target_dir)?;
     let mut archive = payload()?;
     let required = required_space(&mut archive)?;
     fs::create_dir_all(target_dir).map_err(|e| e.to_string())?;
@@ -609,6 +652,7 @@ fn install(target_dir: &Path, home: &str, components: Option<[u8; 3]>) -> Result
         )?);
     }
     stage_desktop_integration(&root, home, &mut changes)?;
+    ensure_client_closed(&root)?;
     Replacement::commit_all(&mut changes)?;
     let _ = std::process::Command::new("update-desktop-database")
         .arg(data_home(home).join("applications"))

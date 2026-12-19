@@ -653,14 +653,14 @@ void CompanionModel::paint(
 	auto left = world;
 	left.translate(-.38f, -.11f, 0);
 	left.rotate(sway * 4 + reaction * 28
-		+ (flaps ? wave * (34 + 9 * std::sin(waveTime * 11)) : 0),
+		- (flaps ? wave * (34 + 9 * std::sin(waveTime * 11)) : 0),
 		0, 0, 1);
 	left.translate(.38f, .11f, 0);
 	auto right = world;
 	right.translate(.38f, -.11f, 0);
 	right.rotate(
-		-sway * 4 - reaction * 70
-			- wave * (72 + 15 * std::sin(waveTime * 11)),
+		-sway * 4 + reaction * 70
+			+ wave * (145 + 12 * std::sin(waveTime * 11)),
 		0, 0, 1);
 	right.translate(-.38f, .11f, 0);
 	auto tail = world;

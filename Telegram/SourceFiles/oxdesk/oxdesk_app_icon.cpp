@@ -17,6 +17,8 @@
 #include <QtCore/QSettings>
 #include <QtCore/QStandardPaths>
 
+#include <algorithm>
+
 #ifdef Q_OS_WIN
 #include <shlobj.h>
 #include <shobjidl.h>
@@ -243,6 +245,19 @@ std::vector<Variant> Variants() {
 			QColor(218, 48, 24),
 			QString(),
 		},
+		{ u"ocean"_q, name(tr::lng_oxd_app_icon_ocean, "Ocean"),
+			QColor(0, 94, 168), QColor(0, 185, 210), Qt::white, {} },
+		{ u"forest"_q, name(tr::lng_oxd_app_icon_forest, "Forest"),
+			QColor(14, 108, 78), QColor(74, 186, 95), Qt::white, {} },
+		{ u"violet"_q, name(tr::lng_oxd_app_icon_violet, "Violet"),
+			QColor(76, 52, 164), QColor(160, 92, 238), Qt::white, {} },
+		{ u"sunset"_q, name(tr::lng_oxd_app_icon_sunset, "Sunset"),
+			QColor(187, 45, 99), QColor(255, 151, 59), Qt::white, {} },
+		{ u"rose"_q, name(tr::lng_oxd_app_icon_rose, "Rose"),
+			QColor(169, 42, 110), QColor(245, 110, 169), Qt::white,
+			u":/gui/art/app_icon_glyph_ox_monogram.png"_q },
+		{ u"custom"_q, name(tr::lng_oxd_app_icon_custom, "Custom color"),
+			QColor(121, 85, 200), QColor(167, 144, 219), Qt::white, {} },
 	};
 }
 
@@ -251,10 +266,27 @@ bool UsesCustomIcon() {
 		|| Extera::Bool(u"app_icon_square"_q);
 }
 
-QImage Render(int size, const QString &id, bool square) {
+QImage Render(
+		int size,
+		const QString &id,
+		bool square,
+		const QColor &custom,
+		int radius) {
 	const auto variants = Variants();
 	const auto i = ranges::find(variants, id, &Variant::id);
-	const auto &variant = (i != end(variants)) ? *i : variants.front();
+	auto variant = (i != end(variants)) ? *i : variants.front();
+	if (id == u"custom"_q) {
+		const auto color = custom.isValid()
+			? custom
+			: QColor(Extera::String(u"app_icon_color"_q));
+		if (color.isValid()) {
+			variant.from = color;
+			variant.to = Lighter(color, 0.35);
+		}
+	}
+	if (radius < 0) {
+		radius = Extera::Int(u"app_icon_radius"_q);
+	}
 
 	if (size <= 0) {
 		return {};
@@ -287,8 +319,8 @@ QImage Render(int size, const QString &id, bool square) {
 	p.setBrush(gradient);
 	const auto rect = QRectF(0, 0, size, size);
 	if (square) {
-		const auto radius = size * 0.23;
-		p.drawRoundedRect(rect, radius, radius);
+		const auto rounding = size * std::clamp(radius, 0, 50) / 100.;
+		p.drawRoundedRect(rect, rounding, rounding);
 	} else {
 		p.drawEllipse(rect);
 	}

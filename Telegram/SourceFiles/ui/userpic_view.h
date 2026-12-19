@@ -58,6 +58,7 @@ struct PeerUserpicView {
 
 void SetUserpicCorners(int corners, bool singleRadius);
 [[nodiscard]] int UserpicCorners();
+[[nodiscard]] int UserpicCornersKey();
 
 [[nodiscard]] bool PeerUserpicLoading(const PeerUserpicView &view);
 

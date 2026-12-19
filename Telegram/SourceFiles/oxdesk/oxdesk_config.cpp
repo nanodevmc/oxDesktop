@@ -159,6 +159,8 @@ constexpr auto kSaveDelay = crl::time(1000);
 		{ u"custom_chat_themes"_q, true },
 		{ u"app_icon"_q, QString() },
 		{ u"app_icon_square"_q, false },
+		{ u"app_icon_color"_q, u"#7955C8"_q },
+		{ u"app_icon_radius"_q, 23 },
 		{ u"full_members"_q, true },
 		{ u"ws_proxy"_q, false },
 		{ u"ws_proxy_auto"_q, true },

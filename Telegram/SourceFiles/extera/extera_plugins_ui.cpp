@@ -1723,6 +1723,29 @@ void FillPluginsList(
 				});
 			}
 			const auto unsupported = info.value(u"unsupported"_q).toArray();
+			const auto preflight = info.value(u"api_preflight"_q).toArray();
+			if (!preflight.isEmpty()) {
+				auto details = QStringList();
+				for (const auto &entry : preflight) {
+					const auto method = entry.toString().trimmed();
+					if (!method.isEmpty() && !unsupported.contains(entry)) {
+						details.push_back(method);
+					}
+				}
+				if (!details.isEmpty()) {
+					const auto methods = details.join(u"\n"_q);
+					const auto text = tr::lng_oxd_plugin_preflight(tr::now)
+						+ u"\n\n• "_q + details.join(u"\n• "_q);
+					const auto warning = card->add(
+						object_ptr<Ui::LinkButton>(
+							card,
+							tr::lng_oxd_plugin_preflight_title(tr::now)),
+						st::exteraPluginDescriptionPadding);
+					warning->setClickedCallback([=] {
+						ShowPluginError(controller, name, text, methods);
+					});
+				}
+			}
 			if (!unsupported.isEmpty()) {
 				auto details = QStringList();
 				for (const auto &entry : unsupported) {

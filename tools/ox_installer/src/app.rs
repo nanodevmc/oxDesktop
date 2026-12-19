@@ -492,7 +492,9 @@ impl InstallerApp {
         let path_h = PATH_H;
 
         graphics.fill_rounded_rect(form_x, path_y, form_w, path_h, 6, COLOR_SURFACE);
-        graphics.draw_rounded_rect(form_x, path_y, form_w, path_h, 6, COLOR_BORDER, 1.0);
+        let client_present = self.target_dir.join("oxDesktop.exe").is_file();
+        let folder_color = if client_present { COLOR_INSTALLED } else { COLOR_ACCENT };
+        graphics.draw_rounded_rect(form_x, path_y, form_w, path_h, 6, folder_color, 1.0);
 
         unsafe {
             SelectObject(hdc, self.fonts.small);
@@ -545,20 +547,25 @@ impl InstallerApp {
                 let text = to_wide_null(&Revision::display(revision));
                 DrawTextW(hdc, text.as_ptr(), -1, &mut detail, 0x00000000 | 0x00000004);
             }
-            if self.is_same_version || self.is_downgrade {
-                SetTextColor(hdc, if self.is_same_version {
-                    argb_to_colorref(COLOR_ACCENT)
-                } else {
-                    0x002B90E0
-                });
-                let mut status = Rect::new(form_x + 4, ver_y + 38, 510, 18).to_win32_rect();
-                let text = to_wide_null(if self.is_same_version {
-                    self.locale().installed
-                } else {
-                    self.locale().downgrade
-                });
-                DrawTextW(hdc, text.as_ptr(), -1, &mut status, 0x00000000 | 0x00000004);
-            }
+            SetTextColor(hdc, argb_to_colorref(folder_color));
+            let mut status = Rect::new(form_x + 4, ver_y + 38, 510, 18).to_win32_rect();
+            let folder_status = if client_present {
+                self.locale().folder_installed
+            } else {
+                self.locale().folder_empty
+            };
+            let version_status = if self.is_same_version {
+                Some(self.locale().installed)
+            } else if self.is_downgrade {
+                Some(self.locale().downgrade)
+            } else {
+                None
+            };
+            let text = to_wide_null(&match version_status {
+                Some(version) => format!("{folder_status} · {version}"),
+                None => folder_status.to_owned(),
+            });
+            DrawTextW(hdc, text.as_ptr(), -1, &mut status, 0x00000000 | 0x00000004);
         }
 
         // --- 4. Ссылки в левом нижнем углу ---
@@ -846,6 +853,16 @@ impl InstallerApp {
     }
 
     pub fn start_installation(&mut self, hwnd: HWND, verify_only: bool) -> bool {
+        if !verify_only {
+            if let Err(error) = crate::unpacker::ensure_client_closed() {
+                let title = to_wide_null(self.locale().error_title);
+                let message = to_wide_null(&error.message(self.locale()));
+                unsafe {
+                    MessageBoxW(hwnd, message.as_ptr(), title.as_ptr(), MB_OK | MB_ICONWARNING);
+                }
+                return false;
+            }
+        }
         if !verify_only && self.is_downgrade {
             let title = self.locale().downgrade_title;
             let msg = self.locale().downgrade_msg;

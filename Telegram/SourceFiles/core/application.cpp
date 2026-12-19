@@ -133,6 +133,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include <QtCore/QStandardPaths>
 #include <QtCore/QMimeDatabase>
 #include <QtCore/QDateTime>
+#include <QtCore/QTimer>
 #include <QtGui/QGuiApplication>
 #include <QtGui/QScreen>
 
@@ -144,6 +145,23 @@ namespace {
 constexpr auto kQuitPreventTimeoutMs = crl::time(1500);
 constexpr auto kAutoLockTimeoutLateMs = crl::time(3000);
 constexpr auto kClearEmojiImageSourceTimeout = 10 * crl::time(1000);
+constexpr auto kAppearanceRefreshDelay = 16;
+
+void ScheduleAppearanceUpdate() {
+	static auto pending = false;
+	if (pending) {
+		return;
+	}
+	pending = true;
+	QTimer::singleShot(kAppearanceRefreshDelay, qApp, [] {
+		pending = false;
+		for (const auto widget : QApplication::allWidgets()) {
+			if (widget->isVisible()) {
+				widget->update();
+			}
+		}
+	});
+}
 
 LaunchState GlobalLaunchState/* = LaunchState::Running*/;
 
@@ -257,6 +275,7 @@ Application::Application()
 		u"md3_switches"_q
 	) | rpl::on_next([=](bool enabled) {
 		Ui::SetMaterialSwitches(enabled);
+		ScheduleAppearanceUpdate();
 	}, _lifetime);
 	Extera::Config::Instance().boolChanges(
 		u"material_design"_q
@@ -289,17 +308,14 @@ Application::Application()
 			|| key == u"ox_md3_glow"_q
 			|| key == u"ox_md3_glow_blur_percent"_q;
 	}) | rpl::on_next([](const QString &) {
-		for (const auto widget : QApplication::allWidgets()) {
-			if (widget->isVisible()) {
-				widget->update();
-			}
-		}
+		ScheduleAppearanceUpdate();
 	}, _lifetime);
 	rpl::combine(
 		Extera::Config::Instance().intChanges(u"avatar_corners"_q),
 		Extera::Config::Instance().boolChanges(u"single_corner_radius"_q)
 	) | rpl::on_next([=](int corners, bool single) {
 		Ui::SetUserpicCorners(corners, single);
+		ScheduleAppearanceUpdate();
 	}, _lifetime);
 	Extera::Config::Instance().intChanges(
 		u"folder_title_style"_q

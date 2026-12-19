@@ -1,6 +1,14 @@
 7.5.3.1 (18.12.2026)
 
 Ru:
+- Скругления аватаров и настройки стекла обновляются на экране сразу при перемещении ползунка. Предпросмотр обновляется без перезапуска.
+- В выборе значка приложения доступны новые цвета, свой цвет и настройка радиуса углов с предпросмотром.
+- Пункт «Мой питомец» доступен в поддержке и в профиле из настроек. Исправлено движение лапы питомца.
+- Исправлены отступы значков, размер коллекционных эмодзи в профилях, иконка снимка и подсветка меню уведомлений.
+- Исправлена обработка нажатий в интерфейсе плагинов. Меню, панели действий, изображения и прокручиваемые списки лучше отображаются в изоляции.
+- Плагины показывают возможные недоступные API до включения. Проверка читает исходник без запуска плагина.
+- Установщик показывает состояние выбранной папки и проверяет, закрыт ли клиент перед обновлением. Добавлен пункт «Мой бейджик» в поддержку.
+- Версия SDK обновлена до 0.1.11.
 - Windows использует папку данных oxDesktop для наборов иконок и значка приложения. Старые наборы копируются с сохранением исходных файлов.
 - Исправлен запуск изолированных compat-плагинов на Linux и проверка хуков тегов в Windows Actions.
 - Обновления SDK проверяются каждые 5 минут. Новая версия отображается в окне с кнопкой установки и доступна в настройках плагинов.
@@ -50,6 +58,14 @@ Ru:
 - Расширены expressive-состояния MD3 для кнопок интерфейса клиента.
 
 En:
+- Avatar rounding and glass settings update on screen while the slider is dragged, without restarting.
+- Added icon color presets, a custom color and a live corner radius preview.
+- Added My companion to Support and the profile opened from Settings. Fixed the companion's arm movement.
+- Fixed badge spacing, collectible emoji sizing in profiles, the screenshot icon and notification menu highlighting.
+- Fixed plugin click handling and improved menus, action bars, images and scrolling lists in isolated plugin screens.
+- Plugins show potentially unavailable APIs before activation. The source check runs without executing the plugin.
+- The installer shows the selected folder status and checks that the client is closed before updating. Added My Badge to support settings.
+- Updated the SDK to 0.1.11.
 - Windows now stores icon packs and the application icon under oxDesktop. Existing packs are copied without removing the originals.
 - Fixed isolated compat plugin startup on Linux and tag-hook checks in Windows Actions.
 - SDK updates are checked every five minutes. Available versions appear in an installation dialog and in plugin settings.

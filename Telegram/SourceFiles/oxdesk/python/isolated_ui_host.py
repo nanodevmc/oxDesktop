@@ -111,7 +111,7 @@ class UiSession:
             if key not in ("click", "watch"):
                 self._apply(view, key, value, kind)
         if props.get("click"):
-            click = lambda: self._event(sheet, item, "click", node["id"])
+            click = lambda view=None: self._event(sheet, item, "click", node["id"])
             if kind == "text":
                 view.setOnClickListener(click)
             else:
