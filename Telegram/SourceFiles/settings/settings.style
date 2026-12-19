@@ -176,6 +176,9 @@ exteraPreviewAvatar: 46px;
 exteraPreviewLine: 10px;
 exteraPreviewSkip: 14px;
 exteraPreviewBubble: 40px;
+exteraColorSwatchSize: 28px;
+exteraColorSwatchGap: 10px;
+exteraColorSwatchHeight: 44px;
 exteraPluginMetaPadding: margins(22px, 0px, 22px, 4px);
 exteraPluginDescriptionPadding: margins(22px, 4px, 22px, 6px);
 exteraTrustedLabel: FlatLabel(defaultFlatLabel) {

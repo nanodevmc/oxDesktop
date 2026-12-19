@@ -4214,9 +4214,53 @@ void PartSmartGhost(SectionBuilder &builder) {
 							st::defaultInputField,
 							tr::lng_oxd_anti_delete_color_placeholder(),
 							current.isEmpty() ? u"#e53935"_q : current));
+						const auto swatches = std::array{
+							QColor(u"#e53935"_q), QColor(u"#f57c00"_q),
+							QColor(u"#fbc02d"_q), QColor(u"#43a047"_q),
+							QColor(u"#00897b"_q), QColor(u"#1e88e5"_q),
+							QColor(u"#8e24aa"_q), QColor(u"#757575"_q),
+						};
+						const auto palette = box->addRow(
+							object_ptr<Ui::FixedHeightWidget>(
+								box, st::exteraColorSwatchHeight));
+						palette->paintRequest() | rpl::on_next([=] {
+							auto p = QPainter(palette);
+							p.setRenderHint(QPainter::Antialiasing);
+							p.setPen(Qt::NoPen);
+							const auto size = st::exteraColorSwatchSize;
+							const auto step = size + st::exteraColorSwatchGap;
+							const auto left = (palette->width()
+								- int(swatches.size()) * step
+								+ st::exteraColorSwatchGap) / 2;
+							for (auto i = 0; i != swatches.size(); ++i) {
+								p.setBrush(swatches[i]);
+								p.drawEllipse(QRect(left + int(i) * step,
+									0, size, size));
+							}
+						}, palette->lifetime());
+						palette->setCursor(style::cur_pointer);
+						palette->events(
+						) | rpl::filter([](not_null<QEvent*> event) {
+							return event->type() == QEvent::MouseButtonRelease;
+						}) | rpl::on_next([=](not_null<QEvent*> event) {
+							const auto size = st::exteraColorSwatchSize;
+							const auto step = size + st::exteraColorSwatchGap;
+							const auto left = (palette->width()
+								- int(swatches.size()) * step
+								+ st::exteraColorSwatchGap) / 2;
+							const auto point = static_cast<QMouseEvent*>(event.get())->pos();
+							const auto index = (point.x() - left) / step;
+							if (point.x() >= left && index >= 0
+								&& index < int(swatches.size())
+								&& point.x() - left - index * step < size
+								&& point.y() < size) {
+								field->setText(swatches[index].name().toUpper());
+							}
+						}, palette->lifetime());
 						box->addButton(tr::lng_settings_save(), [=] {
 							const auto val = field->getLastText().trimmed();
-							if (!val.isEmpty() && !QColor(val).isValid()) {
+							if (!val.isEmpty() && (val.size() != 7
+								|| !val.startsWith('#') || !QColor(val).isValid())) {
 								field->showError();
 								return;
 							}
