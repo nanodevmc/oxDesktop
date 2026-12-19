@@ -7,7 +7,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "mtproto/details/mtproto_domain_resolver.h"
 
-#include "extera/extera_ws_proxy.h"
+#include "oxdesk/oxdesk_ws_proxy.h"
 #include "base/random.h"
 #include "base/invoke_queued.h"
 #include "base/call_delayed.h"

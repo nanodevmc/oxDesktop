@@ -7,7 +7,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "lang/translate_url_provider.h"
 
-#include "extera/extera_ws_proxy.h"
+#include "oxdesk/oxdesk_ws_proxy.h"
 #include "spellcheck/platform/platform_language.h"
 #include "ui/text/text_html_tags.h"
 

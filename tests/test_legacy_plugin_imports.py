@@ -5,7 +5,7 @@ import sys
 import types
 import unittest
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "Telegram/SourceFiles/extera/python"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "Telegram/SourceFiles/oxdesk/python"))
 import legacy_plugin_api
 
 

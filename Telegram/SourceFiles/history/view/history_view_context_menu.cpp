@@ -7,10 +7,10 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "history/view/history_view_context_menu.h"
 
-#include "extera/extera_config.h"
+#include "oxdesk/oxdesk_config.h"
 #include "extera/extera_menu.h"
-#include "extera/extera_ocr.h"
-#include "extera/extera_shot.h"
+#include "oxdesk/oxdesk_ocr.h"
+#include "oxdesk/oxdesk_shot.h"
 
 #include "api/api_attached_stickers.h"
 #include "api/api_editing.h"

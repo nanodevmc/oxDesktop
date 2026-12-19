@@ -47,7 +47,7 @@ CONFIG=Debug ./build_linux.sh build
 Проверки Python-кода движка можно запускать без сборки клиента
 
 ```bash
-python3 -B -m unittest discover -s Telegram/SourceFiles/extera/python/tests
+python3 -B -m unittest discover -s Telegram/SourceFiles/oxdesk/python/tests
 ```
 
 Некоторые тесты требуют модулей среды клиента и могут быть недоступны в

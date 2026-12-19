@@ -10,7 +10,7 @@
 #include "data/data_media_types.h"
 #include "data/data_peer.h"
 #include "data/data_session.h"
-#include "extera/extera_config.h"
+#include "oxdesk/oxdesk_config.h"
 #include "ui/widgets/menu/menu_common.h"
 #include "ui/widgets/menu/menu_action.h"
 #include "ui/widgets/menu/menu_item_base.h"
@@ -22,12 +22,12 @@
 #include <QtCore/QTimer>
 #include <QtGui/QClipboard>
 #include <QtGui/QGuiApplication>
-#include "extera/extera_shot.h"
+#include "oxdesk/oxdesk_shot.h"
 #include "data/data_file_click_handler.h"
 #include "data/data_photo.h"
 #include "data/data_photo_media.h"
 #include "extera/extera_ip_info.h"
-#include "extera/extera_lyrics.h"
+#include "oxdesk/oxdesk_lyrics.h"
 #include "extera/extera_platform.h"
 #include "extera/extera_utils.h"
 #include "extera/extera_plugins_ui.h"

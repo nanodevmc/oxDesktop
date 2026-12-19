@@ -6,7 +6,7 @@ For license and copyright information please follow this link:
 https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "core/launcher.h"
-#include "extera/extera_demo.h"
+#include "oxdesk/oxdesk_demo.h"
 
 #include "platform/platform_launcher.h"
 #include "platform/platform_specific.h"

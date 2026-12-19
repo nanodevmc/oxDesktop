@@ -6,7 +6,7 @@ For license and copyright information please follow this link:
 https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "window/themes/window_theme.h"
-#include "extera/extera_config.h"
+#include "oxdesk/oxdesk_config.h"
 
 #include "apiwrap.h"
 #include "base/crc32hash.h"

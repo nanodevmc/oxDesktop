@@ -6,7 +6,7 @@ For license and copyright information please follow this link:
 https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "settings/sections/settings_chat.h"
-#include "extera/extera_config.h"
+#include "oxdesk/oxdesk_config.h"
 #include "ui/effects/animations.h"
 
 #include "base/platform/base_platform_info.h"

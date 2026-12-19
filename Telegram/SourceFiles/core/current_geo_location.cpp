@@ -7,7 +7,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "core/current_geo_location.h"
 
-#include "extera/extera_ws_proxy.h"
+#include "oxdesk/oxdesk_ws_proxy.h"
 #include "base/platform/base_platform_info.h"
 #include "base/invoke_queued.h"
 #include "base/timer.h"

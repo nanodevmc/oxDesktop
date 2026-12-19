@@ -1,6 +1,6 @@
 #include "extera/extera_navigation.h"
 
-#include "extera/extera_config.h"
+#include "oxdesk/oxdesk_config.h"
 #include "lang/lang_keys.h"
 #include "settings/settings_common.h"
 #include "ui/vertical_list.h"

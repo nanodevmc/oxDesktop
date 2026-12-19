@@ -6,7 +6,7 @@ For license and copyright information please follow this link:
 https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "history/view/history_view_service_message.h"
-#include "extera/extera_config.h"
+#include "oxdesk/oxdesk_config.h"
 #include "ui/effects/round_checkbox.h"
 #include "ui/painter.h"
 #include "styles/style_chat.h"

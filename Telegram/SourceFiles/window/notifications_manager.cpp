@@ -7,7 +7,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "window/notifications_manager.h"
 
-#include "extera/extera_config.h"
+#include "oxdesk/oxdesk_config.h"
 
 #include "base/options.h"
 #include "api/api_reactions_notify_settings.h"

@@ -10,12 +10,12 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/image/image_prepare.h"
 #include "ui/wrap/fade_wrap.h"
 
-#include "extera/extera_see_through.h"
+#include "oxdesk/oxdesk_see_through.h"
 #include "extera/extera_utils.h"
-#include "extera/extera_bot_account.h"
-#include "extera/extera_shot.h"
+#include "oxdesk/oxdesk_bot_account.h"
+#include "oxdesk/oxdesk_shot.h"
 
-#include "extera/extera_config.h"
+#include "oxdesk/oxdesk_config.h"
 #include "extera/extera_plugins.h"
 #include "core/version.h"
 #include <QtCore/QSysInfo>

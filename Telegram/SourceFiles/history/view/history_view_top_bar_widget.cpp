@@ -7,9 +7,9 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "history/view/history_view_top_bar_widget.h"
 
-#include "extera/extera_config.h"
-#include "extera/extera_material_surface.h"
-#include "extera/extera_icon_pack.h"
+#include "oxdesk/oxdesk_config.h"
+#include "oxdesk/oxdesk_material_surface.h"
+#include "oxdesk/oxdesk_icon_pack.h"
 #include "extera/extera_plugins.h"
 
 #include "history/history.h"

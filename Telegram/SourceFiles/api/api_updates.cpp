@@ -6,7 +6,7 @@ For license and copyright information please follow this link:
 https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "api/api_updates.h"
-#include "extera/extera_config.h"
+#include "oxdesk/oxdesk_config.h"
 
 #include "api/api_ai_compose_styles.h"
 #include "api/api_authorizations.h"

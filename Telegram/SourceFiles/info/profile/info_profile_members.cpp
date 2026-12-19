@@ -7,8 +7,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "info/profile/info_profile_members.h"
 
-#include "extera/extera_icon_pack.h"
-#include "extera/extera_icon_button.h"
+#include "oxdesk/oxdesk_icon_pack.h"
+#include "oxdesk/oxdesk_icon_button.h"
 
 #include <rpl/combine.h>
 #include "boxes/peers/add_participants_box.h"

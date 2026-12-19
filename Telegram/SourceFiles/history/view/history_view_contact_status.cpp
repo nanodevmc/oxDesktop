@@ -7,9 +7,9 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "history/view/history_view_contact_status.h"
 
-#include "extera/extera_config.h"
-#include "extera/extera_icon_button.h"
-#include "extera/extera_icon_pack.h"
+#include "oxdesk/oxdesk_config.h"
+#include "oxdesk/oxdesk_icon_button.h"
+#include "oxdesk/oxdesk_icon_pack.h"
 #include "extera/extera_streamer.h"
 #include "lang/lang_keys.h"
 #include "ui/controls/userpic_button.h"

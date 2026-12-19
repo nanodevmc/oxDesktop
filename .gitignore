@@ -103,7 +103,7 @@ scratch/*
 *.bak
 /ocr_runtime/
 *.bak.*
-/Telegram/SourceFiles/extera/rust/ox_ws_proxy_v2/target/
+/Telegram/SourceFiles/oxdesk/rust/ox_ws_proxy_v2/target/
 /*.patch
 
 

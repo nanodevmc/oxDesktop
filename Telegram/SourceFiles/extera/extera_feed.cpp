@@ -9,7 +9,7 @@
 #include "data/data_session.h"
 #include "dialogs/dialogs_indexed_list.h"
 #include "dialogs/dialogs_main_list.h"
-#include "extera/extera_config.h"
+#include "oxdesk/oxdesk_config.h"
 #include "history/history.h"
 #include "history/history_item.h"
 #include "history/view/history_view_element.h"

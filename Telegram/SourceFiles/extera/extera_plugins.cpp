@@ -1,4 +1,4 @@
-#include "extera/extera_box_buttons.h"
+#include "oxdesk/oxdesk_box_buttons.h"
 #include "extera/extera_plugins.h"
 #include "extera/extera_plugins_ui.h"
 #include "core/file_utilities.h"
@@ -22,8 +22,8 @@
 #include "data/data_message_reactions.h"
 #include "data/data_session.h"
 #include "data/data_user.h"
-#include "extera/extera_config.h"
-#include "extera/extera_views.h"
+#include "oxdesk/oxdesk_config.h"
+#include "oxdesk/oxdesk_views.h"
 #include "history/history.h"
 #include "history/history_widget.h"
 #include "mainwidget.h"
@@ -48,7 +48,7 @@
 #include "styles/style_layers.h"
 #include "styles/style_settings.h"
 
-#include "extera/extera_plugin_trust.h"
+#include "oxdesk/oxdesk_plugin_trust.h"
 
 #include <atomic>
 #include <chrono>

@@ -9,12 +9,12 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 
 #include "ui/widgets/popup_menu.h"
 #include "styles/style_menu_icons.h"
-#include "extera/extera_update.h"
+#include "oxdesk/oxdesk_update.h"
 
-#include "extera/extera_bot_account.h"
-#include "extera/extera_config.h"
-#include "extera/extera_icon_button.h"
-#include "extera/extera_icon_pack.h"
+#include "oxdesk/oxdesk_bot_account.h"
+#include "oxdesk/oxdesk_config.h"
+#include "oxdesk/oxdesk_icon_button.h"
+#include "oxdesk/oxdesk_icon_pack.h"
 
 #include "base/call_delayed.h"
 #include "api/api_authorizations.h"

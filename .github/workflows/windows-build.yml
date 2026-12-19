@@ -96,17 +96,17 @@ jobs:
           path: |
             ~/.cargo/registry
             ~/.cargo/git
-            Telegram/SourceFiles/extera/rust/ox_ws_proxy_v2/target
-          key: proxy-windows-${{ hashFiles('Telegram/SourceFiles/extera/rust/ox_ws_proxy_v2/Cargo.lock') }}-${{ hashFiles('Telegram/SourceFiles/extera/rust/ox_ws_proxy_v2/Cargo.toml', 'Telegram/SourceFiles/extera/rust/ox_ws_proxy_v2/src/**') }}
+            Telegram/SourceFiles/oxdesk/rust/ox_ws_proxy_v2/target
+          key: proxy-windows-${{ hashFiles('Telegram/SourceFiles/oxdesk/rust/ox_ws_proxy_v2/Cargo.lock') }}-${{ hashFiles('Telegram/SourceFiles/oxdesk/rust/ox_ws_proxy_v2/Cargo.toml', 'Telegram/SourceFiles/oxdesk/rust/ox_ws_proxy_v2/src/**') }}
           restore-keys: |
-            proxy-windows-${{ hashFiles('Telegram/SourceFiles/extera/rust/ox_ws_proxy_v2/Cargo.lock') }}-
+            proxy-windows-${{ hashFiles('Telegram/SourceFiles/oxdesk/rust/ox_ws_proxy_v2/Cargo.lock') }}-
       - name: Build native proxy
-        run: cargo build --release --locked --manifest-path Telegram/SourceFiles/extera/rust/ox_ws_proxy_v2/Cargo.toml
+        run: cargo build --release --locked --manifest-path Telegram/SourceFiles/oxdesk/rust/ox_ws_proxy_v2/Cargo.toml
       - name: Upload proxy
         uses: actions/upload-artifact@v4
         with:
           name: oxWsProxy-windows-build
-          path: Telegram/SourceFiles/extera/rust/ox_ws_proxy_v2/target/release/oxWsProxy.exe
+          path: Telegram/SourceFiles/oxdesk/rust/ox_ws_proxy_v2/target/release/oxWsProxy.exe
           if-no-files-found: error
           retention-days: 1
 
@@ -188,8 +188,8 @@ jobs:
               # package the last successful portable artifact.
               $cppDiff = @($rawDiff | Where-Object {
                 ($_ -match '^(Telegram/SourceFiles/|Telegram/Resources/|Telegram/ThirdParty/|Telegram/build/(prepare|patches)/|Telegram/(lib_[^/]+|codegen)$|Telegram/(CMakeLists\.txt$|cmake/)|CMakeLists\.txt$|cmake/|tools/patch_qt_schannel\.py$|version\.(txt|h\.in)$|build_(linux|mac)\.sh$|build_win\.bat$)') -and
-                ($_ -notmatch '^Telegram/SourceFiles/extera/rust/') -and
-                ($_ -notmatch '^Telegram/SourceFiles/extera/python/') -and
+                ($_ -notmatch '^Telegram/SourceFiles/oxdesk/rust/') -and
+                ($_ -notmatch '^Telegram/SourceFiles/oxdesk/python/') -and
               ($_ -notmatch '^Telegram/ThirdParty/DexTrace$') -and
                 ($_ -ne 'version.txt' -or $appVersionChanged)
               })
@@ -464,7 +464,7 @@ jobs:
           # Dependencies only change with the lock files or the toolchain;
           # the publish step skips the upload while this key matches.
           $locks = @(
-            'tdesktop\Telegram\SourceFiles\extera\rust\ox_ws_proxy_v2\Cargo.lock',
+            'tdesktop\Telegram\SourceFiles\oxdesk\rust\ox_ws_proxy_v2\Cargo.lock',
             'tdesktop\tools\ox_installer\Cargo.lock'
           ) | Where-Object { Test-Path $_ }
           $keyText = ((@($locks | ForEach-Object { (Get-FileHash $_ -Algorithm SHA256).Hash }) + @(& rustc -V)) -join '|')
@@ -481,7 +481,7 @@ jobs:
               if (Test-Path '.cargo\ox_cache_key.txt') {
                 "CARGO_CACHE_KEY_RESTORED=$((Get-Content '.cargo\ox_cache_key.txt' -Raw).Trim())" >> $env:GITHUB_ENV
               }
-              if (Test-Path 'tdesktop\Telegram\SourceFiles\extera\rust\ox_ws_proxy_v2\target') {
+              if (Test-Path 'tdesktop\Telegram\SourceFiles\oxdesk\rust\ox_ws_proxy_v2\target') {
                 Write-Host 'Restored Cargo registry and oxWsProxy v2 target from ci-cache release.'
               } else {
                 Write-Host 'Restored Cargo registry; no v2 target was cached yet, so the proxy will compile from source.'
@@ -549,7 +549,7 @@ jobs:
         run: |
           $parts = $env:GITHUB_REF_NAME.TrimStart('v').Split('.')
           $build = if ($parts.Count -ge 4) { [int]$parts[3] } else { 0 }
-          $file = 'tdesktop/Telegram/SourceFiles/extera/extera_update.cpp'
+          $file = 'tdesktop/Telegram/SourceFiles/oxdesk/oxdesk_update.cpp'
           $text = Get-Content -LiteralPath $file -Raw
           $text = $text -replace 'constexpr auto kExteraBuild = \d+;', "constexpr auto kExteraBuild = $build;"
           Set-Content -LiteralPath $file -Value $text -NoNewline
@@ -735,7 +735,7 @@ jobs:
           if (-not (Test-Path $rustBin)) { throw "Rust oxWsProxy binary was not produced: $rustBin" }
           Copy-Item $rustBin (Join-Path $release 'oxWsProxy.exe') -Force
           Copy-Item $rustBin (Join-Path $portable 'oxWsProxy.exe') -Force
-          $pythonSrc = Join-Path $env:GITHUB_WORKSPACE 'tdesktop\Telegram\SourceFiles\extera\python'
+          $pythonSrc = Join-Path $env:GITHUB_WORKSPACE 'tdesktop\Telegram\SourceFiles\oxdesk\python'
           $pythonEmbed = Join-Path $env:GITHUB_WORKSPACE 'Libraries\win64\python311\embed'
           if (-not (Test-Path (Join-Path $pythonEmbed 'python311.dll'))) {
             throw "Embedded Python runtime is incomplete: python311.dll was not found in $pythonEmbed"
@@ -836,7 +836,7 @@ jobs:
           $archive = 'oxDesktop-Cargo-win64-v1.7z'
           $paths = @(
             '.cargo',
-            'tdesktop\Telegram\SourceFiles\extera\rust\ox_ws_proxy_v2\target',
+            'tdesktop\Telegram\SourceFiles\oxdesk\rust\ox_ws_proxy_v2\target',
             'tdesktop\tools\ox_installer\target'
           ) | Where-Object { Test-Path $_ }
           if ($paths.Count -eq 0) { throw 'Cargo produced no cacheable directories.' }

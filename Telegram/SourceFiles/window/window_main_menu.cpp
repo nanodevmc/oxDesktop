@@ -7,9 +7,9 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "window/window_main_menu.h"
 
-#include "extera/extera_bot_account.h"
-#include "extera/extera_changelog.h"
-#include "extera/extera_config.h"
+#include "oxdesk/oxdesk_bot_account.h"
+#include "oxdesk/oxdesk_changelog.h"
+#include "oxdesk/oxdesk_config.h"
 #include "extera/extera_feed.h"
 #include "extera/extera_navigation.h"
 #include "extera/extera_streamer.h"

@@ -7,8 +7,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "core/sandbox.h"
 
-#include "extera/extera_crash_handler.h"
-#include "extera/extera_ws_proxy.h"
+#include "oxdesk/oxdesk_crash_handler.h"
+#include "oxdesk/oxdesk_ws_proxy.h"
 
 #include "base/platform/base_platform_info.h"
 #include "base/platform/base_platform_process.h"

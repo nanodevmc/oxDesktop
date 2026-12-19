@@ -7,8 +7,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "info/profile/info_profile_badge.h"
 
-#include "extera/extera_badges.h"
-#include "extera/extera_plugin_trust.h"
+#include "oxdesk/oxdesk_badges.h"
+#include "oxdesk/oxdesk_plugin_trust.h"
 #include "extera/extera_plugins_ui.h"
 
 #include "data/stickers/data_custom_emoji.h"

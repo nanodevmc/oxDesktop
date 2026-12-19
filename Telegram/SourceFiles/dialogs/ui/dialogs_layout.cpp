@@ -6,7 +6,7 @@ For license and copyright information please follow this link:
 https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "dialogs/ui/dialogs_layout.h"
-#include "extera/extera_config.h"
+#include "oxdesk/oxdesk_config.h"
 #include "extera/extera_streamer.h"
 
 #include "base/options.h"

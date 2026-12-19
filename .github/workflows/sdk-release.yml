@@ -4,8 +4,8 @@ on:
   push:
     branches: [main]
     paths:
-      - 'Telegram/SourceFiles/extera/python/**'
-      - '!Telegram/SourceFiles/extera/python/tests/**'
+      - 'Telegram/SourceFiles/oxdesk/python/**'
+      - '!Telegram/SourceFiles/oxdesk/python/tests/**'
       - 'Telegram/SourceFiles/extera/extera_plugins.cpp'
       - 'tools/package_sdk.py'
       - 'Telegram/ThirdParty/DexTrace'
@@ -34,7 +34,7 @@ jobs:
           python-version: '3.11'
       - name: Test SDK bundles
         run: |
-          python -B -m unittest discover -s Telegram/SourceFiles/extera/python/tests -p 'test_sdk_update.py'
+          python -B -m unittest discover -s Telegram/SourceFiles/oxdesk/python/tests -p 'test_sdk_update.py'
           python -B -m unittest discover -s tests -p 'test_version_files.py'
       - name: Check native plugin API
         run: python -B tools/check_plugin_native_api.py

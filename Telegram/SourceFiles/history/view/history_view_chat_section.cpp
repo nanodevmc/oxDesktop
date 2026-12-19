@@ -6,8 +6,8 @@ For license and copyright information please follow this link:
 https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "history/view/history_view_chat_section.h"
-#include "extera/extera_see_through.h"
-#include "extera/extera_config.h"
+#include "oxdesk/oxdesk_see_through.h"
+#include "oxdesk/oxdesk_config.h"
 #include "ui/widgets/fields/input_field.h"
 
 #include "api/api_bot.h"

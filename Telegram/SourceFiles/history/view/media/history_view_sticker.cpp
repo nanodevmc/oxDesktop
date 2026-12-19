@@ -6,9 +6,9 @@ For license and copyright information please follow this link:
 https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "history/view/media/history_view_sticker.h"
-#include "extera/extera_see_through_paint.h"
+#include "oxdesk/oxdesk_see_through_paint.h"
 
-#include "extera/extera_config.h"
+#include "oxdesk/oxdesk_config.h"
 
 #include "base/options.h"
 #include "boxes/sticker_set_box.h"

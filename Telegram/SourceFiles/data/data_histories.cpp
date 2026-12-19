@@ -6,8 +6,8 @@ For license and copyright information please follow this link:
 https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "data/data_histories.h"
-#include "extera/extera_bot_account.h"
-#include "extera/extera_config.h"
+#include "oxdesk/oxdesk_bot_account.h"
+#include "oxdesk/oxdesk_config.h"
 #include "extera/extera_ghost.h"
 
 #include "api/api_text_entities.h"

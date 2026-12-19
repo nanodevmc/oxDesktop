@@ -10,7 +10,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 
 class ModelTests(unittest.TestCase):
     def test_models(self):
-        source = (ROOT / "Telegram/SourceFiles/extera/extera_companion_model.cpp").read_text(encoding="utf-8")
+        source = (ROOT / "Telegram/SourceFiles/oxdesk/oxdesk_companion_model.cpp").read_text(encoding="utf-8")
         segments = int(re.search(r"constexpr auto kSegments = (\d+);", source)[1])
         rings = int(re.search(r"constexpr auto kRings = (\d+);", source)[1])
         files = sorted((ROOT / "models" / "companions").glob("*.glb"))

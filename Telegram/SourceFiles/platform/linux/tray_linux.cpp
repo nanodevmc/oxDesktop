@@ -13,7 +13,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "core/application.h"
 #include "core/sandbox.h"
 #include "core/version.h"
-#include "extera/extera_app_icon.h"
+#include "oxdesk/oxdesk_app_icon.h"
 #include "platform/platform_specific.h"
 #include "tray.h"
 #include "ui/ui_utility.h"

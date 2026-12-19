@@ -1,7 +1,7 @@
 #include "extera/extera_ai_chat.h"
 
-#include "extera/extera_config.h"
-#include "extera/extera_ws_proxy.h"
+#include "oxdesk/oxdesk_config.h"
+#include "oxdesk/oxdesk_ws_proxy.h"
 #include "lang/lang_keys.h"
 #include "ui/layers/generic_box.h"
 #include "ui/vertical_list.h"

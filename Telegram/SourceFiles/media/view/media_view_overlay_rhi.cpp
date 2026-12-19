@@ -11,7 +11,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 
 #include "ui/rhi/rhi_shader.h"
 #include "ui/painter.h"
-#include "extera/extera_icon_pack.h"
+#include "oxdesk/oxdesk_icon_pack.h"
 #include "base/debug_log.h"
 #include "data/data_peer_values.h"
 #include "media/streaming/media_streaming_common.h"

@@ -7,9 +7,9 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "core/local_url_handlers.h"
 
-#include "settings/sections/settings_extera.h"
+#include "oxdesk/oxdesk_settings.h"
 #include "extera/extera_ai_chat.h"
-#include "extera/extera_welcome.h"
+#include "oxdesk/oxdesk_welcome.h"
 #include "extera/extera_feed.h"
 #include "extera/extera_plugins_ui.h"
 #include "extera/extera_plugins.h"

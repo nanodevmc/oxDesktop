@@ -15,7 +15,7 @@ custom themes alike, and turning it off brings the theme back as it was.
 #include "window/themes/window_theme_monet.h"
 
 #include "window/themes/window_theme.h"
-#include "extera/extera_config.h"
+#include "oxdesk/oxdesk_config.h"
 #include "base/event_filter.h"
 #include <crl/crl_on_main.h>
 #include "base/timer.h"

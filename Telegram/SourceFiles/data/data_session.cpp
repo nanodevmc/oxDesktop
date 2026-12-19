@@ -7,8 +7,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "data/data_session.h"
 
-#include "extera/extera_bot_account.h"
-#include "extera/extera_config.h"
+#include "oxdesk/oxdesk_bot_account.h"
+#include "oxdesk/oxdesk_config.h"
 #include "extera/extera_plugins.h"
 #include "main/main_session.h"
 #include "main/main_session_settings.h"

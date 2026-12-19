@@ -7,7 +7,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "media/view/media_view_overlay_opengl.h"
 
-#include "extera/extera_icon_pack.h"
+#include "oxdesk/oxdesk_icon_pack.h"
 #include "base/platform/base_platform_info.h"
 #include "core/crash_reports.h"
 #include "data/data_peer_values.h" // AmPremiumValue.

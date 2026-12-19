@@ -20,4 +20,4 @@ Telegram/Resources/zxcvbn/*.txt text eol=lf
 # Raw float tables, such as the 3D diamond model data
 *.bin binary
 
-Telegram/SourceFiles/extera/python/yaml/** text eol=lf -whitespace
+Telegram/SourceFiles/oxdesk/python/yaml/** text eol=lf -whitespace

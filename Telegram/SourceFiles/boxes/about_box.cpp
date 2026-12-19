@@ -6,7 +6,7 @@ For license and copyright information please follow this link:
 https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "boxes/about_box.h"
-#include "extera/extera_update.h"
+#include "oxdesk/oxdesk_update.h"
 
 #include "base/platform/base_platform_info.h"
 #include "core/application.h"

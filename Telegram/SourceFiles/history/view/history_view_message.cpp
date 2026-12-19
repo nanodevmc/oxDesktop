@@ -8,9 +8,9 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "history/view/history_view_message.h"
 
 #include "extera/extera_feed.h"
-#include "extera/extera_badges.h"
+#include "oxdesk/oxdesk_badges.h"
 
-#include "extera/extera_config.h"
+#include "oxdesk/oxdesk_config.h"
 
 #include "api/api_suggest_post.h"
 #include "api/api_transcribes.h"
