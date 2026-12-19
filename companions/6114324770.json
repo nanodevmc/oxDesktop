@@ -7,7 +7,7 @@
     "outfit": 4,
     "palette": 3,
     "color": -1,
-    "motion": false,
+    "motion": true,
     "size": 2
   }
 }
