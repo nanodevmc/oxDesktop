@@ -14,11 +14,11 @@
     <a href="index.html" class="brand">
       <img src="logo.png" alt="" width="30" height="30" class="brand-logo">
       <span>oxDesktop</span>
-      <span class="badge-version">Plugins SDK</span>
+      <span class="badge-version">Docs</span>
     </a>
-    <nav class="header-nav">
-      <a href="index.html">Документация</a>
-      <a href="manifest.html">Метаданные плагина</a>
+    <nav class="header-nav" aria-label="Разделы документации">
+      <a href="index.html">Обзор</a>
+      <a href="plugins.html">Плагины</a>
       <a href="api-reference.html">API Reference</a>
       <a href="events.html">События</a>
       <a href="examples.html">Примеры</a>
@@ -40,38 +40,31 @@
   <div class="layout-container">
     <aside class="sidebar" id="site-sidebar">
       <div class="search-box">
-        <input type="search" aria-label="Поиск по документации" id="sidebar-search" name="search" autocomplete="off" class="search-input" placeholder="Поиск по документации…">
+        <input type="search" aria-label="Поиск по документации" id="sidebar-search" name="search" autocomplete="off" class="search-input" placeholder="Поиск по разделам…">
       </div>
-
       <div class="sidebar-group">
-        <div class="sidebar-title">Основы</div>
+        <div class="sidebar-title">Клиент</div>
         <ul class="sidebar-links">
-          <li><a href="index.html">Введение и установка</a></li>
+          <li><a href="index.html">Возможности и установка</a></li>
+        </ul>
+      </div>
+      <div class="sidebar-group">
+        <div class="sidebar-title">Плагины</div>
+        <ul class="sidebar-links">
+          <li><a href="plugins.html">Введение</a></li>
           <li><a href="manifest.html">Метаданные плагина</a></li>
-        </ul>
-      </div>
-
-      <div class="sidebar-group">
-        <div class="sidebar-title">Разработка</div>
-        <ul class="sidebar-links">
           <li><a href="api-reference.html">Python SDK</a></li>
+          <li><a href="ui-hooks.html">UI-стилизация</a></li>
           <li><a href="events.html">События и хуки</a></li>
-          <li><a href="examples.html">Примеры плагинов</a></li>
+          <li><a href="examples.html">Примеры</a></li>
+          <li><a href="publishing.html">Публикация</a></li>
         </ul>
       </div>
-
-      <div class="sidebar-group">
-        <div class="sidebar-title">Безопасность и релиз</div>
-        <ul class="sidebar-links">
-          <li><a href="publishing.html" class="active">Верификация и публикация</a></li>
-        </ul>
-      </div>
-
       <div class="sidebar-group mobile-only-group">
         <div class="sidebar-title">Ресурсы</div>
         <ul class="sidebar-links">
-          <li><a href="https://github.com/nanodevmc/oxDesktop" target="_blank">GitHub Репозиторий ↗</a></li>
-          <li><a href="https://t.me/oxDesktop" target="_blank">Telegram Канал ↗</a></li>
+          <li><a href="https://github.com/nanodevmc/oxDesktop">GitHub ↗</a></li>
+          <li><a href="https://t.me/oxDesktop">Telegram ↗</a></li>
         </ul>
       </div>
     </aside>
@@ -87,23 +80,8 @@
         <li>Проверьте установку и отключение плагина. Для каталога разместите файл в канале и добавьте источник через интерфейс каталога.</li>
       </ul>
 
-      <h2>Изоляция</h2>
-      <p>На Linux и Windows совместимые плагины могут запускаться в отдельном ограниченном процессе. Клиент проверяет доступность системной изоляции и совместимость API. При отказе выбранный изолированный запуск остаётся выключенным.</p>
-      <p>Обычные плагины могут работать в процессе клиента, когда изоляция выключена. Проверки Python и список разрешений не создают системную границу безопасности. macOS не поддерживается.</p>
-
-      <h2>Режим worker-v1</h2>
-      <p>Укажите <code>__isolation__ = "worker-v1"</code> в отдельном файле с расширением <code>.py</code>. Этот режим предоставляет журнал и настройки плагина через объект <code>api</code>.</p>
-      <pre><code class="language-python">__id__ = &quot;worker_example&quot;
-__name__ = &quot;Пример worker&quot;
-__version__ = &quot;1.0.0&quot;
-__author__ = &quot;Автор&quot;
-__isolation__ = &quot;worker-v1&quot;
-
-def on_start(api):
-    api.log(&quot;Плагин запущен&quot;)
-    api.set_setting(&quot;started&quot;, True)</code></pre>
-
-      <p>Совместимый режим обычных плагинов поддерживает часть хуков и интерфейса. Произвольные Java-объекты и методы в изолированном процессе недоступны. Подробности проверок находятся в <a href="https://github.com/nanodevmc/oxDesktop/blob/main/Telegram/SourceFiles/oxdesk/python/PLUGIN_ISOLATION_STATUS.md">описании изоляции</a>.</p>
+      <h2>Безопасность</h2>
+      <p>Проверяйте исходный код, зависимости и запрашиваемые разрешения. Плагины могут выполнять код в процессе клиента. Устанавливайте расширения из доверенных источников.</p>
 
       <h2>Безопасный режим</h2>
       <p>Если плагин вызывает сбой при запуске, воспользуйтесь безопасным режимом клиента и отключите проблемное расширение. Храните резервную копию данных перед ручным изменением каталога плагинов.</p>
@@ -132,9 +110,9 @@ def on_start(api):
           </div>
         </div>
         <div class="footer-meta">
-          <span id="footer-version" class="footer-version"><a href="https://github.com/nanodevmc/oxDesktop/releases/tag/sdk-latest" target="_blank" rel="noopener noreferrer">oxDesktop vsdk-latest</a></span>
+          <span id="footer-version" class="footer-version"><a href="https://github.com/nanodevmc/oxDesktop/releases/tag/v7.5.1" target="_blank" rel="noopener noreferrer">oxDesktop v7.5.1</a></span>
           <span class="meta-dot">·</span>
-          <span>oxDesktop SDK v1.4.6.5</span>
+          <span>Python SDK</span>
           <span class="meta-dot">·</span>
           <span>© 2026 NanoDev. Все права защищены.</span>
         </div>

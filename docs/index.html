@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="color-scheme" content="dark">
   <meta name="theme-color" content="#0f1012">
-  <title>Документация плагинов | oxDesktop SDK</title>
+  <title>Документация | oxDesktop</title>
   <link rel="stylesheet" href="assets/css/style.css?v=7.5.1.1">
 </head>
 <body>
@@ -14,11 +14,11 @@
     <a href="index.html" class="brand">
       <img src="logo.png" alt="" width="30" height="30" class="brand-logo">
       <span>oxDesktop</span>
-      <span class="badge-version">Plugins SDK</span>
+      <span class="badge-version">Docs</span>
     </a>
-    <nav class="header-nav">
-      <a href="index.html">Документация</a>
-      <a href="manifest.html">Метаданные плагина</a>
+    <nav class="header-nav" aria-label="Разделы документации">
+      <a href="index.html">Обзор</a>
+      <a href="plugins.html">Плагины</a>
       <a href="api-reference.html">API Reference</a>
       <a href="events.html">События</a>
       <a href="examples.html">Примеры</a>
@@ -40,76 +40,72 @@
   <div class="layout-container">
     <aside class="sidebar" id="site-sidebar">
       <div class="search-box">
-        <input type="search" aria-label="Поиск по документации" id="sidebar-search" name="search" autocomplete="off" class="search-input" placeholder="Поиск по документации…">
+        <input type="search" aria-label="Поиск по документации" id="sidebar-search" name="search" autocomplete="off" class="search-input" placeholder="Поиск по разделам…">
       </div>
-
       <div class="sidebar-group">
-        <div class="sidebar-title">Основы</div>
+        <div class="sidebar-title">Клиент</div>
         <ul class="sidebar-links">
-          <li><a href="index.html" class="active">Введение и установка</a></li>
+          <li><a href="index.html">Возможности и установка</a></li>
+        </ul>
+      </div>
+      <div class="sidebar-group">
+        <div class="sidebar-title">Плагины</div>
+        <ul class="sidebar-links">
+          <li><a href="plugins.html">Введение</a></li>
           <li><a href="manifest.html">Метаданные плагина</a></li>
-        </ul>
-      </div>
-
-      <div class="sidebar-group">
-        <div class="sidebar-title">Разработка</div>
-        <ul class="sidebar-links">
           <li><a href="api-reference.html">Python SDK</a></li>
+          <li><a href="ui-hooks.html">UI-стилизация</a></li>
           <li><a href="events.html">События и хуки</a></li>
-          <li><a href="examples.html">Примеры плагинов</a></li>
+          <li><a href="examples.html">Примеры</a></li>
+          <li><a href="publishing.html">Публикация</a></li>
         </ul>
       </div>
-
-      <div class="sidebar-group">
-        <div class="sidebar-title">Безопасность и релиз</div>
-        <ul class="sidebar-links">
-          <li><a href="publishing.html">Верификация и публикация</a></li>
-        </ul>
-      </div>
-
       <div class="sidebar-group mobile-only-group">
         <div class="sidebar-title">Ресурсы</div>
         <ul class="sidebar-links">
-          <li><a href="https://github.com/nanodevmc/oxDesktop" target="_blank">GitHub Репозиторий ↗</a></li>
-          <li><a href="https://t.me/oxDesktop" target="_blank">Telegram Канал ↗</a></li>
+          <li><a href="https://github.com/nanodevmc/oxDesktop">GitHub ↗</a></li>
+          <li><a href="https://t.me/oxDesktop">Telegram ↗</a></li>
         </ul>
       </div>
     </aside>
 
     <main class="content-area" id="main-content" tabindex="-1">
-<h1>Введение в среду плагинов</h1>
-      <p class="lead">Плагины oxDesktop расширяют клиент с помощью Python. Они могут добавлять действия в меню, обрабатывать сообщения и менять поддерживаемые элементы интерфейса.</p>
+      <h1>Документация oxDesktop</h1>
+      <p class="lead">Настройка настольного клиента Telegram для Windows и Linux. Здесь собраны возможности клиента, установка и материалы для авторов плагинов.</p>
 
       <div class="glass-card alert-tip">
-        <strong>Перед установкой</strong> проверьте автора и исходный код. Доступные возможности зависят от режима запуска плагина.
+        <strong>Загрузки</strong> — <a href="https://github.com/nanodevmc/oxDesktop/releases/latest">последний релиз на GitHub</a>. Для Windows доступны установщик и portable-архив, для Linux — AppImage, установщик и архив.
       </div>
 
-      <h2>Форматы плагинов</h2>
-      <ul>
-        <li><strong>Однофайловый плагин</strong> хранит метаданные и код в файле <code>.plugin</code>.</li>
-        <li><strong>Пакет Elyx</strong> использует архив <code>.elyx</code> или <code>.eaf</code> с картой файлов и метаданными.</li>
-      </ul>
+      <p>Обзор описывает возможности текущей ветки main. Часть изменений может появиться в следующем релизе. Список изменений доступен в <a href="https://github.com/nanodevmc/oxDesktop/blob/main/changelog.txt">журнале изменений</a>.</p>
 
-      <h2>Первый плагин</h2>
-      <p>Сохраните пример в файл <code>hello.plugin</code>. Класс наследуется от <code>BasePlugin</code> и получает вызов при загрузке.</p>
-      <pre><code class="language-python">__id__ = &quot;hello_example&quot;
-__name__ = &quot;Пример приветствия&quot;
-__version__ = &quot;1.0.0&quot;
-__author__ = &quot;Автор&quot;
-__description__ = &quot;Показывает уведомление при загрузке&quot;
-__permissions__ = [&quot;ui&quot;]
+      <h2 id="features">Что уже есть</h2>
+      <div class="glass-card">
+        <h3>Оформление</h3>
+        <p>Material You подбирает палитру по теме или изображению. Material 3 Expressive добавляет выразительные состояния и движения элементов. Liquid Glass применяется к шапкам, профилям и плеерам. Эффекты и силу размытия можно настраивать.</p>
+        <p>Настройки находятся в разделе <a href="tg://settings/extera/appearance?=material_design">Оформление</a>. Выберите источник палитры и настройте стекло для нужных поверхностей.</p>
+        <h3>Чаты и медиа</h3>
+        <p>Доступны цитирование удалённых сообщений из локальной истории, сохранение публикаций, перевод с форматированием, OCR изображений и просмотр медиа. Для ИИ-чата можно выбрать сервис и модель.</p>
+        <h3>Приватность и сеть</h3>
+        <p>Режимы призрака и стримера помогают скрывать данные и управлять отметками прочтения. Встроенный oxWsProxy поддерживает подключение через WebSocket. Доступность соединения зависит от сети.</p>
+        <h3>Плагины</h3>
+        <p>Клиент устанавливает пакеты .plugin, .elyx и .eaf, показывает каталог источников и настройки расширений. Наборы .icons меняют иконки клиента. <a href="plugins.html">Начать разработку плагина</a>.</p>
+        <h3>Бейджи и питомцы</h3>
+        <p>Для поддерживаемых бейджей доступны 3D-питомцы с выбором модели, наряда, цвета и движения. Настройки отображаются в профиле. Доступ зависит от типа бейджа и настроек пользователя.</p>
+        <h3>Обновления</h3>
+        <p>Клиент проверяет обновления приложения и отдельно обновляет совместимый Python SDK. При недоступном обновлении используется комплектная версия SDK.</p>
+      </div>
 
-from base_plugin import BasePlugin
+      <h2 id="in-development">Что ещё дорабатывается</h2>
+      <p>Совместимость плагинов с Android остаётся частичной. Мост DEX выполняет поддерживаемые методы и хуки, а отдельные Java и Android API требуют реализации на стороне клиента. Загрузка пакета сама по себе не подтверждает работу всех его функций.</p>
+      <p>Поддержка UI-хуков также зависит от конкретного элемента и метода. Проверяйте сообщения о неподдерживаемых вызовах при разработке. Текущие изменения описаны в <a href="https://github.com/nanodevmc/oxDesktop/blob/main/changelog.txt">журнале изменений</a>.</p>
 
-class HelloPlugin(BasePlugin):
-    def on_plugin_load(self):
-        self.toast(&quot;Плагин загружен&quot;)</code></pre>
+      <h2 id="install">Установка</h2>
+      <p>На Windows запустите <code>oxDesktop-setup-x64.*.exe</code> или распакуйте portable-архив. На Linux можно запустить AppImage, использовать установщик или распаковать архив. Инструкции и команды находятся в <a href="https://github.com/nanodevmc/oxDesktop/blob/main/docs/building-win.md">руководстве Windows</a> и <a href="https://github.com/nanodevmc/oxDesktop/blob/main/docs/building-linux.md">руководстве Linux</a>.</p>
 
-      <h2>Установка</h2>
-      <p>Откройте настройки плагинов в клиенте и импортируйте файл. В каталоге можно найти опубликованные плагины и перейти к их описанию. Проверьте запрошенные разрешения перед включением.</p>
-
-      <h2>Изоляция</h2>
-      <p>Для совместимых плагинов клиент может использовать отдельный ограниченный процесс. Некоторые API и пакеты в нём недоступны. Подробности и ограничения описаны в <a href="publishing.html">разделе безопасности</a>.</p>
+      <h2 id="sdk">Разработка плагинов</h2>
+      <p>Версии и обновление SDK описаны в <a href="https://github.com/nanodevmc/oxDesktop/blob/main/docs/sdk-updates.md">руководстве SDK</a>.</p>
+      <p>Начните с <a href="plugins.html">введения</a>, затем изучите <a href="manifest.html">метаданные</a>, <a href="api-reference.html">Python SDK</a>, <a href="events.html">события</a> и <a href="examples.html">примеры</a>. Перед публикацией прочитайте <a href="publishing.html">рекомендации по безопасности</a>.</p>
       <footer class="site-footer">
         <div class="footer-inner">
           <div class="footer-brand">
@@ -135,9 +131,9 @@ class HelloPlugin(BasePlugin):
           </div>
         </div>
         <div class="footer-meta">
-          <span id="footer-version" class="footer-version"><a href="https://github.com/nanodevmc/oxDesktop/releases/tag/sdk-latest" target="_blank" rel="noopener noreferrer">oxDesktop vsdk-latest</a></span>
+          <span id="footer-version" class="footer-version"><a href="https://github.com/nanodevmc/oxDesktop/releases/tag/v7.5.1" target="_blank" rel="noopener noreferrer">oxDesktop v7.5.1</a></span>
           <span class="meta-dot">·</span>
-          <span>oxDesktop SDK v1.4.6.5</span>
+          <span>Python SDK</span>
           <span class="meta-dot">·</span>
           <span>© 2026 NanoDev. Все права защищены.</span>
         </div>

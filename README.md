@@ -76,7 +76,7 @@ oxDesktop keeps everything you know from Telegram Desktop and adds what people k
 - Faster file transfers
 - Automatic updates you can turn off
 
-Some features need a setting turned on or a service configured first. Plugin isolation depends on the platform and mode, so read the in-app security notice before enabling it.
+Some features need a setting turned on or a service configured first. Install plugins from trusted sources.
 
 </details>
 
@@ -149,7 +149,7 @@ Which files are available depends on the release. macOS is unsupported. See the 
 2. Get your [Telegram API credentials](docs/api_credentials.md).
 3. Read [BUILD.md](BUILD.md) and [CONTRIBUTING.md](CONTRIBUTING.md).
 
-Plugin authors can start with the [plugin documentation](docs/index.html). See the [companion guide](models/companions/README.md) for customization and publishing.
+Plugin authors can start with the [plugin documentation](docs/plugins.html). See the [companion guide](models/companions/README.md) for customization and publishing.
 
 ## Community
 
