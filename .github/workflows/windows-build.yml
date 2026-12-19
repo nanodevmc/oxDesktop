@@ -64,6 +64,10 @@ jobs:
       SCCACHE_CACHE_SIZE: "8G"
       SCCACHE_DIRECT: "true"
       SCCACHE_IDLE_TIMEOUT: "0"
+      SCCACHE_GHA_ENABLED: "on"
+      SCCACHE_GHA_VERSION: windows-v1
+      SCCACHE_MULTILEVEL_CHAIN: disk,gha
+      SCCACHE_MULTILEVEL_WRITE_ERROR_POLICY: l0
       # Forks have no ci-cache release of their own; read-only fallback to
       # the public prebuilt assets of the main repository.
       CI_CACHE_UPSTREAM: nanodevmc/oxDesktop
@@ -432,6 +436,14 @@ jobs:
           # A cache miss is normal on the first run; do not propagate gh's
           # non-zero "asset not found" exit code to the workflow.
           exit 0
+
+      - name: Configure GitHub compiler cache
+        if: steps.diff_check.outputs.skip_cpp_build != 'true'
+        uses: actions/github-script@v7
+        with:
+          script: |
+            core.exportVariable('ACTIONS_RESULTS_URL', process.env.ACTIONS_RESULTS_URL || '');
+            core.exportVariable('ACTIONS_RUNTIME_TOKEN', process.env.ACTIONS_RUNTIME_TOKEN || '');
 
       - name: Enable sccache
         if: steps.diff_check.outputs.skip_cpp_build != 'true'
