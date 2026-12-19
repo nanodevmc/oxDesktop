@@ -151,6 +151,7 @@ void AddToggle(
 			std::move(subtitle),
 			st::exteraSubtitle);
 		label->setAttribute(Qt::WA_TransparentForMouseEvents);
+		label->show();
 		const auto &st = subtitleSt;
 		rpl::combine(
 			button->widthValue(),
