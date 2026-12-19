@@ -544,3 +544,7 @@ pub fn run_install(options: &InstallOptions, cancel_flag: &AtomicBool) -> Result
     report_progress(options, 100);
     Ok(())
 }
+
+#[cfg(test)]
+#[path = "unpacker_tests.rs"]
+mod unpacker_tests;

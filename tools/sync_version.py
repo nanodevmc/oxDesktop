@@ -161,6 +161,28 @@ def main():
         else:
             print(f"[sync_version] Unchanged: {test_suite_path}")
 
+    installer_dir = os.path.join(root_dir, "tools", "ox_installer")
+    cargo_version = f"{major}.{minor}.{patch}"
+    for name in ("Cargo.toml", "Cargo.lock"):
+        path = os.path.join(installer_dir, name)
+        with open(path, "r", encoding="utf-8") as f:
+            content = f.read()
+        if name == "Cargo.toml":
+            content = re.sub(
+                r'(?m)^version = "[^"]+"',
+                f'version = "{cargo_version}"',
+                content,
+                count=1,
+            )
+        else:
+            content = re.sub(
+                r'(\[\[package\]\]\s*name = "ox_installer"\s*version = ")[^"]+(")',
+                rf'\g<1>{cargo_version}\g<2>',
+                content,
+                count=1,
+            )
+        write_if_changed(path, content)
+
     print(f"[sync_version] Version successfully synchronized to {version_str} (full={version_full}, 4part={version_4_dot})")
 
 
