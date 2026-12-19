@@ -524,8 +524,7 @@ def check_compat(plugin_root):
     thread.start()
     deadline = time.monotonic() + 20
     def loaded():
-        # The compat shim prefixes plugin logs with "[plugin_id] ".
-        return any(line.endswith("LOADED") for line in logs)
+        return worker._ready_for_events and any(line.endswith("LOADED") for line in logs)
 
     while not loaded() and time.monotonic() < deadline and not errors:
         time.sleep(0.1)
