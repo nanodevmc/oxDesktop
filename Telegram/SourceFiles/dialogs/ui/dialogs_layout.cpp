@@ -181,7 +181,7 @@ void PaintMd3RowBackground(
 		inset.top(),
 		-horizontal,
 		-inset.bottom());
-	const auto radius = context.active ? card.height() / 2. : card.height() / 3.;
+	const auto radius = card.height() / 2.;
 	p.save();
 	if (!context.active) {
 		p.setOpacity(p.opacity() * context.selectionProgress);
