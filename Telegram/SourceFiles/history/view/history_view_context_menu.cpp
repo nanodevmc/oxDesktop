@@ -1152,6 +1152,7 @@ bool AddDeleteMessageAction(
 				.confirmed = crl::guard(controller, [=] {
 					if (const auto current = owner->message(itemId)) {
 						if (current->isDeleted()) {
+							current->clearEditHistory();
 							current->destroy();
 						}
 					}
@@ -1504,7 +1505,19 @@ void EditTagBox(
 		not_null<Window::SessionController*> controller,
 		const Data::ReactionId &id) {
 	const auto owner = &controller->session().data();
-	const auto title = owner->reactions().myTagTitle(id);
+	auto title = owner->reactions().myTagTitle(id);
+	if (Extera::Plugins::Started() && !Extera::Plugins::Bypassing()) {
+		const auto custom = id.custom();
+		const auto result = Extera::Plugins::Call(u"event"_q, {
+			{ u"type"_q, u"saved_tag_name"_q },
+			{ u"kind"_q, custom ? u"custom"_q : u"emoji"_q },
+			{ u"value"_q, custom ? QString::number(custom) : id.emoji() },
+			{ u"title"_q, title },
+		});
+		if (result.isString()) {
+			title = result.toString().left(kTagNameLimit);
+		}
+	}
 	box->setTitle(title.isEmpty()
 		? tr::lng_context_tag_add_name()
 		: tr::lng_context_tag_edit_name());
@@ -2691,19 +2704,18 @@ void AddWhenEditedForwardedAuthorActionHelper(
 				Api::WhenOriginal(item->from(), forwarded->originalDate)));
 		}
 	} else if (const auto edited = item->Get<HistoryMessageEdited>()) {
-		if (!edited->revisions.empty()) {
-			const auto revisions = edited->revisions;
+		if (const auto revisions = item->editHistory(); !revisions.empty()) {
 			menu->addAction(tr::lng_oxd_edit_history(tr::now), [=] {
 				auto text = QString();
 				for (auto i = int(revisions.size()) - 1; i >= 0; --i) {
-					const auto &revision = revisions[i];
+					const auto &[date, revision] = revisions[i];
 					if (!text.isEmpty()) {
 						text += u"\n\n"_q;
 					}
 					text += QLocale().toString(
-						base::unixtime::parse(revision.date),
+						base::unixtime::parse(date),
 						QLocale::ShortFormat);
-					text += u"\n"_q + revision.text.text;
+					text += u"\n"_q + revision;
 				}
 				controller->show(Ui::MakeInformBox({
 					.text = text,

@@ -142,12 +142,7 @@ struct HistoryMessageFromRank
 
 struct HistoryMessageEdited
 : RuntimeComponent<HistoryMessageEdited, HistoryItem> {
-	struct Revision {
-		TimeId date = 0;
-		TextWithEntities text;
-	};
 	TimeId date = 0;
-	std::vector<Revision> revisions;
 };
 
 struct HistoryMessageMediaForInstantView

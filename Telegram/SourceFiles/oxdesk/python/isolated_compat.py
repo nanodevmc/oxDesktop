@@ -555,7 +555,20 @@ def hooks():
             "send": _hooks["send"] or any(x[0] == "SendMessagesHelper" for x in message_targets),
             "updates": _hooks["updates"] or ["MessagesController", "processNewMessages"] in message_targets,
             "tags": ["MessagesController", "renameSavedReactionTag"] in message_targets,
+            "tag_names": ["MessagesController", "getSavedTagName"] in message_targets,
             "input": _input_hooks.advertised()}
+
+
+def _saved_tag_name(data):
+    from saved_tags import ReactionsLayoutInBubble
+
+    reaction = (ReactionsLayoutInBubble.VisibleReaction.fromCustomEmoji(int(data["value"]))
+                if data["kind"] == "custom"
+                else ReactionsLayoutInBubble.VisibleReaction.fromEmojicon(data["value"]))
+
+    return _message_hooks.invoke(
+        "MessagesController", "getSavedTagName", [reaction], 0,
+        lambda value: data.get("title", ""))
 
 
 def _saved_tag_rename(data):
@@ -696,6 +709,8 @@ def _on_setting_click(data):
 
 def handle(name, data):
     data = data if isinstance(data, dict) else {}
+    if name == "saved_tag_name":
+        return _saved_tag_name(data)
     if name == "saved_tag_rename":
         return _saved_tag_rename(data)
     if name == "menu_click":
