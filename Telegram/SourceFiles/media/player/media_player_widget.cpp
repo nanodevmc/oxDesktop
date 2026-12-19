@@ -89,7 +89,7 @@ Widget::Widget(
 	}, _speedToggle->lifetime());
 	_speedToggle->finishAnimating();
 
-	setAttribute(Qt::WA_OpaquePaintEvent);
+	setAttribute(Qt::WA_OpaquePaintEvent, false);
 	setMouseTracking(true);
 	resize(width(), st::mediaPlayerHeight + st::lineWidth);
 
@@ -283,6 +283,9 @@ void Widget::setupRightControls() {
 	const auto raw = rightControls();
 	raw->paintRequest(
 	) | rpl::on_next([=](QRect clip) {
+		if (Extera::MaterialPlayer()) {
+			return;
+		}
 		auto p = QPainter(raw);
 		const auto &icon = st::mediaPlayerControlsFade;
 		const auto fade = QRect(0, 0, icon.width(), raw->height());
@@ -459,7 +462,9 @@ void Widget::paintEvent(QPaintEvent *e) {
 	auto fill = e->rect().intersected(
 		QRect(0, 0, width(), st::mediaPlayerHeight + st::lineWidth));
 	if (!fill.isEmpty()) {
-		p.fillRect(fill, st::mediaPlayerBg);
+		if (!Extera::MaterialPlayer()) {
+			p.fillRect(fill, st::mediaPlayerBg);
+		}
 		if (Ui::MaterialDesign() && Ui::MaterialMenus()) {
 			const auto inset = st::mediaPlayerPadding / 2;
 			const auto surface = QRectF(0, 0, width(), st::mediaPlayerHeight)
@@ -468,7 +473,11 @@ void Widget::paintEvent(QPaintEvent *e) {
 			p.save();
 			p.setRenderHint(QPainter::Antialiasing);
 			p.setPen(Qt::NoPen);
-			p.setBrush(st::windowBgOver);
+			auto color = st::windowBgOver->c;
+			if (Extera::MaterialPlayer()) {
+				color.setAlpha(215);
+			}
+			p.setBrush(color);
 			p.drawRoundedRect(surface, radius, radius);
 			p.restore();
 			if (Extera::MaterialPlayer()) {

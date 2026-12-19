@@ -84,7 +84,7 @@ class WorkerProcess:
         self._events = queue.Queue(maxsize=_COMPAT_EVENT_QUEUE)
         self._next_event_id = 1
         self._ready_for_events = False
-        self.hooks = {"send": False, "updates": False, "settings": False, "input": []}
+        self.hooks = {"send": False, "updates": False, "settings": False, "tags": False, "input": []}
         self.hooks_changed = None
         self._wake_read = None
         self._wake_write = None
@@ -363,12 +363,14 @@ class WorkerProcess:
                 or isinstance(message.get("version"), bool)
                 or message.get("kind") != "idle"
                 or not isinstance(hooks, dict)
-                or set(hooks) != {"send", "updates", "settings", "input"}
+                or set(hooks) not in ({"send", "updates", "settings", "input"},
+                                      {"send", "updates", "settings", "tags", "input"})
                 or any(not isinstance(hooks[key], bool) for key in ("send", "updates", "settings"))
+                or not isinstance(hooks.get("tags", False), bool)
                 or not isolated_input_hooks.valid_hooks(hooks["input"])):
             return False
         changed = self.hooks != hooks
-        self.hooks = dict(hooks)
+        self.hooks = {"tags": False, **hooks}
         if changed and self.hooks_changed is not None:
             self.hooks_changed()
         return True
@@ -539,11 +541,11 @@ class WorkerProcess:
         return None
 
 
-def _read_plugin_snapshot(path, plugin_root):
+def _read_plugin_snapshot(path, plugin_root, archive=False):
     if os.name == "nt":
         import isolation_windows_launcher
         return isolation_windows_launcher.read_plugin_snapshot(
-            path, plugin_root, _MAX_PLUGIN_SOURCE)
+            path, plugin_root, _MAX_PLUGIN_SOURCE, archive=archive)
     source = os.path.abspath(os.fspath(path))
     root = os.path.abspath(os.fspath(plugin_root))
     try:
@@ -551,8 +553,10 @@ def _read_plugin_snapshot(path, plugin_root):
             raise IsolationUnavailable("plugin is outside the broker-approved plugin root")
     except ValueError as error:
         raise IsolationUnavailable("plugin path is outside the broker-approved root") from error
-    if not source.lower().endswith((".py", ".plugin")):
-        raise IsolationUnavailable("isolated worker accepts only a .py or .plugin entry point")
+    extensions = ((".elyx", ".elyx.zip", ".eaf", ".eaf.zip") if archive
+                  else (".py", ".plugin"))
+    if not source.lower().endswith(extensions):
+        raise IsolationUnavailable("unsupported isolated plugin file type")
     required_flags = ("O_NOFOLLOW", "O_DIRECTORY")
     if any(not hasattr(os, flag) for flag in required_flags):
         raise IsolationUnavailable("safe plugin snapshot is unavailable on this platform")
@@ -700,10 +704,21 @@ def _init_frame(plugin_id, capabilities, mode):
     return protocol.encode_frame(init)
 
 
-def _start_windows_worker(plugin_path, plugin_root, plugin_id, capabilities, cancel_event, mode):
+def _plugin_snapshot(plugin_path, plugin_root, archive_layout):
+    snapshot = _read_plugin_snapshot(plugin_path, plugin_root, archive=archive_layout is not None)
+    if archive_layout is not None:
+        import isolation_classifier
+        try:
+            snapshot = isolation_classifier.archive_source(snapshot, archive_layout)
+        except ValueError as error:
+            raise IsolationUnavailable(str(error)) from error
+    return snapshot
+
+
+def _start_windows_worker(plugin_path, plugin_root, plugin_id, capabilities, cancel_event, mode, archive_layout):
     import isolation_windows_launcher
 
-    snapshot = _read_plugin_snapshot(plugin_path, plugin_root)
+    snapshot = _plugin_snapshot(plugin_path, plugin_root, archive_layout)
     process = isolation_windows_launcher.launch(os.sys.executable, snapshot)
     try:
         worker = WorkerProcess(
@@ -766,7 +781,7 @@ def _start_windows_worker(plugin_path, plugin_root, plugin_id, capabilities, can
 
 
 def start_worker(plugin_path, plugin_root, plugin_id, capabilities=(), cancel_event=None,
-                 mode="v1"):
+                 mode="v1", archive_layout=None):
     """Start one Python entry point inside an OS-restricted worker.
 
     The returned process speaks bounded JSON-lines over its private IPC pipes.
@@ -789,7 +804,7 @@ def start_worker(plugin_path, plugin_root, plugin_id, capabilities=(), cancel_ev
         raise IsolationUnavailable("unsupported or duplicate capability grant")
     if os.name == "nt":
         return _start_windows_worker(
-            plugin_path, plugin_root, plugin_id, capabilities, cancel_event, mode)
+            plugin_path, plugin_root, plugin_id, capabilities, cancel_event, mode, archive_layout)
     if os.geteuid() == 0:
         raise IsolationUnavailable("isolated plugin workers must not run as root")
 
@@ -832,7 +847,7 @@ def start_worker(plugin_path, plugin_root, plugin_id, capabilities=(), cancel_ev
         host_ns_ids.append("%s:%d:%d" % (namespace, info.st_dev, info.st_ino))
     host_ns_ids = ",".join(host_ns_ids)
 
-    snapshot = _read_plugin_snapshot(plugin_path, plugin_root)
+    snapshot = _plugin_snapshot(plugin_path, plugin_root, archive_layout)
     process = None
     plugin_fd = None
     try:

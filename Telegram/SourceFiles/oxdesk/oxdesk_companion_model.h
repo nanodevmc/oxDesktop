@@ -51,7 +51,8 @@ private:
 		QVector3D radius,
 		QColor color,
 		Part part,
-		float tilt = 0);
+		float tilt = 0,
+		float taper = 0);
 	void cone(
 		QVector3D bottom,
 		QVector3D top,

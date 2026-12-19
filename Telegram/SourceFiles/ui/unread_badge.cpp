@@ -295,30 +295,40 @@ int PeerBadge::drawGetWidth(QPainter &p, Descriptor &&descriptor) {
 		}
 		return drawGetWidthInner(p, std::move(descriptor));
 	}
-	auto copy = descriptor;
-	const auto result = drawGetWidthInner(p, std::move(descriptor));
-	const auto gap = (result ? style::ConvertScale(4) : 0)
-		+ st::normalFont->spacew;
-	const auto maxNameW = std::max(descriptor.rectForName.width() - result - gap - st::emojiSize, 0);
-	copy.nameWidth = std::min(descriptor.nameWidth, maxNameW) + result + gap;
-	if (trusted) {
-		if (const auto emoji = Extera::PluginTrust::TrustedEmoji()) {
-			return result + gap + drawEmojiStatus(
-				p,
-				copy,
-				_exteraStatus,
-				EmojiStatusId{ .documentId = emoji });
-		}
+	const auto gap = style::ConvertScale(4) + st::normalFont->spacew;
+	const auto extra = st::emojiSize;
+	const auto width = descriptor.rectForName.width();
+	if (width < extra + gap + extra) {
 		if (_exteraStatus) {
 			_exteraStatus->painted = false;
 		}
-		return result + gap + drawTrustedPuzzle(p, copy);
+		return drawGetWidthInner(p, std::move(descriptor));
 	}
-	return result + gap + drawEmojiStatus(
-		p,
-		copy,
-		_exteraStatus,
-		EmojiStatusId{ .documentId = extera });
+	auto copy = descriptor;
+	auto inner = descriptor;
+	inner.rectForName.setWidth(width - extra - gap);
+	const auto nativeWidth = std::max(
+		descriptor.premium ? descriptor.premium->width() : 0,
+		descriptor.verified ? descriptor.verified->width() : 0);
+	inner.nameWidth = std::min(
+		descriptor.nameWidth,
+		std::max(0, inner.rectForName.width() - nativeWidth));
+	const auto nameWidth = inner.nameWidth;
+	const auto result = drawGetWidthInner(p, std::move(inner));
+	copy.nameWidth = nameWidth + result + gap;
+	if (trusted) {
+		if (const auto emoji = Extera::PluginTrust::TrustedEmoji()) {
+			drawEmojiStatus(p, copy, _exteraStatus, EmojiStatusId{ .documentId = emoji });
+		} else {
+			if (_exteraStatus) {
+				_exteraStatus->painted = false;
+			}
+			drawTrustedPuzzle(p, copy);
+		}
+	} else {
+		drawEmojiStatus(p, copy, _exteraStatus, EmojiStatusId{ .documentId = extera });
+	}
+	return result + gap + extra;
 }
 
 int PeerBadge::drawGetWidthInner(QPainter &p, Descriptor &&descriptor) {

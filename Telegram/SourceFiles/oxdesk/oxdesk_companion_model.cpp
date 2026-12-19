@@ -17,6 +17,33 @@ constexpr auto kPi = 3.14159265f;
 constexpr auto kSegments = 24;
 constexpr auto kRings = 16;
 
+struct Shape {
+	float width;
+	float height;
+	float depth;
+	float taper;
+	float headTaper;
+};
+
+constexpr Shape kShapes[] = {
+	{ .40f, .52f, .32f, -.22f, -.18f },
+	{ .37f, .53f, .31f, -.20f, -.12f },
+	{ .42f, .54f, .34f, -.18f, .10f },
+	{ .49f, .50f, .39f, -.08f, .12f },
+	{ .48f, .49f, .38f, -.08f, .20f },
+	{ .39f, .55f, .31f, -.22f, -.20f },
+	{ .42f, .52f, .34f, -.16f, .04f },
+	{ .43f, .51f, .34f, -.16f, -.10f },
+	{ .36f, .57f, .32f, -.25f, -.12f },
+	{ .42f, .49f, .34f, -.12f, .24f },
+	{ .40f, .60f, .35f, -.35f, -.12f },
+	{ .50f, .43f, .38f, -.18f, -.42f },
+	{ .40f, .56f, .32f, -.22f, -.16f },
+	{ .38f, .50f, .31f, -.20f, -.12f },
+	{ .49f, .49f, .40f, -.06f, .22f },
+};
+static_assert(std::size(kShapes) == kCompanionModelCount);
+
 struct Species {
 	uint32 primary;
 	uint32 light;
@@ -125,28 +152,41 @@ void CompanionModel::ellipsoid(
 		QVector3D radius,
 		QColor color,
 		Part part,
-		float tilt) {
+		float tilt,
+		float taper) {
 	const auto angle = tilt * kPi / 180.f;
 	const auto c = std::cos(angle);
 	const auto s = std::sin(angle);
+	const auto segments = std::clamp(
+		int(std::max({ radius.x(), radius.y(), radius.z() }) * 48),
+		8,
+		kSegments);
+	const auto rings = std::max(6, segments * kRings / kSegments);
 	const auto point = [=](int ring, int segment) {
-		const auto t = -kPi / 2 + kPi * ring / kRings;
-		const auto a = 2 * kPi * segment / kSegments;
-		const auto x = radius.x() * std::cos(t) * std::cos(a);
+		const auto t = -kPi / 2 + kPi * ring / rings;
+		const auto a = 2 * kPi * segment / segments;
+		const auto scale = 1.f + taper * std::sin(t);
+		const auto x = radius.x() * std::cos(t) * std::cos(a) * scale;
 		const auto y = radius.y() * std::sin(t);
-		const auto z = radius.z() * std::cos(t) * std::sin(a);
+		const auto z = radius.z() * std::cos(t) * std::sin(a) * scale;
 		return center + QVector3D(x * c - y * s, x * s + y * c, z);
 	};
 	const auto normal = [=](int ring, int segment) {
-		const auto t = -kPi / 2 + kPi * ring / kRings;
-		const auto a = 2 * kPi * segment / kSegments;
+		const auto t = -kPi / 2 + kPi * ring / rings;
+		const auto a = 2 * kPi * segment / segments;
+		const auto scale = 1.f + taper * std::sin(t);
 		const auto x = std::cos(t) * std::cos(a) / radius.x();
-		const auto y = std::sin(t) / radius.y();
 		const auto z = std::cos(t) * std::sin(a) / radius.z();
-		return QVector3D(x * c - y * s, x * s + y * c, z).normalized();
+		const auto y = (std::sin(t) - taper * (
+			radius.x() * std::cos(t) * std::cos(a) * x
+			+ radius.z() * std::cos(t) * std::sin(a) * z)) / radius.y();
+		return QVector3D(
+			x / scale * c - y * s,
+			x / scale * s + y * c,
+			z / scale).normalized();
 	};
-	for (auto r = 0; r != kRings; ++r) {
-		for (auto i = 0; i != kSegments; ++i) {
+	for (auto r = 0; r != rings; ++r) {
+		for (auto i = 0; i != segments; ++i) {
 			_faces.push_back({{
 				point(r, i), point(r + 1, i),
 				point(r + 1, i + 1), point(r, i + 1),
@@ -215,8 +255,18 @@ void CompanionModel::setAppearance(CompanionAppearance appearance) {
 	const auto tail = Part::Tail;
 	const auto model = appearance.model;
 
-	ellipsoid({0, -.38f, 0}, {.43f, .52f, .34f}, primary, body);
-	ellipsoid({0, -.39f, .25f}, {.29f, .37f, .14f}, light, body);
+	const auto &shape = kShapes[model];
+	ellipsoid({0, -.38f, 0}, {shape.width, shape.height, shape.depth},
+		primary, body, 0, shape.taper);
+	if (model == 9) {
+		for (const auto sign : { -1.f, 1.f }) {
+			ellipsoid({sign * .19f, -.40f, .24f}, {.17f, .34f, .13f},
+				light, body, sign * 12, -.18f);
+		}
+	} else {
+		ellipsoid({0, -.39f, .25f}, {.29f, .37f, .14f},
+			light, body, 0, shape.taper);
+	}
 	for (const auto sign : { -1.f, 1.f }) {
 		const auto arm = (sign < 0) ? Part::LeftArm : Part::RightArm;
 		ellipsoid({sign * .44f, -.34f, .02f}, {.16f, .36f, .18f},
@@ -240,7 +290,8 @@ void CompanionModel::setAppearance(CompanionAppearance appearance) {
 			primary, tail, -62);
 	}
 
-	ellipsoid({0, .35f, .02f}, {spec.width, spec.height, .40f}, primary, head);
+	ellipsoid({0, .35f, .02f}, {spec.width, spec.height, .40f},
+		primary, head, 0, shape.headTaper);
 	if (model == 0 || model == 1 || model == 5 || model == 6) {
 		for (const auto sign : { -1.f, 1.f }) {
 			if (model == 6) {
@@ -372,6 +423,69 @@ void CompanionModel::setAppearance(CompanionAppearance appearance) {
 		for (const auto sign : { -1.f, 1.f }) {
 			ellipsoid({sign * .37f, .72f, -.02f}, {.13f, .15f, .12f},
 				primary, head);
+		}
+	}
+
+	if (model == 0 || model == 1 || model == 5) {
+		for (const auto sign : { -1.f, 1.f }) {
+			const auto count = (model == 5) ? 3 : 2;
+			for (auto i = 0; i != count; ++i) {
+				const auto y = .30f - i * .10f;
+				cone({sign * .39f, y, .12f},
+					{sign * (.66f - i * .035f), y - .12f, .13f},
+					.11f, .008f, light, head);
+			}
+		}
+	} else if (model == 3 || model == 4 || model == 7) {
+		for (const auto sign : { -1.f, 1.f }) {
+			ellipsoid({sign * .12f, .12f, .45f}, {.12f, .12f, .10f},
+				light, head, sign * 12, -.12f);
+			ellipsoid({sign * .065f, .25f, .55f}, {.025f, .025f, .018f},
+				accent, head);
+		}
+	} else if (model == 8) {
+		for (const auto sign : { -1.f, 1.f }) {
+			for (auto i = 0; i != 3; ++i) {
+				cone({sign * .19f, .16f - i * .045f, .48f},
+					{sign * .48f, .20f - i * .10f, .44f},
+					.012f, .003f, accent, head);
+			}
+		}
+	} else if (model == 10) {
+		for (const auto sign : { -1.f, 1.f }) {
+			ellipsoid({sign * .51f, -.37f, -.01f}, {.12f, .43f, .20f},
+				accent, (sign < 0) ? Part::LeftArm : Part::RightArm,
+				sign * 16, -.35f);
+			ellipsoid({sign * .24f, -.98f, .20f}, {.20f, .08f, .25f},
+				Color(0xe4a241), body, sign * 8, .20f);
+		}
+	} else if (model == 11) {
+		for (const auto sign : { -1.f, 1.f }) {
+			ellipsoid({sign * .33f, -.68f, .12f}, {.25f, .23f, .25f},
+				primary, body, sign * 30, -.15f);
+			for (auto i = 0; i != 3; ++i) {
+				cone({sign * .23f, -.92f, .25f},
+					{sign * (.12f + i * .12f), -1.02f, .36f},
+					.045f, .01f, primary, body);
+			}
+		}
+	} else if (model == 13) {
+		for (const auto sign : { -1.f, 1.f }) {
+			for (auto i = 0; i != 3; ++i) {
+				const auto y = .18f + i * .21f;
+				for (auto j = 0; j != 2; ++j) {
+					cone({sign * .60f, y + .07f, .02f},
+						{sign * .76f, y + .04f + j * .13f, .02f},
+						.027f, .005f, pink, head);
+				}
+			}
+		}
+	} else if (model == 14) {
+		ellipsoid({0, .18f, .40f}, {.34f, .18f, .19f},
+			light, head, 0, .15f);
+		for (const auto sign : { -1.f, 1.f }) {
+			ellipsoid({sign * .13f, .27f, .56f}, {.035f, .026f, .022f},
+				accent, head);
 		}
 	}
 
@@ -510,22 +624,18 @@ void CompanionModel::paint(
 		return;
 	}
 	const auto moving = (phase >= 0);
-	const auto sway = moving ? std::sin(phase * (2 * kPi / 3.5f)) : 0.f;
-	const auto breath = moving ? (1 - std::cos(phase * (2 * kPi / 3.5f))) * .004f : 0.f;
-	const auto waveTime = moving ? std::fmod(phase, 14.f) : 0.f;
-	const auto glanceTime = std::clamp(
-		(std::fmod(waveTime, 7.f) - 2.f) / 2.f,
-		0.f,
-		1.f);
-	const auto glance = std::sin(glanceTime * kPi)
-		* (waveTime < 7.f ? 1.f : -1.f);
-	const auto waveProgress = std::clamp((waveTime - 9.f) / 2.f, 0.f, 1.f);
+	const auto sway = moving ? std::sin(phase * (2 * kPi / 3.f)) : 0.f;
+	const auto breath = moving ? (1 - std::cos(phase * (2 * kPi / 3.f))) * .012f : 0.f;
+	const auto waveTime = moving ? std::fmod(phase, 3.f) : 0.f;
+	const auto glanceTime = std::clamp((waveTime - .15f) / 1.2f, 0.f, 1.f);
+	const auto glance = std::sin(glanceTime * kPi);
+	const auto waveProgress = std::clamp((waveTime - 1.5f) / 1.3f, 0.f, 1.f);
 	const auto wave = std::pow(std::sin(waveProgress * kPi), 2.f);
 	const auto flaps = (_appearance.model == 9
 		|| _appearance.model == 10
 		|| _appearance.model == 12);
 	const auto hops = (_appearance.model == 2 || _appearance.model == 11);
-	const auto blink = moving && std::fmod(phase, 5.2f) > 5.06f;
+	const auto blink = moving && waveTime > 1.32f && waveTime < 1.47f;
 	auto world = QMatrix4x4();
 	world.translate(0, breath + .07f * reaction + (hops ? .07f * wave : 0), 0);
 	world.rotate(rotation + sway * 2 + reaction * 8, 0, 1, 0);

@@ -9,6 +9,7 @@ and explicit versioned broker protocol below.
 import importlib.util
 import io
 import os
+import queue
 import re
 import sys
 import threading
@@ -20,6 +21,7 @@ import isolated_plugin_sdk
 
 MAX_CAPABILITIES = protocol.CAPABILITIES
 _IPC_STDOUT = sys.stdout
+_IPC_WRITE_LOCK = threading.Lock()
 PLUGIN_ENTRY = (
     os.path.join(os.path.dirname(os.path.abspath(__file__)), "plugin.py")
     if sys.platform == "win32"
@@ -37,8 +39,13 @@ def _read_frame():
 
 
 def _write_frame(message):
-    _IPC_STDOUT.buffer.write(protocol.encode_frame(message))
-    _IPC_STDOUT.buffer.flush()
+    _write_encoded(protocol.encode_frame(message))
+
+
+def _write_encoded(frame):
+    with _IPC_WRITE_LOCK:
+        _IPC_STDOUT.buffer.write(frame)
+        _IPC_STDOUT.buffer.flush()
 
 
 def _tmpfs_size_bytes(value):
@@ -86,16 +93,54 @@ class _Transport:
         self.capabilities = frozenset(capabilities)
         self.next_id = 1
         self.lock = threading.Lock()
+        self.responses = None
+        self.messages = None
+        self.closed = False
+
+    def start_reader(self):
+        self.responses = queue.Queue()
+        self.messages = queue.Queue()
+
+        def read():
+            try:
+                while True:
+                    message = _read_frame()
+                    target = (self.responses if message.get("kind") == "response"
+                              else self.messages)
+                    if message.get("kind") == "control" and message.get("action") == "shutdown":
+                        self.closed = True
+                        self.responses.put(protocol.ProtocolError("broker is shutting down"))
+                        target.put(message)
+                        return
+                    target.put(message)
+            except (OSError, protocol.ProtocolError) as error:
+                self.closed = True
+                self.responses.put(error)
+                self.messages.put(error)
+
+        threading.Thread(target=read, daemon=True).start()
+
+    def next_message(self):
+        message = self.messages.get()
+        if isinstance(message, Exception):
+            raise message
+        return message
 
     def call(self, capability, args):
         if capability not in self.capabilities:
             raise PermissionError("capability is not granted")
         with self.lock:
+            if self.closed:
+                raise protocol.ProtocolError("broker is closed")
             request_id = self.next_id
             self.next_id += 1
             _write_frame(protocol.validate_request(protocol.decode_frame(
                 protocol.request(request_id, capability, args))))
-            response = protocol.validate_response(_read_frame(), request_id)
+            message = (self.responses.get() if self.responses is not None
+                       else _read_frame())
+            if isinstance(message, Exception):
+                raise message
+            response = protocol.validate_response(message, request_id)
             if not response["ok"]:
                 raise PermissionError(response["error"])
             return response["result"]
@@ -377,8 +422,8 @@ def _load_plugin(api):
         callback(api)
 
 
-def _read_control_or_event():
-    message = _read_frame()
+def _read_control_or_event(transport):
+    message = transport.next_message()
     if isinstance(message, dict) and message.get("kind") == "control":
         return "control", _validate_control(message)
     return "event", protocol.validate_event(message)
@@ -390,7 +435,6 @@ def _run_compat(plugin_id):
     import isolated_compat
 
     transport = isolated_plugin_sdk._transport
-    saved_stdout, saved_stderr = sys.stdout, sys.stderr
     sys.stdout = _PluginLogStream(isolated_plugin_sdk.api)
     sys.stderr = sys.stdout
     try:
@@ -404,7 +448,7 @@ def _run_compat(plugin_id):
         "hooks": hooks,
     })
     while True:
-        kind, message = _read_control_or_event()
+        kind, message = _read_control_or_event(transport)
         if kind == "control":
             if message != "shutdown":
                 raise protocol.ProtocolError("unexpected worker control message")
@@ -413,7 +457,6 @@ def _run_compat(plugin_id):
             except Exception:
                 isolated_plugin_sdk.api.log(traceback.format_exc(limit=6))
             sys.stdout.flush()
-            sys.stdout, sys.stderr = saved_stdout, saved_stderr
             return
         ok, result = True, None
         try:
@@ -436,8 +479,7 @@ def _run_compat(plugin_id):
             frame = protocol.event_result(message["id"], ok, result)
         except protocol.ProtocolError:
             frame = protocol.event_result(message["id"], False, None)
-        _IPC_STDOUT.buffer.write(frame)
-        _IPC_STDOUT.buffer.flush()
+        _write_encoded(frame)
 
 
 def main(argv=None):
@@ -458,6 +500,7 @@ def main(argv=None):
         if _validate_control(_read_frame()) != "start":
             raise protocol.ProtocolError("expected worker start command")
         if mode == "compat":
+            transport.start_reader()
             _run_compat(plugin_id)
             _write_frame({
                 "version": protocol.PROTOCOL_VERSION,

@@ -1,5 +1,8 @@
 #pragma once
 
+#include <QtCore/QString>
+#include <rpl/rpl.h>
+
 #include <vector>
 
 class PeerData;
@@ -16,6 +19,9 @@ struct Source {
 };
 
 [[nodiscard]] std::vector<Source> Sources();
+[[nodiscard]] rpl::producer<bool> SourcesChanges();
+[[nodiscard]] QString VerifiedCatalogInvite();
+void RefreshCatalogSources(not_null<Main::Session*> session);
 [[nodiscard]] std::vector<uint64> TrustedChannels();
 void SetCatalogTrustedChannels(const std::vector<uint64> &channels);
 [[nodiscard]] DocumentId TrustedEmoji();

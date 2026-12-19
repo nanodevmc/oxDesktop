@@ -81,6 +81,18 @@ class MessageHooks(InputHooks):
                 break
         return param, called
 
+    def invoke(self, owner_name, method, args, account, original):
+        param, called = self._before(owner_name, method, args, account)
+        if param is None:
+            return original(*args)
+        if not param.returnEarly:
+            param._result = original(*param.args)
+        for _, _, handler, _ in reversed(called):
+            after = getattr(handler, "after_hooked_method", None)
+            if callable(after):
+                after(param)
+        return param.getResult()
+
     def send(self, params, account):
         param, _ = self._before("SendMessagesHelper", "sendMessage", [params], account)
         return param

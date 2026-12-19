@@ -744,10 +744,17 @@ def _activate(record):
     if isolation == "worker-v1":
         _activate_isolated_worker(record)
         return
+    if isolation == "compat":
+        if not _auto_isolation_compatible(record):
+            record.isolation_blocked = True
+            record.error = _text("ox_py_isolation_incompatible")
+            return
+        _activate_isolated_worker(record, mode="compat")
+        return
     if not isolation and _auto_isolation:
         if not _auto_isolation_compatible(record):
             record.isolation_blocked = True
-            record.error = _text("ox_py_isolation_unsupported", mode="compat")
+            record.error = _text("ox_py_isolation_incompatible")
             return
         _activate_isolated_worker(record, mode="compat")
         return
@@ -851,7 +858,7 @@ def _auto_isolation_compatible(record):
         return False
     if record.library:
         return False
-    return record.path.lower().endswith(".plugin")
+    return record.elyx or record.path.lower().endswith(".plugin")
 
 
 def _worker_toast(plugin_id, text):
@@ -923,7 +930,13 @@ def _activate_isolated_worker(record, mode="v1"):
         record.error = "OXD_PLUGIN_SAFE_MODE"
         return
     expected = ".plugin" if mode == "compat" else ".py"
-    if (record.elyx or record.meta.get("is_archive")
+    archive_layout = None
+    if mode == "compat" and record.elyx:
+        archive_layout = (record.meta.get("elyx") or {}).get("layout")
+        if not archive_layout:
+            reject("The isolated worker cannot read the archive layout.")
+            return
+    elif (record.elyx or record.meta.get("is_archive")
             or not record.path.lower().endswith(expected)):
         reject("The isolated worker supports only standalone " + expected + " plugins.")
         return
@@ -954,6 +967,7 @@ def _activate_isolated_worker(record, mode="v1"):
                 capabilities=capabilities,
                 cancel_event=stop,
                 mode=mode,
+                archive_layout=archive_layout,
             )
             from isolated_ui_host import UiSession
             ui_session = UiSession(worker.post_event)
@@ -1692,11 +1706,57 @@ def _virtual_incoming(account, update):
                 break
 
 
+def _saved_tag_rename(args):
+    import oxd_java
+    import tgnet_bridge
+    from saved_tags import ReactionsLayoutInBubble, reaction_key
+
+    kind, value, title = args.get("kind"), args.get("value"), args.get("title")
+    if (kind not in ("emoji", "custom") or not isinstance(value, str) or not 0 < len(value) <= 128
+            or not isinstance(title, str) or len(title) > 12):
+        return False
+    if kind == "custom" and (len(value) > 20 or not value.isascii()
+                             or not value.isdecimal() or not 0 < int(value) < 2 ** 64):
+        return False
+    handled = False
+    for record in _compat_workers("tags"):
+        ok, result = record.worker.call_event(
+            "saved_tag_rename", {"kind": kind, "value": value, "title": title}, 0.25)
+        if not ok:
+            continue
+        handled = True
+        if result is None:
+            return True
+        if (not isinstance(result, dict) or result.get("kind") not in ("emoji", "custom")
+                or not isinstance(result.get("value"), str) or not 0 < len(result["value"]) <= 128
+                or not isinstance(result.get("title"), str) or len(result["title"]) > 12):
+            continue
+        kind, value, title = result["kind"], result["value"], result["title"]
+        if kind == "custom" and (len(value) > 20 or not value.isascii()
+                                 or not value.isdecimal() or not 0 < int(value) < 2 ** 64):
+            return False
+    controller = tgnet_bridge.MessagesController
+    if oxd_java.has_shim_hooks(controller, "renameSavedReactionTag"):
+        reaction = (ReactionsLayoutInBubble.VisibleReaction.fromCustomEmoji(int(value))
+                    if kind == "custom" else ReactionsLayoutInBubble.VisibleReaction.fromEmojicon(value))
+        controller.getInstance().renameSavedReactionTag(reaction, title)
+        return True
+    if handled:
+        try:
+            _extera.rename_saved_tag(kind, value, title)
+            return True
+        except (ValueError, TypeError):
+            return False
+    return False
+
+
 def _event(args):
     import client_utils
     kind = args.get("type")
     account = args.get("account", 0)
     base = _base()
+    if kind == "saved_tag_rename":
+        return _saved_tag_rename(args)
     if kind == "update":
         name = args.get("name", "")
         raw_update = args.get("update") or {}
@@ -1911,7 +1971,7 @@ def _install(args):
     os.makedirs(PLUGINS_DIR, exist_ok=True)
     import oxd_elyx
     worker_mode = meta.get("isolation") == "worker-v1"
-    if meta.get("isolation") and not worker_mode:
+    if meta.get("isolation") and not worker_mode and meta.get("isolation") != "compat":
         raise ValueError("unsupported plugin isolation mode")
     if worker_mode and (
         not path.lower().endswith(".py")

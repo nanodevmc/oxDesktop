@@ -30,6 +30,7 @@
 "ox_py_library_required" = "Requires the library plugin {title}: install it from the plugins channel.";
 "ox_py_missing_module" = "Could not import Python module \"{module}\". If it is an external library, its PyPI package is: {package}.";
 "ox_py_isolation_unsupported" = "Unsupported plugin isolation mode: {mode}";
+"ox_py_isolation_incompatible" = "This plugin uses APIs unavailable in isolated mode. See the reasons below.";
 "ox_py_worker_exited" = "The isolated plugin process has exited.";
 "ox_py_requirements_failed" = "Could not install the plugin's requirements: {problems}";
 "ox_py_worker_still_stopping" = "The previous plugin process is still shutting down. Try installing again.";

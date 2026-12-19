@@ -29,6 +29,7 @@ _plugin_id = None
 _instance = None
 _hooks = {"send": False, "updates": False, "settings": False}
 from isolated_input_hooks import InputClass, InputHooks, InputTokenList, modules as input_modules
+import isolated_input_hooks
 import isolated_ui
 import isolated_message_hooks
 from saved_tags import reaction_key
@@ -59,14 +60,22 @@ def _toast(text):
 
 class SavedTagsController:
     def getSavedTagName(self, reaction):
-        key = reaction_key(reaction)
-        return _call("tags.get", {"kind": key[0], "value": key[1]}) if key else None
+        def read(value):
+            key = reaction_key(value)
+            return _call("tags.get", {"kind": key[0], "value": key[1]}) if key else None
+
+        return _message_hooks.invoke(
+            "MessagesController", "getSavedTagName", [reaction], 0, read)
 
     def renameSavedReactionTag(self, reaction, name):
-        key = reaction_key(reaction)
-        if key:
-            _call("tags.rename", {"kind": key[0], "value": key[1],
-                                  "title": str(name or "")})
+        def rename(value, title):
+            key = reaction_key(value)
+            if key:
+                _call("tags.rename", {"kind": key[0], "value": key[1],
+                                      "title": str(title or "")})
+
+        return _message_hooks.invoke(
+            "MessagesController", "renameSavedReactionTag", [reaction, name], 0, rename)
 
 
 def _unsupported(name):
@@ -301,6 +310,8 @@ class BasePlugin:
         isolated_ui.remove_menu(item_id)
 
     def hook_method(self, method, handler=None, priority=50, before=None, after=None, **kwargs):
+        if isinstance(method, str):
+            method = isolated_input_hooks.resolve_method(method)
         if handler is None:
             handler = types.SimpleNamespace(before_hooked_method=before, after_hooked_method=after)
         hooks = (_message_hooks if getattr(getattr(method, "owner", None), "name", None)
@@ -542,8 +553,24 @@ def hooks():
     message_targets = _message_hooks.advertised()
     return {**_hooks,
             "send": _hooks["send"] or any(x[0] == "SendMessagesHelper" for x in message_targets),
-            "updates": _hooks["updates"] or any(x[0] == "MessagesController" for x in message_targets),
+            "updates": _hooks["updates"] or ["MessagesController", "processNewMessages"] in message_targets,
+            "tags": ["MessagesController", "renameSavedReactionTag"] in message_targets,
             "input": _input_hooks.advertised()}
+
+
+def _saved_tag_rename(data):
+    from saved_tags import ReactionsLayoutInBubble
+
+    reaction = (ReactionsLayoutInBubble.VisibleReaction.fromCustomEmoji(int(data["value"]))
+                if data["kind"] == "custom"
+                else ReactionsLayoutInBubble.VisibleReaction.fromEmojicon(data["value"]))
+
+    def original(value, title):
+        key = reaction_key(value)
+        return {"kind": key[0], "value": key[1], "title": str(title or "")} if key else None
+
+    return _message_hooks.invoke(
+        "MessagesController", "renameSavedReactionTag", [reaction, data["title"]], 0, original)
 
 
 def _strategy(result):
@@ -669,6 +696,8 @@ def _on_setting_click(data):
 
 def handle(name, data):
     data = data if isinstance(data, dict) else {}
+    if name == "saved_tag_rename":
+        return _saved_tag_rename(data)
     if name == "menu_click":
         return isolated_ui.menu_click(data)
     if name == "ui_event":

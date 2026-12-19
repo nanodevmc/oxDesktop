@@ -21,6 +21,14 @@ Automatic isolation can route compatible ordinary plugins through the compat
 worker. The compatibility classifier rejects unsupported APIs, external
 requirements and package formats. A plugin that cannot run in the selected
 worker stays disabled. A failed worker is never retried in the client process.
+Self-contained EAF and Elyx archives can use the compat worker when they contain
+only the entry point, manifest and optional refmap. Archives with additional
+files require the in-process loader.
+
+The compat worker supports `threading` and `pathlib`. Filesystem access remains
+limited by the operating-system policy. On Linux, `/tmp` is private to the
+worker and the plugin entry point is read-only. Files on the host are not
+automatically available through `pathlib`.
 
 ## Supported hooks
 

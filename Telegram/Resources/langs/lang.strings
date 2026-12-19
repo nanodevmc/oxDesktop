@@ -10016,10 +10016,10 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 "lng_oxd_badge_contact" = "Contact Developer";
 "lng_oxd_badge_about" = "A personal badge next to your name for all oxDesktop users.";
 "lng_oxd_auto_update" = "Automatic Updates";
-"lng_oxd_auto_update_install" = "Download and Install";
-"lng_oxd_auto_update_download" = "Download and notify to confirm install";
+"lng_oxd_auto_update_install" = "Download and install";
+"lng_oxd_auto_update_download" = "Download, then ask";
 "lng_oxd_auto_update_off" = "Off";
-"lng_oxd_auto_update_confirm" = "Notify to confirm download and installation";
+"lng_oxd_auto_update_confirm" = "Ask before downloading";
 "lng_oxd_update_confirm_download" = "An update is available. Download it now?";
 "lng_oxd_update_confirm_install" = "The update is ready. Install it now?";
 "lng_oxd_support_bot_badge" = "@oxSup_bot is the official bot for support and oxDesktop client services.";
@@ -10268,10 +10268,10 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 "lng_oxd_monet_system" = "System";
 "lng_oxd_monet_theme" = "Theme";
 "lng_oxd_monet_image" = "Image";
-"lng_oxd_md3_glass_media" = "Glass on media controls";
-"lng_oxd_md3_glass_profiles" = "Glass on profile cards";
-"lng_oxd_md3_glass_headers" = "Glass on headers";
-"lng_oxd_md3_glass_player" = "Glass on player controls";
+"lng_oxd_md3_glass_media" = "Media controls";
+"lng_oxd_md3_glass_profiles" = "Profile cards";
+"lng_oxd_md3_glass_headers" = "Headers";
+"lng_oxd_md3_glass_player" = "Player controls";
 "lng_oxd_monet_choose_image" = "Choose an image for Material You";
 "lng_oxd_monet_image_error" = "Could not extract a color from this image";
 "lng_oxd_md3_glow_blur_percent" = "Glass blur strength";
@@ -10303,7 +10303,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 "lng_oxd_mini_player_pin" = "Pin Mini-Player on Top";
 "lng_oxd_mini_player_compact" = "Compact Mini-Player Mode";
 "lng_oxd_polls_in_pm" = "Polls in Direct Messages";
-"lng_oxd_polls_in_pm_about" = "Enables poll creation in 1-on-1 private chats and Saved Messages (BETA).";
+"lng_oxd_polls_in_pm_about" = "Enables poll creation in 1-on-1 private chats and Saved Messages.";
 "lng_oxd_default_forward" = "Default Forward Mode";
 "lng_oxd_default_forward_standard" = "Standard (with author)";
 "lng_oxd_default_forward_no_author" = "No author";
@@ -10313,7 +10313,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 "lng_oxd_lyrics_quote" = "Create Lyric Quote";
 "lng_oxd_lyrics_quote_copied" = "Lyric quote copied.";
 "lng_oxd_gapless_playback" = "Gapless Audio Playback";
-"lng_oxd_gapless_playback_about" = "Preloads the next track 3 seconds before the end for smooth continuous playback without gaps (BETA).";
+"lng_oxd_gapless_playback_about" = "Preloads the next track 3 seconds before the end for smooth continuous playback without gaps.";
 "lng_oxd_pinned_all" = "All Pinned Messages";
 
 "lng_oxd_shadow_drafts" = "Shadow Drafts History";
@@ -10640,3 +10640,5 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 "lng_oxd_companion_small" = "Small";
 "lng_oxd_companion_medium" = "Medium";
 "lng_oxd_companion_large" = "Large";
+"lng_oxd_md3_glass_surfaces" = "Glass surfaces";
+"lng_oxd_update_latest_release" = "Latest release {version}";

@@ -255,6 +255,33 @@ def _oxd_shim_target(target, method_name=None):
     return cls, method_name
 
 
+def _oxd_resolve_hook_name(name):
+    import oxd_java
+
+    owner, _, method = name.rpartition(".")
+    classes = {
+        cls for module in _compat.SHIMS.values() for cls in module.values()
+        if isinstance(cls, type)
+    }
+    matches = []
+    for cls in classes:
+        java_name = getattr(cls, "_java_name", cls.__name__)
+        if owner and owner not in (cls.__name__, java_name, java_name.rsplit(".", 1)[-1]):
+            continue
+        shim = oxd_java.shim_method(cls, method)
+        if shim is not None:
+            matches.append(shim)
+        elif (_oxd_target_name(cls), method) in _VIRTUAL_HOOKS:
+            matches.append(oxd_java.ShimMethod(cls, method))
+    if len(matches) != 1:
+        raise LookupError("Hook method is missing or ambiguous: " + name)
+    return matches[0]
+
+
+def _oxd_target_name(cls):
+    return getattr(cls, "_java_name", cls.__name__).rsplit(".", 1)[-1].rsplit("$", 1)[-1]
+
+
 class UnhookId(str):
     __slots__ = ("_owner",)
 
@@ -769,6 +796,8 @@ class BasePlugin:
         if isinstance(method, str) and isinstance(handler, str):
             real = priority if not isinstance(priority, int) else filters
             return self.hook_all_methods(method, handler, real, before=before, after=after)
+        if isinstance(method, str):
+            method = _oxd_resolve_hook_name(method)
         handler_obj = self._extera_build_method_handler(handler, before=before, after=after)
         virtual = self._oxd_virtual_hook(method, None, handler_obj, priority)
         if virtual is not None:

@@ -557,9 +557,9 @@ historyPageEnlargeRadius: 8px;
 historyPageEnlargeRippleOpacity: 0.3;
 
 historyCommentsButtonHeight: 40px;
-historyCommentsSkipLeft: 9px;
+historyCommentsSkipLeft: 14px;
 historyCommentsSkipText: 10px;
-historyCommentsSkipRight: 8px;
+historyCommentsSkipRight: 14px;
 historyCommentsUserpics: GroupCallUserpics {
 	size: 25px;
 	shift: 6px;

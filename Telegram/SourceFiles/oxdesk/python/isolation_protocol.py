@@ -41,6 +41,7 @@ WORKER_MODES = ("v1", "compat")
 EVENTS = frozenset((
     "send_message", "update", "app_event",
     "settings", "setting_changed", "setting_click", "input_hook", "ui_event", "menu_click",
+    "saved_tag_rename",
 ))
 
 

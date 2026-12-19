@@ -4,6 +4,8 @@ Provides Java primitives, ByteBuffer, Locale, and reflection shims for desktop r
 """
 
 import base64 as _b64
+import hashlib as _hashlib
+import hmac as _hmac
 import locale as _locale
 import os
 import random as _random
@@ -2014,6 +2016,184 @@ def message_object(data, account=0):
     return MessageObject(account, _MessageOwner(data or {}))
 
 
+def _java_bytes(value):
+    if isinstance(value, int):
+        if not -128 <= value <= 255:
+            raise ValueError("byte out of range")
+        return bytes((value & 255,))
+    if isinstance(value, (bytes, bytearray, memoryview)):
+        return bytes(value)
+    result = bytearray()
+    for item in value:
+        item = int(item)
+        if not -128 <= item <= 255:
+            raise ValueError("byte out of range")
+        result.append(item & 255)
+    return bytes(result)
+
+
+def _byte_slice(value, offset=None, length=None):
+    data = _java_bytes(value)
+    if offset is None and length is None:
+        return data
+    if offset is None or length is None or offset < 0 or length < 0 or offset + length > len(data):
+        raise ValueError("invalid byte range")
+    return data[offset:offset + length]
+
+
+def _der_item(data, offset, tag):
+    if offset + 2 > len(data) or data[offset] != tag:
+        raise ValueError("invalid DER tag")
+    size = data[offset + 1]
+    offset += 2
+    if size & 128:
+        count = size & 127
+        if not 0 < count <= 4 or offset + count > len(data) or data[offset] == 0:
+            raise ValueError("invalid DER length")
+        size = int.from_bytes(data[offset:offset + count], "big")
+        if size < 128:
+            raise ValueError("noncanonical DER length")
+        offset += count
+    end = offset + size
+    if end > len(data):
+        raise ValueError("truncated DER")
+    return data[offset:end], end
+
+
+def _der_integer(data, offset):
+    value, end = _der_item(data, offset, 2)
+    if (not value or value[0] & 128
+            or len(value) > 1 and value[0] == 0 and not value[1] & 128):
+        raise ValueError("invalid DER integer")
+    return int.from_bytes(value, "big"), end
+
+
+class X509EncodedKeySpec(JavaObject):
+    _java_name = "java.security.spec.X509EncodedKeySpec"
+
+    def __init__(self, encoded):
+        self._encoded = _java_bytes(encoded)
+
+    def getEncoded(self):
+        return self._encoded
+
+    def getFormat(self):
+        return "X.509"
+
+
+class _RsaPublicKey(JavaObject):
+    _java_name = "java.security.interfaces.RSAPublicKey"
+
+    def __init__(self, encoded):
+        if len(encoded) > 4096:
+            raise ValueError("public key is too large")
+        outer, end = _der_item(encoded, 0, 0x30)
+        if end != len(encoded):
+            raise ValueError("trailing public key data")
+        algorithm, offset = _der_item(outer, 0, 0x30)
+        oid, pos = _der_item(algorithm, 0, 6)
+        if oid != bytes.fromhex("2a864886f70d010101"):
+            raise ValueError("unsupported public key algorithm")
+        if pos != len(algorithm):
+            null, pos = _der_item(algorithm, pos, 5)
+            if null or pos != len(algorithm):
+                raise ValueError("invalid RSA algorithm parameters")
+        bits, end = _der_item(outer, offset, 3)
+        if end != len(outer) or not bits or bits[0] != 0:
+            raise ValueError("invalid public key bit string")
+        rsa, end = _der_item(bits, 1, 0x30)
+        if end != len(bits):
+            raise ValueError("trailing RSA data")
+        self.modulus, pos = _der_integer(rsa, 0)
+        self.exponent, pos = _der_integer(rsa, pos)
+        if (pos != len(rsa) or not 1 < self.modulus.bit_length() <= 16384
+                or not self.modulus & 1 or not 3 <= self.exponent < self.modulus
+                or not self.exponent & 1 or self.exponent.bit_length() > 32):
+            raise ValueError("invalid RSA public key")
+        self._encoded = encoded
+
+    def getEncoded(self):
+        return self._encoded
+
+    def getAlgorithm(self):
+        return "RSA"
+
+    def getFormat(self):
+        return "X.509"
+
+
+class KeyFactory(JavaObject):
+    _java_name = "java.security.KeyFactory"
+
+    @staticmethod
+    def getInstance(algorithm, *provider):
+        if str(algorithm).upper() != "RSA":
+            raise ValueError("unsupported key algorithm")
+        return KeyFactory()
+
+    def generatePublic(self, spec):
+        if not isinstance(spec, X509EncodedKeySpec):
+            raise TypeError("expected X509EncodedKeySpec")
+        return _RsaPublicKey(spec.getEncoded())
+
+
+class Signature(JavaObject):
+    _java_name = "java.security.Signature"
+    _algorithms = {
+        "SHA1WITHRSA": ("sha1", "3021300906052b0e03021a05000414"),
+        "SHA256WITHRSA": ("sha256", "3031300d060960864801650304020105000420"),
+        "SHA384WITHRSA": ("sha384", "3041300d060960864801650304020205000430"),
+        "SHA512WITHRSA": ("sha512", "3051300d060960864801650304020305000440"),
+    }
+
+    def __init__(self, algorithm):
+        self._hash_name, self._prefix = self._algorithms[algorithm]
+        self._key = None
+        self._digest = None
+
+    @staticmethod
+    def getInstance(algorithm, *provider):
+        name = str(algorithm).upper().replace("-", "")
+        if name not in Signature._algorithms:
+            raise ValueError("unsupported signature algorithm")
+        return Signature(name)
+
+    def initVerify(self, key):
+        if not isinstance(key, _RsaPublicKey):
+            raise TypeError("expected RSA public key")
+        self._key = key
+        self._digest = _hashlib.new(self._hash_name)
+
+    def update(self, data, offset=None, length=None):
+        if self._digest is None:
+            raise ValueError("signature is not initialized")
+        if isinstance(data, ByteBuffer) and offset is None and length is None:
+            start = data.position()
+            self._digest.update(data.array()[start:data.limit()])
+            data.position(data.limit())
+            return
+        self._digest.update(_byte_slice(data, offset, length))
+
+    def verify(self, signature, offset=None, length=None):
+        if self._digest is None:
+            raise ValueError("signature is not initialized")
+        signature = _byte_slice(signature, offset, length)
+        digest = self._digest.digest()
+        self._digest = _hashlib.new(self._hash_name)
+        key = self._key
+        size = (key.modulus.bit_length() + 7) // 8
+        encoded = bytes.fromhex(self._prefix) + digest
+        padding = size - len(encoded) - 3
+        if len(signature) != size or padding < 8:
+            return False
+        number = int.from_bytes(signature, "big")
+        if number >= key.modulus:
+            return False
+        actual = pow(number, key.exponent, key.modulus).to_bytes(size, "big")
+        expected = b"\x00\x01" + b"\xff" * padding + b"\x00" + encoded
+        return _hmac.compare_digest(actual, expected)
+
+
 # Registry
 
 _CLASSES = {}
@@ -2032,7 +2212,8 @@ _register(Object, Runnable, Integer, Long, Short, Byte, Float, Double, Boolean, 
           DexClassLoader, InMemoryDexClassLoader, _BuildVersion,
           _BuildCodes, Build, Looper, Handler, Bundle, SystemClock, TypedValue, MotionEvent, Log,
           Base64, TextUtils, UserObject, ChatObject, BuildVars, FileLog, Utilities, LocaleController,
-          MessageObject, Objects, ReflectiveOperationException, NoSuchMethodException, NoSuchFieldException)
+          MessageObject, Objects, ReflectiveOperationException, NoSuchMethodException, NoSuchFieldException,
+          KeyFactory, Signature, X509EncodedKeySpec)
 for _alias, _cls in (("java.util.LinkedList", ArrayList), ("java.util.List", ArrayList),
                      ("java.util.Vector", ArrayList), ("java.util.LinkedHashMap", HashMap),
                      ("java.util.TreeMap", HashMap), ("java.util.Map", HashMap),

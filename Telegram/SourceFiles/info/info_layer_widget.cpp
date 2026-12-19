@@ -12,7 +12,6 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "info/info_memento.h"
 #include "main/main_session.h"
 #include "ui/widgets/buttons.h"
-#include "ui/widgets/checkbox.h"
 #include "ui/cached_round_corners.h"
 #include "ui/focus_persister.h"
 #include "ui/rp_widget.h"
@@ -311,14 +310,7 @@ QRect LayerWidget::countGeometry(int newWidth) {
 	const auto windowWidth = parentSize.width();
 	const auto windowHeight = parentSize.height();
 	const auto maxVisibleHeight = MaxVisibleSize(parentSize).height();
-	const auto side = Ui::MaterialDesign() && Ui::MaterialProfiles()
-		&& windowWidth >= newWidth + st::infoMinimalWidth
-			+ 2 * st::infoMinimalLayerMargin;
-	const auto newLeft = side
-		? (style::RightToLeft()
-			? st::infoMinimalLayerMargin
-			: windowWidth - newWidth - st::infoMinimalLayerMargin)
-		: (windowWidth - newWidth) / 2;
+	const auto newLeft = (windowWidth - newWidth) / 2;
 	const auto newTop = windowHeight - maxVisibleHeight;
 	const auto newBottom = newTop;
 
