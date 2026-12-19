@@ -21,9 +21,11 @@ IS_WINDOWS = os.name == "nt"
 if IS_WINDOWS:
     EXE = os.path.join(APP_DIR, "oxDesktop.exe")
 else:
-    # The Linux package starts oxDesktop-bin through a shell wrapper; the
+    # The Linux package starts .oxDesktop-bin through a shell wrapper; the
     # embedded interpreter reports the real binary as sys.executable.
-    EXE = os.path.join(APP_DIR, "oxDesktop-bin")
+    EXE = os.path.join(APP_DIR, ".oxDesktop-bin")
+    if not os.path.isfile(EXE):
+        EXE = os.path.join(APP_DIR, "oxDesktop-bin")
 
 sys.path.insert(0, EXTERA_PY)
 # The launcher re-executes the client binary in worker mode. In the client

@@ -282,12 +282,12 @@ if [ "$IS_LINUX" = 1 ]; then
 	mkdir -p "$TMP/unpack"
 	tar -xzf "$PKG_FILE" -C "$TMP/unpack"
 
-	APP_BIN_SRC="$(find "$TMP/unpack" -type f \( -name oxDesktop-bin -o -name oxDesktop -o -name exDesktop \) -perm /111 -print | head -n 1)"
+	APP_BIN_SRC="$(find "$TMP/unpack" -type f \( -name .oxDesktop-bin -o -name oxDesktop-bin -o -name oxDesktop -o -name exDesktop \) -perm /111 -print | head -n 1)"
 	[ -n "$APP_BIN_SRC" ] && [ -s "$APP_BIN_SRC" ] \
 		|| log_fail "Package archive is damaged or missing binary" "Архив повреждён или не содержит исполняемого файла"
 	APP_SRC="$(dirname "$APP_BIN_SRC")"
 	APP_NAME=""
-	for _bin in oxDesktop-bin oxDesktop exDesktop; do
+	for _bin in .oxDesktop-bin oxDesktop-bin oxDesktop exDesktop; do
 		_candidate="$APP_SRC/$_bin"
 		if [ -f "$_candidate" ] && [ ! -L "$_candidate" ] && [ -s "$_candidate" ] && [ -x "$_candidate" ]; then
 			if head -c 2 "$_candidate" | grep -q '^#!'; then
@@ -297,6 +297,12 @@ if [ "$IS_LINUX" = 1 ]; then
 			break
 		fi
 	done
+	if [ "$APP_NAME" = ".oxDesktop-bin" ] || [ "$APP_NAME" = "oxDesktop-bin" ]; then
+		if [ -f "$APP_SRC/oxDesktop" ] && [ ! -L "$APP_SRC/oxDesktop" ] && [ -x "$APP_SRC/oxDesktop" ] &&
+			head -c 2 "$APP_SRC/oxDesktop" | grep -q "^#!"; then
+			APP_NAME="oxDesktop"
+		fi
+	fi
 	[ -n "$APP_NAME" ] || log_fail "Client binary missing from package" "В пакете нет исполняемого файла клиента"
 
 	case "$PREFIX" in

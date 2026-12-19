@@ -108,14 +108,20 @@ jobs:
         run: |
           mkdir -p app
           tar -xzf downloaded_pkg/oxDesktop-linux-x64.*.tar.gz -C app/
-          chmod +x app/oxDesktop/oxDesktop app/oxDesktop/oxDesktop-bin
+          chmod +x app/oxDesktop/oxDesktop
+          if [ -f app/oxDesktop/.oxDesktop-bin ]; then
+            chmod +x app/oxDesktop/.oxDesktop-bin
+          else
+            chmod +x app/oxDesktop/oxDesktop-bin
+          fi
           ls -la app/oxDesktop/
 
       - name: Capture views under headless display
         run: |
           mkdir -p screenshots /tmp/empty_xdg
           APP_DIR="$PWD/app/oxDesktop"
-          BIN="$APP_DIR/oxDesktop-bin"
+          BIN="$APP_DIR/.oxDesktop-bin"
+          [ -f "$BIN" ] || BIN="$APP_DIR/oxDesktop-bin"
           chmod +x "$APP_DIR/oxDesktop" "$BIN"
 
           export LD_LIBRARY_PATH="$APP_DIR/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"

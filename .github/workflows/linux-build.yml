@@ -121,7 +121,7 @@ jobs:
                 RAW_DIFF=$(echo "$RAW_DIFF" | grep -vx 'version.txt' || true)
               fi
             fi
-            CPP_DIFF=$(echo "$RAW_DIFF" | grep -E '^(Telegram/SourceFiles/|Telegram/Resources/|Telegram/ThirdParty/|Telegram/build/(prepare|patches)/|Telegram/(lib_[^/]+|codegen)$|Telegram/(CMakeLists\.txt$|cmake/)|CMakeLists\.txt$|cmake/|tools/patch_qt_schannel\.py$|version\.(txt|h\.in)$|build_(linux|mac)\.sh$|build_win\.bat$|tools/audit_linux_runtime\.sh$)' | grep -v '^Telegram/SourceFiles/oxdesk/rust/' | grep -v '^Telegram/SourceFiles/oxdesk/python/' | grep -vx 'Telegram/ThirdParty/DexTrace' || true)
+            CPP_DIFF=$(echo "$RAW_DIFF" | grep -E '^(Telegram/SourceFiles/|Telegram/Resources/|Telegram/ThirdParty/|Telegram/build/(prepare|patches)/|Telegram/(lib_[^/]+|codegen)$|Telegram/(CMakeLists\.txt$|cmake/)|CMakeLists\.txt$|cmake/|tools/patch_qt_schannel\.py$|version\.(txt|h\.in)$|build_(linux|mac)\.sh$|build_win\.bat$|tools/audit_linux_runtime\.sh$)' | grep -v '^Telegram/SourceFiles/oxdesk/rust/' | grep -v '^Telegram/SourceFiles/oxdesk/python/' | grep -vx 'Telegram/SourceFiles/oxdesk/oxDesktop-launcher.sh' | grep -vx 'Telegram/ThirdParty/DexTrace' || true)
             else
               CPP_DIFF="Unable to compare the previous build"
             fi
@@ -135,7 +135,7 @@ jobs:
                   mkdir -p out/Release pkg
                   tar -xzf "$TAR_FILE" -C out/Release/ || true
                   tar -xzf "$TAR_FILE" -C pkg/ 2>/dev/null || true
-                  if [ -f "out/Release/Telegram" ] || [ -f "pkg/oxDesktop/oxDesktop-bin" ] || [ -f "out/Release/oxDesktop/oxDesktop-bin" ]; then
+                  if [ -f "out/Release/Telegram" ] || [ -f "pkg/oxDesktop/.oxDesktop-bin" ] || [ -f "pkg/oxDesktop/oxDesktop-bin" ] || [ -f "out/Release/oxDesktop/.oxDesktop-bin" ] || [ -f "out/Release/oxDesktop/oxDesktop-bin" ]; then
                     echo "Telegram prebuilt binary restored successfully from run $LAST_ID!"
                     NEED_BUILD=false
                   fi
@@ -361,6 +361,11 @@ jobs:
           if [ "${{ steps.diff_check.outputs.skip_cpp_build }}" = "true" ] && [ -d "pkg/oxDesktop" ]; then
             echo "Fast packaging without Docker..."
             PKG="pkg/oxDesktop"
+            if [ -f "$PKG/oxDesktop-bin" ] && [ ! -e "$PKG/.oxDesktop-bin" ]; then
+              mv "$PKG/oxDesktop-bin" "$PKG/.oxDesktop-bin"
+            fi
+            test -f "$PKG/.oxDesktop-bin"
+            cp Telegram/SourceFiles/oxdesk/oxDesktop-launcher.sh "$PKG/oxDesktop"
             cp proxy-bin/oxWsProxy "$PKG/oxWsProxy"
             chmod +x "$PKG/oxWsProxy"
             rm -rf "$PKG/python/extera"
@@ -373,7 +378,7 @@ jobs:
               cp -r ocr_runtime "$PKG/ocr"
               chmod +x "$PKG/ocr/RapidOcrOnnx" 2>/dev/null || true
             fi
-            chmod +x "$PKG/oxDesktop" "$PKG/oxDesktop-bin" 2>/dev/null || true
+            chmod +x "$PKG/oxDesktop" "$PKG/.oxDesktop-bin" 2>/dev/null || true
             GZIP="-9" tar -C pkg -czf "oxDesktop-linux-x64.$VERSION.tar.gz" oxDesktop
           else
             docker run --rm \
@@ -386,8 +391,8 @@ jobs:
                 PKG="pkg/oxDesktop"
                 rm -rf pkg
                 mkdir -p "$PKG/lib" "$PKG/python" "$PKG/python311/lib"
-                cp out/Release/Telegram "$PKG/oxDesktop-bin"
-                strip "$PKG/oxDesktop-bin"
+                cp out/Release/Telegram "$PKG/.oxDesktop-bin"
+                strip "$PKG/.oxDesktop-bin"
                 cp proxy-bin/oxWsProxy "$PKG/oxWsProxy"
                 chmod +x "$PKG/oxWsProxy"
                 cp -L /usr/lib64/libpython3.11.so.1.0 "$PKG/lib/"
@@ -417,7 +422,7 @@ jobs:
                   chmod +x "$PKG/ocr/RapidOcrOnnx" || true
                 fi
                 cp Telegram/SourceFiles/oxdesk/oxDesktop-launcher.sh "$PKG/oxDesktop"
-                chmod +x "$PKG/oxDesktop" "$PKG/oxDesktop-bin"
+                chmod +x "$PKG/oxDesktop" "$PKG/.oxDesktop-bin"
                 GZIP="-9" tar -C pkg -czf "oxDesktop-linux-x64.$VERSION.tar.gz" oxDesktop
               '
           fi
@@ -426,7 +431,7 @@ jobs:
           cp -r Telegram/ThirdParty/DexTrace/src/dextrace pkg/oxDesktop/python/extera/dextrace
           cp Telegram/ThirdParty/DexTrace/LICENSE pkg/oxDesktop/python/extera/dextrace/LICENSE.md
           cp version.txt pkg/oxDesktop/version.txt
-          python3 tools/stamp_git_revision.py stamp pkg/oxDesktop/oxDesktop-bin
+          python3 tools/stamp_git_revision.py stamp pkg/oxDesktop/.oxDesktop-bin
           python3 tools/stamp_git_revision.py metadata pkg/oxDesktop/git-revision.txt
           test "$(pkg/oxDesktop/oxDesktop -hash-git)" = "$(head -n 1 pkg/oxDesktop/git-revision.txt)"
           bash tools/audit_linux_runtime.sh pkg/oxDesktop
@@ -617,7 +622,7 @@ jobs:
           sleep 3
 
           PKG="./pkg/oxDesktop/oxDesktop"
-          chmod +x "$PKG" ./pkg/oxDesktop/oxDesktop-bin
+          chmod +x "$PKG" ./pkg/oxDesktop/.oxDesktop-bin
           SHOTS_DIR="$PWD/screenshots"
 
           dbus-run-session bash -c "
