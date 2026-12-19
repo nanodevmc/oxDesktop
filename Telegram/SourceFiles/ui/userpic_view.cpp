@@ -52,6 +52,12 @@ int UserpicCornersKey() {
 	return CornersKey();
 }
 
+float64 UserpicRadius(int size, PeerUserpicShape shape) {
+	return (shape == PeerUserpicShape::Forum && !SingleRadius)
+		? size * ForumUserpicRadiusMultiplier()
+		: size * Corners / (2. * kMaxCorners);
+}
+
 float64 ForumUserpicRadiusMultiplier() {
 	return 0.3;
 }
@@ -175,11 +181,10 @@ void ValidateUserpicCache(
 	view.empty = empty;
 	view.shape = shapeValue;
 	view.corners = CornersKey();
-	const auto custom = (Corners < kMaxCorners)
-		&& ((shape == PeerUserpicShape::Auto)
+	const auto custom = ((shape == PeerUserpicShape::Auto)
 			|| (shape == PeerUserpicShape::Circle)
 			|| (SingleRadius && shape == PeerUserpicShape::Forum));
-	const auto radius = size * Corners / (2. * kMaxCorners);
+	const auto radius = UserpicRadius(size);
 	view.paletteVersion = version;
 
 	if (cloud) {
@@ -188,10 +193,14 @@ void ValidateUserpicCache(
 			Qt::IgnoreAspectRatio,
 			Qt::SmoothTransformation);
 		if (custom) {
-			if (Corners > 0) {
+			if (Corners == kMaxCorners) {
+				view.cached = Images::Circle(std::move(view.cached));
+			} else if (Corners > 0) {
 				view.cached = Images::Round(
 					std::move(view.cached),
-					Images::CornersMask(radius / style::DevicePixelRatio()));
+					Images::CornersMask(std::max(
+						1,
+						int(radius / style::DevicePixelRatio()))));
 			}
 		} else if (shape == PeerUserpicShape::Monoforum) {
 			view.cached = Ui::ApplyMonoforumShape(std::move(view.cached));

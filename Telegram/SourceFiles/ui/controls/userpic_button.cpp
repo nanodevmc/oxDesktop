@@ -744,7 +744,11 @@ void UserpicButton::paintUserpicFrame(QPainter &p, QPoint photoPosition) {
 	if (_peer && _peer->isSelf() && Extera::Streamer::HideAvatar()) {
 		p.setRenderHint(QPainter::Antialiasing);
 		auto path = QPainterPath();
-		path.addEllipse(QRectF(photoPosition, QSizeF(_st.photoSize, _st.photoSize)));
+		const auto radius = UserpicRadius(_st.photoSize);
+		path.addRoundedRect(
+			QRectF(photoPosition, QSizeF(_st.photoSize, _st.photoSize)),
+			radius,
+			radius);
 		p.save();
 		p.setClipPath(path);
 		p.drawImage(
@@ -766,13 +770,16 @@ void UserpicButton::paintUserpicFrame(QPainter &p, QPoint photoPosition) {
 		const auto ratio = style::DevicePixelRatio();
 		request.outer = request.resize = size * ratio;
 		if (_shape == PeerUserpicShape::Monoforum) {
-		} else if (useForumShape()) {
-			const auto radius = int(_st.photoSize
-				* Ui::ForumUserpicRadiusMultiplier());
-			if (_roundingCorners[0].width() != radius * ratio) {
-				_roundingCorners = Images::CornersMask(radius);
+		} else if (useForumShape() || UserpicRadius(_st.photoSize) < size.width() / 2.) {
+			const auto radius = int(UserpicRadius(
+				_st.photoSize,
+				useForumShape() ? PeerUserpicShape::Forum : PeerUserpicShape::Circle));
+			if (radius > 0) {
+				if (_roundingCorners[0].width() != radius * ratio) {
+					_roundingCorners = Images::CornersMask(radius);
+				}
+				request.rounding = Images::CornersMaskRef(_roundingCorners);
 			}
-			request.rounding = Images::CornersMaskRef(_roundingCorners);
 		} else {
 			if (_ellipseMask.size() != request.outer) {
 				_ellipseMask = Images::EllipseMask(size);
@@ -817,10 +824,13 @@ QPoint UserpicButton::countPhotoPosition() const {
 
 QImage UserpicButton::prepareRippleMask() const {
 	const auto size = QSize(_st.photoSize, _st.photoSize);
-	return useForumShape()
+	const auto radius = int(UserpicRadius(
+		_st.photoSize,
+		useForumShape() ? PeerUserpicShape::Forum : PeerUserpicShape::Circle));
+	return (radius * 2 < size.width())
 		? Ui::RippleAnimation::RoundRectMask(
 			size,
-			int(_st.photoSize * Ui::ForumUserpicRadiusMultiplier()))
+			radius)
 		: Ui::RippleAnimation::EllipseMask(size);
 }
 
@@ -1249,12 +1259,10 @@ void UserpicButton::fillShape(QPainter &p, QBrush brush) const {
 	p.setPen(Qt::NoPen);
 	p.setBrush(brush);
 	const auto size = _st.photoSize;
-	if (useForumShape()) {
-		const auto radius = size * Ui::ForumUserpicRadiusMultiplier();
-		p.drawRoundedRect(0, 0, size, size, radius, radius);
-	} else {
-		p.drawEllipse(0, 0, size, size);
-	}
+	const auto radius = UserpicRadius(
+		size,
+		useForumShape() ? PeerUserpicShape::Forum : PeerUserpicShape::Circle);
+	p.drawRoundedRect(0, 0, size, size, radius, radius);
 }
 
 void UserpicButton::prepareUserpicPixmap() {
@@ -1285,12 +1293,16 @@ void UserpicButton::prepareUserpicPixmap() {
 						QSize(size, size) * ratio,
 						Qt::IgnoreAspectRatio,
 						Qt::SmoothTransformation);
-					image = useForumShape()
-						? Images::Round(
+					const auto radius = UserpicRadius(
+						size,
+						useForumShape() ? PeerUserpicShape::Forum : PeerUserpicShape::Circle);
+					if (radius >= size / 2.) {
+						image = Images::Circle(std::move(image));
+					} else if (radius > 0) {
+						image = Images::Round(
 							std::move(image),
-							Images::CornersMask(size
-								* Ui::ForumUserpicRadiusMultiplier()))
-						: Images::Circle(std::move(image));
+							Images::CornersMask(int(radius)));
+					}
 					image.setDevicePixelRatio(style::DevicePixelRatio());
 					p.drawImage(0, 0, image);
 				}
@@ -1301,14 +1313,17 @@ void UserpicButton::prepareUserpicPixmap() {
 					((user && user->isInaccessible())
 						? Ui::EmptyUserpic::InaccessibleName()
 						: _peer->name()));
-				if (useForumShape()) {
+				const auto radius = UserpicRadius(
+					size,
+					useForumShape() ? PeerUserpicShape::Forum : PeerUserpicShape::Circle);
+				if (radius < size / 2.) {
 					empty.paintRounded(
 						p,
 						0,
 						0,
 						size,
 						size,
-						size * Ui::ForumUserpicRadiusMultiplier());
+						int(radius));
 				} else {
 					empty.paintCircle(p, 0, 0, size, size);
 				}
