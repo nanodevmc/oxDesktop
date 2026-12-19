@@ -12,6 +12,10 @@ on:
         description: Build the client even when only auxiliary files changed
         type: boolean
         default: false
+      cache_probe:
+        description: Test the compiler cache without building the client
+        type: boolean
+        default: false
 
 concurrency:
   group: Windows build-${{ github.ref }}
@@ -22,9 +26,51 @@ permissions:
   actions: write
 
 jobs:
+  cache-probe:
+    if: github.event_name == 'workflow_dispatch' && inputs.cache_probe
+    runs-on: windows-latest
+    timeout-minutes: 15
+    env:
+      SCCACHE_GHA_ENABLED: "on"
+      SCCACHE_GHA_VERSION: windows-v1
+      SCCACHE_MULTILEVEL_CHAIN: disk,gha
+      SCCACHE_MULTILEVEL_WRITE_ERROR_POLICY: l0
+    steps:
+      - name: Configure GitHub compiler cache
+        uses: actions/github-script@v7
+        with:
+          script: |
+            core.exportVariable('ACTIONS_RESULTS_URL', process.env.ACTIONS_RESULTS_URL || '');
+            core.exportVariable('ACTIONS_RUNTIME_TOKEN', process.env.ACTIONS_RUNTIME_TOKEN || '');
+      - uses: mozilla-actions/sccache-action@v0.0.11
+      - uses: ilammy/msvc-dev-cmd@v1
+      - name: Verify compiler cache across local stores
+        shell: pwsh
+        run: |
+          $source = Join-Path $env:RUNNER_TEMP 'oxdesktop-cache-probe.c'
+          $object = Join-Path $env:RUNNER_TEMP 'oxdesktop-cache-probe.obj'
+          Set-Content -LiteralPath $source -Value 'int oxdesktop_cache_probe(void) { return 42; }' -Encoding ascii
+          $env:SCCACHE_DIR = Join-Path $env:RUNNER_TEMP 'oxdesktop-cache-probe-first'
+          sccache --start-server
+          if ($LASTEXITCODE -ne 0) { throw 'Could not start compiler cache' }
+          sccache cl.exe /nologo /c $source "/Fo$object"
+          if ($LASTEXITCODE -ne 0) { throw 'Initial compilation failed' }
+          sccache --stop-server
+          if ($LASTEXITCODE -ne 0) { throw 'Could not flush compiler cache' }
+          $env:SCCACHE_DIR = Join-Path $env:RUNNER_TEMP 'oxdesktop-cache-probe-second'
+          sccache --start-server
+          if ($LASTEXITCODE -ne 0) { throw 'Could not restart compiler cache' }
+          sccache cl.exe /nologo /c $source "/Fo$object"
+          if ($LASTEXITCODE -ne 0) { throw 'Cached compilation failed' }
+          $stats = sccache --show-stats --stats-format json | ConvertFrom-Json
+          $hits = ($stats.stats.cache_hits.counts.PSObject.Properties | Measure-Object -Property Value -Sum).Sum
+          sccache --stop-server
+          if (-not $hits) { throw 'GitHub compiler cache did not return a hit' }
+          Write-Host "GitHub compiler cache hits: $hits"
+
   proxy:
     name: Windows oxWsProxy
-    if: github.event_name != 'release' || (!startsWith(github.event.release.tag_name, 'ci-cache') && !contains(github.event.release.tag_name, 'cache') && !startsWith(github.event.release.tag_name, 'sdk-'))
+    if: (github.event_name != 'workflow_dispatch' || !inputs.cache_probe) && (github.event_name != 'release' || (!startsWith(github.event.release.tag_name, 'ci-cache') && !contains(github.event.release.tag_name, 'cache') && !startsWith(github.event.release.tag_name, 'sdk-')))
     runs-on: windows-latest
     timeout-minutes: 30
     steps:
@@ -51,7 +97,7 @@ jobs:
 
   build:
     needs: proxy
-    if: github.event_name != 'release' || (!startsWith(github.event.release.tag_name, 'ci-cache') && !contains(github.event.release.tag_name, 'cache') && !startsWith(github.event.release.tag_name, 'sdk-'))
+    if: (github.event_name != 'workflow_dispatch' || !inputs.cache_probe) && (github.event_name != 'release' || (!startsWith(github.event.release.tag_name, 'ci-cache') && !contains(github.event.release.tag_name, 'cache') && !startsWith(github.event.release.tag_name, 'sdk-')))
     runs-on: windows-latest
     # A cold cache refresh must compile and publish ThirdParty before the client
     # build can start. Keep the six-hour runner ceiling to cover both phases.
