@@ -1,4 +1,5 @@
 #include "oxdesk/oxdesk_views.h"
+#include "oxdesk/oxdesk_config.h"
 
 #include "core/application.h"
 #include "extera/extera_plugins.h"
@@ -44,6 +45,7 @@
 #include <QGraphicsOpacityEffect>
 #include <QParallelAnimationGroup>
 #include <QPropertyAnimation>
+#include <QVariantAnimation>
 
 namespace Extera::Views {
 namespace {
@@ -54,7 +56,14 @@ public:
 
 	void setContent(not_null<QWidget*> widget) {
 		content = widget;
-		widget->setParent(this);
+		scroll = new QScrollArea(this);
+		scroll->setFrameShape(QFrame::NoFrame);
+		scroll->setAutoFillBackground(false);
+		scroll->viewport()->setAutoFillBackground(false);
+		scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+		scroll->setWidget(widget);
+		widget->setAutoFillBackground(false);
+		scroll->show();
 		widget->show();
 	}
 
@@ -70,13 +79,21 @@ protected:
 		const auto height = content->hasHeightForWidth()
 			? int(content->heightForWidth(newWidth))
 			: content->sizeHint().height();
-		content->resize(newWidth, std::max(height, 0));
-		LOG(("PluginViews: sheet size %1x%2").arg(newWidth).arg(content->height()));
-		return content->height();
+		const auto maximum = std::max(120, window()->height()
+			* std::clamp(Int(u"plugins_window_height_percent"_q), 40, 100) / 100);
+		const auto result = std::clamp(height, 0, maximum);
+		scroll->setGeometry(0, 0, newWidth, result);
+		const auto width = scroll->viewport()->width();
+		const auto contentHeight = content->hasHeightForWidth()
+			? content->heightForWidth(width)
+			: content->sizeHint().height();
+		content->resize(width, std::max(contentHeight, 0));
+		return result;
 	}
 
 private:
 	QPointer<QWidget> content;
+	QScrollArea *scroll = nullptr;
 
 };
 
@@ -88,6 +105,43 @@ struct SheetEntry {
 
 std::map<int64, SheetEntry> Sheets;
 std::map<int64, QPointer<QWidget>> Widgets;
+
+constexpr auto kPressScaleDuration = crl::time(120);
+
+class PressScaleEffect final : public QGraphicsEffect {
+public:
+	explicit PressScaleEffect(QObject *parent) : QGraphicsEffect(parent) {
+		_animation = new QVariantAnimation(this);
+		_animation->setDuration(kPressScaleDuration);
+		_animation->setEasingCurve(QEasingCurve::OutQuad);
+		QObject::connect(_animation, &QVariantAnimation::valueChanged, this, [=](const QVariant &value) {
+			_scale = value.toDouble();
+			update();
+		});
+	}
+
+	void setScale(double scale) {
+		_animation->stop();
+		_animation->setStartValue(_scale);
+		_animation->setEndValue(std::clamp(scale, 0.9, 1.));
+		_animation->start();
+	}
+
+protected:
+	void draw(QPainter *painter) override {
+		auto offset = QPoint();
+		const auto source = sourcePixmap(Qt::LogicalCoordinates, &offset, NoPad);
+		const auto rect = QRectF(offset, source.size() / source.devicePixelRatio());
+		const auto size = rect.size() * _scale;
+		const auto target = QRectF(rect.center() - QPointF(size.width() / 2., size.height() / 2.), size);
+		painter->drawPixmap(target, source, QRectF(source.rect()));
+	}
+
+private:
+	QVariantAnimation *_animation = nullptr;
+	double _scale = 1.;
+};
+
 class TouchBridge final : public QObject {
 public:
 	TouchBridge(QWidget *widget, int64 id)
@@ -277,10 +331,12 @@ public:
 }
 
 [[nodiscard]] int SheetWidth() {
-	return std::clamp(
+	const auto available = std::clamp(
 		WidthPx - int(st::boxPadding.left() + st::boxPadding.right()),
 		360,
 		840);
+	return std::max(200, available
+		* std::clamp(Int(u"plugins_window_width_percent"_q), 40, 100) / 100);
 }
 
 [[nodiscard]] Qt::Alignment AlignmentFromGravity(int gravity) {
@@ -812,6 +868,13 @@ void ApplyUpdate(const QJsonObject &payload) {
 		}
 	} else if (op == u"visibility"_q) {
 		widget->setVisible(payload.value(u"value"_q).toInt() == 0);
+	} else if (op == u"press_scale"_q) {
+		auto effect = dynamic_cast<PressScaleEffect*>(widget->graphicsEffect());
+		if (!effect) {
+			effect = new PressScaleEffect(widget);
+			widget->setGraphicsEffect(effect);
+		}
+		effect->setScale(payload.value(u"value"_q).toDouble(1.));
 	} else if (op == u"alpha"_q) {
 		auto existing = qobject_cast<QGraphicsOpacityEffect*>(
 			widget->graphicsEffect());

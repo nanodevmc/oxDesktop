@@ -108,7 +108,7 @@ class UiSession:
         item["views"][node["id"]] = view
         props = node["props"]
         for key, value in props.items():
-            if key not in ("click", "watch"):
+            if key not in ("click", "watch", "pressed_feedback"):
                 self._apply(view, key, value, kind)
         if props.get("click"):
             click = lambda view=None: self._event(sheet, item, "click", node["id"])
@@ -116,6 +116,8 @@ class UiSession:
                 view.setOnClickListener(click)
             else:
                 view.setOnTouchListener(_TouchClick(click))
+        if props.get("pressed_feedback"):
+            view._set_pressed_feedback()
         if props.get("watch") and kind == "edit":
             view.addTextChangedListener(types.SimpleNamespace(
                 afterTextChanged=lambda text: self._event(
@@ -150,6 +152,9 @@ class UiSession:
             view.setGravity(value)
         elif key == "single_line" and isinstance(view, views.TextView):
             view.setSingleLine(value)
+        elif key == "pressed_feedback":
+            if value:
+                view._set_pressed_feedback()
         elif key == "visibility":
             view.setVisibility(value)
         elif key == "padding":

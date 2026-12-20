@@ -48,13 +48,14 @@ _MODULE_ATTRS = {
     "android.text": frozenset(("TextWatcher", "InputFilter")),
     "android.content": frozenset(("DialogInterface", "Context")),
     "android.app": frozenset(("AlertDialog", "Activity")),
+    "android.webkit": frozenset(("CookieManager",)),
     "org.telegram.ui.ActionBar": frozenset(("AlertDialog", "Theme")),
     "hook_utils": frozenset(("find_class",)),
     "org.telegram.ui": frozenset(("ChatActivity",)),
     "org.telegram.messenger": frozenset(("SendMessagesHelper", "MessagesController", "UserObject")),
     "org.telegram.ui.Components": frozenset((
         "ChatActivityEnterView", "EditTextBoldCursor", "EditTextEmoji",
-        "PhotoViewerCaptionEnterView", "BottomSheet", "LayoutHelper",
+        "PhotoViewerCaptionEnterView", "BottomSheet", "LayoutHelper", "ScaleStateListAnimator",
     )),
     "android_utils": frozenset(("log", "run_on_ui_thread", "safe_call", "R", "dp", "get_context")),
     "client_utils": frozenset((

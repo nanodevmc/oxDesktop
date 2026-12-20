@@ -811,8 +811,10 @@ void ShowAlert(const QString &payload) {
 			natural += probe.width() + st::defaultBox.buttonPadding.left();
 		}
 		const auto maxWidth = st::boxWideWidth * 3 / 2;
-		box->setWidth(std::clamp(natural, int(st::boxWideWidth), maxWidth));
-		if (natural > maxWidth) {
+		const auto width = std::clamp(natural, int(st::boxWideWidth), maxWidth)
+			* std::clamp(Extera::Int(u"plugins_window_width_percent"_q), 40, 100) / 100;
+		box->setWidth(width);
+		if (natural > width) {
 			const auto padding = st::boxRowPadding;
 			Ui::AddSkip(box->verticalLayout());
 			for (const auto &[text, which] : entries) {
