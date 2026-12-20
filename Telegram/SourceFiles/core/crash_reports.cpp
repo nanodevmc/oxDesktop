@@ -16,6 +16,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include <new>
 #include <mutex>
 #include <QFile>
+#include <QFileInfo>
 
 #ifndef TDESKTOP_DISABLE_CRASH_REPORTS
 #ifdef Q_OS_WIN
@@ -61,6 +62,12 @@ using AnnotationRefs = std::map<std::string, const QString*>;
 Annotations ProcessAnnotations;
 AnnotationRefs ProcessAnnotationRefs;
 QString ReportPath;
+
+#ifdef Q_OS_WIN
+bool HasCrashSummary() {
+	return QFileInfo(cWorkingDir() + u"tdata/last_crash.txt"_q).size() > 0;
+}
+#endif // Q_OS_WIN
 
 #ifdef TDESKTOP_DISABLE_CRASH_REPORTS
 // In marker-only builds, Finish() may run on startup paths that never called
@@ -451,18 +458,30 @@ StartResult Start() {
 		}
 		fclose(f);
 
-		LOG(("Opened '%1' for reading, the previous "
-			"Telegram Desktop launch was not finished properly :( "
-			"Crash log size: %2").arg(ReportPath).arg(lastdump.size()));
-
+#ifdef Q_OS_WIN
+		if (lastdump.isEmpty() && !HasCrashSummary()) {
+			return Restart();
+		}
+#endif // Q_OS_WIN
+		LOG(("Previous launch report '%1', size: %2")
+			.arg(ReportPath).arg(lastdump.size()));
 		return lastdump;
 	}
+#ifdef Q_OS_WIN
+	if (HasCrashSummary()) {
+		return QByteArray();
+	}
+#endif // Q_OS_WIN
 #else // TDESKTOP_DISABLE_CRASH_REPORTS
 	// Linux release builds currently disable Breakpad, but still need the
 	// lightweight working marker to distinguish a clean exit from a crash.
 	// The recovery window can then explain the abnormal exit without claiming
 	// that a stack trace or minidump is available.
+#ifdef Q_OS_WIN
+	if (HasCrashSummary()) {
+#else // Q_OS_WIN
 	if (QFile::exists(ReportPath)) {
+#endif // Q_OS_WIN
 		LOG(("Previous launch did not finish cleanly (crash reporting disabled)."));
 		return QByteArray();
 	}

@@ -3,6 +3,7 @@ use std::os::windows::ffi::OsStrExt;
 use std::path::Path;
 use std::ptr::null_mut;
 use windows_sys::core::GUID;
+use windows_sys::Win32::UI::Shell::{SHChangeNotify, SHCNE_UPDATEITEM, SHCNF_PATHW};
 
 const CLSCTX_INPROC_SERVER: u32 = 1;
 const COINIT_APARTMENTTHREADED: u32 = 2;
@@ -46,6 +47,18 @@ fn to_wide_null(s: &str) -> Vec<u16> {
         .encode_wide()
         .chain(std::iter::once(0))
         .collect()
+}
+
+pub fn refresh_shell_item(path: &Path) {
+    let wide: Vec<u16> = path.as_os_str().encode_wide().chain(Some(0)).collect();
+    unsafe {
+        SHChangeNotify(
+            SHCNE_UPDATEITEM as i32,
+            SHCNF_PATHW,
+            wide.as_ptr().cast(),
+            std::ptr::null(),
+        );
+    }
 }
 
 pub fn create_shortcut(
@@ -95,10 +108,15 @@ pub fn create_shortcut(
         let desc_wide = to_wide_null(description);
         let work_wide = to_wide_null(&working_dir.to_string_lossy());
 
-        set_path_fn(shell_link_ptr, target_wide.as_ptr());
+        let path_result = set_path_fn(shell_link_ptr, target_wide.as_ptr());
         set_desc_fn(shell_link_ptr, desc_wide.as_ptr());
         set_work_dir_fn(shell_link_ptr, work_wide.as_ptr());
-        set_icon_fn(shell_link_ptr, target_wide.as_ptr(), 0);
+        let icon_result = set_icon_fn(shell_link_ptr, target_wide.as_ptr(), 0);
+        if path_result < 0 || icon_result < 0 {
+            release_fn(shell_link_ptr);
+            CoUninitialize();
+            return false;
+        }
 
         let mut persist_file_ptr: *mut c_void = null_mut();
         let hr_qi = query_interface_fn(
@@ -125,6 +143,9 @@ pub fn create_shortcut(
 
         release_fn(shell_link_ptr);
         CoUninitialize();
+        if success {
+            refresh_shell_item(shortcut_path);
+        }
         success
     }
 }
