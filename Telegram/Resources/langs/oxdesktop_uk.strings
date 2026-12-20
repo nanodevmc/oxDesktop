@@ -153,3 +153,4 @@
 "lng_oxd_about_links" = "Сайт: {site_link}\nНовини: {channel_link}, чат: {chat_link}";
 "lng_oxd_rounded_menu_panels" = "Заокруглені панелі меню";
 "lng_oxd_edit_history" = "Історія змін";
+"lng_oxd_edit_history_current" = "Поточна версія";

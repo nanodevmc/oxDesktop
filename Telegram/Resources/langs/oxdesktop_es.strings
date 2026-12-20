@@ -846,3 +846,4 @@
 "lng_oxd_about_license" = "Licencia {gpl_link} versión 3.";
 "lng_oxd_rounded_menu_panels" = "Paneles de menú redondeados";
 "lng_oxd_edit_history" = "Historial de ediciones";
+"lng_oxd_edit_history_current" = "Actual";
