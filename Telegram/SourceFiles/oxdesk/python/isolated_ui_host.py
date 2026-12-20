@@ -140,6 +140,12 @@ class UiSession:
         elif key == "max_length" and isinstance(view, views.EditText):
             from android_input_filter import InputFilter
             view.setFilters([InputFilter.LengthFilter(value)])
+        elif key == "ellipsize" and isinstance(view, views.TextView):
+            view.setEllipsize(value)
+        elif key == "hint_color" and isinstance(view, views.EditText):
+            view.setHintTextColor(value)
+        elif key == "input_type" and isinstance(view, views.EditText):
+            view.setInputType(value)
         elif key == "color" and isinstance(view, views.TextView):
             view.setTextColor(value)
         elif key == "size" and isinstance(view, views.TextView):

@@ -110,6 +110,19 @@ def dispatch_click(view_id):
     return True
 
 
+def dispatch_long_click(view_id):
+    with _lock:
+        view = _views.get(view_id)
+    if view is None:
+        return False
+    listener = view.__dict__.get("_long_click")
+    callback = getattr(listener, "onLongClick", listener)
+    if not callable(callback):
+        return False
+    from android_utils import call_for_plugin
+    return bool(call_for_plugin(view._owner, callback, view))
+
+
 def dispatch_text_changed(view_id, text):
     with _lock:
         view = _views.get(view_id)
@@ -1032,6 +1045,7 @@ class View(metaclass=_UiClassMeta):
         data = dict(self._props)
         data["touch_listener"] = self._touch is not None
         data["clickable"] = self._click is not None
+        data["long_clickable"] = self.__dict__.get("_long_click") is not None
         drawing = self.__dict__.get("_dex_draw")
         if drawing:
             module, target, method = drawing
@@ -1152,6 +1166,14 @@ class View(metaclass=_UiClassMeta):
     def setPadding(self, left, top, right, bottom):
         self._props["padding"] = [int(left), int(top), int(right), int(bottom)]
         self._apply({"op": "padding", "value": self._props["padding"]})
+
+    def setClipToOutline(self, clip):
+        self._set_prop("clip_to_outline", bool(clip),
+                       {"op": "clip_to_outline", "value": bool(clip)})
+
+    def setOnLongClickListener(self, listener):
+        self._long_click = listener
+        self._apply({"op": "long_clickable", "value": listener is not None})
 
     def setOnClickListener(self, listener):
         self._click = listener
@@ -1428,6 +1450,10 @@ class TextView(View):
     def setMaxLines(self, lines):
         self.setLines(lines)
 
+    def setEllipsize(self, mode):
+        value = str(mode) if mode is not None else ""
+        self._set_prop("ellipsize", value, {"op": "ellipsize", "value": value})
+
     def setLineSpacing(self, add, mult):
         self._apply({"op": "line_spacing", "add": float(add), "mult": float(mult)})
 
@@ -1443,6 +1469,30 @@ class EditText(TextView):
         self._watchers = []
         self._editor_action_listener = None
         self._filters = []
+
+    def setCursorColor(self, color):
+        self._set_prop("cursor_color", int(color),
+                       {"op": "cursor_color", "value": int(color)})
+
+    def setCursorSize(self, size):
+        self._set_prop("cursor_size", int(size),
+                       {"op": "cursor_size", "value": int(size)})
+
+    def setCursorWidth(self, width):
+        self._set_prop("cursor_width", int(width),
+                       {"op": "cursor_width", "value": int(width)})
+
+    def setHintTextColor(self, color):
+        self._set_prop("hint_color", int(color),
+                       {"op": "hint_color", "value": int(color)})
+
+    def setImeOptions(self, options):
+        self._set_prop("ime_options", int(options),
+                       {"op": "ime_options", "value": int(options)})
+
+    def setInputType(self, input_type):
+        self._set_prop("input_type", int(input_type),
+                       {"op": "input_type", "value": int(input_type)})
 
     def setFilters(self, filters):
         self._filters = list(filters or [])
@@ -1706,6 +1756,12 @@ class BottomSheet(metaclass=_UiClassMeta):
             self._title = title
             return self
 
+        def getResourcesProvider(self):
+            return None
+
+        def fixNavigationBar(self, *args):
+            return self
+
         def create(self):
             return self
 
@@ -1720,7 +1776,34 @@ class BottomSheet(metaclass=_UiClassMeta):
             return _show_sheet(self._view, "sheet")
 
     def __init__(self, *args):
-        pass
+        self._view = None
+        self._handle = None
+        self._provider = args[2] if len(args) > 2 else None
+
+    def setCustomView(self, view):
+        self._view = view
+        return self
+
+    def getResourcesProvider(self):
+        return self._provider
+
+    def fixNavigationBar(self, *args):
+        return self
+
+    def show(self):
+        if self._view is not None and self._handle is None:
+            self._handle = _show_sheet(self._view, "sheet")
+            if self._handle is not None:
+                self._handle.setOnDismissListener(self._closed)
+        return self._handle
+
+    def _closed(self):
+        self._handle = None
+
+    def dismiss(self):
+        if self._handle is not None:
+            self._handle.dismiss()
+            self._handle = None
 
 
 def _android_listener(listener):

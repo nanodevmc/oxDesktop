@@ -15,6 +15,7 @@ CONTAINERS = frozenset(("linear", "frame", "scroll"))
 PROPERTIES = frozenset((
     "text", "hint", "color", "size", "size_px", "bold", "gravity", "single_line",
     "visibility", "padding", "background", "click", "watch", "orientation", "max_length", "pressed_feedback",
+    "ellipsize", "hint_color", "input_type",
 ))
 
 
@@ -34,7 +35,11 @@ def _edges(value):
 def valid_property(key, value):
     if key in ("text", "hint"):
         return isinstance(value, str) and len(value) <= MAX_TEXT
-    if key == "color":
+    if key == "ellipsize":
+        return isinstance(value, str) and value in ("", "START", "MIDDLE", "END", "MARQUEE")
+    if key == "input_type":
+        return _integer(value, 0, 2147483647)
+    if key in ("color", "hint_color"):
         return _integer(value, -2147483648, 4294967295)
     if key in ("size", "size_px"):
         return _integer(value, 1, 256)
