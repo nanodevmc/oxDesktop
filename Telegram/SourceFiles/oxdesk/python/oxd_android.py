@@ -1443,6 +1443,7 @@ class EGL14(JavaObject):
 
 def install(shims):
     import plugin_fragments
+    import android_shapes
     plugin_fragments.install(shims)
     import android_views
     import base_plugin
@@ -1455,6 +1456,12 @@ def install(shims):
     group.LayoutParams = android_views.LayoutParams
     group.MarginLayoutParams = android_views.LayoutParams
     entries = {
+        "android.graphics.drawable": {"ShapeDrawable": android_shapes.ShapeDrawable},
+        "android.graphics.drawable.shapes": {
+            "RectShape": android_shapes.RectShape,
+            "OvalShape": android_shapes.OvalShape,
+            "RoundRectShape": android_shapes.RoundRectShape,
+        },
         "androidx.core.graphics": {"ColorUtils": ColorUtils},
         "android.content": {"Context": context, "ClipData": ClipData, "ClipboardManager": ClipboardManager,
                             "DialogInterface": DialogInterface},
