@@ -198,12 +198,29 @@ jobs:
 
       - name: Free disk space
         if: steps.diff_check.outputs.skip_cpp_build != 'true'
-        uses: jlumbroso/free-disk-space@v1.3.1
-        with:
-          tool-cache: true
-          # apt-get removal of the large packages took ~3 min and frees
-          # little next to the tool cache, Android SDK and .NET.
-          large-packages: false
+        shell: bash
+        run: |
+          set -uo pipefail
+          df -h /
+          pids=()
+          for path in /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup; do
+            sudo rm -rf -- "$path" &
+            pids+=("$!")
+          done
+          if [[ -n "${AGENT_TOOLSDIRECTORY:-}" && "$AGENT_TOOLSDIRECTORY" == /opt/hostedtoolcache ]]; then
+            sudo rm -rf -- "$AGENT_TOOLSDIRECTORY" &
+            pids+=("$!")
+          fi
+          (sudo docker image prune --all --force || true) &
+          pids+=("$!")
+          (sudo swapoff -a && sudo rm -f /mnt/swapfile) &
+          pids+=("$!")
+          for pid in "${pids[@]}"; do
+            if ! wait "$pid"; then
+              echo "::warning::A disk cleanup operation failed"
+            fi
+          done
+          df -h /
 
       - name: Restore Docker environment from Release
         if: steps.diff_check.outputs.skip_cpp_build != 'true'

@@ -3347,6 +3347,16 @@ set(entitlement_sources
 target_sources(Telegram PRIVATE ${entitlement_sources})
 source_group(TREE ${CMAKE_CURRENT_SOURCE_DIR}/Telegram PREFIX Resources FILES ${entitlement_sources})
 
+file(GLOB oxdesk_strict_sources CONFIGURE_DEPENDS
+    "${src_loc}/oxdesk/*.cpp"
+    "${src_loc}/extera/*.cpp"
+)
+if (MSVC)
+    set_property(SOURCE ${oxdesk_strict_sources} APPEND PROPERTY COMPILE_OPTIONS /W4 /WX)
+else()
+    set_property(SOURCE ${oxdesk_strict_sources} APPEND PROPERTY COMPILE_OPTIONS -Wall -Wextra -Werror)
+endif()
+
 target_include_directories(Telegram PRIVATE ${src_loc})
 
 target_compile_definitions(Telegram

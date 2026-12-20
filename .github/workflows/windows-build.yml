@@ -622,6 +622,7 @@ jobs:
           cd tdesktop\Telegram
           call configure.bat %CREDS% ^
             -G "Ninja Multi-Config" ^
+            -DCMAKE_EXPORT_COMPILE_COMMANDS=ON ^
             -DCMAKE_DISABLE_PRECOMPILE_HEADERS=ON ^
             -DCMAKE_C_COMPILER_LAUNCHER=sccache ^
             -DCMAKE_CXX_COMPILER_LAUNCHER=sccache ^
@@ -633,6 +634,17 @@ jobs:
           type nul > "%RUNNER_TEMP%\ox-build-start" || exit /b 1
           rem -k 0: report every failing translation unit in one run; the step still fails.
           cmake --build . --config Release --target Telegram --parallel -- -k 0 || exit /b 1
+
+      - name: Analyze oxDesktop C++ modules
+        if: always() && steps.build.outcome != 'skipped'
+        shell: cmd
+        run: |
+          call "%VCVARS64%" -vcvars_ver=14.44
+          if errorlevel 1 exit /b 1
+          set "TIDY=C:\Program Files\LLVM\bin\clang-tidy.exe"
+          if not exist "%TIDY%" exit /b 1
+          python -B tdesktop/tools/strict_cpp_analysis.py tdesktop/out/compile_commands.json --tool "%TIDY%"
+          if errorlevel 1 exit /b 1
 
       - name: Remove superseded ThirdParty cache volumes
         if: steps.diff_check.outputs.skip_cpp_build != 'true' && steps.build.outcome == 'success' && success()
