@@ -158,6 +158,12 @@ class Plugin(BasePlugin):
                  "hooks": {"send": False, "updates": False, "settings": False,
                            "input": [["ChatActivity", "onResume"]]}}
         self.assertTrue(worker._accept_idle(frame))
+        frame["hooks"].update(tags=True, tag_names=True)
+        self.assertTrue(worker._accept_idle(frame))
+        self.assertTrue(worker.hooks["tag_names"])
+        frame["hooks"]["tag_names"] = 1
+        self.assertFalse(worker._accept_idle(frame))
+        frame["hooks"]["tag_names"] = True
         frame["hooks"]["input"] = [["ChatActivity", "getAuthKey"]]
         self.assertFalse(worker._accept_idle(frame))
         worker._compat, worker._closed = True, False

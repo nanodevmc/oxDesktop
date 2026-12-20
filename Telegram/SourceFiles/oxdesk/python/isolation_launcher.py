@@ -363,14 +363,15 @@ class WorkerProcess:
                 or isinstance(message.get("version"), bool)
                 or message.get("kind") != "idle"
                 or not isinstance(hooks, dict)
-                or set(hooks) not in ({"send", "updates", "settings", "input"},
-                                      {"send", "updates", "settings", "tags", "input"})
+                or not {"send", "updates", "settings", "input"} <= set(hooks)
+                or not set(hooks) <= {"send", "updates", "settings", "input", "tags", "tag_names"}
                 or any(not isinstance(hooks[key], bool) for key in ("send", "updates", "settings"))
                 or not isinstance(hooks.get("tags", False), bool)
+                or not isinstance(hooks.get("tag_names", False), bool)
                 or not isolated_input_hooks.valid_hooks(hooks["input"])):
             return False
         changed = self.hooks != hooks
-        self.hooks = {"tags": False, **hooks}
+        self.hooks = {"tags": False, "tag_names": False, **hooks}
         if changed and self.hooks_changed is not None:
             self.hooks_changed()
         return True
