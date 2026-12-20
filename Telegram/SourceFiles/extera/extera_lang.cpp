@@ -954,6 +954,16 @@ std::vector<StringPair> ParseStringsContent(const QByteArray &content) {
 	return result;
 }
 
+const QString &EnglishCode() {
+	static const auto result = QString::fromLatin1("en");
+	return result;
+}
+
+const QString &RussianCode() {
+	static const auto result = QString::fromLatin1("ru");
+	return result;
+}
+
 const std::vector<StringPair> &GetCustomEntries(const QString &twoLetterCode) {
 	static std::unordered_map<std::string, std::vector<StringPair>> cache;
 	const auto stdKey = twoLetterCode.toLower().toStdString();
@@ -1013,7 +1023,7 @@ bool ApplyCustom(const QString &twoLetterCode, Fn<void(const QByteArray&, const 
 		}
 	};
 	if (twoLetterCode.compare(QString::fromLatin1("en"), Qt::CaseInsensitive) != 0) {
-		for (const auto &pair : GetCustomEntries(QString::fromLatin1("en"))) {
+		for (const auto &pair : GetCustomEntries(EnglishCode())) {
 			if (projectKey(pair.first)) {
 				applyPair(pair);
 			}
@@ -1062,7 +1072,7 @@ QString LookupCustom(const QString &twoLetterCode, std::string_view key) {
 		const auto fallback = qKey.startsWith("lng_ox_")
 			? QByteArray("lng_extera_") + qKey.mid(7)
 			: qKey;
-		for (const auto &pair : GetCustomEntries(QString::fromLatin1("en"))) {
+		for (const auto &pair : GetCustomEntries(EnglishCode())) {
 			if (pair.first == qKey || pair.first == fallback) {
 				return QString::fromUtf8(pair.second);
 			}
@@ -1072,7 +1082,7 @@ QString LookupCustom(const QString &twoLetterCode, std::string_view key) {
 }
 
 void ApplyRussian(Fn<void(const QByteArray&, const QByteArray&)> apply) {
-	const auto &pairs = GetCustomEntries(QString::fromLatin1("ru"));
+	const auto &pairs = GetCustomEntries(RussianCode());
 	if (!pairs.empty()) {
 		for (const auto &pair : pairs) {
 			apply(pair.first, pair.second);

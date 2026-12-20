@@ -43,10 +43,11 @@ _real_popen = subprocess.Popen
 
 
 _PROCESSES = []
+_EXPECTED_EXCEPTION = False
 
 
 def _popen_with_stderr(*args, **kwargs):
-    if kwargs.get("stderr") is subprocess.DEVNULL:
+    if kwargs.get("stderr") is subprocess.DEVNULL and not _EXPECTED_EXCEPTION:
         kwargs["stderr"] = None
     if args and isinstance(args[0], list):
         print("WORKER CMD:", " ".join(args[0]), flush=True)
@@ -87,7 +88,7 @@ if IS_WINDOWS:
             return getattr(self._real, name)
 
         def CreateFileW(self, path, access, share, sa, disposition, flags, template):
-            if path == "NUL":
+            if path == "NUL" and not _EXPECTED_EXCEPTION:
                 # CREATE_ALWAYS would truncate; OPEN_ALWAYS + append keeps history.
                 handle = self._real.CreateFileW(
                     WIN_STDERR_LOG, 0x40000000, 3, sa, 4, flags, template)
@@ -254,7 +255,8 @@ def check_lifecycle(plugin_root):
         if not gone:
             failures.append("%s: worker process still running after close" % name)
         if expectation == "not-ok" and (
-                ok_exit or result["exit"] is None or result["error"]):
+                ok_exit or result["exit"] is None or result["error"]
+                or not any("RuntimeError: boom" in line for line in result["logs"])):
             failures.append("%s: expected a failed plugin exit" % name)
         elif expectation == "killed-fast":
             if ok_exit or "AFTER-SLEEP" in result["logs"] or result["seconds"] > 30:
@@ -335,6 +337,8 @@ def check_fail_closed(plugin_root):
 
 
 def run_plugin(plugin_root, name, source):
+    global _EXPECTED_EXCEPTION
+    _EXPECTED_EXCEPTION = name == "plugin-exception"
     path = os.path.join(plugin_root, name + ".py")
     with open(path, "w", encoding="utf-8") as handle:
         handle.write(source)
@@ -347,6 +351,7 @@ def run_plugin(plugin_root, name, source):
         worker = isolation_launcher.start_worker(path, plugin_root, "oxd.test." + name, CAPS)
     except Exception as start_error:
         _dump_windows_stderr(name)
+        _EXPECTED_EXCEPTION = False
         return {"name": name, "logs": logs, "exit": None,
                 "error": "start: %s: %s [%s]" % (
                     type(start_error).__name__, start_error, _last_exit()),
@@ -378,6 +383,7 @@ def run_plugin(plugin_root, name, source):
         except Exception:
             pass
     _dump_windows_stderr(name)
+    _EXPECTED_EXCEPTION = False
     return {"name": name, "logs": logs, "exit": exit_frame, "error": error,
             "settings": settings, "seconds": round(time.monotonic() - started, 2)}
 

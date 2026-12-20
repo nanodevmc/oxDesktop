@@ -118,7 +118,15 @@ jobs:
           [ -f "$BIN" ] || BIN=app/oxDesktop/oxDesktop-bin
           ldd "$BIN" | grep -i "not found" || echo "ldd: all libraries resolved"
           echo "--- worker mode outside the sandbox (expected to refuse) ---"
-          set +e; echo "" | timeout 20 "$BIN" --oxd-isolated-plugin-worker; echo "direct exit=$?"; set -e
+          set +e
+          echo "" | timeout 20 "$BIN" --oxd-isolated-plugin-worker 2> "$RUNNER_TEMP/direct-worker-stderr"
+          status=$?
+          set -e
+          if [ "$status" -eq 0 ] || [ "$status" -eq 124 ]; then
+            echo "Worker did not reject direct startup (exit=$status)" >&2
+            exit 1
+          fi
+          echo "Direct worker startup rejected as expected (exit=$status)"
           python tools/plugin_isolation_tests/harness.py app/oxDesktop Telegram/SourceFiles/oxdesk/python
 
   windows:
