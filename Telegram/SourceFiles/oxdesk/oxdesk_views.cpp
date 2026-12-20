@@ -382,7 +382,13 @@ protected:
 		} else if (mode != 3) {
 			auto size = source.size();
 			if (mode != 2) {
-				size.scale(target.size(), Qt::KeepAspectRatio);
+				if (mode == 4) {
+					size /= image.devicePixelRatio();
+				}
+				if (mode != 4 || size.width() > target.width()
+					|| size.height() > target.height()) {
+					size.scale(target.size(), Qt::KeepAspectRatio);
+				}
 			}
 			target = QRectF(QPointF(), size);
 			target.moveCenter(QRectF(rect()).center());

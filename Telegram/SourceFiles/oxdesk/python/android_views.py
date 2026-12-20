@@ -1558,6 +1558,7 @@ class ImageView(View):
         CENTER_CROP = 1
         CENTER = 2
         FIT_XY = 3
+        CENTER_INSIDE = 4
 
     def __init__(self, context=None):
         View.__init__(self, context)

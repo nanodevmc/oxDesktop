@@ -3061,6 +3061,10 @@ void ShowInstallBoxResolved(
 			box->closeBox();
 			notifyListChanged();
 			const auto error = info.value(u"error"_q).toString();
+			if (!error.isEmpty()) {
+				ShowPluginError(controller, name, LocalizedPluginError(error));
+				return;
+			}
 			auto toast = QString();
 			if (!error.isEmpty()) {
 				toast = tr::lng_extera_plugins_install_failed(tr::now);
