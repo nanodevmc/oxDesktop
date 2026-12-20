@@ -928,3 +928,4 @@
 "lng_oxd_sdk_update_downloading" = "Скачивание и установка SDK...";
 "lng_oxd_rounded_menu_panels" = "Скруглённые панели меню";
 "lng_oxd_edit_history" = "История правок";
+"lng_oxd_edit_history_current" = "Текущая версия";

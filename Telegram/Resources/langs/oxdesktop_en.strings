@@ -938,3 +938,4 @@
 "lng_oxd_sdk_update_downloading" = "Downloading and installing the SDK...";
 "lng_oxd_rounded_menu_panels" = "Rounded menu panels";
 "lng_oxd_edit_history" = "Edit history";
+"lng_oxd_edit_history_current" = "Current";

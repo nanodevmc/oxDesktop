@@ -100,11 +100,13 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/controls/who_reacted_context_action.h"
 #include "ui/effects/ripple_animation.h"
 #include "ui/image/image.h"
+#include "ui/layers/generic_box.h"
 #include "ui/text/format_song_document_name.h"
 #include "ui/text/format_values.h"
 #include "ui/text/text_utilities.h"
 #include "ui/toast/toast.h"
 #include "ui/widgets/fields/input_field.h"
+#include "ui/widgets/labels.h"
 #include "ui/widgets/menu/menu_action.h"
 #include "ui/widgets/menu/menu_add_action_callback_factory.h"
 #include "ui/widgets/menu/menu_common.h"
@@ -118,11 +120,13 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/power_saving.h"
 #include "ui/rect.h"
 #include "ui/ui_utility.h"
+#include "ui/wrap/padding_wrap.h"
 #include "window/window_controller.h"
 #include "window/window_peer_menu.h"
 #include "window/window_peer_menu_contact.h"
 #include "window/window_session_controller.h"
 
+#include "styles/style_boxes.h"
 #include "styles/style_chat.h"
 #include "styles/style_chat_helpers.h"
 #include "styles/style_layers.h"
@@ -2705,21 +2709,52 @@ void AddWhenEditedForwardedAuthorActionHelper(
 		}
 	} else if (const auto edited = item->Get<HistoryMessageEdited>()) {
 		if (const auto revisions = item->editHistory(); !revisions.empty()) {
+			const auto current = item->originalText().text;
+			const auto currentDate = edited->date;
 			menu->addAction(tr::lng_oxd_edit_history(tr::now), [=] {
-				auto text = QString();
-				for (auto i = int(revisions.size()) - 1; i >= 0; --i) {
-					const auto &[date, revision] = revisions[i];
-					if (!text.isEmpty()) {
-						text += u"\n\n"_q;
+				controller->show(Box([=](not_null<Ui::GenericBox*> box) {
+					box->setTitle(tr::lng_oxd_edit_history());
+					box->setWidth(st::aboutWidth);
+					box->setMaxHeight(st::boxMaxListHeight);
+					const auto layout = box->verticalLayout();
+					const auto addRevision = [&](TimeId date, const QString &text, bool latest) {
+						const auto card = layout->add(
+							object_ptr<Ui::PaddingWrap<Ui::VerticalLayout>>(
+								layout,
+								object_ptr<Ui::VerticalLayout>(layout),
+								st::editHistoryCardPadding),
+							st::editHistoryCardMargin);
+						card->paintRequest(
+						) | rpl::on_next([=] {
+							auto p = QPainter(card);
+							p.setRenderHint(QPainter::Antialiasing);
+							p.setPen(Qt::NoPen);
+							p.setBrush(st::windowBgOver);
+							p.drawRoundedRect(card->rect(), st::boxRadius, st::boxRadius);
+						}, card->lifetime());
+						const auto inner = card->entity();
+						const auto stamp = QLocale().toString(
+							base::unixtime::parse(date),
+							QLocale::ShortFormat);
+						inner->add(
+							object_ptr<Ui::FlatLabel>(
+								inner,
+								latest
+									? tr::lng_oxd_edit_history_current(tr::now) + u" | "_q + stamp
+									: stamp,
+								st::editHistoryDate),
+							st::editHistoryCardGap);
+						inner->add(object_ptr<Ui::FlatLabel>(
+							inner,
+							text.isEmpty() ? u"\u2014"_q : text,
+							st::editHistoryText));
+					};
+					addRevision(currentDate, current, true);
+					for (auto i = int(revisions.size()) - 1; i >= 0; --i) {
+						const auto &[date, revision] = revisions[i];
+						addRevision(date, revision, false);
 					}
-					text += QLocale().toString(
-						base::unixtime::parse(date),
-						QLocale::ShortFormat);
-					text += u"\n"_q + revision;
-				}
-				controller->show(Ui::MakeInformBox({
-					.text = text,
-					.title = tr::lng_oxd_edit_history(),
+					box->addButton(tr::lng_close(), [=] { box->closeBox(); });
 				}));
 			}, &st::menuIconTimer);
 		}
