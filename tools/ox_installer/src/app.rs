@@ -414,9 +414,40 @@ impl InstallerApp {
         }
     }
 
-    pub fn cycle_locale(&mut self) {
-        if !crate::i18n::AVAILABLE_LOCALES.is_empty() {
-            self.locale_idx = (self.locale_idx + 1) % crate::i18n::AVAILABLE_LOCALES.len();
+    fn choose_locale(&mut self, hwnd: HWND) {
+        let menu = unsafe { CreatePopupMenu() };
+        if menu.is_null() {
+            return;
+        }
+        for (index, locale) in crate::i18n::AVAILABLE_LOCALES.iter().enumerate() {
+            let name = to_wide_null(locale.name);
+            let flags = MF_STRING | if index == self.locale_idx { MF_CHECKED } else { 0 };
+            unsafe { AppendMenuW(menu, flags, index + 1, name.as_ptr()); }
+        }
+        let mut window = RECT {
+            left: 0,
+            top: 0,
+            right: 0,
+            bottom: 0,
+        };
+        unsafe { GetWindowRect(hwnd, &mut window); }
+        let button = Layout::language_rect(WIN_WIDTH);
+        let selected = unsafe {
+            TrackPopupMenu(
+                menu,
+                TPM_RETURNCMD | TPM_LEFTALIGN | TPM_TOPALIGN,
+                window.left + button.x,
+                window.top + button.y + button.h,
+                0,
+                hwnd,
+                std::ptr::null(),
+            )
+        };
+        unsafe { DestroyMenu(menu); }
+        if selected > 0 && (selected as usize) <= crate::i18n::AVAILABLE_LOCALES.len() {
+            self.locale_idx = selected as usize - 1;
+            self.banner_img = GdiImage::from_bytes(Self::banner_bytes_for(self.locale_idx));
+            unsafe { InvalidateRect(hwnd, std::ptr::null(), 0); }
         }
     }
 
@@ -986,12 +1017,7 @@ impl InstallerApp {
                 false
             }
             ButtonId::Language => {
-                self.cycle_locale();
-                self.banner_img = GdiImage::from_bytes(
-                    Self::banner_bytes_for(self.locale_idx));
-                unsafe {
-                    InvalidateRect(hwnd, std::ptr::null(), 0);
-                }
+                self.choose_locale(hwnd);
                 true
             }
         }

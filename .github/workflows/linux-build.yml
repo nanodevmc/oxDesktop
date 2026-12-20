@@ -29,7 +29,26 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+      - name: Reuse previous proxy
+        id: proxy_reuse
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          run_id=$(python3 -B tools/ci_proxy_reuse.py linux "$GITHUB_REPOSITORY" "$GITHUB_REF_NAME")
+          target=Telegram/SourceFiles/oxdesk/rust/ox_ws_proxy_v2/target/x86_64-unknown-linux-musl/release
+          mkdir -p "$target"
+          if [ -n "$run_id" ] && gh run download "$run_id" -R "$GITHUB_REPOSITORY" -n oxWsProxy-linux-x64 --dir proxy-reuse && [ -f proxy-reuse/oxWsProxy ]; then
+            cp proxy-reuse/oxWsProxy "$target/"
+            echo "Reused proxy from run $run_id"
+            echo "reused=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "Proxy will be built from source"
+            echo "reused=false" >> "$GITHUB_OUTPUT"
+          fi
       - name: Restore Cargo cache
+        if: steps.proxy_reuse.outputs.reused != 'true'
         uses: actions/cache@v4
         with:
           path: |
@@ -40,6 +59,7 @@ jobs:
           restore-keys: |
             proxy-linux-${{ hashFiles('Telegram/SourceFiles/oxdesk/rust/ox_ws_proxy_v2/Cargo.lock') }}-
       - name: Build native proxy
+        if: steps.proxy_reuse.outputs.reused != 'true'
         env:
           CC_x86_64_unknown_linux_musl: musl-gcc
           CARGO_TARGET_X86_64_UNKNOWN_LINUX_MUSL_LINKER: musl-gcc
@@ -83,12 +103,18 @@ jobs:
 
       - name: Restore offline OCR cache
         id: cache-ocr
+        background: true
         uses: actions/cache@v4
         with:
           path: ocr_runtime
           key: oxdesktop-ocr-v1-linux64-${{ hashFiles('tools/prepare_ocr.py') }}
 
+      - name: Wait for offline OCR cache
+        wait: cache-ocr
+
       - name: Prepare offline OCR runtime and models
+        id: prepare_ocr
+        background: true
         if: steps.cache-ocr.outputs.cache-hit != 'true'
         run: |
           command -v 7z >/dev/null 2>&1 || (sudo apt-get update -o Acquire::Retries=3 && sudo apt-get install -y p7zip-full)
@@ -113,15 +139,8 @@ jobs:
             if ! git cat-file -e "$LAST_SHA^{commit}" 2>/dev/null; then
               git fetch --no-tags --no-recurse-submodules --depth=1 origin "$LAST_SHA" || true
             fi
-            if RAW_DIFF=$(git diff --name-only "$LAST_SHA" HEAD); then
-            if git cat-file -e "$LAST_SHA:version.txt" 2>/dev/null; then
-              OLD_VERSION=$(git show "$LAST_SHA:version.txt" | head -n 1 | tr -d '\r')
-              CURRENT_VERSION=$(head -n 1 version.txt | tr -d '\r')
-              if [ "$OLD_VERSION" = "$CURRENT_VERSION" ]; then
-                RAW_DIFF=$(echo "$RAW_DIFF" | grep -vx 'version.txt' || true)
-              fi
-            fi
-            CPP_DIFF=$(echo "$RAW_DIFF" | grep -E '^(Telegram/SourceFiles/|Telegram/Resources/|Telegram/ThirdParty/|Telegram/build/(prepare|patches)/|Telegram/(lib_[^/]+|codegen)$|Telegram/(CMakeLists\.txt$|cmake/)|CMakeLists\.txt$|cmake/|tools/patch_qt_schannel\.py$|version\.(txt|h\.in)$|build_(linux|mac)\.sh$|build_win\.bat$|tools/audit_linux_runtime\.sh$)' | grep -v '^Telegram/SourceFiles/oxdesk/rust/' | grep -v '^Telegram/SourceFiles/oxdesk/python/' | grep -vx 'Telegram/SourceFiles/oxdesk/oxDesktop-launcher.sh' | grep -vx 'Telegram/ThirdParty/DexTrace' || true)
+            if CPP_DIFF=$(python3 -B tools/ci_client_changes.py "$LAST_SHA" linux); then
+              :
             else
               CPP_DIFF="Unable to compare the previous build"
             fi
@@ -132,10 +151,9 @@ jobs:
               if gh run download "$LAST_ID" -n oxDesktop-linux-x64 --dir temp_prev_linux 2>/dev/null; then
                 TAR_FILE=$(find temp_prev_linux -name "*.tar.gz" | head -n 1)
                 if [ -n "$TAR_FILE" ]; then
-                  mkdir -p out/Release pkg
-                  tar -xzf "$TAR_FILE" -C out/Release/ || true
-                  tar -xzf "$TAR_FILE" -C pkg/ 2>/dev/null || true
-                  if [ -f "out/Release/Telegram" ] || [ -f "pkg/oxDesktop/.oxDesktop-bin" ] || [ -f "pkg/oxDesktop/oxDesktop-bin" ] || [ -f "out/Release/oxDesktop/.oxDesktop-bin" ] || [ -f "out/Release/oxDesktop/oxDesktop-bin" ]; then
+                  mkdir -p pkg
+                  if tar -xzf "$TAR_FILE" -C pkg/ &&
+                    { [ -f "pkg/oxDesktop/.oxDesktop-bin" ] || [ -f "pkg/oxDesktop/oxDesktop-bin" ]; }; then
                     echo "Telegram prebuilt binary restored successfully from run $LAST_ID!"
                     NEED_BUILD=false
                   fi
@@ -336,6 +354,9 @@ jobs:
             gh api -X DELETE "/repos/${{ github.repository }}/actions/caches/$id" || true
           done
 
+      - name: Wait for offline OCR runtime
+        wait: prepare_ocr
+
       - name: Download proxy
         uses: actions/download-artifact@v4
         with:
@@ -375,11 +396,11 @@ jobs:
             # Developer regression scripts are not part of the user package.
             rm -rf "$PKG/python/extera/tests"
             if [ -d "ocr_runtime" ]; then
+              rm -rf "$PKG/ocr"
               cp -r ocr_runtime "$PKG/ocr"
               chmod +x "$PKG/ocr/RapidOcrOnnx" 2>/dev/null || true
             fi
             chmod +x "$PKG/oxDesktop" "$PKG/.oxDesktop-bin" 2>/dev/null || true
-            GZIP="-9" tar -C pkg -czf "oxDesktop-linux-x64.$VERSION.tar.gz" oxDesktop
           else
             docker run --rm \
               -u "$(id -u)" \
@@ -423,7 +444,6 @@ jobs:
                 fi
                 cp Telegram/SourceFiles/oxdesk/oxDesktop-launcher.sh "$PKG/oxDesktop"
                 chmod +x "$PKG/oxDesktop" "$PKG/.oxDesktop-bin"
-                GZIP="-9" tar -C pkg -czf "oxDesktop-linux-x64.$VERSION.tar.gz" oxDesktop
               '
           fi
           mkdir -p pkg/oxDesktop/python/extera
@@ -436,7 +456,7 @@ jobs:
           test "$(pkg/oxDesktop/oxDesktop -hash-git)" = "$(head -n 1 pkg/oxDesktop/git-revision.txt)"
           bash tools/audit_linux_runtime.sh pkg/oxDesktop
           # Rebuild the tarball after any runtime libraries were bundled.
-          GZIP="-9" tar -C pkg -czf "oxDesktop-linux-x64.$VERSION.tar.gz" oxDesktop
+          tar -I 'gzip -1' -cf "oxDesktop-linux-x64.$VERSION.tar.gz" -C pkg oxDesktop
           ls -la "oxDesktop-linux-x64.$VERSION.tar.gz"
 
       - name: Upload Linux dependency audit
@@ -453,7 +473,7 @@ jobs:
         with:
           name: oxDesktop-linux-x64
           path: oxDesktop-linux-x64.*.tar.gz
-          compression-level: 9
+          compression-level: 0
           retention-days: 7
 
       - name: Upload Linux portable artifact
@@ -461,7 +481,7 @@ jobs:
         with:
           name: oxDesktop-linux-portable
           path: oxDesktop-linux-x64.*.tar.gz
-          compression-level: 9
+          compression-level: 0
           retention-days: 7
 
       - name: Prepare Linux installer toolchain

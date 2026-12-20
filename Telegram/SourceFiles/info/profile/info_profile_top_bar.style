@@ -55,7 +55,7 @@ infoProfileTopBarPhotoBgShift: 55px;
 infoProfileTopBarPhotoBgNoActionsShift: 30px;
 infoProfileTopBarPhotoSize: 80px;
 infoProfileTopBarLastSeenSkip: point(8px, 1px);
-infoProfileTopBarGiftSize: 20px;
+infoProfileTopBarGiftSize: 28px;
 infoProfileTopBarGiftLeft: point(15px, 13px);
 infoProfileTopBarGiftTopLeft: point(4px, 4px);
 infoProfileTopBarGiftBottomLeft: point(9px, 16px);

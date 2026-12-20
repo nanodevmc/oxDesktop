@@ -51,7 +51,6 @@
 #include "settings/settings_common.h"
 #include "settings/settings_common_session.h"
 #include "ui/basic_click_handlers.h"
-#include "ui/image/image_prepare.h"
 #include "ui/boxes/confirm_box.h"
 #include "ui/boxes/single_choice_box.h"
 #include "ui/layers/generic_box.h"
@@ -61,8 +60,6 @@
 #include "ui/painter.h"
 #include <QtGui/QClipboard>
 #include <QtGui/QGuiApplication>
-#include <QtGui/QLinearGradient>
-#include <QtGui/QPainterPath>
 #include <QtSvg/QSvgRenderer>
 #include "ui/widgets/fields/input_field.h"
 #include "ui/wrap/vertical_layout_reorder.h"
@@ -71,6 +68,7 @@
 #include "ui/widgets/checkbox.h"
 #include "ui/widgets/continuous_sliders.h"
 #include "ui/widgets/labels.h"
+#include "ui/widgets/color_editor.h"
 #include "ui/widgets/pill_tabs.h"
 #include "ui/wrap/padding_wrap.h"
 #include "ui/wrap/slide_wrap.h"
@@ -123,6 +121,7 @@ void AddToggle(
         ? st::exteraButtonWithLongSubtitle
         : st::exteraButtonWithSubtitle;
 	auto titleCopy = rpl::duplicate(title);
+	auto layoutTitle = rpl::duplicate(title);
 	const auto button = builder.addButton({
 		.id = u"extera/"_q + key,
 		.title = std::move(title),
@@ -143,29 +142,49 @@ void AddToggle(
 		}
 	}
 	if (button && withSubtitle) {
+		button->setColorOverride(QColor(Qt::transparent));
+		const auto heading = Ui::CreateChild<Ui::FlatLabel>(
+			button, rpl::duplicate(titleCopy), st::exteraToggleTitle);
 		const auto label = Ui::CreateChild<Ui::FlatLabel>(
-			button,
-			std::move(subtitle),
-			st::exteraSubtitle);
+			button, std::move(subtitle), st::exteraSubtitle);
+		heading->setAttribute(Qt::WA_TransparentForMouseEvents);
 		label->setAttribute(Qt::WA_TransparentForMouseEvents);
+		heading->show();
+		label->show();
 		const auto &st = subtitleSt;
-		button->widthValue(
-		) | rpl::on_next([=, &st](int width) {
-			label->resizeToWidth(width
-				- st.padding.left()
-				- st.padding.right()
-				- st.toggleSkip
-				- st.toggle.diameter * 2);
+		button->widthValue() | rpl::on_next([=, &st](int width) {
+			const auto available = std::max(width
+				- st.padding.left() - st.padding.right()
+				- st.toggleSkip - st.toggle.diameter
+				- st.toggle.width - 2 * st.toggle.border, 1);
+			heading->resizeToWidth(available);
+			label->resizeToWidth(available);
+		}, button->lifetime());
+		rpl::combine(
+			heading->heightValue(),
+			label->heightValue()
+		) | rpl::on_next([=, &st](int titleHeight, int subtitleHeight) {
+			const auto contentHeight = std::max(st.height, titleHeight);
+			heading->moveToLeft(st.padding.left(), st.padding.top());
 			label->moveToLeft(
 				st.padding.left(),
-				st.padding.top() + st.height + st::exteraSubtitleSkip);
-			const auto extra = std::max(
-				label->height() - st::exteraSubtitle.style.font->height,
-				0);
+				st.padding.top() + contentHeight + st::exteraSubtitleSkip);
 			auto padding = st.padding;
-			padding.setBottom(padding.bottom() + extra + st::exteraSubtitleSkip);
+			padding.setBottom(padding.bottom()
+				+ contentHeight - st.height
+				+ st::exteraSubtitleSkip + subtitleHeight);
 			button->setPaddingOverride(padding);
-		}, label->lifetime());
+		}, button->lifetime());
+	}
+	if (button) {
+		const auto tag = Ui::NewBadge::FeatureTag(key);
+		if (tag != Ui::NewBadge::Tag::None) {
+			Ui::NewBadge::AddTagBadgeAfterButtonText(
+				button,
+				tag,
+				std::move(titleCopy),
+				withSubtitle ? subtitleSt : st::settingsButtonNoIcon);
+		}
 	}
 	if (button) {
 		button->toggledValue(
@@ -586,275 +605,14 @@ void PaintTextBars(
 	}
 }
 
-void PaintGlassPreview(QPainter &p, QRect frame) {
-	const auto area = QRect(QPoint(), frame.size());
-	if (area.isEmpty()) {
-		return;
-	}
-	const auto skip = st::exteraPreviewSkip;
-	const auto bar = QRect(0, 0, area.width(), skip * 2 + st::exteraPreviewLine);
-	const auto radius = st::exteraPreviewBubble / 2;
-	auto image = QImage(area.size(), QImage::Format_ARGB32_Premultiplied);
-	if (image.isNull()) {
-		return;
-	}
-	image.fill(st::windowBg->c);
-	{
-		auto q = QPainter(&image);
-		auto hq = PainterHighQualityEnabler(q);
-		q.setPen(Qt::NoPen);
-		for (auto i = 0; i != 3; ++i) {
-			const auto height = st::exteraPreviewBubble / 2;
-			const auto first = bar.bottom() - skip / 2;
-			const auto step = (area.height() - first - height - skip) / 2;
-			const auto bubble = QRect(
-				(i % 2) ? skip : area.width() / 4,
-				first + i * step,
-				area.width() * 2 / 3,
-				height);
-			q.setBrush((i % 2) ? st::windowBgOver->c : st::activeButtonBg->c);
-			q.drawRoundedRect(bubble, radius, radius);
-			PaintTextBars(q, bubble.adjusted(skip, 0, -skip, 0),
-				st::windowSubTextFg, 2);
-		}
-	}
-	const auto glass = Extera::Bool(u"material_design"_q)
-		&& Extera::Bool(u"ox_md3_chats"_q, true)
-		&& Extera::Bool(u"ox_md3_glow"_q, true);
-	const auto percent = std::clamp(
-		Extera::HasKey(u"ox_md3_glow_blur_percent"_q)
-			? Extera::Int(u"ox_md3_glow_blur_percent"_q)
-			: 35,
-		0,
-		100);
-	if (glass && percent > 0) {
-		auto blurred = Images::BlurLargeImage(
-			image.copy(),
-			std::max(style::ConvertScale(6) * percent / 100, 1));
-		auto mask = QPainter(&blurred);
-		auto fade = QLinearGradient(bar.bottomLeft(), area.bottomLeft());
-		auto opaque = QColor(Qt::white);
-		opaque.setAlpha(255 * percent / 100);
-		fade.setColorAt(0., opaque);
-		fade.setColorAt(1., QColor(255, 255, 255, 0));
-		mask.setCompositionMode(QPainter::CompositionMode_DestinationIn);
-		mask.fillRect(area, fade);
-		mask.end();
-		auto q = QPainter(&image);
-		q.drawImage(area, blurred);
-	}
-	{
-		auto q = QPainter(&image);
-		auto hq = PainterHighQualityEnabler(q);
-		q.setPen(Qt::NoPen);
-		auto surface = st::windowBgOver->c;
-		if (glass) {
-			surface.setAlpha(215);
-		}
-		q.setBrush(surface);
-		const auto pill = bar.adjusted(skip, skip / 2, -skip, -skip / 2);
-		q.drawRoundedRect(pill, pill.height() / 2., pill.height() / 2.);
-		PaintTextBars(q, pill.adjusted(skip, 0, -skip, 0),
-			st::windowSubTextFg, 2);
-	}
-	p.save();
-	p.setRenderHint(QPainter::Antialiasing);
-	auto clip = QPainterPath();
-	clip.addRoundedRect(QRectF(frame), radius, radius);
-	p.setClipPath(clip, Qt::IntersectClip);
-	p.drawImage(frame.topLeft(), image);
-	p.restore();
-}
-
-void PaintMaterialPreview(QPainter &p, QRect frame) {
-	const auto px = [](int value) {
-		return style::ConvertScaleExact(value);
-	};
-	const auto chats = Extera::Bool(u"material_design"_q)
-		&& Extera::Bool(u"ox_md3_chats"_q);
-	const auto glow = Extera::Bool(u"ox_md3_glow"_q);
-	const auto sliderOn = Extera::Bool(u"md3_sliders"_q);
-	const auto switchesOn = Extera::Bool(u"md3_switches"_q);
-	const auto expressiveCards = Extera::Bool(
-		u"md3_expressive_cards"_q, true);
-	const auto panel = frame.adjusted(px(6), px(5), -px(6), -px(5));
-	const auto panelRadius = st::exteraPreviewBubble / 2;
-	const auto bubbleRadius = chats
-		? st::exteraPreviewBubble / 2
-		: st::exteraCardRadius / 2;
-
-	// Give the sample its own inset surface so it reads as a small UI preview,
-	// instead of a few flat shapes sitting on the settings background.
-	auto outline = st::windowBgRipple->c;
-	outline.setAlpha(96);
-	auto shadow = st::windowBgRipple->c;
-	shadow.setAlpha(24);
-	p.setPen(Qt::NoPen);
-	p.setBrush(shadow);
-	p.drawRoundedRect(panel.translated(0, px(1)), panelRadius, panelRadius);
-	auto surface = QLinearGradient(panel.topLeft(), panel.bottomRight());
-	surface.setColorAt(0., st::windowBgOver->c);
-	surface.setColorAt(1., st::windowBg->c);
-	p.setBrush(surface);
-	p.setPen(QPen(outline, style::ConvertScaleExact(1.)));
-	p.drawRoundedRect(panel, panelRadius, panelRadius);
-
-	const auto bubbleTop = panel.top() + st::exteraPreviewSkip / 2;
-	const auto bubbleHeight = std::max(
-		px(14),
-		st::exteraPreviewLine + px(4));
-	const auto avatarSize = px(10);
-	auto avatar = st::activeButtonBg->c;
-	avatar.setAlpha(150);
-	p.setPen(Qt::NoPen);
-	p.setBrush(avatar);
-	p.drawEllipse(QRect(
-		panel.left() + px(8),
-		bubbleTop + (bubbleHeight - avatarSize) / 2,
-		avatarSize,
-		avatarSize));
-	const auto leftBubble = QRect(
-		panel.left() + px(22),
-		bubbleTop,
-		panel.width() * 38 / 100,
-		bubbleHeight);
-	const auto rightBubble = QRect(
-		panel.right() - px(10) - panel.width() * 3 / 10,
-		bubbleTop,
-		panel.width() * 3 / 10,
-		bubbleHeight);
-	p.setPen(Qt::NoPen);
-	p.setBrush(st::windowBgOver);
-	p.drawRoundedRect(leftBubble, bubbleRadius, bubbleRadius);
-	if (glow) {
-		auto halo = st::activeButtonBg->c;
-		halo.setAlpha(30);
-		p.setBrush(halo);
-		p.drawRoundedRect(
-			rightBubble.adjusted(-px(3), -px(2), px(3), px(2)),
-			bubbleRadius + px(2),
-			bubbleRadius + px(2));
-	}
-	auto accent = st::activeButtonBg->c;
-	accent.setAlpha(220);
-	p.setBrush(accent);
-	p.drawRoundedRect(rightBubble, bubbleRadius, bubbleRadius);
-
-	// Quiet text strokes make the two surfaces read as incoming and outgoing
-	// chat bubbles without introducing literal language-dependent labels.
-	auto incomingText = st::windowSubTextFg->c;
-	incomingText.setAlpha(150);
-	p.setBrush(incomingText);
-	const auto incomingLine = QRect(
-		leftBubble.left() + px(7),
-		leftBubble.center().y() - px(2),
-		std::max(px(8), leftBubble.width() * 2 / 3),
-		px(3));
-	p.drawRoundedRect(incomingLine, px(2), px(2));
-	auto outgoingText = st::windowBg->c;
-	outgoingText.setAlpha(190);
-	p.setBrush(outgoingText);
-	p.drawRoundedRect(
-		QRect(
-			rightBubble.left() + px(7),
-			rightBubble.center().y() - px(2),
-			std::max(px(8), rightBubble.width() / 2),
-			px(3)),
-		px(2),
-		px(2));
-
-	const auto controls = QRect(
-		panel.left() + px(8),
-		panel.bottom() - px(30),
-		panel.width() - px(16),
-		px(23));
-	auto controlsSurface = st::windowBgOver->c;
-	controlsSurface.setAlpha(210);
-	p.setBrush(controlsSurface);
-	const auto controlsRadius = expressiveCards ? px(12) : px(3);
-	p.drawRoundedRect(controls, controlsRadius, controlsRadius);
-
-	const auto switchWidth = px(41);
-	const auto switchHeight = px(19);
-	const auto switchRect = QRect(
-		controls.right() - px(8) - switchWidth,
-		controls.center().y() - switchHeight / 2,
-		switchWidth,
-		switchHeight);
-	const auto track = QRect(
-		controls.left() + px(10),
-		controls.center().y() - (sliderOn ? px(2) : px(1)),
-		std::max(px(32), controls.width() * 52 / 100),
-		sliderOn ? px(4) : px(2));
-	auto inactiveTrack = st::windowSubTextFg->c;
-	inactiveTrack.setAlpha(72);
-	p.setBrush(inactiveTrack);
-	p.drawRoundedRect(track, track.height() / 2., track.height() / 2.);
-	const auto progress = sliderOn ? 0.68 : 0.46;
-	auto activeTrack = st::activeButtonBg->c;
-	activeTrack.setAlpha(220);
-	p.setBrush(activeTrack);
-	p.drawRoundedRect(
-		QRect(
-			track.x(),
-			track.y(),
-			int(track.width() * progress),
-			track.height()),
-		track.height() / 2.,
-		track.height() / 2.);
-	const auto sliderThumbX = track.x() + track.width() * progress;
-	const auto sliderThumbSize = sliderOn ? px(12) : px(9);
-	if (glow && sliderOn) {
-		auto halo = st::activeButtonBg->c;
-		halo.setAlpha(34);
-		p.setBrush(halo);
-		p.drawEllipse(QRect(
-			int(sliderThumbX - sliderThumbSize),
-			controls.center().y() - sliderThumbSize,
-			sliderThumbSize * 2,
-			sliderThumbSize * 2));
-	}
-	p.setBrush(sliderOn ? st::activeButtonBg : st::windowBg);
-	p.setPen(QPen(activeTrack, style::ConvertScaleExact(1.)));
-	p.drawEllipse(QRect(
-		int(sliderThumbX - sliderThumbSize / 2),
-		controls.center().y() - sliderThumbSize / 2,
-		sliderThumbSize,
-		sliderThumbSize));
-
-	auto switchTrack = switchesOn ? st::activeButtonBg->c : inactiveTrack;
-	if (glow && switchesOn) {
-		auto halo = switchTrack;
-		halo.setAlpha(36);
-		p.setPen(Qt::NoPen);
-		p.setBrush(halo);
-		p.drawRoundedRect(
-			switchRect.adjusted(-px(3), -px(3), px(3), px(3)),
-			px(13),
-			px(13));
-	}
-	p.setPen(Qt::NoPen);
-	p.setBrush(switchTrack);
-	p.drawRoundedRect(switchRect, switchHeight / 2., switchHeight / 2.);
-	const auto switchThumbSize = px(13);
-	const auto switchThumbX = switchesOn
-		? switchRect.right() - switchThumbSize - px(3)
-		: switchRect.left() + px(3);
-	p.setBrush(st::windowBg);
-	p.drawEllipse(QRect(
-		switchThumbX,
-		switchRect.center().y() - switchThumbSize / 2,
-		switchThumbSize,
-		switchThumbSize));
-}
-
 void PaintLastSeenPreview(QPainter &p, QRect frame) {
 	const auto skip = st::exteraPreviewSkip;
 	const auto size = st::exteraPreviewAvatar;
 	const auto top = frame.y() + (frame.height() - size) / 2;
 	p.setPen(Qt::NoPen);
 	p.setBrush(st::activeButtonBg);
-	p.drawEllipse(QRect(frame.x() + skip, top, size, size));
+	const auto radius = Ui::UserpicRadius(size);
+	p.drawRoundedRect(QRectF(frame.x() + skip, top, size, size), radius, radius);
 	const auto left = frame.x() + skip * 2 + size;
 	PaintTextBars(
 		p,
@@ -1203,15 +961,16 @@ void ShowBadgeInfoBox(
 			});
 		}
 
-		box->addButton(
-			(personal && isPurchased)
-				? tr::lng_oxd_badge_details()
-				: tr::lng_oxd_badge_buy_in_bot(),
-			[=] {
-				UrlClickHandler::Open((personal && isPurchased)
-					? u"https://t.me/oxsup_bot?start=support"_q
-					: u"https://t.me/oxsup_bot?start=buy"_q);
+		if (!isPurchased && !apiError) {
+			box->addButton(tr::lng_oxd_badge_buy_in_bot(), [=] {
+				UrlClickHandler::Open(u"https://t.me/oxsup_bot?start=buy"_q);
 			});
+		} else if (isPurchased && !personal) {
+			box->addButton(tr::lng_oxd_badge_mine(), [=] {
+				box->closeBox();
+				ShowBadgeInfoBox(controller, true);
+			});
+		}
 		if (personal) {
 			box->addButton(tr::lng_oxd_companion_mine(), [=] {
 				box->closeBox();
@@ -1352,6 +1111,33 @@ void ShowAppIconBox(not_null<Window::SessionController*> controller) {
 				grid->update();
 			}
 		}, color->lifetime());
+
+		const auto chooseColor = box->addRow(object_ptr<Ui::SettingsButton>(
+			box, tr::lng_oxd_app_icon_custom(), st::defaultSettingsButton));
+		chooseColor->setClickedCallback([=] {
+			const auto parent = QPointer<Ui::GenericBox>(box.get());
+			controller->show(Box([=](not_null<Ui::GenericBox*> pickerBox) {
+				pickerBox->setTitle(tr::lng_oxd_app_icon_custom());
+				const auto picker = pickerBox->addRow(object_ptr<ColorEditor>(
+					pickerBox, ColorEditor::Mode::RGBA, state->color));
+				pickerBox->setWidth(picker->width());
+				pickerBox->setFocusCallback([=] { picker->setInnerFocus(); });
+				const auto save = [=] {
+					if (parent) {
+						state->color = picker->color().toRgb();
+						state->color.setAlpha(255);
+						state->selected = count - 1;
+						color->setText(state->color.name().toUpper());
+						render();
+						grid->update();
+					}
+					pickerBox->closeBox();
+				};
+				picker->submitRequests() | rpl::on_next(save, picker->lifetime());
+				pickerBox->addButton(tr::lng_settings_save(), save);
+				pickerBox->addButton(tr::lng_cancel(), [=] { pickerBox->closeBox(); });
+			}));
+		});
 
 		const auto square = box->addRow(
 			object_ptr<Ui::Checkbox>(
@@ -1909,7 +1695,7 @@ void PartGeneral6(SectionBuilder &builder) {
 			builder,
 			[] { return st::exteraPreviewAvatarHeight; },
 			PaintLastSeenPreview,
-			{ u"relative_last_seen"_q });
+			{ u"relative_last_seen"_q, u"avatar_corners"_q });
 		AddToggle(
 			builder,
 			u"hide_phone"_q,
@@ -1956,6 +1742,20 @@ void PartGeneral7(SectionBuilder &builder) {
 }
 
 void PartAppearance0(SectionBuilder &builder) {
+	builder.card([&] {
+		auto widths = std::vector<int>();
+		for (auto width = 274; width <= 394; width += 20) {
+			widths.push_back(width);
+		}
+		AddSlider(
+			builder,
+			u"main_menu_width"_q,
+			tr::lng_oxd_main_menu_width,
+			std::move(widths),
+			{},
+			[](int value) { return QString::number(value); });
+	});
+
 	[[maybe_unused]] const auto controller = builder.controller();
 
 	builder.addSkip();
@@ -2372,6 +2172,7 @@ void PartAppearance4(SectionBuilder &builder) {
 			.title = tr::lng_oxd_monet_choose_image(),
 			.onClick = [=] { ChooseMonetImage(controller); },
 		});
+		AddToggle(builder, u"rounded_menu_panels"_q, tr::lng_oxd_rounded_menu_panels());
 		AddToggle(builder, u"ox_md3_glow"_q, tr::lng_oxd_md3_glow());
 		AddSwitchGroup(
 			builder,
@@ -2394,36 +2195,6 @@ void PartAppearance4(SectionBuilder &builder) {
 			std::move(blurPercentValues),
 			{},
 			[](int value) { return QString::number(value) + u"%"_q; });
-		AddLivePreview(
-			builder,
-			[] {
-				return st::exteraPreviewBubble
-					+ st::exteraPreviewSkip * 3;
-			},
-			PaintMaterialPreview,
-			{
-				u"material_design"_q,
-				u"md3_sliders"_q,
-				u"md3_expressive_cards"_q,
-				u"md3_switches"_q,
-				u"md3_motion"_q,
-				u"ox_md3_chats"_q,
-				u"ox_md3_glow"_q,
-				u"ox_md3_glow_blur_percent"_q,
-			});
-		AddLivePreview(
-			builder,
-			[] {
-				return st::exteraPreviewBubble * 2
-					+ st::exteraPreviewSkip * 4;
-			},
-			PaintGlassPreview,
-			{
-				u"material_design"_q,
-				u"ox_md3_chats"_q,
-				u"ox_md3_glow"_q,
-				u"ox_md3_glow_blur_percent"_q,
-			});
 		AddToggle(
 			builder,
 			u"custom_chat_themes"_q,
@@ -2992,10 +2763,23 @@ void PartPlugins2(SectionBuilder &builder) {
 
 void PartOther0(SectionBuilder &builder) {
 	[[maybe_unused]] const auto controller = builder.controller();
+	const auto self = controller->session().user();
+	const auto hasBadge = Extera::BadgeNumber(self) > 0
+		|| Extera::BadgeKindFor(self) != Extera::BadgeKind::None;
 
 	builder.addSkip();
 	builder.addSubsectionTitle(tr::lng_oxd_badge_title());
 	builder.card([&] {
+		if (!hasBadge) {
+			builder.addButton({
+				.id = u"extera/badge_buy"_q,
+				.title = tr::lng_oxd_badge_get(),
+				.icon = { &st::menuIconPremium },
+				.onClick = [=] { ShowBadgeInfoBox(controller); },
+				.keywords = { u"badge"_q, u"verified"_q },
+			});
+			return;
+		}
 		const auto mine = builder.addButton({
 			.id = u"extera/badge_mine"_q,
 			.title = tr::lng_oxd_badge_mine(),
@@ -3004,13 +2788,6 @@ void PartOther0(SectionBuilder &builder) {
 			.keywords = { u"badge"_q, u"my badge"_q },
 		});
 		mine->setColorOverride(st::windowActiveTextFg->c);
-		builder.addButton({
-			.id = u"extera/badge_buy"_q,
-			.title = tr::lng_oxd_badge_get(),
-			.icon = { &st::menuIconPremium },
-			.onClick = [=] { ShowBadgeInfoBox(controller); },
-			.keywords = { u"badge"_q, u"verified"_q },
-		});
 		const auto companion = builder.addButton({
 			.id = u"extera/companion_mine"_q,
 			.title = tr::lng_oxd_companion_mine(),
@@ -3903,13 +3680,6 @@ void BuildPluginsEngine(SectionBuilder &builder) {
 		}
 		AddToggle(
 			builder,
-		u"plugins_auto_isolation_v2"_q,
-			tr::lng_oxd_plugins_auto_isolation(),
-			{},
-			tr::lng_oxd_plugins_auto_isolation_about(),
-			true);
-		AddToggle(
-			builder,
 			u"plugins_safe_mode"_q,
 			tr::lng_extera_plugins_safe());
 		AddToggle(
@@ -4396,23 +4166,21 @@ void PartSmartGhost(SectionBuilder &builder) {
 					controller->show(Box([=](not_null<Ui::GenericBox*> box) {
 						box->setTitle(tr::lng_oxd_anti_delete_color_dialog_title());
 						box->setWidth(st::boxWideWidth);
-						const auto current = Extera::String(u"deleted_mark_color"_q);
-						const auto field = box->addRow(object_ptr<Ui::InputField>(
+						const auto current = QColor(Extera::String(u"deleted_mark_color"_q));
+						const auto editor = box->addRow(object_ptr<ColorEditor>(
 							box,
-							st::defaultInputField,
-							tr::lng_oxd_anti_delete_color_placeholder(),
-							current.isEmpty() ? u"#e53935"_q : current));
-						box->addButton(tr::lng_settings_save(), [=] {
-							const auto val = field->getLastText().trimmed();
-							if (!val.isEmpty() && !QColor(val).isValid()) {
-								field->showError();
-								return;
-							}
-							Extera::Config::Instance().setString(
+							ColorEditor::Mode::RGBA,
+							current.isValid() ? current : QColor(u"#e53935"_q)));
+						box->setWidth(editor->width());
+						box->setFocusCallback([=] { editor->setInnerFocus(); });
+						const auto save = [=] {
+							Config().setString(
 								u"deleted_mark_color"_q,
-								val.isEmpty() ? u"#e53935"_q : val);
+								editor->color().name(QColor::HexRgb).toUpper());
 							box->closeBox();
-						});
+						};
+						editor->submitRequests() | rpl::on_next(save, editor->lifetime());
+						box->addButton(tr::lng_settings_save(), save);
 						box->addButton(tr::lng_cancel(), [=] { box->closeBox(); });
 					}));
 				}

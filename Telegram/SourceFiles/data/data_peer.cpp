@@ -49,6 +49,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "storage/storage_shared_media.h"
 #include "ui/chat/chat_style.h"
 #include "ui/empty_userpic.h"
+#include "ui/userpic_view.h"
 #include "ui/painter.h"
 #include "ui/ui_utility.h"
 #include "ui/unread_badge.h"
@@ -448,10 +449,14 @@ void PeerData::paintUserpic(
 	}
 	const auto size = context.size;
 	if (id == kServiceNotificationsId) {
-		const auto logo = Extera::AppIcon::Render(size, QString(), false);
+		const auto logo = Extera::AppIcon::Render(size, QString(), true, {}, 0);
 		auto hq = PainterHighQualityEnabler(p);
 		auto path = QPainterPath();
-		path.addEllipse(QRectF(context.position, QSizeF(size, size)));
+		const auto radius = Ui::UserpicRadius(size);
+		path.addRoundedRect(
+			QRectF(context.position, QSizeF(size, size)),
+			radius,
+			radius);
 		p.save();
 		p.setClipPath(path);
 		p.drawImage(QRect(context.position, QSize(size, size)), logo);
@@ -462,7 +467,11 @@ void PeerData::paintUserpic(
 		const auto &logo = Extera::Streamer::Avatar();
 		auto hq = PainterHighQualityEnabler(p);
 		auto path = QPainterPath();
-		path.addEllipse(QRectF(context.position, QSizeF(size, size)));
+		const auto radius = Ui::UserpicRadius(size);
+		path.addRoundedRect(
+			QRectF(context.position, QSizeF(size, size)),
+			radius,
+			radius);
 		p.save();
 		p.setClipPath(path);
 		p.drawImage(QRect(context.position, QSize(size, size)), logo);
@@ -531,37 +540,29 @@ QImage PeerData::GenerateUserpicImage(
 		Ui::PeerUserpicView &view,
 		int size,
 		std::optional<int> radius) {
-	if (peer->id == kServiceNotificationsId) {
-		auto image = Extera::AppIcon::Render(size, QString(), false);
-		if (radius == 0) {
+	const auto rounding = radius.value_or(int(Ui::UserpicRadius(
+		size,
+		peer->userpicShape())));
+	const auto rounded = [&](QImage image) {
+		if (rounding == 0) {
 			return image;
-		} else if (radius) {
-			return Images::Round(
-				std::move(image),
-				Images::CornersMask(*radius / style::DevicePixelRatio()));
-		} else {
+		} else if (rounding >= size / 2) {
 			return Images::Circle(std::move(image));
 		}
+		return Images::Round(
+			std::move(image),
+			Images::CornersMask(std::max(
+				1,
+				rounding / style::DevicePixelRatio())));
+	};
+	if (peer->id == kServiceNotificationsId) {
+		return rounded(Extera::AppIcon::Render(size, QString(), true, {}, 0));
 	}
 	if (const auto userpic = peer->userpicCloudImage(view)) {
-		auto image = userpic->scaled(
+		return rounded(userpic->scaled(
 			{ size, size },
 			Qt::IgnoreAspectRatio,
-			Qt::SmoothTransformation);
-		const auto round = [&](int radius) {
-			return Images::Round(
-				std::move(image),
-				Images::CornersMask(radius / style::DevicePixelRatio()));
-		};
-		if (radius == 0) {
-			return image;
-		} else if (radius) {
-			return round(*radius);
-		} else if (peer->isForum()) {
-			return round(size * Ui::ForumUserpicRadiusMultiplier());
-		} else {
-			return Images::Circle(std::move(image));
-		}
+			Qt::SmoothTransformation));
 	}
 	auto result = QImage(
 		QSize(size, size),
@@ -569,19 +570,11 @@ QImage PeerData::GenerateUserpicImage(
 	result.fill(Qt::transparent);
 
 	auto p = QPainter(&result);
-	if (radius == 0) {
+	if (rounding == 0) {
 		peer->ensureEmptyUserpic()->paintSquare(p, 0, 0, size, size);
-	} else if (radius) {
-		const auto r = *radius;
-		peer->ensureEmptyUserpic()->paintRounded(p, 0, 0, size, size, r);
-	} else if (peer->isForum()) {
+	} else if (rounding < size / 2) {
 		peer->ensureEmptyUserpic()->paintRounded(
-			p,
-			0,
-			0,
-			size,
-			size,
-			size * Ui::ForumUserpicRadiusMultiplier());
+			p, 0, 0, size, size, rounding);
 	} else {
 		peer->ensureEmptyUserpic()->paintCircle(p, 0, 0, size, size);
 	}

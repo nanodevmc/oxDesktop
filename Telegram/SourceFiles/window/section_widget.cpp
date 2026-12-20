@@ -397,7 +397,7 @@ void SectionWidget::PaintBlurredBackdrop(
 		}
 	}
 	if (!section) {
-		return;
+		section = widget;
 	}
 	const auto content = controller->content();
 	const auto fill = QSize(section->width(), content->height());

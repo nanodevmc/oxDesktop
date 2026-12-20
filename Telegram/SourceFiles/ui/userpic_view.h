@@ -59,6 +59,9 @@ struct PeerUserpicView {
 void SetUserpicCorners(int corners, bool singleRadius);
 [[nodiscard]] int UserpicCorners();
 [[nodiscard]] int UserpicCornersKey();
+[[nodiscard]] float64 UserpicRadius(
+	int size,
+	PeerUserpicShape shape = PeerUserpicShape::Circle);
 
 [[nodiscard]] bool PeerUserpicLoading(const PeerUserpicView &view);
 

@@ -100,11 +100,13 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/controls/who_reacted_context_action.h"
 #include "ui/effects/ripple_animation.h"
 #include "ui/image/image.h"
+#include "ui/layers/generic_box.h"
 #include "ui/text/format_song_document_name.h"
 #include "ui/text/format_values.h"
 #include "ui/text/text_utilities.h"
 #include "ui/toast/toast.h"
 #include "ui/widgets/fields/input_field.h"
+#include "ui/widgets/labels.h"
 #include "ui/widgets/menu/menu_action.h"
 #include "ui/widgets/menu/menu_add_action_callback_factory.h"
 #include "ui/widgets/menu/menu_common.h"
@@ -118,11 +120,13 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/power_saving.h"
 #include "ui/rect.h"
 #include "ui/ui_utility.h"
+#include "ui/wrap/padding_wrap.h"
 #include "window/window_controller.h"
 #include "window/window_peer_menu.h"
 #include "window/window_peer_menu_contact.h"
 #include "window/window_session_controller.h"
 
+#include "styles/style_boxes.h"
 #include "styles/style_chat.h"
 #include "styles/style_chat_helpers.h"
 #include "styles/style_layers.h"
@@ -1142,6 +1146,25 @@ bool AddDeleteMessageAction(
 	const auto item = request.item;
 	if (!request.selectedItems.empty()) {
 		return false;
+	} else if (item && item->isDeleted()) {
+		const auto owner = &item->history()->owner();
+		const auto controller = list->controller();
+		const auto itemId = item->fullId();
+		menu->addAction(tr::lng_theme_delete(tr::now), crl::guard(controller, [=] {
+			controller->show(Ui::MakeConfirmBox({
+				.text = tr::lng_oxd_delete_local_copy(),
+				.confirmed = crl::guard(controller, [=] {
+					if (const auto current = owner->message(itemId)) {
+						if (current->isDeleted()) {
+							current->clearEditHistory();
+							current->destroy();
+						}
+					}
+				}),
+				.confirmText = tr::lng_theme_delete(tr::now),
+			}));
+		}), &st::menuIconDelete);
+		return true;
 	} else if (!item || !item->canDelete()) {
 		return false;
 	}
@@ -1486,7 +1509,19 @@ void EditTagBox(
 		not_null<Window::SessionController*> controller,
 		const Data::ReactionId &id) {
 	const auto owner = &controller->session().data();
-	const auto title = owner->reactions().myTagTitle(id);
+	auto title = owner->reactions().myTagTitle(id);
+	if (Extera::Plugins::Started() && !Extera::Plugins::Bypassing()) {
+		const auto custom = id.custom();
+		const auto result = Extera::Plugins::Call(u"event"_q, {
+			{ u"type"_q, u"saved_tag_name"_q },
+			{ u"kind"_q, custom ? u"custom"_q : u"emoji"_q },
+			{ u"value"_q, custom ? QString::number(custom) : id.emoji() },
+			{ u"title"_q, title },
+		});
+		if (result.isString()) {
+			title = result.toString().left(kTagNameLimit);
+		}
+	}
 	box->setTitle(title.isEmpty()
 		? tr::lng_context_tag_add_name()
 		: tr::lng_context_tag_edit_name());
@@ -2673,6 +2708,56 @@ void AddWhenEditedForwardedAuthorActionHelper(
 				Api::WhenOriginal(item->from(), forwarded->originalDate)));
 		}
 	} else if (const auto edited = item->Get<HistoryMessageEdited>()) {
+		if (const auto revisions = item->editHistory(); !revisions.empty()) {
+			const auto current = item->originalText().text;
+			const auto currentDate = edited->date;
+			menu->addAction(tr::lng_oxd_edit_history(tr::now), [=] {
+				controller->show(Box([=](not_null<Ui::GenericBox*> box) {
+					box->setTitle(tr::lng_oxd_edit_history());
+					box->setWidth(st::aboutWidth);
+					box->setMaxHeight(st::boxMaxListHeight);
+					const auto layout = box->verticalLayout();
+					const auto addRevision = [&](TimeId date, const QString &text, bool latest) {
+						const auto card = layout->add(
+							object_ptr<Ui::PaddingWrap<Ui::VerticalLayout>>(
+								layout,
+								object_ptr<Ui::VerticalLayout>(layout),
+								st::editHistoryCardPadding),
+							st::editHistoryCardMargin);
+						card->paintRequest(
+						) | rpl::on_next([=] {
+							auto p = QPainter(card);
+							p.setRenderHint(QPainter::Antialiasing);
+							p.setPen(Qt::NoPen);
+							p.setBrush(st::windowBgOver);
+							p.drawRoundedRect(card->rect(), st::boxRadius, st::boxRadius);
+						}, card->lifetime());
+						const auto inner = card->entity();
+						const auto stamp = QLocale().toString(
+							base::unixtime::parse(date),
+							QLocale::ShortFormat);
+						inner->add(
+							object_ptr<Ui::FlatLabel>(
+								inner,
+								latest
+									? tr::lng_oxd_edit_history_current(tr::now) + u" | "_q + stamp
+									: stamp,
+								st::editHistoryDate),
+							st::editHistoryCardGap);
+						inner->add(object_ptr<Ui::FlatLabel>(
+							inner,
+							text.isEmpty() ? u"\u2014"_q : text,
+							st::editHistoryText));
+					};
+					addRevision(currentDate, current, true);
+					for (auto i = int(revisions.size()) - 1; i >= 0; --i) {
+						const auto &[date, revision] = revisions[i];
+						addRevision(date, revision, false);
+					}
+					box->addButton(tr::lng_close(), [=] { box->closeBox(); });
+				}));
+			}, &st::menuIconTimer);
+		}
 		if (!item->hideEditedBadge()) {
 			if (insertSeparator && !menu->empty()) {
 				menu->addSeparator(&st::expandedMenuSeparator);

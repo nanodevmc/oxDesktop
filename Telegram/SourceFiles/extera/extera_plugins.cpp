@@ -1183,6 +1183,10 @@ PyObject *NativePeerInfo(PyObject *self, PyObject *args) {
 		info.insert(u"bare_id"_q, QString::number(peerToUser(peer->id).bare));
 		info.insert(u"access_hash"_q, QString::number(user->accessHash()));
 		info.insert(u"self"_q, user->isSelf());
+		info.insert(u"full_loaded"_q, user->isFullLoaded());
+		if (user->isFullLoaded()) {
+			info.insert(u"about"_q, user->about());
+		}
 	} else if (const auto channel = peer->asChannel()) {
 		info.insert(u"bare_id"_q, QString::number(peerToChannel(peer->id).bare));
 		info.insert(u"access_hash"_q, QString::number(channel->accessHash()));
@@ -1192,6 +1196,33 @@ PyObject *NativePeerInfo(PyObject *self, PyObject *args) {
 	}
 	return Py_BuildValue("s",
 		QJsonDocument(info).toJson(QJsonDocument::Compact).constData());
+}
+
+PyObject *NativeRequestFullUser(PyObject *self, PyObject *args) {
+	long long id = 0;
+	if (!PyArg_ParseTuple(args, "L", &id)) {
+		return nullptr;
+	}
+	crl::on_main([=] {
+		if (const auto controller = ActiveController()) {
+			if (const auto peer = ResolveDialog(&controller->session(), id)) {
+				if (peer->isUser()) {
+					controller->session().api().requestFullPeer(peer);
+				}
+			}
+		}
+	});
+	Py_RETURN_NONE;
+}
+
+PyObject *NativeSavePluginConfig(PyObject *self, PyObject *args) {
+	crl::on_main([] {
+		Core::App().saveSettings();
+		if (const auto controller = ActiveController()) {
+			controller->session().saveSettings();
+		}
+	});
+	Py_RETURN_NONE;
 }
 
 PyObject *NativeGetHistory(PyObject *self, PyObject *args) {
@@ -1606,6 +1637,8 @@ PyMethodDef NativeMethods[] = {
 	{ "get_selected_account", NativeGetSelectedAccount, METH_VARARGS, nullptr },
 	{ "self_id", NativeSelfId, METH_VARARGS, nullptr },
 	{ "peer_info", NativePeerInfo, METH_VARARGS, nullptr },
+	{ "request_full_user", NativeRequestFullUser, METH_VARARGS, nullptr },
+	{ "save_plugin_config", NativeSavePluginConfig, METH_NOARGS, nullptr },
 	{ "saved_tag_name", NativeSavedTagName, METH_VARARGS, nullptr },
 	{ "rename_saved_tag", NativeRenameSavedTag, METH_VARARGS, nullptr },
 	{ "get_history", NativeGetHistory, METH_VARARGS, nullptr },

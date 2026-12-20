@@ -118,6 +118,18 @@ def get_chat(chat_id):
     return None
 
 
+class ImageLocation:
+    _java_name = "org.telegram.messenger.ImageLocation"
+
+    def __init__(self, document=None, thumb=None):
+        self.document = document
+        self.photoSize = thumb
+
+    @staticmethod
+    def getForDocument(document, thumb=None):
+        return ImageLocation(document, thumb) if document is not None else None
+
+
 class _Instance(metaclass=_compat.LenientMeta):
     def __init__(self, account=0):
         self.currentAccount = account
@@ -202,6 +214,18 @@ class MessagesController(_Instance):
     def getUser(self, user_id):
         return get_user(user_id)
 
+    def getUserFull(self, user_id):
+        info = peer_info(user_id)
+        if info.get("type") != "user" or not info.get("full_loaded"):
+            return None
+        return TLRPC.TL_userFull(id=int(info.get("bare_id") or user_id),
+                                 about=info.get("about") or None)
+
+    def loadFullUser(self, user, class_guid=0, force=False):
+        user_id = int(getattr(user, "id", user) or 0)
+        if user_id and (force or self.getUserFull(user_id) is None):
+            _extera.request_full_user(user_id)
+
     def getChat(self, chat_id):
         return get_chat(chat_id)
 
@@ -272,6 +296,9 @@ class UserConfig(_Instance):
 
     def getCurrentUser(self):
         return get_user(self_id())
+
+    def saveConfig(self, *args):
+        _extera.save_plugin_config()
 
     def isClientActivated(self):
         return self.currentAccount == 0 and self_id() != 0
@@ -746,6 +773,7 @@ def install(shims):
     shims.setdefault("org.telegram.ui.Components.Reactions", {})[
         "ReactionsLayoutInBubble"] = ReactionsLayoutInBubble
     messenger["MessagesController"] = MessagesController
+    messenger["ImageLocation"] = ImageLocation
     messenger["UserConfig"] = UserConfig
     messenger["ContactsController"] = ContactsController
     messenger["MediaDataController"] = MediaDataController

@@ -90,7 +90,26 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+      - name: Reuse previous proxy
+        id: proxy_reuse
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          run_id=$(python -B tools/ci_proxy_reuse.py windows "$GITHUB_REPOSITORY" "$GITHUB_REF_NAME")
+          target=Telegram/SourceFiles/oxdesk/rust/ox_ws_proxy_v2/target/release
+          mkdir -p "$target"
+          if [ -n "$run_id" ] && gh run download "$run_id" -R "$GITHUB_REPOSITORY" -n oxWsProxy-windows-x64 --dir proxy-reuse && [ -f proxy-reuse/oxWsProxy.exe ]; then
+            cp proxy-reuse/oxWsProxy.exe "$target/"
+            echo "Reused proxy from run $run_id"
+            echo "reused=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "Proxy will be built from source"
+            echo "reused=false" >> "$GITHUB_OUTPUT"
+          fi
       - name: Restore Cargo cache
+        if: steps.proxy_reuse.outputs.reused != 'true'
         uses: actions/cache@v4
         with:
           path: |
@@ -101,6 +120,7 @@ jobs:
           restore-keys: |
             proxy-windows-${{ hashFiles('Telegram/SourceFiles/oxdesk/rust/ox_ws_proxy_v2/Cargo.lock') }}-
       - name: Build native proxy
+        if: steps.proxy_reuse.outputs.reused != 'true'
         run: cargo build --release --locked --manifest-path Telegram/SourceFiles/oxdesk/rust/ox_ws_proxy_v2/Cargo.toml
       - name: Upload proxy
         uses: actions/upload-artifact@v4
@@ -178,22 +198,8 @@ jobs:
                 git fetch --no-tags --no-recurse-submodules --depth=1 origin $lastSha
                 if ($LASTEXITCODE -ne 0) { throw "Cannot fetch previous build commit" }
               }
-              $rawDiff = git diff --name-only "$lastSha" HEAD
+              $cppDiff = @(python -B tools/ci_client_changes.py "$lastSha" windows)
               if ($LASTEXITCODE -ne 0) { throw "Could not compare against $lastSha" }
-              $oldVersion = git show "${lastSha}:version.txt" 2>$null | Select-Object -First 1
-              $appVersionChanged = $LASTEXITCODE -ne 0 -or
-                $oldVersion.Trim() -ne (Get-Content version.txt -TotalCount 1).Trim()
-              # Only source, build-configuration and resource changes require a
-              # new C++ binary. CI, docs and installer-only changes can safely
-              # package the last successful portable artifact.
-              $cppDiff = @($rawDiff | Where-Object {
-                ($_ -match '^(Telegram/SourceFiles/|Telegram/Resources/|Telegram/ThirdParty/|Telegram/build/(prepare|patches)/|Telegram/(lib_[^/]+|codegen)$|Telegram/(CMakeLists\.txt$|cmake/)|CMakeLists\.txt$|cmake/|tools/patch_qt_schannel\.py$|version\.(txt|h\.in)$|build_(linux|mac)\.sh$|build_win\.bat$)') -and
-                ($_ -notmatch '^Telegram/SourceFiles/oxdesk/rust/') -and
-                ($_ -notmatch '^Telegram/SourceFiles/oxdesk/python/') -and
-                ($_ -ne 'Telegram/SourceFiles/oxdesk/oxDesktop-launcher.sh') -and
-              ($_ -notmatch '^Telegram/ThirdParty/DexTrace$') -and
-                ($_ -ne 'version.txt' -or $appVersionChanged)
-              })
               if ($cppDiff.Count -eq 0) {
                 Write-Host "No C++ core changes detected between $lastSha and HEAD!"
                 Write-Host "Fetching previous portable artifact from run $lastRunId..."
@@ -205,7 +211,9 @@ jobs:
                   $releaseDir = Join-Path $env:GITHUB_WORKSPACE 'tdesktop\out\Release'
                   New-Item -ItemType Directory -Path $releaseDir -Force | Out-Null
                   Expand-Archive -Path $zip.FullName -DestinationPath $releaseDir -Force
-                  if (Test-Path (Join-Path $releaseDir 'oxDesktop.exe')) {
+                  if ((Test-Path (Join-Path $releaseDir 'oxDesktop.exe')) -and
+                      (Test-Path (Join-Path $releaseDir 'python\python311.dll')) -and
+                      (Test-Path (Join-Path $releaseDir 'python\python.manifest'))) {
                     Copy-Item (Join-Path $releaseDir 'oxDesktop.exe') (Join-Path $releaseDir 'Telegram.exe') -Force
                     Write-Host "Restored prebuilt Windows binaries successfully from run $lastRunId!"
                     $needBuild = $false
@@ -306,12 +314,18 @@ jobs:
 
       - name: Restore offline OCR cache
         id: cache-ocr
+        background: true
         uses: actions/cache@v4
         with:
           path: ocr_runtime
           key: oxdesktop-ocr-v1-win64-${{ hashFiles('tdesktop/tools/prepare_ocr.py') }}
 
+      - name: Wait for offline OCR cache
+        wait: cache-ocr
+
       - name: Prepare offline OCR runtime and models
+        id: prepare_ocr
+        background: true
         if: steps.cache-ocr.outputs.cache-hit != 'true'
         shell: cmd
         run: python tdesktop\tools\prepare_ocr.py --platform win64 --out "%GITHUB_WORKSPACE%\ocr_runtime"
@@ -436,13 +450,20 @@ jobs:
       # Libraries/win64/python311 with include/, libs/python311.lib and embed/.
       - name: Restore embedded Python 3.11 cache
         id: cache-python311
+        if: steps.diff_check.outputs.skip_cpp_build != 'true'
+        background: true
         uses: actions/cache@v4
         with:
           path: Libraries/win64/python311
           key: win64-python-3.11.9-embed-headers-v1
 
+      - name: Wait for embedded Python cache
+        wait: cache-python311
+
       - name: Fetch embedded Python 3.11
-        if: steps.cache-python311.outputs.cache-hit != 'true'
+        id: fetch_python
+        if: steps.diff_check.outputs.skip_cpp_build != 'true' && steps.cache-python311.outputs.cache-hit != 'true'
+        background: true
         shell: pwsh
         run: |
           $dest = Join-Path $env:GITHUB_WORKSPACE "Libraries\win64\python311"
@@ -456,6 +477,7 @@ jobs:
 
       - name: Restore Cargo cache from Release
         id: cargo_release
+        background: true
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
@@ -569,6 +591,9 @@ jobs:
         if: steps.diff_check.outputs.skip_cpp_build != 'true' && steps.build_tree.outputs.cache-matched-key != ''
         shell: cmd
         run: python tdesktop\tools\ci_source_mtimes.py apply tdesktop tdesktop\out\ox_src_manifest.json
+
+      - name: Wait for embedded Python
+        wait: fetch_python
 
       - name: Configure and build
         id: build
@@ -697,6 +722,9 @@ jobs:
           path: tdesktop/out
           key: windows-cmake-tree-v2-${{ runner.os }}-${{ hashFiles('tdesktop/Telegram/build/qt_version.py') }}-${{ steps.diff_check.outputs.libs_cache_key }}-${{ github.sha }}
 
+      - name: Wait for packaging dependencies
+        wait: [prepare_ocr, cargo_release]
+
       - name: Download proxy
         uses: actions/download-artifact@v4
         with:
@@ -738,17 +766,20 @@ jobs:
           Copy-Item $rustBin (Join-Path $portable 'oxWsProxy.exe') -Force
           $pythonSrc = Join-Path $env:GITHUB_WORKSPACE 'tdesktop\Telegram\SourceFiles\oxdesk\python'
           $pythonEmbed = Join-Path $env:GITHUB_WORKSPACE 'Libraries\win64\python311\embed'
-          if (-not (Test-Path (Join-Path $pythonEmbed 'python311.dll'))) {
-            throw "Embedded Python runtime is incomplete: python311.dll was not found in $pythonEmbed"
+          if ('${{ steps.diff_check.outputs.skip_cpp_build }}' -ne 'true') {
+            if (-not (Test-Path (Join-Path $pythonEmbed 'python311.dll'))) {
+              throw "Embedded Python runtime is incomplete: python311.dll was not found in $pythonEmbed"
+            }
+            New-Item -ItemType Directory -Path (Join-Path $release 'python') -Force | Out-Null
+            Copy-Item (Join-Path $pythonEmbed '*') (Join-Path $release 'python') -Recurse -Force
           }
-          New-Item -ItemType Directory -Path (Join-Path $release 'python') -Force | Out-Null
-          Copy-Item (Join-Path $pythonEmbed '*') (Join-Path $release 'python') -Recurse -Force
           # The EXE's embedded manifest redirects its Python imports to this
           # private assembly before main(). No per-user PATH change is needed.
           if (-not (Test-Path (Join-Path $release 'python\python.manifest'))) {
             throw 'Python private assembly manifest is missing; a new C++ build is required.'
           }
           $targetPyRel = Join-Path $release 'python\extera'
+          if (Test-Path $targetPyRel) { Remove-Item $targetPyRel -Recurse -Force }
           if (Test-Path $pythonSrc) {
             New-Item -ItemType Directory -Path $targetPyRel -Force | Out-Null
             Copy-Item (Join-Path $pythonSrc '*') $targetPyRel -Recurse -Force

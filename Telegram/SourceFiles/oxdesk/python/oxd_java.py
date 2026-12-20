@@ -1890,6 +1890,10 @@ class LocaleController(JavaObject):
         return LocaleController._instance
 
     @staticmethod
+    def getCurrentLocaleInfo():
+        return LocaleController.getInstance().getCurrentLocaleInfo()
+
+    @staticmethod
     def getString(*args):
         for value in args:
             if isinstance(value, str):
@@ -2194,6 +2198,20 @@ class Signature(JavaObject):
         return _hmac.compare_digest(actual, expected)
 
 
+class Modifier(JavaObject):
+    _java_name = "java.lang.reflect.Modifier"
+    STATIC = 8
+    ABSTRACT = 1024
+
+    @staticmethod
+    def isStatic(modifiers):
+        return bool(int(modifiers) & Modifier.STATIC)
+
+    @staticmethod
+    def isAbstract(modifiers):
+        return bool(int(modifiers) & Modifier.ABSTRACT)
+
+
 # Registry
 
 _CLASSES = {}
@@ -2213,7 +2231,7 @@ _register(Object, Runnable, Integer, Long, Short, Byte, Float, Double, Boolean, 
           _BuildCodes, Build, Looper, Handler, Bundle, SystemClock, TypedValue, MotionEvent, Log,
           Base64, TextUtils, UserObject, ChatObject, BuildVars, FileLog, Utilities, LocaleController,
           MessageObject, Objects, ReflectiveOperationException, NoSuchMethodException, NoSuchFieldException,
-          KeyFactory, Signature, X509EncodedKeySpec)
+          KeyFactory, Signature, X509EncodedKeySpec, Modifier)
 for _alias, _cls in (("java.util.LinkedList", ArrayList), ("java.util.List", ArrayList),
                      ("java.util.Vector", ArrayList), ("java.util.LinkedHashMap", HashMap),
                      ("java.util.TreeMap", HashMap), ("java.util.Map", HashMap),
@@ -2260,6 +2278,8 @@ class ShimMethod:
         return self._return_type
 
     def invoke(self, target=None, *args):
+        if len(args) == 1 and isinstance(args[0], (list, tuple)):
+            args = tuple(args[0])
         owner = target if target is not None else self._cls
         fn = getattr(owner, self._method, None)
         if callable(fn):
@@ -2519,6 +2539,14 @@ def lookup(name):
             value = _compat.SHIMS.get(module, {}).get(outer)
             if value is not None and inner:
                 value = getattr(value, inner, None)
+        if value is None:
+            parts = name.split(".")
+            for split in range(len(parts) - 2, 0, -1):
+                value = _compat.SHIMS.get(".".join(parts[:split]), {}).get(parts[split])
+                if value is not None:
+                    for part in parts[split + 1:]:
+                        value = vars(value).get(part) if isinstance(value, type) else None
+                    break
         if isinstance(value, type):
             _ensure_reflection(value, name)
             return value

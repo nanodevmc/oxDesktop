@@ -462,6 +462,8 @@ public:
 	// Example: "[link1-start]You:[link1-end] [link1-start]Photo,[link1-end] caption text"
 	[[nodiscard]] ItemPreview toPreview(ToPreviewOptions options) const;
 	[[nodiscard]] TextWithEntities inReplyText() const;
+	[[nodiscard]] std::vector<std::pair<TimeId, QString>> editHistory() const;
+	void clearEditHistory() const;
 	[[nodiscard]] const TextWithEntities &originalText() const;
 	[[nodiscard]] const TextWithEntities &translatedText() const;
 	[[nodiscard]] TextWithEntities translatedTextWithLocalEntities() const;

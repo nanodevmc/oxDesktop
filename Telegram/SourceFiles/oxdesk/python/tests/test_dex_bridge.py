@@ -48,6 +48,7 @@ class DexBridgeTests(unittest.TestCase):
         cls = loader.loadClass("Test")
         self.assertEqual(cls.getName(), "Test")
         self.assertEqual(cls.getMethod("answer").invoke(None), 42)
+        self.assertEqual(cls.getMethod("answer", []).invoke(None, []), 42)
         with self.assertRaises(Exception):
             cls.getMethod("answer", "int")
         with self.assertRaises(ValueError):
@@ -103,6 +104,10 @@ class DexBridgeTests(unittest.TestCase):
                 outside = heap.allocate("Ljava/lang/String;", str(Path(temp) / "outside.txt"))
                 with self.assertRaises(PermissionError):
                     registry["Ljava/io/FileReader;-><init>(Ljava/lang/String;)V"]([writer, outside], heap, [])
+                cache = Path(temp) / ".cache" / "test" / "code_cache"
+                cache.mkdir(parents=True)
+                import dex_java
+                self.assertEqual(dex_java.plugin_path(cache, "test"), cache)
             with extera_host._plugin_context("other"):
                 with self.assertRaises(PermissionError):
                     registry["Ljava/io/FileReader;-><init>(Ljava/lang/String;)V"]([writer, path], heap, [])
@@ -118,6 +123,42 @@ class DexBridgeTests(unittest.TestCase):
         result = registry["Ljava/util/List;->get(I)Ljava/lang/Object;"]([handle, 0], heap, [])
         self.assertEqual(heap.get_value(result.handle), "hello")
         self.assertEqual(registry["Ljava/util/List;->size()I"]([handle], heap, []).value, 1)
+
+    def test_graphics_bindings_and_float_values(self):
+        from types import SimpleNamespace
+        from dex_framework import register_framework
+
+        module = dex_bridge.DexModule(fixture())
+        signatures = [
+            "Landroid/graphics/Paint;-><init>(I)V",
+            "Landroid/graphics/Paint;->setTextSize(F)V",
+            "Landroid/graphics/Paint;->measureText(Ljava/lang/String;)F",
+        ]
+        resolver = SimpleNamespace(_hdr=SimpleNamespace(method_ids_size=len(signatures)),
+                                   get_method_sig=lambda index: signatures[index])
+        registry = {}
+        register_framework(registry, module, resolver)
+        heap = module._vm._heap
+        paint = heap.allocate("Landroid/graphics/Paint;")
+        registry[signatures[0]]([paint, 1], heap, [])
+        registry[signatures[1]]([paint, module._to_vm(24.5, "F")], heap, [])
+        self.assertEqual(heap.get_value(paint).value.text_size, 24.5)
+        self.assertEqual(module._from_vm(module._to_vm(-2.5, "F"), "F"), -2.5)
+
+    def test_lru_cache_evicts_least_recently_used(self):
+        module = dex_bridge.DexModule(fixture())
+        heap, registry = module._vm._heap, module._vm._stub_registry
+        cache = heap.allocate("Landroid/util/LruCache;")
+        keys = [heap.allocate("Ljava/lang/String;", key) for key in ("a", "b", "c")]
+        prefix = "Landroid/util/LruCache;->"
+        registry[prefix + "<init>(I)V"]([cache, 2], heap, [])
+        put = registry[prefix + "put(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;"]
+        get = registry[prefix + "get(Ljava/lang/Object;)Ljava/lang/Object;"]
+        for key in keys[:2]:
+            put([cache, key, key], heap, [])
+        get([cache, keys[0]], heap, [])
+        put([cache, keys[2], keys[2]], heap, [])
+        self.assertEqual(get([cache, keys[1]], heap, []).handle, 0)
 
 
 if __name__ == "__main__":
