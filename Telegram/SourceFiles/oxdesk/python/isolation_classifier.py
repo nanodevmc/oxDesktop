@@ -28,13 +28,20 @@ _STDLIB = frozenset((
     "hmac", "uuid", "copy", "decimal", "fractions", "statistics", "bisect",
     "heapq", "struct", "zlib", "difflib", "secrets", "traceback", "abc",
     "contextlib", "types", "warnings", "inspect", "locale", "pprint",
-    "threading", "pathlib", "weakref", "os", "__future__",
+    "threading", "concurrent.futures", "pathlib", "weakref", "os", "__future__",
+    "requests", "requests.adapters", "requests.exceptions", "bs4",
 ))
 
 _SDK = frozenset(("base_plugin", "ui", "ui.settings", "ui.bulletin", "ui.alert",
-                  "saved_tags"))
+                  "saved_tags", "file_utils"))
 
 _MODULE_ATTRS = {
+    "file_utils": frozenset((
+        "get_plugins_dir", "get_plugin_dir", "get_plugin_cache_dir", "get_cache_dir",
+        "get_files_dir", "get_images_dir", "get_videos_dir", "get_audios_dir",
+        "get_documents_dir", "ensure_dir_exists", "list_dir", "read_file", "read_file_bytes",
+        "write_file", "write_file_bytes", "delete_file",
+    )),
     "java": frozenset(("jclass", "dynamic_proxy", "jarray", "cast", "jint", "jlong",
                        "jbyte", "jfloat", "jdouble", "jboolean")),
     "java.lang": frozenset(("Class", "Boolean", "Integer", "Long", "Float")),

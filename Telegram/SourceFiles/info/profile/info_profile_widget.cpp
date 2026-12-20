@@ -14,6 +14,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "data/data_saved_sublist.h"
 #include "data/data_user.h"
 #include "dialogs/ui/dialogs_stories_content.h"
+#include "extera/extera_plugins.h"
 #include "history/history.h"
 #include "info/profile/tabs/info_profile_tabs_host.h"
 #include "info/profile/info_profile_bot_widget_page.h"
@@ -145,6 +146,13 @@ Widget::Widget(
 , _inner(setInnerWidget(object_ptr<InnerWidget>(this, controller, origin)))
 , _pinnedToTop(_inner->createPinnedToTop(this))
 , _pinnedToBottom(_inner->createPinnedToBottom(this)) {
+	if (const auto peer = controller->peer()) {
+		const auto dialog = Extera::Plugins::DialogId(peer);
+		Extera::Plugins::NotifyProfileScreen(dialog, true);
+		QObject::connect(this, &QObject::destroyed, [dialog] {
+			Extera::Plugins::NotifyProfileScreen(dialog, false);
+		});
+	}
 	controller->setSearchEnabledByContent(false);
 
 	const auto tabs = (_inner->tabsHost() != nullptr);

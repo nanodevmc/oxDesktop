@@ -71,6 +71,49 @@ class DexBridgeTests(unittest.TestCase):
         cls = dex_bridge.DexModule(fixture(False)).load_class("Test")
         self.assertEqual(cls.newInstance().getClass().getName(), "Test")
 
+    def test_network_wait_does_not_block_other_dex_calls(self):
+        import threading
+        from io import BytesIO
+        from unittest.mock import patch
+
+        module = dex_bridge.DexModule(fixture())
+        heap, registry = module._vm._heap, module._vm._stub_registry
+        connection = heap.allocate("Ljava/net/URLConnection;", {
+            "url": "https://example.org", "headers": {}, "timeout": 1})
+        started, release, acquired = (threading.Event() for _ in range(3))
+
+        def fetch(*args, **kwargs):
+            started.set()
+            release.wait(5)
+            return BytesIO(b"response")
+
+        def request():
+            with module._lock:
+                registry["Ljava/net/URLConnection;->getInputStream()Ljava/io/InputStream;"](
+                    [connection], heap, [])
+
+        def access():
+            with module._lock:
+                acquired.set()
+
+        with patch("urllib.request.urlopen", side_effect=fetch):
+            import dex_java
+            network = {}
+            dex_java.register_network(network, module)
+            registry.update(network)
+            worker = threading.Thread(target=request)
+            reader = threading.Thread(target=access)
+            worker.start()
+            try:
+                self.assertTrue(started.wait(2))
+                reader.start()
+                self.assertTrue(acquired.wait(2))
+            finally:
+                release.set()
+                worker.join(5)
+                if reader.ident is not None:
+                    reader.join(5)
+
     def test_hooks_and_unhook(self):
         cls = dex_bridge.DexModule(fixture()).load_class("Test")
         method = cls.getMethod("answer")

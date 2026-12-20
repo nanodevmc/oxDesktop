@@ -965,6 +965,14 @@ def _activate_isolated_worker(record, mode="v1"):
     import isolation_protocol
     capabilities = (isolation_protocol.COMPAT_CAPABILITIES if mode == "compat"
                     else isolation_protocol.BASE_CAPABILITIES)
+    if mode == "compat":
+        import capability_scan
+        permissions = record.meta.get("permissions") or []
+        network = (("network" in permissions) if record.meta.get("permissions_declared")
+                   else "network" in capability_scan.scan(record.path))
+        if not network:
+            capabilities = tuple(c for c in capabilities if not c.startswith("http."))
+
 
     def run():
         worker = None
@@ -972,6 +980,7 @@ def _activate_isolated_worker(record, mode="v1"):
         clean_exit = False
         try:
             import isolation_launcher
+            import isolated_file_host
             worker = isolation_launcher.start_worker(
                 record.path,
                 PLUGINS_DIR,
@@ -981,6 +990,7 @@ def _activate_isolated_worker(record, mode="v1"):
                 mode=mode,
                 archive_layout=archive_layout,
             )
+            import isolated_http_host
             from isolated_ui_host import UiSession
             ui_session = UiSession(worker.post_event)
             record.worker = worker
@@ -1002,6 +1012,8 @@ def _activate_isolated_worker(record, mode="v1"):
                     send_callback=_worker_send,
                     ui_callback=ui_session.request,
                     tags_callback=_worker_tags,
+                    files_callback=isolated_file_host.request,
+                    http_callback=isolated_http_host.request,
                 )
                 if frame is None:
                     continue
@@ -1017,6 +1029,8 @@ def _activate_isolated_worker(record, mode="v1"):
         except Exception as error:
             failure = "Isolated plugin worker failed: " + str(error)
         finally:
+            if "isolated_http_host" in locals():
+                isolated_http_host.close_plugin(record.id)
             if "ui_session" in locals():
                 ui_session.close()
             if worker is not None:
@@ -1692,6 +1706,10 @@ def _screen_event(args):
         _screen_state["profile"] = dialog_id
         _virtual_screen("profile_open", tgnet_bridge.ProfileActivity(dialog_id), "ProfileActivity.onResume")
         return True
+    elif screen == "profile_close" and _screen_state.get("profile") == dialog_id:
+        _screen_state.pop("profile", None)
+        _virtual_screen("profile_close", tgnet_bridge.ProfileActivity(dialog_id), "ProfileActivity.onPause")
+        return True
     if screen == "chat":
         profile = _screen_state.pop("profile", 0)
         if profile:
@@ -1808,6 +1826,28 @@ def _event(args):
     kind = args.get("type")
     account = args.get("account", 0)
     base = _base()
+    if kind == "gift_action":
+        import oxd_gifts
+        try:
+            return oxd_gifts.action(args)
+        except Exception:
+            log(f"Gift action hook failed: {traceback.format_exc(limit=3)}")
+            return {}
+    if kind == "gifts_list":
+        import oxd_gifts
+        try:
+            return oxd_gifts.transform(args["dialog_id"], args["data"])
+        except Exception:
+            log(f"Gift list hook failed: {traceback.format_exc(limit=3)}")
+            return args.get("data", "")
+    if kind == "user_full":
+        import oxd_gifts
+        try:
+            return oxd_gifts.transform_user(args["dialog_id"], args["data"],
+                                            _screen_state.get("profile"))
+        except Exception:
+            log(f"User full hook failed: {traceback.format_exc(limit=3)}")
+            return args.get("data", "")
     if kind == "saved_tag_name":
         return _saved_tag_name(args)
     if kind == "saved_tag_rename":
@@ -2460,7 +2500,7 @@ _METHODS = {
     "source": _source,
     "capability_lines": _capability_lines,
     "list": lambda args: [r.info() for r in _records.values()],
-    "active_count": lambda args: sum(1 for r in _records.values() if r.instance or r.worker),
+    "active_count": lambda args: sum(1 for r in tuple(_records.values()) if r.instance or r.worker),
     "table_rows": _table_rows,
     "table_row_click": _table_row_click,
     "send_hook": _send_hook,
@@ -2578,8 +2618,11 @@ _METHODS.update({
 def dispatch(method, payload):
     try:
         args = json.loads(payload) if payload else {}
-        with _lock:
+        if method in ("active_count", "sdk_update_status", "sdk_version"):
             result = _METHODS[method](args)
+        else:
+            with _lock:
+                result = _METHODS[method](args)
         return json.dumps({"ok": True, "result": result}, ensure_ascii=False)
     except Exception:
         error = traceback.format_exc(limit=6)

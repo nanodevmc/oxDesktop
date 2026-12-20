@@ -19,6 +19,12 @@ import isolated_compat
 
 
 class NamedHookTests(unittest.TestCase):
+    def test_unsupported_hook_is_reported_once_per_target(self):
+        plugin = base_plugin.BasePlugin()
+        self.assertTrue(plugin._oxd_note_hook("Example.first"))
+        self.assertFalse(plugin._oxd_note_hook("Example.first"))
+        self.assertTrue(plugin._oxd_note_hook("Example.second"))
+
     def test_isolated_named_hooks_wrap_tag_operations(self):
         plugin = isolated_compat.BasePlugin()
         seen = []

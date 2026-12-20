@@ -29,6 +29,9 @@ COMPAT_CAPABILITIES = BASE_CAPABILITIES + (
     "ui.toast", "messages.send", "ui.sheet.show", "ui.sheet.update", "ui.sheet.dismiss",
     "ui.menu.add", "ui.menu.remove", "ui.theme.color", "ui.metrics.get",
     "tags.get", "tags.rename",
+    "files.path", "files.read", "files.write", "files.delete", "files.list", "files.mkdir",
+    "http.open", "http.read", "http.close",
+    "files.exists", "files.replace",
 )
 CAPABILITIES = frozenset(COMPAT_CAPABILITIES)
 
@@ -144,6 +147,50 @@ def _validate_request_args(capability: str, args: Any) -> None:
             if (not isinstance(title, str) or len(title) > 12
                     or any(ord(char) < 32 or ord(char) == 127 for char in title)):
                 raise ProtocolError("Invalid saved tag title")
+    elif capability.startswith("http."):
+        if capability == "http.open":
+            if (set(args) != {"url", "method", "headers"}
+                    or not isinstance(args["url"], str) or not 0 < len(args["url"]) <= 4096
+                    or args["method"] not in ("GET", "HEAD")
+                    or not isinstance(args["headers"], dict)
+                    or len(args["headers"]) > 32
+                    or not all(isinstance(k, str) and isinstance(v, str)
+                               and 0 < len(k) <= 64 and len(v) <= 4096
+                               and "\r" not in k + v and "\n" not in k + v
+                               for k, v in args["headers"].items())):
+                raise ProtocolError("Invalid HTTP request")
+        elif capability in ("http.read", "http.close"):
+            if (set(args) != {"id"} or not isinstance(args["id"], str)
+                    or len(args["id"]) != 32
+                    or any(c not in "0123456789abcdef" for c in args["id"])):
+                raise ProtocolError("Invalid HTTP response id")
+        else:
+            raise ProtocolError("Invalid HTTP operation")
+    elif capability.startswith("files."):
+        if capability == "files.path":
+            if set(args) != {"kind"} or args["kind"] not in ("data", "cache", "plugins", "files"):
+                raise ProtocolError("invalid plugin directory")
+        else:
+            keys = {"path"}
+            if capability == "files.write":
+                keys.add("content")
+            if capability == "files.replace":
+                keys.add("target")
+            if capability == "files.list":
+                keys.update(("recursive", "files", "dirs", "extensions"))
+            if set(args) != keys or not isinstance(args["path"], str) or not 0 < len(args["path"]) <= 4096:
+                raise ProtocolError("invalid plugin file path")
+            if capability == "files.write" and (not isinstance(args["content"], str)
+                    or len(args["content"]) > 40000):
+                raise ProtocolError("invalid plugin file content")
+            if capability == "files.replace" and (not isinstance(args["target"], str)
+                    or not 0 < len(args["target"]) <= 4096):
+                raise ProtocolError("invalid plugin file destination")
+            if capability == "files.list" and (not all(isinstance(args[k], bool) for k in
+                    ("recursive", "files", "dirs")) or not isinstance(args["extensions"], list)
+                    or len(args["extensions"]) > 64
+                    or not all(isinstance(x, str) and len(x) <= 64 for x in args["extensions"])):
+                raise ProtocolError("invalid plugin file listing")
     elif capability == "messages.send":
         if set(args) != {"peer", "text"} or not isinstance(args["text"], str):
             raise ProtocolError("messages.send expects a peer and a string text")
@@ -293,6 +340,7 @@ def dispatch_capability(
     send_callback=None,
     ui_callback=None,
     tags_callback=None,
+    files_callback=None, http_callback=None,
 ) -> bytes:
     """Validate and dispatch one request through explicit broker callbacks.
 
@@ -337,6 +385,14 @@ def dispatch_capability(
             if tags_callback is None:
                 raise ProtocolError("capability is not brokered")
             result = tags_callback(plugin_id, capability, args)
+        elif capability.startswith("http."):
+            if http_callback is None:
+                raise ProtocolError("capability is not brokered")
+            result = http_callback(plugin_id, capability, args)
+        elif capability.startswith("files."):
+            if files_callback is None:
+                raise ProtocolError("capability is not brokered")
+            result = files_callback(plugin_id, capability, args)
         elif capability == "messages.send":
             if send_callback is None:
                 raise ProtocolError("capability is not brokered")

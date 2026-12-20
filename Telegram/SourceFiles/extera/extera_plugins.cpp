@@ -2778,6 +2778,53 @@ void NotifyChatScreen(int64 dialog) {
 	state.eventInFlight = false;
 }
 
+void NotifyProfileScreen(int64 dialog, bool open) {
+	auto &state = Instance();
+	if (!dialog || !state.started || state.eventInFlight) {
+		return;
+	}
+	state.eventInFlight = true;
+	Call(u"event"_q, QJsonObject{
+		{ u"type"_q, u"screen"_q },
+		{ u"screen"_q, open ? u"profile"_q : u"profile_close"_q },
+		{ u"dialog_id"_q, double(dialog) },
+	});
+	state.eventInFlight = false;
+}
+
+QByteArray TransformPluginData(
+		const QString &type,
+		int64 dialog,
+		const QByteArray &data) {
+	auto &state = Instance();
+	if (!state.started || state.eventInFlight || !AnyPluginActive()) {
+		return data;
+	}
+	state.eventInFlight = true;
+	const auto result = Call(u"event"_q, QJsonObject{
+		{ u"type"_q, type },
+		{ u"dialog_id"_q, double(dialog) },
+		{ u"data"_q, QString::fromLatin1(data.toBase64()) },
+	}).toString().toLatin1();
+	state.eventInFlight = false;
+	const auto decoded = QByteArray::fromBase64Encoding(result);
+	return decoded && !decoded.decoded.isEmpty() ? decoded.decoded : data;
+}
+
+QJsonObject NotifyGiftAction(int64 dialog, const QJsonObject &action) {
+	auto &state = Instance();
+	if (!state.started || state.eventInFlight || !AnyPluginActive()) {
+		return {};
+	}
+	state.eventInFlight = true;
+	auto args = action;
+	args.insert(u"type"_q, u"gift_action"_q);
+	args.insert(u"dialog_id"_q, double(dialog));
+	const auto result = Call(u"event"_q, args);
+	state.eventInFlight = false;
+	return result.toObject();
+}
+
 QJsonObject NotifyChatInput(
 		int64 dialog,
 		const QString &method,

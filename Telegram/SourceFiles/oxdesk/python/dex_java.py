@@ -748,7 +748,7 @@ def register_json(registry):
     registry[owner + "optString(ILjava/lang/String;)Ljava/lang/String;"] = get("string", True)
 
 
-def register_network(registry):
+def register_network(registry, module):
     from dextrace.vm.android_stubs import VOID, ObjectRef, Value
     from dextrace.vm.signals import _ThrowSignal
     from io import BytesIO
@@ -782,8 +782,9 @@ def register_network(registry):
         state = heap.get_value(args[0])
         try:
             request = Request(state["url"], headers=state["headers"])
-            with urlopen(request, timeout=state["timeout"]) as response:
-                data = response.read(8 * 1024 * 1024 + 1)
+            with module._lock.suspended():
+                with urlopen(request, timeout=state["timeout"]) as response:
+                    data = response.read(8 * 1024 * 1024 + 1)
             if len(data) > 8 * 1024 * 1024:
                 raise ValueError("DEX network response exceeds limit")
         except (OSError, ValueError) as error:

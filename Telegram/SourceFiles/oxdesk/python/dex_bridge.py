@@ -7,6 +7,7 @@ import struct
 import threading
 import weakref
 import zlib
+from contextlib import contextmanager
 
 
 _PRIMITIVES = {"void": "V", "boolean": "Z", "byte": "B", "short": "S", "char": "C",
@@ -21,6 +22,34 @@ _MAX_DEX = 8 * 1024 * 1024
 class _External:
     def __init__(self, value):
         self.value = value
+
+
+class _ExecutionLock:
+    def __init__(self):
+        self._lock = threading.RLock()
+        self._local = threading.local()
+
+    def __enter__(self):
+        self._lock.acquire()
+        self._local.depth = getattr(self._local, "depth", 0) + 1
+        return self
+
+    def __exit__(self, *exc):
+        self._local.depth -= 1
+        self._lock.release()
+
+    @contextmanager
+    def suspended(self):
+        depth = getattr(self._local, "depth", 0)
+        for _ in range(depth):
+            self._lock.release()
+        self._local.depth = 0
+        try:
+            yield
+        finally:
+            for _ in range(depth):
+                self._lock.acquire()
+            self._local.depth = depth
 
 
 def _descriptor(value):
@@ -82,7 +111,7 @@ def _registry(module, resolver):
     register_collections(result)
     register_java(result, module)
     register_files(result, module)
-    register_network(result)
+    register_network(result, module)
     register_json(result)
     from dex_framework import register_framework
     register_framework(result, module, resolver)
@@ -126,7 +155,7 @@ class DexModule:
         host = sys.modules.get("extera_host")
         self._plugin_id = host.current_plugin_id() if host else None
         self._hooks = {}
-        self._lock = threading.RLock()
+        self._lock = _ExecutionLock()
         self._active = threading.local()
         _MODULES.add(self)
 

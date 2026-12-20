@@ -2,6 +2,7 @@
 
 #include "ui/text/text_entity.h"
 
+#include <QtCore/QByteArray>
 #include <QtCore/QJsonValue>
 #include <QtCore/QJsonObject>
 #include <QtGui/QColor>
@@ -71,6 +72,14 @@ void ClickTableRow(const QString &token);
 void NotifyNewMessage(not_null<HistoryItem*> item);
 void NotifyAppEvent(const QString &name);
 void NotifyChatScreen(int64 dialog);
+void NotifyProfileScreen(int64 dialog, bool open);
+[[nodiscard]] QByteArray TransformPluginData(
+	const QString &type,
+	int64 dialog,
+	const QByteArray &data);
+[[nodiscard]] QJsonObject NotifyGiftAction(
+	int64 dialog,
+	const QJsonObject &action);
 QJsonObject NotifyChatInput(int64 dialog, const QString &method, const QString &phase, const QString &text = QString());
 [[nodiscard]] bool InterceptLocalUrl(const QString &url);
 
