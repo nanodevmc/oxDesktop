@@ -145,6 +145,10 @@ void Rasterize(
 
 } // namespace
 
+QColor CompanionPaletteColor(int index) {
+	return Color(kPalettes[std::clamp(index, 0, kCompanionPaletteCount - 1)]);
+}
+
 CompanionModel::CompanionModel() = default;
 
 void CompanionModel::ellipsoid(

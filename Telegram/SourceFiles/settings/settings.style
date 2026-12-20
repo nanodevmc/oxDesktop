@@ -157,6 +157,9 @@ exteraButtonWithSubtitle: SettingsButton(settingsButtonNoIcon) {
 exteraButtonWithLongSubtitle: SettingsButton(settingsButtonNoIcon) {
 	padding: margins(22px, 8px, 22px, 44px);
 }
+exteraToggleTitle: FlatLabel(defaultFlatLabel) {
+	style: boxTextStyle;
+}
 exteraSubtitle: FlatLabel(defaultFlatLabel) {
 	minWidth: 64px;
 	textFg: windowSubTextFg;

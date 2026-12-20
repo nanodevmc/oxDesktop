@@ -72,6 +72,7 @@ struct CompanionLimits {
 	bool customColor = false;
 };
 
+[[nodiscard]] QColor CompanionPaletteColor(int index);
 [[nodiscard]] CompanionAppearance CompanionForBadge(BadgeKind kind);
 [[nodiscard]] CompanionLimits CompanionLimitsForBadge(BadgeKind kind);
 [[nodiscard]] QString CompanionRole(BadgeKind kind);
