@@ -811,6 +811,32 @@ def _patch_bitmap():
     bitmap.createScaledBitmap = staticmethod(create_scaled)
 
 
+class InputFilter(JavaObject):
+    _java_name = "android.text.InputFilter"
+
+    class LengthFilter(JavaObject):
+        _java_name = "android.text.InputFilter$LengthFilter"
+
+        def __init__(self, maximum):
+            self.maximum = max(0, int(maximum))
+
+        def getMax(self):
+            return self.maximum
+
+        def filter(self, source, start, end, dest, dstart, dend):
+            def units(value):
+                return str(value).encode("utf-16-le", "surrogatepass")
+
+            source = units(source)[2 * start:2 * end]
+            remaining = self.maximum - (len(units(dest)) // 2 - (dend - dstart))
+            if remaining <= 0:
+                return "" if source else None
+            if len(source) // 2 <= remaining:
+                return None
+            result = source[:2 * remaining].decode("utf-16-le", "surrogatepass")
+            return result[:-1] if result and 0xD800 <= ord(result[-1]) <= 0xDBFF else result
+
+
 # Constants
 
 class InputType(JavaObject):
@@ -1029,11 +1055,15 @@ class SendMessageParams(JavaObject):
         self.caption = None
         self.notify = True
         self.scheduleDate = 0
+        self.searchLinks = True
 
     @staticmethod
     def of(*args, **kwargs):
         params = SendMessageParams()
         values = list(args)
+        if (len(values) >= 2 and isinstance(values[0], int)
+                and not isinstance(values[0], bool) and isinstance(values[1], str)):
+            values[0], values[1] = values[1], values[0]
         if values and isinstance(values[0], str):
             params.message = values[0]
             params.peer = values[1] if len(values) > 1 else 0
@@ -1041,6 +1071,8 @@ class SendMessageParams(JavaObject):
             params.replyToTopMsg = values[3] if len(values) > 3 else None
             entities = values[6] if len(values) > 6 else None
             params.entities = entities
+            if len(values) > 5 and isinstance(values[5], bool):
+                params.searchLinks = values[5]
         elif values:
             first = values[0]
             if getattr(first, "sizes", None) is not None:
@@ -1433,7 +1465,7 @@ def install(shims):
         "android.content": {"Context": context, "ClipData": ClipData, "ClipboardManager": ClipboardManager,
                             "DialogInterface": DialogInterface},
         "android.os": {"Environment": Environment},
-        "android.text": {"InputType": InputType},
+        "android.text": {"InputType": InputType, "InputFilter": InputFilter},
         "android.view": {"ViewGroup": group},
         "android.graphics": {"BitmapFactory": BitmapFactory, "PorterDuff": PorterDuff,
                              "PorterDuffColorFilter": PorterDuffColorFilter,

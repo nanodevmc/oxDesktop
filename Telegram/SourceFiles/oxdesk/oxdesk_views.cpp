@@ -568,6 +568,9 @@ void RefreshResource(QLabel *label) {
 	if (type == u"textview"_q || type == u"edittext"_q) {
 		if (type == u"edittext"_q) {
 			auto edit = new QLineEdit(parent);
+			if (const auto limit = node.value(u"max_length"_q); limit.isDouble()) {
+				edit->setMaxLength(limit.toInt());
+			}
 			edit->setText(node.value(u"text"_q).toString());
 			edit->setPlaceholderText(node.value(u"hint"_q).toString());
 			QObject::connect(edit, &QLineEdit::textChanged, [=](const QString &text) {
@@ -876,6 +879,10 @@ void ApplyUpdate(const QJsonObject &payload) {
 	} else if (op == u"hint"_q) {
 		if (auto edit = qobject_cast<QLineEdit*>(widget)) {
 			edit->setPlaceholderText(payload.value(u"value"_q).toString());
+		}
+	} else if (op == u"max_length"_q) {
+		if (auto edit = qobject_cast<QLineEdit*>(widget)) {
+			edit->setMaxLength(payload.value(u"value"_q).toInt());
 		}
 	} else if (op == u"touch_listener"_q) {
 		SetTouchListenerEnabled(
