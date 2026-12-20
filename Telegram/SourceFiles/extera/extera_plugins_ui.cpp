@@ -1469,6 +1469,20 @@ void FillPluginsList(
 		// the containing settings section to recompute its natural width.
 		const auto availableWidth = container->width();
 		container->clear();
+		const auto refresh = container->add(
+			object_ptr<Ui::SettingsButton>(
+				container,
+				tr::lng_oxd_plugins_refresh(),
+				st::settingsButtonNoIcon));
+		refresh->setClickedCallback([=] {
+			crl::on_main(controller, [=] {
+				const auto result = Call(u"refresh"_q).toObject();
+				controller->showToast(result.isEmpty()
+					|| result.value(u"errors"_q).toInt()
+					? tr::lng_oxd_plugins_refresh_failed(tr::now)
+					: tr::lng_oxd_plugins_refreshed(tr::now));
+			});
+		});
 		const auto catalog = container->add(
 			object_ptr<Ui::SettingsButton>(
 				container,

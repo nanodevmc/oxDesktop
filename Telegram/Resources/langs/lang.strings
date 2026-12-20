@@ -10354,6 +10354,9 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 "lng_oxd_plugin_port_fix_copied" = "The response needs changes. A correction prompt was copied; ask the AI again, then paste the corrected response here.";
 "lng_oxd_plugin_port_invalid" = "The response does not contain a valid plugin. Paste the complete Python plugin inside a ```python code block.";
 "lng_oxd_plugin_port_saved" = "The ported plugin was saved for review. You can install it from the opened folder.";
+"lng_oxd_plugins_refresh" = "Refresh plugin list";
+"lng_oxd_plugins_refreshed" = "Plugin list refreshed";
+"lng_oxd_plugins_refresh_failed" = "Some plugins could not be refreshed. Check the logs and try again.";
 "lng_oxd_plugin_reload" = "Reload";
 "lng_oxd_plugin_perm_none" = "No permissions granted";
 "lng_oxd_plugin_no_settings" = "The plugin has no settings.";

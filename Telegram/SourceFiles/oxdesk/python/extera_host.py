@@ -440,6 +440,11 @@ def _disable_after_crash(record, source):
 class Record:
     def __init__(self, path, meta):
         self.path = path
+        try:
+            self.digest = file_sha256(path)
+        except OSError:
+            self.digest = None
+        self.extract_dir = None
         self.meta = meta
         self.id = meta["id"]
         self.module = None
@@ -554,6 +559,12 @@ def _set_enabled_state(plugin_id, enabled):
     _save_state(state)
 
 
+class _PluginSourceLoader(importlib.machinery.SourceFileLoader):
+    def get_code(self, fullname):
+        path = self.get_filename(fullname)
+        return self.source_to_code(self.get_data(path), path)
+
+
 class _PluginModuleFinder(importlib.abc.MetaPathFinder):
     def find_spec(self, fullname, path=None, target=None):
         if path is not None or fullname in sys.modules:
@@ -568,7 +579,8 @@ class _PluginModuleFinder(importlib.abc.MetaPathFinder):
         import tempfile
         if record.meta.get("is_archive") or (os.path.isfile(record.path) and zipfile.is_zipfile(record.path)):
             base_dir = PLUGINS_DIR or tempfile.gettempdir()
-            extract_dir = os.path.join(base_dir, ".extracted", record.id)
+            extract_dir = os.path.join(base_dir, ".extracted", record.id, record.digest or "unknown")
+            record.extract_dir = extract_dir
             if not os.path.isdir(extract_dir):
                 with zipfile.ZipFile(record.path, "r") as zf:
                     zf.extractall(extract_dir)
@@ -581,7 +593,7 @@ class _PluginModuleFinder(importlib.abc.MetaPathFinder):
                     break
         import oxd_runtime
         loader = oxd_runtime.PluginLoader(
-            importlib.machinery.SourceFileLoader(fullname, target_path), record.id)
+            _PluginSourceLoader(fullname, target_path), record.id)
         return importlib.util.spec_from_file_location(
             fullname, target_path, loader=loader)
 
@@ -1197,6 +1209,10 @@ def _deactivate(record):
     if record.elyx:
         import oxd_elyx
         oxd_elyx.unload(record.id)
+    if record.extract_dir is not None:
+        if record.extract_dir in sys.path:
+            sys.path.remove(record.extract_dir)
+        record.extract_dir = None
     sys.modules.pop(record.id, None)
     sys.modules.pop("plugin_" + record.id, None)
     return worker_still_stopping
@@ -2307,6 +2323,69 @@ def _set_auto_isolation(args):
     return [r.info() for r in _records.values()]
 
 
+def _refresh(args):
+    import metadata_parser
+    import oxd_elyx
+    existing = {os.path.normcase(os.path.abspath(r.path)): r
+                for r in _records.values()}
+    seen = set()
+    changed = False
+    errors = 0
+    names = sorted(os.listdir(PLUGINS_DIR)) if os.path.isdir(PLUGINS_DIR) else []
+    for name in names:
+        if not (name.lower().endswith((".plugin", ".py")) or oxd_elyx.is_elyx(name)):
+            continue
+        path = os.path.join(PLUGINS_DIR, name)
+        key = os.path.normcase(os.path.abspath(path))
+        seen.add(key)
+        old = existing.get(key)
+        try:
+            digest = file_sha256(path)
+            if old and old.digest == digest:
+                continue
+            metadata_parser._metadata_cache.pop(path, None)
+            meta = read_metadata(path)
+        except Exception as e:
+            log(f"bad plugin file {name}: {e}")
+            errors += 1
+            continue
+        other = _records.get(meta["id"])
+        if other is not None and other is not old:
+            log(f"duplicate plugin id {meta['id']}: {name}")
+            errors += 1
+            continue
+        if old is not None:
+            if _deactivate(old):
+                old.error = _text("ox_py_worker_still_stopping")
+                changed = True
+                errors += 1
+                continue
+            _records.pop(old.id, None)
+        record = Record(path, meta)
+        _records[record.id] = record
+        changed = True
+        if old is None or old.id != record.id:
+            _set_enabled_state(record.id, False)
+        elif is_enabled(record.id) and not _safe_mode:
+            _activate(record)
+        elif is_enabled(record.id):
+            record.error = "OXD_PLUGIN_SAFE_MODE"
+    for key, record in existing.items():
+        if key in seen or _records.get(record.id) is not record:
+            continue
+        if _deactivate(record):
+            record.error = _text("ox_py_worker_still_stopping")
+            changed = True
+            errors += 1
+            continue
+        _records.pop(record.id, None)
+        changed = True
+    _install_plugin_importer()
+    if changed:
+        _extera.plugins_changed()
+    return {"errors": errors}
+
+
 def _reload(args):
     record = _records.get(args["id"])
     if not record:
@@ -2333,6 +2412,7 @@ _METHODS = {
     "init": _init,
     "shutdown": _shutdown,
     "reload": _reload,
+    "refresh": _refresh,
     "safe_mode": _set_safe_mode,
     "auto_isolation": _set_auto_isolation,
     "language_changed": _set_language,
