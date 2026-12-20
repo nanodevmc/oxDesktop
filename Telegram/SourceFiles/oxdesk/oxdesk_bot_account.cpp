@@ -955,7 +955,7 @@ void RequestCachedHistory(
 		messages.erase(ranges::remove_if(messages, [=](const MTPMessage &message) {
 			const auto id = IdFromMessage(message);
 			return (before && id >= before) || (after && id <= after);
-		}), end(messages));
+		}), messages.end());
 		const auto peers = tracker ? tracker->peersFor(messages) : Collected();
 		done(MTP_messages_messages(
 			MTP_vector<MTPMessage>(std::move(messages)),
