@@ -154,14 +154,14 @@ editHistoryDate: FlatLabel(defaultFlatLabel) {
 	textFg: windowSubTextFg;
 	style: TextStyle(defaultTextStyle) {
 		font: font(13px semibold);
-	};
+	}
 }
 editHistoryText: FlatLabel(defaultFlatLabel) {
 	minWidth: 0px;
 	align: align(topleft);
 	style: TextStyle(defaultTextStyle) {
 		lineHeight: 21px;
-	};
+	}
 }
 
 aboutWidth: 390px;
