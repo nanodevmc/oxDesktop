@@ -45,7 +45,7 @@ _MODULE_ATTRS = {
     "android.graphics.drawable": frozenset(("ColorDrawable", "GradientDrawable")),
     "android.graphics": frozenset(("Typeface",)),
     "android.util": frozenset(("TypedValue",)),
-    "android.text": frozenset(("TextWatcher",)),
+    "android.text": frozenset(("TextWatcher", "InputFilter")),
     "android.content": frozenset(("DialogInterface", "Context")),
     "android.app": frozenset(("AlertDialog", "Activity")),
     "org.telegram.ui.ActionBar": frozenset(("AlertDialog", "Theme")),

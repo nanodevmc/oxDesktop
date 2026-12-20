@@ -1,6 +1,7 @@
 """Small Android-style UI facade for isolated plugins."""
 
 from isolated_ui_schema import MAX_SHEETS, MAX_TEXT
+from android_input_filter import InputFilter
 
 _call = None
 _next = 0
@@ -380,6 +381,16 @@ class EditText(TextView):
         super().__init__(context)
         self._kind = "edit"
         self._watchers = []
+        self._filters = []
+
+    def setFilters(self, filters):
+        self._filters = list(filters or [])
+        self._set("max_length", min(
+            (f.getMax() for f in self._filters if isinstance(f, InputFilter.LengthFilter)),
+            default=2147483647))
+
+    def getFilters(self):
+        return list(self._filters)
 
     def setHint(self, hint):
         self._set("hint", str(hint or ""))
@@ -632,7 +643,7 @@ def modules(existing):
         "android.graphics.drawable": (ColorDrawable, GradientDrawable),
         "android.graphics": (Typeface,),
         "android.util": (TypedValue,),
-        "android.text": (TextWatcher,),
+        "android.text": (TextWatcher, InputFilter),
         "android.content": (DialogInterface, Context),
         "android.app": (AlertDialog, Activity),
         "org.telegram.ui.ActionBar": (AlertDialog, Theme),
@@ -653,6 +664,8 @@ def modules(existing):
         "android.widget.TextView": TextView, "android.widget.EditText": EditText,
         "android.widget.LinearLayout": LinearLayout, "android.widget.FrameLayout": FrameLayout,
         "android.widget.ScrollView": ScrollView, "android.text.TextWatcher": TextWatcher,
+        "android.text.InputFilter": InputFilter,
+        "android.text.InputFilter$LengthFilter": InputFilter.LengthFilter,
         "android.content.DialogInterface": DialogInterface,
         "android.app.AlertDialog": AlertDialog,
         "android.content.Context": Context, "android.app.Activity": Activity,
