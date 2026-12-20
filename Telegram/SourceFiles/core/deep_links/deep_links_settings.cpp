@@ -86,6 +86,12 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "window/window_session_controller.h"
 
 namespace Core::DeepLinks {
+
+::Settings::Type ResolveSectionForHighlight(
+	not_null<::Main::Session*> session,
+	const QString &highlight,
+	::Settings::Type fallback);
+
 namespace {
 
 Result ShowLanguageBox(const Context &ctx, const QString &highlightId = QString()) {
