@@ -223,6 +223,7 @@ jobs:
           df -h /
 
       - name: Restore Docker environment from Release
+        background: true
         if: steps.diff_check.outputs.skip_cpp_build != 'true'
         id: docker_release
         env:
@@ -241,40 +242,6 @@ jobs:
             echo "Prebuilt Docker environment not found in release, will build."
             echo "DOCKER_CACHE_HIT=false" >> "$GITHUB_ENV"
           fi
-
-      - name: Mark libraries build start
-        if: steps.diff_check.outputs.skip_cpp_build != 'true' && env.DOCKER_CACHE_HIT != 'true'
-        run: echo "LIBS_BUILD_START=$(date +%s)" >> "$GITHUB_ENV"
-
-      - name: Libraries
-        if: steps.diff_check.outputs.skip_cpp_build != 'true' && env.DOCKER_CACHE_HIT != 'true'
-        run: docker build --tag "$IMAGE_TAG" Telegram/build/docker/centos_env
-
-      - name: Measure libraries build
-        if: steps.diff_check.outputs.skip_cpp_build != 'true' && env.DOCKER_CACHE_HIT != 'true'
-        run: |
-          SECONDS_TAKEN=$(( $(date +%s) - LIBS_BUILD_START ))
-          echo "Libraries took ${SECONDS_TAKEN} s."
-          [ "$SECONDS_TAKEN" -lt 15 ] && echo "Under 15 s: nothing was built, publishing is skipped."
-          echo "LIBS_BUILD_SECONDS=$SECONDS_TAKEN" >> "$GITHUB_ENV"
-
-      - name: Publish Docker environment to Release (one-time)
-        if: steps.diff_check.outputs.skip_cpp_build != 'true' && success() && env.DOCKER_CACHE_HIT != 'true' && fromJSON(env.LIBS_BUILD_SECONDS || '0') >= 15
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-        run: |
-          command -v zstd >/dev/null 2>&1 || { sudo apt-get update && sudo apt-get install -y zstd; }
-          ARCHIVE="${DOCKER_CACHE_ARCHIVE:-oxDesktop-centos-env-cache-key-missing.tar.zst}"
-          echo "Exporting and compressing Docker image $IMAGE_TAG..."
-          docker save "$IMAGE_TAG" | zstd -3 -T0 -o "$ARCHIVE"
-          ls -lh "$ARCHIVE"
-          if gh release view ci-cache -R "$GH_REPO" >/dev/null 2>&1; then
-            gh release upload ci-cache "$ARCHIVE" -R "$GH_REPO" --clobber
-          else
-            gh release create ci-cache "$ARCHIVE" -R "$GH_REPO" --title "CI Cache (Automated Prebuilt Assets)" --notes "Automated permanent prebuilt libraries and docker cache" --prerelease
-          fi
-          rm -f "$ARCHIVE"
 
       - name: Restore incremental CMake build tree
         background: true
@@ -329,8 +296,43 @@ jobs:
         if: steps.diff_check.outputs.skip_cpp_build != 'true' && steps.build_tree.outputs.cache-matched-key != ''
         run: python3 -B tools/ci_source_mtimes.py apply . out/ox_src_manifest.json
 
-      - name: Wait for incremental CMake build tree
+
+      - name: Wait for Linux preparation
         wait-all:
+
+      - name: Mark libraries build start
+        if: steps.diff_check.outputs.skip_cpp_build != 'true' && env.DOCKER_CACHE_HIT != 'true'
+        run: echo "LIBS_BUILD_START=$(date +%s)" >> "$GITHUB_ENV"
+
+      - name: Libraries
+        if: steps.diff_check.outputs.skip_cpp_build != 'true' && env.DOCKER_CACHE_HIT != 'true'
+        run: docker build --tag "$IMAGE_TAG" Telegram/build/docker/centos_env
+
+      - name: Measure libraries build
+        if: steps.diff_check.outputs.skip_cpp_build != 'true' && env.DOCKER_CACHE_HIT != 'true'
+        run: |
+          SECONDS_TAKEN=$(( $(date +%s) - LIBS_BUILD_START ))
+          echo "Libraries took ${SECONDS_TAKEN} s."
+          [ "$SECONDS_TAKEN" -lt 15 ] && echo "Under 15 s: nothing was built, publishing is skipped."
+          echo "LIBS_BUILD_SECONDS=$SECONDS_TAKEN" >> "$GITHUB_ENV"
+
+      - name: Publish Docker environment to Release (one-time)
+        if: steps.diff_check.outputs.skip_cpp_build != 'true' && success() && env.DOCKER_CACHE_HIT != 'true' && fromJSON(env.LIBS_BUILD_SECONDS || '0') >= 15
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          command -v zstd >/dev/null 2>&1 || { sudo apt-get update && sudo apt-get install -y zstd; }
+          ARCHIVE="${DOCKER_CACHE_ARCHIVE:-oxDesktop-centos-env-cache-key-missing.tar.zst}"
+          echo "Exporting and compressing Docker image $IMAGE_TAG..."
+          docker save "$IMAGE_TAG" | zstd -3 -T0 -o "$ARCHIVE"
+          ls -lh "$ARCHIVE"
+          if gh release view ci-cache -R "$GH_REPO" >/dev/null 2>&1; then
+            gh release upload ci-cache "$ARCHIVE" -R "$GH_REPO" --clobber
+          else
+            gh release create ci-cache "$ARCHIVE" -R "$GH_REPO" --title "CI Cache (Automated Prebuilt Assets)" --notes "Automated permanent prebuilt libraries and docker cache" --prerelease
+          fi
+          rm -f "$ARCHIVE"
 
       - name: Build
         id: build
