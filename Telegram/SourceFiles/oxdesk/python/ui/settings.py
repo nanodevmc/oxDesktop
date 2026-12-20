@@ -425,9 +425,16 @@ def describe(item: Any, index: int) -> Optional[Dict[str, Any]]:
     raw_kind = type(item).__name__.lower()
     subpage = callable(getattr(item, "create_sub_fragment", None))
     if raw_kind == "custom":
-        # Android draws Custom rows with its own View/UItem/Factory, which
-        # cannot cross the JSON bridge. Show what the row carries (a label,
-        # a click, a subpage); only a row with none of these is unsupported.
+        import android_views
+        view = getattr(item, "view", None)
+        if isinstance(view, android_views.View):
+            android_views._mark_live(view, view._id)
+            return {
+                "index": index,
+                "kind": "custom_view",
+                "view": android_views._node(view),
+                "height": view.getHeight(),
+            }
         label = _custom_label(item)
         clickable = _custom_click(item) is not None
         if label is None and not clickable and not subpage:

@@ -22,6 +22,14 @@ def initialize_fields(module, resolver):
             locale = {"US": "en_US", "ROOT": "", "ENGLISH": "en"}[name]
             module._vm._static_fields[sig] = module._vm._heap.allocate(owner, locale)
             continue
+        if owner == "Landroid/os/AsyncTask;" and name == "THREAD_POOL_EXECUTOR":
+            module._vm._static_fields[sig] = module._vm._heap.allocate(desc, object())
+            continue
+        if owner == "Ljava/nio/charset/StandardCharsets;" and name in (
+                "UTF_8", "UTF_16", "US_ASCII", "ISO_8859_1"):
+            module._vm._static_fields[sig] = module._vm._heap.allocate(
+                desc, name.replace("_", "-"))
+            continue
         cls = classes.get(owner)
         value = vars(cls).get(name) if cls else None
         if isinstance(value, (int, bool, str)):
@@ -37,16 +45,31 @@ def register_framework(registry, module, resolver):
     import oxd_java
 
     graphics = {
+        "Landroid/graphics/drawable/GradientDrawable;": android_views.GradientDrawable,
+        "Landroid/graphics/drawable/ColorDrawable;": android_views.ColorDrawable,
+        "Landroid/graphics/drawable/Drawable;": android_views.Drawable,
         "Landroid/graphics/Paint;": android_views.Paint,
         "Landroid/graphics/Bitmap;": android_views.Bitmap,
         "Landroid/graphics/BitmapFactory;": oxd_android.BitmapFactory,
+        "Landroid/graphics/BitmapFactory$Options;": oxd_android.BitmapFactory.Options,
         "Landroid/graphics/Canvas;": android_views.Canvas,
         "Landroid/graphics/RectF;": android_views.RectF,
         "Landroid/graphics/Path;": android_views.Path,
         "Landroid/graphics/LinearGradient;": android_views.LinearGradient,
+        "Landroid/graphics/RadialGradient;": android_views.RadialGradient,
         "Landroid/graphics/Typeface;": android_views.Typeface,
         "Landroid/graphics/Color;": oxd_java.Color,
         "Landroid/view/View;": android_views.View,
+        "Landroid/view/ViewGroup;": android_views.ViewGroup,
+        "Landroid/widget/FrameLayout;": android_views.FrameLayout,
+        "Landroid/widget/LinearLayout;": android_views.LinearLayout,
+        "Landroid/widget/HorizontalScrollView;": android_views.HorizontalScrollView,
+        "Landroid/widget/ScrollView;": android_views.ScrollView,
+        "Landroid/widget/TextView;": android_views.TextView,
+        "Landroid/widget/ImageView;": android_views.ImageView,
+        "Landroid/view/ViewGroup$LayoutParams;": android_views.LayoutParams,
+        "Landroid/widget/FrameLayout$LayoutParams;": android_views.FrameLayout.LayoutParams,
+        "Landroid/widget/LinearLayout$LayoutParams;": android_views.LinearLayout.LayoutParams,
     }
 
     def graphics_call(cls, sig):
@@ -62,8 +85,14 @@ def register_framework(registry, module, resolver):
                         word |= words[index] << 32
                         index += 1
                     args.append(module._from_vm(word, desc))
-                from dex_bridge import _External
-                heap.set_value(words[0], _External(cls(*args)))
+                from dex_bridge import DexObject, _External
+                instance = cls(*args)
+                heap.set_value(words[0], _External(instance))
+                if isinstance(instance, android_views.View):
+                    owner = heap.get_class(words[0])
+                    draw = owner + "->onDraw(Landroid/graphics/Canvas;)V"
+                    if draw in module.methods:
+                        instance._dex_draw = (module, DexObject(module, words[0]), draw)
                 return VOID
             return initialize
         method = inspect.getattr_static(cls, name, None)
@@ -144,6 +173,34 @@ def register_framework(registry, module, resolver):
             return Wide(converted) if result in ("J", "D") else Value(converted)
         return run
 
+    def math_call(sig):
+        import math
+        _, name, params, result = __import__("dex_bridge")._signature(sig)
+        functions = {"abs": abs, "min": min, "max": max, "ceil": math.ceil,
+                     "floor": math.floor, "sqrt": math.sqrt, "sin": math.sin,
+                     "cos": math.cos, "tan": math.tan, "toRadians": math.radians,
+                     "toDegrees": math.degrees, "pow": math.pow,
+                     "round": lambda value: math.floor(value + 0.5)}
+        if name not in functions:
+            return None
+
+        def run(words, heap, trace):
+            values = []
+            index = 0
+            for desc in params:
+                word = words[index]
+                index += 1
+                if desc in ("J", "D"):
+                    word |= words[index] << 32
+                    index += 1
+                values.append(module._from_vm(word, desc))
+            value = functions[name](*values)
+            if result in ("F", "D"):
+                value = float(value)
+            converted = module._to_vm(value, result)
+            return Wide(converted) if result in ("J", "D") else Value(converted)
+        return run
+
     def xposed_call(sig):
         owner, name, params, result = __import__("dex_bridge")._signature(sig)
         if name == "<init>":
@@ -174,13 +231,15 @@ def register_framework(registry, module, resolver):
         return hook
 
     methods = {
-        "Landroid/content/Context;": {"getClassLoader", "getFilesDir", "getCodeCacheDir",
+        "Landroid/content/Context;": {"getClassLoader", "getFilesDir", "getCodeCacheDir", "getResources",
                                       "getApplicationContext", "getPackageName"},
+        "Landroid/content/res/Resources;": {"getDisplayMetrics", "getConfiguration", "getDimension",
+                                          "getDimensionPixelSize", "getColor", "getString"},
         "Ljava/lang/ClassLoader;": {"loadClass", "getParent"},
         "Ljava/lang/Class;": {"forName", "getName", "getSimpleName", "getMethod",
                                "getDeclaredMethod", "getMethods", "getDeclaredMethods",
                                "getDeclaredConstructor", "getConstructor", "getDeclaredField",
-                               "getField", "getClassLoader"},
+                               "getField", "getClassLoader", "getSuperclass"},
         "Ljava/lang/reflect/Method;": {"getName", "getDeclaringClass", "getParameterTypes",
                                        "getParameterCount", "getReturnType", "setAccessible",
                                        "invoke"},
@@ -194,6 +253,12 @@ def register_framework(registry, module, resolver):
         sig = resolver.get_method_sig(index)
         owner, rest = sig.split("->", 1)
         name = rest.split("(", 1)[0]
+        if owner in ("Ljava/lang/Math;", "Ljava/lang/StrictMath;"):
+            binding = math_call(sig)
+            if binding:
+                registry[sig] = binding
+        if owner == "Landroid/util/Log;" and name in ("d", "i", "w", "e", "v"):
+            registry[sig] = lambda words, heap, trace: Value(0)
         if owner.startswith("Lde/robv/android/xposed/"):
             binding = xposed_call(sig)
             if binding:
@@ -202,5 +267,18 @@ def register_framework(registry, module, resolver):
             binding = graphics_call(graphics[owner], sig)
             if binding:
                 registry[sig] = binding
+        if owner in module._vm._hierarchy._superclass and sig not in module.methods and sig not in registry:
+            parent = module._vm._hierarchy._superclass.get(owner)
+            seen = set()
+            while parent and parent not in seen:
+                seen.add(parent)
+                if parent + "->" + rest in module.methods:
+                    break
+                if parent in graphics:
+                    binding = graphics_call(graphics[parent], sig)
+                    if binding:
+                        registry[sig] = binding
+                        break
+                parent = module._vm._hierarchy._superclass.get(parent)
         if name in methods.get(owner, ()) and sig not in registry:
             registry[sig] = call(sig)

@@ -16,6 +16,7 @@
 #include "styles/style_window.h"
 
 #include <QtCore/QCoreApplication>
+#include <QtCore/QBuffer>
 #include <QtCore/QThread>
 #include <QtWidgets/QScrollBar>
 
@@ -28,10 +29,12 @@
 #include <QtCore/QVariant>
 #include <QtGui/QFontMetrics>
 #include <QtGui/QGuiApplication>
+#include <QtGui/QImageReader>
 #include <QtGui/QMouseEvent>
 #include <QtGui/QPainter>
 #include <QtGui/QPainterPath>
 #include <QtGui/QLinearGradient>
+#include <QtGui/QRadialGradient>
 #include <QtWidgets/QLabel>
 #include <QtWidgets/QGridLayout>
 #include <QtWidgets/QApplication>
@@ -206,6 +209,8 @@ private:
 std::map<int64, QPointer<TouchBridge>> TouchBridges;
 QMutex CanvasMutex;
 std::map<int64, QImage> Canvases;
+std::map<int64, QImage> DecodedBitmaps;
+qint64 DecodedBitmapBytes = 0;
 QMutex MetricsMutex;
 double DpScale = 0.;
 int WidthPx = 0;
@@ -249,6 +254,33 @@ protected:
 		QLabel::mouseReleaseEvent(event);
 	}
 
+};
+
+class ClickWidget final : public QWidget {
+public:
+	ClickWidget(QWidget *parent, int64 id, bool clickable)
+	: QWidget(parent)
+	, _id(id)
+	, _clickable(clickable) {
+	}
+
+	void setClickable(bool clickable) {
+		_clickable = clickable;
+	}
+
+protected:
+	void mouseReleaseEvent(QMouseEvent *event) override {
+		if (_clickable && rect().contains(event->pos())) {
+			Extera::Plugins::Call(u"view_click"_q, QJsonObject{
+				{ u"id"_q, double(_id) },
+			});
+		}
+		QWidget::mouseReleaseEvent(event);
+	}
+
+private:
+	const int64 _id;
+	bool _clickable = false;
 };
 
 class ImageLabel final : public ClickLabel {
@@ -525,6 +557,10 @@ void ApplyCommon(QWidget *widget, const QJsonObject &node) {
 [[nodiscard]] QPixmap CanvasPixmap(int64 id) {
 	{
 		QMutexLocker lock(&CanvasMutex);
+		const auto decoded = DecodedBitmaps.find(id);
+		if (decoded != DecodedBitmaps.end()) {
+			return QPixmap::fromImage(decoded->second);
+		}
 		const auto it = Canvases.find(id);
 		if (it != Canvases.end()) {
 			return QPixmap::fromImage(it->second);
@@ -727,7 +763,7 @@ void RefreshResource(QLabel *label) {
 		ApplyCommon(slider, node);
 		return slider;
 	}
-	auto widget = new QWidget(parent);
+	auto widget = new ClickWidget(parent, id, node.value(u"clickable"_q).toBool());
 	widget->setAttribute(Qt::WA_TransparentForMouseEvents, false);
 	if (type == u"framelayout"_q || type == u"aspectratio"_q) {
 		widget->setProperty("aspect_ratio", node.value(u"aspect_ratio"_q).toDouble());
@@ -857,7 +893,11 @@ void ApplyUpdate(const QJsonObject &payload) {
 		return;
 	}
 	auto widget = it->second;
-	if (op == u"scale_type"_q) {
+	if (op == u"clickable"_q) {
+		if (const auto clickable = dynamic_cast<ClickWidget*>(widget.data())) {
+			clickable->setClickable(payload.value(u"value"_q).toBool());
+		}
+	} else if (op == u"scale_type"_q) {
 		widget->setProperty("scale_type", payload.value(u"value"_q).toInt());
 		widget->update();
 	} else if (op == u"aspect_ratio"_q || op == u"resize_mode"_q) {
@@ -1120,10 +1160,22 @@ void PaintOps(QPainter &p, const QJsonArray &ops) {
 		}
 		const auto gradient = paint.value(u"gradient"_q).toObject();
 		const auto points = gradient.value(u"points"_q).toArray();
+		const auto radial = gradient.value(u"radial"_q).toArray();
 		const auto colors = gradient.value(u"colors"_q).toArray();
 		if (style != 1 && points.size() == 4 && colors.size() >= 2) {
 			auto brush = QLinearGradient(points[0].toDouble(), points[1].toDouble(),
 				points[2].toDouble(), points[3].toDouble());
+			const auto positions = gradient.value(u"positions"_q).toArray();
+			for (auto i = 0; i != colors.size(); ++i) {
+				brush.setColorAt(positions.size() == colors.size()
+					? positions[i].toDouble() : double(i) / (colors.size() - 1),
+					FromArgb(colors[i].toInteger()));
+			}
+			p.setBrush(brush);
+		} else if (style != 1 && radial.size() == 3 && colors.size() >= 2
+			&& radial[2].toDouble() > 0) {
+			auto brush = QRadialGradient(radial[0].toDouble(),
+				radial[1].toDouble(), radial[2].toDouble());
 			const auto positions = gradient.value(u"positions"_q).toArray();
 			for (auto i = 0; i != colors.size(); ++i) {
 				brush.setColorAt(positions.size() == colors.size()
@@ -1194,16 +1246,21 @@ void PaintOps(QPainter &p, const QJsonArray &ops) {
 			p.drawText(point, text);
 		} else if (name == u"bitmap"_q) {
 			QMutexLocker lock(&CanvasMutex);
-			const auto it = Canvases.find(op.value(u"bitmap"_q).toInteger());
-			if (it != Canvases.end()) {
+			const auto id = op.value(u"bitmap"_q).toInteger();
+			const auto decoded = DecodedBitmaps.find(id);
+			const auto it = Canvases.find(id);
+			const auto image = (decoded != DecodedBitmaps.end())
+				? &decoded->second
+				: (it != Canvases.end() ? &it->second : nullptr);
+			if (image) {
 				const auto rect = op.value(u"rect"_q).toArray();
 				if (rect.size() == 4) {
 					p.drawImage(QRectF(rect[0].toDouble(), rect[1].toDouble(),
 						rect[2].toDouble() - rect[0].toDouble(),
-						rect[3].toDouble() - rect[1].toDouble()), it->second);
+						rect[3].toDouble() - rect[1].toDouble()), *image);
 				} else {
 					p.drawImage(QPointF(op.value(u"x"_q).toDouble(),
-						op.value(u"y"_q).toDouble()), it->second);
+						op.value(u"y"_q).toDouble()), *image);
 				}
 			}
 		}
@@ -1229,6 +1286,10 @@ void PaintOps(QPainter &p, const QJsonArray &ops) {
 }
 
 } // namespace
+
+QWidget *CreateInlineView(const QJsonObject &node, QWidget *parent) {
+	return BuildNode(node, parent);
+}
 
 void ShowSheet(const QString &payload) {
 	const auto data = QJsonDocument::fromJson(payload.toUtf8()).object();
@@ -1332,6 +1393,38 @@ void RenderCanvas(int64 id, int width, int height, const QString &ops) {
 	if (Canvases.size() > 128) {
 		Canvases.erase(Canvases.begin());
 	}
+}
+
+QSize DecodeBitmap(int64 id, const QByteArray &data, int sample) {
+	if (data.size() > 8 * 1024 * 1024) {
+		return {};
+	}
+	auto buffer = QBuffer();
+	buffer.setData(data);
+	buffer.open(QIODevice::ReadOnly);
+	auto reader = QImageReader(&buffer);
+	const auto size = reader.size();
+	if (!size.isValid() || qint64(size.width()) * size.height() > 16 * 1024 * 1024) {
+		return {};
+	}
+	if (sample > 1) {
+		reader.setScaledSize(QSize(
+			std::max(1, size.width() / sample),
+			std::max(1, size.height() / sample)));
+	}
+	auto image = reader.read();
+	if (image.isNull()) {
+		return {};
+	}
+	const auto result = image.size();
+	QMutexLocker lock(&CanvasMutex);
+	DecodedBitmapBytes += image.sizeInBytes();
+	DecodedBitmaps[id] = std::move(image);
+	while (DecodedBitmapBytes > 128 * 1024 * 1024 && DecodedBitmaps.size() > 1) {
+		DecodedBitmapBytes -= DecodedBitmaps.begin()->second.sizeInBytes();
+		DecodedBitmaps.erase(DecodedBitmaps.begin());
+	}
+	return result;
 }
 
 double MeasureText(const QString &text, int sizePx, bool bold) {

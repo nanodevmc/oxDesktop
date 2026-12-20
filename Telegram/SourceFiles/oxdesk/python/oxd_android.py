@@ -773,6 +773,25 @@ class BitmapFactory(JavaObject):
         chunk = _to_bytes(data)
         if length is not None:
             chunk = chunk[int(offset):int(offset) + int(length)]
+        native = getattr(_extera, "views_decode_bitmap", None)
+        if native is not None:
+            import android_views
+
+            with android_views._lock:
+                android_views._bitmaps[0] += 1
+                bitmap_id = android_views._bitmaps[0]
+            sample = max(1, int(getattr(options, "inSampleSize", 1) or 1))
+            width, height = native(bitmap_id, chunk, sample)
+            if width <= 0 or height <= 0:
+                return None
+            if options is not None:
+                options.outWidth, options.outHeight = width, height
+                if getattr(options, "inJustDecodeBounds", False):
+                    return None
+            bitmap = android_views.Bitmap(width, height)
+            bitmap._id = bitmap_id
+            bitmap._rendered = True
+            return bitmap
         return BitmapFactory._decode(io.BytesIO(chunk), options)
 
     @staticmethod

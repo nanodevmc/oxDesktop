@@ -43,6 +43,19 @@ def fixture(answer=True):
 
 
 class DexBridgeTests(unittest.TestCase):
+    def test_high16_constants_are_shifted_once(self):
+        from dextrace.vm.register_file import RegisterFile
+        from dextrace.vm.state import VMState
+        from dextrace.dalvik.types import DecodedInsn
+
+        module = dex_bridge.DexModule(fixture())
+        state = VMState(registers=RegisterFile(4), pc=0)
+        instruction = DecodedInsn(0, 0, 0, "const/high16", "21h", 2, ["v0"], param=0x80000)
+        module._vm._eval["const/high16"](instruction, state)
+        self.assertEqual(state.registers.get(0), 0x80000)
+        module._vm._eval["const-wide/high16"](instruction, state)
+        self.assertEqual(state.registers.get_wide(0), 0x0008000000000000)
+
     def test_in_memory_loader_and_execution(self):
         loader = oxd_java.InMemoryDexClassLoader(oxd_java.ByteBuffer.wrap(fixture()))
         cls = loader.loadClass("Test")

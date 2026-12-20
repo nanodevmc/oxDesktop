@@ -1542,6 +1542,25 @@ PyObject *NativeViewsRenderCanvas(PyObject *self, PyObject *args) {
 	return Py_BuildValue("");
 }
 
+PyObject *NativeViewsDecodeBitmap(PyObject *self, PyObject *args) {
+	long long id = 0;
+	PyObject *object = nullptr;
+	int sample = 1;
+	if (!PyArg_ParseTuple(args, "LOi", &id, &object, &sample)) {
+		return nullptr;
+	}
+	char *data = nullptr;
+	Py_ssize_t size = 0;
+	if (PyBytes_AsStringAndSize(object, &data, &size) < 0) {
+		return nullptr;
+	}
+	const auto result = Extera::Views::DecodeBitmap(
+		id,
+		QByteArray(data, size),
+		sample);
+	return Py_BuildValue("(ii)", result.width(), result.height());
+}
+
 PyObject *NativeMeasureText(PyObject *self, PyObject *args) {
 	const char *text = nullptr;
 	int size = 16;
@@ -1667,6 +1686,7 @@ PyMethodDef NativeMethods[] = {
 	{ "views_update", NativeViewsUpdate, METH_VARARGS, nullptr },
 	{ "views_dismiss_sheet", NativeViewsDismissSheet, METH_VARARGS, nullptr },
 	{ "views_render_canvas", NativeViewsRenderCanvas, METH_VARARGS, nullptr },
+	{ "views_decode_bitmap", NativeViewsDecodeBitmap, METH_VARARGS, nullptr },
 	{ "measure_text", NativeMeasureText, METH_VARARGS, nullptr },
 	{ "ui_metrics", NativeUiMetrics, METH_VARARGS, nullptr },
 	{ "theme_color", NativeThemeColor, METH_VARARGS, nullptr },
