@@ -639,6 +639,15 @@ void Histories::requestFakeChatListMessage(
 
 	_fakeChatListRequests.emplace(history);
 	sendRequest(history, RequestType::History, [=](Fn<void()> finish) {
+		if (Extera::BotAccount::Is(&session())) {
+			Extera::BotAccount::RequestCachedHistory(history->peer, 0, 0,
+				[=](const MTPmessages_Messages &result) {
+					_fakeChatListRequests.erase(history);
+					history->setFakeChatListMessageFrom(result);
+					finish();
+				});
+			return mtpRequestId(0);
+		}
 		return session().api().request(MTPmessages_GetHistory(
 			history->peer->input(),
 			MTP_int(0), // offset_id
@@ -680,6 +689,19 @@ void Histories::requestGroupAround(not_null<HistoryItem*> item) {
 	constexpr auto kMaxAlbumCount = 10;
 	const auto requestId = sendRequest(history, RequestType::History, [=](
 			Fn<void()> finish) {
+		if (Extera::BotAccount::Is(&session())) {
+			Extera::BotAccount::RequestCachedHistory(
+				history->peer,
+				id + kMaxAlbumCount,
+				id - kMaxAlbumCount,
+				[=](const MTPmessages_Messages &result) {
+					_owner->processExistingMessages(history->peer->asChannel(), result);
+					_chatListGroupRequests.remove(key);
+					history->migrateToOrMe()->applyChatListGroup(history->peer->id, result);
+					finish();
+				});
+			return mtpRequestId(0);
+		}
 		return session().api().request(MTPmessages_GetHistory(
 			history->peer->input(),
 			MTP_int(id),

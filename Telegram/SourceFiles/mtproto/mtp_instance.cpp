@@ -1293,13 +1293,23 @@ bool Instance::Private::rpcErrorOccured(
 	if (onErrorDefault(error, response)) {
 		return false;
 	}
-	LOG(("RPC Error: request %1 got fail with code %2, error %3%4").arg(
+	auto method = mtpTypeId(0);
+	{
+		QReadLocker locker(&_requestMapLock);
+		const auto i = _requestMap.find(response.requestId);
+		if (i != _requestMap.cend() && i->second
+			&& i->second->size() > SerializedRequest::kMessageBodyPosition) {
+			method = mtpTypeId((*i->second)[SerializedRequest::kMessageBodyPosition]);
+		}
+	}
+	LOG(("RPC Error: request %1 got fail with code %2, error %3%4, method 0x%5").arg(
 		QString::number(response.requestId),
 		QString::number(error.code()),
 		error.type(),
 		error.description().isEmpty()
 			? QString()
-			: QString(": %1").arg(error.description())));
+			: QString(": %1").arg(error.description()),
+		QString::number(uint32(method), 16)));
 	if (onFail) {
 		const auto guard = QPointer<Instance>(_instance);
 		onFail(error, response);

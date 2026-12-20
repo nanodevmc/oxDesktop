@@ -939,6 +939,32 @@ void LoadDialogEntries(
 	}
 }
 
+void RequestCachedHistory(
+		not_null<PeerData*> peer,
+		MsgId before,
+		MsgId after,
+		Fn<void(const MTPmessages_Messages &)> done) {
+	const auto session = &peer->session();
+	Track(session);
+	const auto peerId = peer->id;
+	base::call_delayed(0, session, [=] {
+		const auto tracker = Find(session);
+		auto messages = tracker
+			? tracker->cachedMessages(peerId, kRecentPerChat)
+			: QVector<MTPMessage>();
+		messages.erase(ranges::remove_if(messages, [=](const MTPMessage &message) {
+			const auto id = IdFromMessage(message);
+			return (before && id >= before) || (after && id <= after);
+		}), end(messages));
+		const auto peers = tracker ? tracker->peersFor(messages) : Collected();
+		done(MTP_messages_messages(
+			MTP_vector<MTPMessage>(std::move(messages)),
+			MTP_vector<MTPForumTopic>(),
+			MTP_vector<MTPChat>(peers.chats),
+			MTP_vector<MTPUser>(peers.users)));
+	});
+}
+
 mtpRequestId RequestHistory(
 		not_null<PeerData*> peer,
 		Fn<void(const MTPmessages_Messages &)> done,
@@ -947,22 +973,27 @@ mtpRequestId RequestHistory(
 	Track(session);
 	const auto tracker = Find(session);
 	if (!tracker) {
+		base::call_delayed(0, session, [=] {
+			fail(MTP::Error::Local(u"BOT_CACHE_GONE"_q, QString()));
+		});
 		return 0;
 	}
 	const auto peerId = peer->id;
 	const auto deliver = crl::guard(session, [=] {
-		const auto tracker = Find(session);
-		if (!tracker) {
-			fail(MTP::Error::Local(u"BOT_CACHE_GONE"_q, QString()));
-			return;
-		}
-		auto messages = tracker->cachedMessages(peerId, kHistoryLimit);
-		auto peers = tracker->peersFor(messages);
-		done(MTP_messages_messages(
-			MTP_vector<MTPMessage>(std::move(messages)),
-			MTP_vector<MTPForumTopic>(),
-			MTP_vector<MTPChat>(std::move(peers.chats)),
-			MTP_vector<MTPUser>(std::move(peers.users))));
+		base::call_delayed(0, session, [=] {
+			const auto tracker = Find(session);
+			if (!tracker) {
+				fail(MTP::Error::Local(u"BOT_CACHE_GONE"_q, QString()));
+				return;
+			}
+			auto messages = tracker->cachedMessages(peerId, kHistoryLimit);
+			auto peers = tracker->peersFor(messages);
+			done(MTP_messages_messages(
+				MTP_vector<MTPMessage>(std::move(messages)),
+				MTP_vector<MTPForumTopic>(),
+				MTP_vector<MTPChat>(std::move(peers.chats)),
+				MTP_vector<MTPUser>(std::move(peers.users))));
+		});
 	});
 
 	if (const auto channel = peer->asChannel()) {
@@ -972,6 +1003,7 @@ mtpRequestId RequestHistory(
 		if (ids.empty()) {
 			const auto i = tracker->chats().find(peerId);
 			if (i == end(tracker->chats()) || !i->second.lastId) {
+				deliver();
 				return 0;
 			}
 			ids.push_back(i->second.lastId);
@@ -994,6 +1026,7 @@ mtpRequestId RequestHistory(
 	};
 	if (int(ids.size()) >= kFewMessages || ScanTop(session, tracker) <= 1) {
 		if (ids.empty()) {
+			deliver();
 			return 0;
 		}
 		return refresh(std::move(ids));

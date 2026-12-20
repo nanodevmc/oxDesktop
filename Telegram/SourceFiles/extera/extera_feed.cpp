@@ -10,6 +10,7 @@
 #include "dialogs/dialogs_indexed_list.h"
 #include "dialogs/dialogs_main_list.h"
 #include "oxdesk/oxdesk_config.h"
+#include "oxdesk/oxdesk_bot_account.h"
 #include "history/history.h"
 #include "history/history_item.h"
 #include "history/view/history_view_element.h"
@@ -305,16 +306,7 @@ void Request(
 	};
 	for (auto i = 0; i != count; ++i) {
 		const auto history = channels[i];
-		session->api().request(MTPmessages_GetHistory(
-			history->peer->input(),
-			MTP_int(0),
-			MTP_int(0),
-			MTP_int(0),
-			MTP_int(kPerChannel),
-			MTP_int(0),
-			MTP_int(0),
-			MTP_long(0)
-		)).done([=](const MTPmessages_Messages &result) {
+		const auto received = [=](const MTPmessages_Messages &result) {
 			const auto owner = &session->data();
 			result.match([](const MTPDmessages_messagesNotModified &) {
 			}, [&](const auto &data) {
@@ -341,7 +333,21 @@ void Request(
 				}
 			});
 			finish();
-		}).fail(finish).send();
+		};
+		if (BotAccount::Is(session)) {
+			BotAccount::RequestCachedHistory(history->peer, 0, 0, received);
+		} else {
+			session->api().request(MTPmessages_GetHistory(
+				history->peer->input(),
+				MTP_int(0),
+				MTP_int(0),
+				MTP_int(0),
+				MTP_int(kPerChannel),
+				MTP_int(0),
+				MTP_int(0),
+				MTP_long(0)
+			)).done(received).fail(finish).send();
+		}
 	}
 }
 

@@ -35,6 +35,7 @@
 #include "extera/extera_plugins.h"
 #include "ui/painter.h"
 #include "oxdesk/oxdesk_config.h"
+#include "oxdesk/oxdesk_bot_account.h"
 #include "history/history.h"
 #include "history/history_item.h"
 #include "lang/lang_keys.h"
@@ -363,16 +364,7 @@ void ShowPluginRepository(
 			if (!keepAlive) {
 				return;
 			}
-			controller->session().api().request(MTPmessages_GetHistory(
-				peer->asChannel()->input(),
-				MTP_int(offsetId),
-				MTP_int(0),
-				MTP_int(0),
-				MTP_int(100),
-				MTP_int(0),
-				MTP_int(0),
-				MTP_long(0)
-			)).done([=](const MTPmessages_Messages &result) {
+			const auto received = [=](const MTPmessages_Messages &result) {
 				const auto strongBox = weakBox.get();
 				const auto strongController = weakController.get();
 				if (!strongBox || !strongController) {
@@ -433,7 +425,21 @@ void ShowPluginRepository(
 					&& *messagesLoaded < 2000) {
 					(*keepAlive)(oldestMessageId);
 				}
-			}).fail([=](const MTP::Error &) {
+			};
+			if (Extera::BotAccount::Is(&controller->session())) {
+				Extera::BotAccount::RequestCachedHistory(peer, offsetId, 0, received);
+				return;
+			}
+			controller->session().api().request(MTPmessages_GetHistory(
+				peer->asChannel()->input(),
+				MTP_int(offsetId),
+				MTP_int(0),
+				MTP_int(0),
+				MTP_int(100),
+				MTP_int(0),
+				MTP_int(0),
+				MTP_long(0)
+			)).done(received).fail([=](const MTP::Error &) {
 				if (const auto strongBox = weakBox.get()) {
 					status->setText(tr::lng_oxd_plugin_catalog_failed(tr::now));
 				}

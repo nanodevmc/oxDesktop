@@ -124,7 +124,35 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "window/window_lock_widgets.h"
 #include "window/window_session_controller.h"
 
+#include <cstring>
+
 namespace {
+
+[[nodiscard]] MTPusers_UserFull PluginUserFull(
+		not_null<UserData*> user,
+		const MTPusers_UserFull &result) {
+	if (!Extera::Plugins::Started()) {
+		return result;
+	}
+	auto buffer = mtpBuffer();
+	result.write(buffer);
+	const auto bytes = QByteArray(
+		reinterpret_cast<const char*>(buffer.constData()),
+		buffer.size() * sizeof(mtpPrime));
+	const auto changed = Extera::Plugins::TransformPluginData(
+		u"user_full"_q,
+		Extera::Plugins::DialogId(user),
+		bytes);
+	if (changed == bytes || changed.size() % sizeof(mtpPrime)) {
+		return result;
+	}
+	buffer.resize(changed.size() / sizeof(mtpPrime));
+	std::memcpy(buffer.data(), changed.constData(), changed.size());
+	auto from = buffer.constData();
+	const auto till = from + buffer.size();
+	auto parsed = MTPusers_UserFull();
+	return (parsed.read(from, till) && from == till) ? parsed : result;
+}
 
 // Save draft to the cloud with 1 sec extra delay.
 constexpr auto kSaveCloudDraftTimeout = 1000;
@@ -1448,7 +1476,8 @@ void ApiWrap::gotChatFull(
 void ApiWrap::gotUserFull(
 		not_null<UserData*> user,
 		const MTPusers_UserFull &result) {
-	result.match([&](const MTPDusers_userFull &data) {
+	const auto local = PluginUserFull(user, result);
+	local.match([&](const MTPDusers_userFull &data) {
 		data.vfull_user().match([&](const MTPDuserFull &fields) {
 			if (user == _session->user() && !_session->validateSelf(fields.vid().v)) {
 				constexpr auto kRequestUserAgainTimeout = crl::time(10000);
@@ -3916,9 +3945,7 @@ void ApiWrap::requestHistory(
 	auto &histories = history->owner().histories();
 	const auto requestType = Data::Histories::RequestType::History;
 	histories.sendRequest(history, requestType, [=](Fn<void()> finish) {
-		return request(
-			std::move(prepared)
-		).done([=](const Api::HistoryRequestResult &result) {
+		const auto done = [=](const Api::HistoryRequestResult &result) {
 			const auto callbacks = _historyRequests.take(key);
 			auto parsed = Api::ParseHistoryResult(
 				peer,
@@ -3941,7 +3968,20 @@ void ApiWrap::requestHistory(
 				parsed.fullCount,
 				searchedRange);
 			finish();
-		}).fail([=](const MTP::Error &error) {
+		};
+		if (Extera::BotAccount::Is(_session)) {
+			const auto before = (slice == Data::LoadDirection::Before)
+				? messageId
+				: MsgId();
+			const auto after = (slice == Data::LoadDirection::After)
+				? messageId
+				: MsgId();
+			Extera::BotAccount::RequestCachedHistory(peer, before, after, done);
+			return mtpRequestId(0);
+		}
+		return request(
+			std::move(prepared)
+		).done(done).fail([=](const MTP::Error &error) {
 			_historyRequests.remove(key);
 			if (error.type() == u"CHANNEL_PRIVATE"_q
 				&& peer->isChannel()
