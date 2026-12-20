@@ -48,6 +48,10 @@ class SdkUpdateTests(unittest.TestCase):
         key.start()
         self.addCleanup(key.stop)
 
+    def test_release_archive_name_is_stable(self):
+        for version in ("0.1.0", "0.2.2", "1.0.0"):
+            self.assertEqual(sdk._archive_name({"version": version}), "oxdesktop-sdk.zip")
+
     def test_check_interval_and_available_version(self):
         version = next_version()
         manifest = signing.sign_manifest({"version": version, "runtime_api": sdk._RUNTIME_API})
@@ -56,7 +60,7 @@ class SdkUpdateTests(unittest.TestCase):
                 patch.object(sdk, "_installed", return_value=None), \
                 patch.object(sdk, "native_compatible", return_value=True):
             self.assertEqual(sdk._check(Path("unused")), ("available", version, manifest))
-        download.assert_called_once_with("oxdesktop-sdk-v2.json", 65536)
+        download.assert_called_once_with("oxdesktop-sdk.json", 65536)
         self.assertEqual(sdk.CHECK_INTERVAL, 300)
 
     def test_check_reports_incompatible_and_installed_versions(self):

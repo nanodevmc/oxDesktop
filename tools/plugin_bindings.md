@@ -27,8 +27,8 @@ re-exports it cannot infer. It does not establish behavioral compatibility.
 
 The second line of `version.txt` controls the SDK version. Increment it whenever
 SDK contents change. The release workflow packages the complete SDK, signs its
-manifest and uploads the versioned archive before updating
-`oxdesktop-sdk-v2.json`. The legacy manifest remains available to older clients.
+manifest and uploads `oxdesktop-sdk.zip` before updating
+`oxdesktop-sdk.json`. Both names stay constant across releases.
 
 The repository secret `SDK_SIGNING_PRIVATE_KEY` contains the Ed25519 PEM key.
 Its public key is pinned in `sdk_signature.py`. Keep the private key outside
