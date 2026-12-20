@@ -23,6 +23,7 @@ SDK_REQUIRED = frozenset((
     "sdk_bootstrap.py", "tgnet_bridge.py", "saved_tags.py", "tl_runtime.py",
     "android_api_db.json.gz", "tl/api.tl", "ui/__init__.py",
     "langs/oxdesktop_python_en.strings", "yaml/__init__.py", "dex_bridge.py", "dex_java.py",
+    "dex_framework.py",
     "dextrace/__init__.py", "dextrace/vm/engine.py", "dextrace/dalvik/data/bytecode.txt",
     "dextrace/LICENSE.md",
 ))

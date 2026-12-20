@@ -28,7 +28,7 @@ _STDLIB = frozenset((
     "hmac", "uuid", "copy", "decimal", "fractions", "statistics", "bisect",
     "heapq", "struct", "zlib", "difflib", "secrets", "traceback", "abc",
     "contextlib", "types", "warnings", "inspect", "locale", "pprint",
-    "threading", "pathlib", "weakref", "__future__",
+    "threading", "pathlib", "weakref", "os", "__future__",
 ))
 
 _SDK = frozenset(("base_plugin", "ui", "ui.settings", "ui.bulletin"))

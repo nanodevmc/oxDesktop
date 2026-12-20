@@ -308,7 +308,9 @@ class JavaMethod(_MethodBase):
         return False
 
     def invoke(self, target=None, *args):
-        if len(args) == 1 and isinstance(args[0], (list, tuple)) and len(self._param_names) != 1:
+        if (len(args) == 1 and isinstance(args[0], (list, tuple))
+                and (len(self._param_names) != 1
+                     or not self._param_names[0].endswith(("[]", "List", "Collection")))):
             args = tuple(args[0])
         owner = target if target is not None else self._cls
         fn = getattr(owner, self._method, None) if owner is not None else None
