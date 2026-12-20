@@ -14,6 +14,8 @@ register(native)
 import _compat
 import android_views
 import oxd_android
+import isolated_ui
+import isolated_ui_schema
 
 
 class AndroidInputCompatibilityTests(unittest.TestCase):
@@ -35,6 +37,15 @@ class AndroidInputCompatibilityTests(unittest.TestCase):
         target = _compat._Intent(_compat._Intent.ACTION_OPEN_DOCUMENT)
         chooser = _compat._Intent.createChooser(target, "Select")
         self.assertIs(chooser._target, target)
+
+    def test_isolated_length_filter(self):
+        edit = isolated_ui.EditText()
+        limit = oxd_android.InputFilter.LengthFilter(12)
+        edit.setFilters([limit])
+        self.assertEqual(edit.getFilters(), [limit])
+        self.assertEqual(edit._tree()["props"]["max_length"], 12)
+        self.assertTrue(isolated_ui_schema.valid_property("max_length", 12))
+        self.assertFalse(isolated_ui_schema.valid_property("max_length", -1))
 
 
 if __name__ == "__main__":

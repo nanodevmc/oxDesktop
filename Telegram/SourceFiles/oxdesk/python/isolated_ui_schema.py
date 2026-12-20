@@ -14,7 +14,7 @@ KINDS = frozenset(("view", "linear", "frame", "scroll", "text", "edit"))
 CONTAINERS = frozenset(("linear", "frame", "scroll"))
 PROPERTIES = frozenset((
     "text", "hint", "color", "size", "size_px", "bold", "gravity", "single_line",
-    "visibility", "padding", "background", "click", "watch", "orientation",
+    "visibility", "padding", "background", "click", "watch", "orientation", "max_length",
 ))
 
 
@@ -40,6 +40,8 @@ def valid_property(key, value):
         return _integer(value, 1, 256)
     if key == "gravity":
         return _integer(value, 0, 16777215)
+    if key == "max_length":
+        return _integer(value, 0, 2147483647)
     if key in ("bold", "single_line", "click", "watch"):
         return type(value) is bool
     if key == "visibility":
