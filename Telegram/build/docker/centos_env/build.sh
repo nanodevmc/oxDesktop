@@ -3,6 +3,9 @@ set -e
 
 cd Telegram
 ./configure.sh "$@"
+if [ "${CI_NINJA_EXPLAIN:-}" = 1 ]; then
+	python3 ../tools/ci_ninja_explain.py ../out || true
+fi
 # KEEP_GOING=1 lets ninja report every failing translation unit in one
 # run instead of stopping at the first; the exit status still fails.
 unset CCACHE_DISABLE

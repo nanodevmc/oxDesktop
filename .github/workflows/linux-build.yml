@@ -259,6 +259,17 @@ jobs:
           fi
           rm -f "$ARCHIVE"
 
+      - name: Restore incremental CMake build tree
+        if: steps.diff_check.outputs.skip_cpp_build != 'true'
+        id: build_tree
+        continue-on-error: true
+        uses: actions/cache/restore@v4
+        with:
+          path: out
+          key: linux-cmake-tree-v1-${{ env.DOCKER_CACHE_ARCHIVE }}-${{ github.sha }}
+          restore-keys: |
+            linux-cmake-tree-v1-${{ env.DOCKER_CACHE_ARCHIVE }}-
+
       - name: Restore Compiler cache (ccache)
         if: steps.diff_check.outputs.skip_cpp_build != 'true'
         uses: actions/cache/restore@v4
@@ -282,7 +293,12 @@ jobs:
       - name: Synchronize version from version.txt
         run: python3 tools/sync_version.py
 
+      - name: Keep unchanged sources older than the restored build tree
+        if: steps.diff_check.outputs.skip_cpp_build != 'true' && steps.build_tree.outputs.cache-matched-key != ''
+        run: python3 -B tools/ci_source_mtimes.py apply . out/ox_src_manifest.json
+
       - name: Build
+        id: build
         if: steps.diff_check.outputs.skip_cpp_build != 'true'
         env:
           API_ID: ${{ secrets.TDESKTOP_API_ID }}
@@ -303,9 +319,9 @@ jobs:
             -e CCACHE_SLOPPINESS=pch_defines,time_macros,include_file_ctime,include_file_mtime \
             -e CCACHE_COMPRESSLEVEL=5 \
             -e CCACHE_BASEDIR=/usr/src/tdesktop \
-            -e KEEP_GOING=1 \
+            -e KEEP_GOING=1 -e CI_NINJA_EXPLAIN=1 \
             "$IMAGE_TAG" \
-            bash -c '/usr/src/tdesktop/Telegram/build/docker/centos_env/build.sh \
+            bash -c 'ccache -z; /usr/src/tdesktop/Telegram/build/docker/centos_env/build.sh \
               -D CMAKE_CONFIGURATION_TYPES=Release \
               -D TDESKTOP_API_ID="$API_ID" \
               -D TDESKTOP_API_HASH="$API_HASH" \
@@ -314,6 +330,20 @@ jobs:
               -D CMAKE_BUILD_WITH_INSTALL_RPATH=ON \
               && ccache -s'
           test -f out/Release/Telegram
+
+      - name: Record source hashes for the next incremental build
+        id: record_tree
+        if: steps.build.outcome == 'success' && steps.build_tree.outputs.cache-hit != 'true'
+        continue-on-error: true
+        run: python3 -B tools/ci_source_mtimes.py save . out/ox_src_manifest.json
+
+      - name: Save incremental CMake build tree
+        if: steps.record_tree.outcome == 'success'
+        continue-on-error: true
+        uses: actions/cache/save@v4
+        with:
+          path: out
+          key: linux-cmake-tree-v1-${{ env.DOCKER_CACHE_ARCHIVE }}-${{ github.sha }}
 
       - name: Validate ccache size before save
         id: check_ccache
