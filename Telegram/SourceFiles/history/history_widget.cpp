@@ -5591,19 +5591,27 @@ void HistoryWidget::firstLoadMessages() {
 	_firstLoadRequest = histories.sendRequest(history, type, [=](
 			Fn<void()> finish) {
 		if (Extera::BotAccount::Is(&history->session())) {
+			const auto receive = crl::guard(this, [=](const MTPmessages_Messages &result) {
+				if (_firstLoadRequest && (history == _history || history == _migrated)) {
+					messagesReceived(history->peer, result, _firstLoadRequest);
+				}
+			});
+			const auto fail = crl::guard(this, [=](const MTP::Error &error) {
+				if (_firstLoadRequest && (history == _history || history == _migrated)) {
+					messagesFailed(error, _firstLoadRequest);
+				}
+			});
 			const auto id = Extera::BotAccount::RequestHistory(
 				history->peer,
 				[=](const MTPmessages_Messages &result) {
-					messagesReceived(history->peer, result, _firstLoadRequest);
+					receive(result);
 					finish();
 				},
 				[=](const MTP::Error &error) {
-					messagesFailed(error, _firstLoadRequest);
+					fail(error);
 					finish();
 				});
-			if (id) {
-				return id;
-			}
+			return id;
 		}
 		return history->session().api().request(MTPmessages_GetHistory(
 			history->peer->input(),
@@ -5663,6 +5671,19 @@ void HistoryWidget::loadMessages() {
 	auto &histories = history->owner().histories();
 	_preloadRequest = histories.sendRequest(history, type, [=](
 			Fn<void()> finish) {
+		if (Extera::BotAccount::Is(&history->session())) {
+			const auto receive = crl::guard(this, [=](const MTPmessages_Messages &result) {
+				if (_preloadRequest && (history == _history || history == _migrated)) {
+				messagesReceived(history->peer, result, _preloadRequest);
+			}
+		});
+			Extera::BotAccount::RequestCachedHistory(history->peer, offsetId, 0,
+				[=](const MTPmessages_Messages &result) {
+					receive(result);
+					finish();
+				});
+			return mtpRequestId(0);
+		}
 		return history->session().api().request(MTPmessages_GetHistory(
 			history->peer->input(),
 			MTP_int(offsetId),
@@ -5763,6 +5784,19 @@ void HistoryWidget::loadMessagesDown() {
 	auto &histories = history->owner().histories();
 	_preloadDownRequest = histories.sendRequest(history, type, [=](
 			Fn<void()> finish) {
+		if (Extera::BotAccount::Is(&history->session())) {
+			const auto receive = crl::guard(this, [=](const MTPmessages_Messages &result) {
+				if (_preloadDownRequest && (history == _history || history == _migrated)) {
+				messagesReceived(history->peer, result, _preloadDownRequest);
+			}
+		});
+			Extera::BotAccount::RequestCachedHistory(history->peer, 0, offsetId,
+				[=](const MTPmessages_Messages &result) {
+					receive(result);
+					finish();
+				});
+			return mtpRequestId(0);
+		}
 		return history->session().api().request(MTPmessages_GetHistory(
 			history->peer->input(),
 			MTP_int(offsetId + 1),
@@ -5844,19 +5878,27 @@ void HistoryWidget::delayedShowAt(
 	_delayedShowAtRequest = histories.sendRequest(history, type, [=](
 			Fn<void()> finish) {
 		if (Extera::BotAccount::Is(&history->session())) {
+			const auto receive = crl::guard(this, [=](const MTPmessages_Messages &result) {
+				if (_delayedShowAtRequest && (history == _history || history == _migrated)) {
+					messagesReceived(history->peer, result, _delayedShowAtRequest);
+				}
+			});
+			const auto fail = crl::guard(this, [=](const MTP::Error &error) {
+				if (_delayedShowAtRequest && (history == _history || history == _migrated)) {
+					messagesFailed(error, _delayedShowAtRequest);
+				}
+			});
 			const auto id = Extera::BotAccount::RequestHistory(
 				history->peer,
 				[=](const MTPmessages_Messages &result) {
-					messagesReceived(history->peer, result, _delayedShowAtRequest);
+					receive(result);
 					finish();
 				},
 				[=](const MTP::Error &error) {
-					messagesFailed(error, _delayedShowAtRequest);
+					fail(error);
 					finish();
 				});
-			if (id) {
-				return id;
-			}
+			return id;
 		}
 		return history->session().api().request(MTPmessages_GetHistory(
 			history->peer->input(),

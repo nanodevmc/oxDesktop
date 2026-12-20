@@ -48,6 +48,12 @@ void LoadDialogEntries(
 	std::vector<PeerId> peers,
 	Fn<void(const MTPmessages_PeerDialogs &)> done);
 
+void RequestCachedHistory(
+	not_null<PeerData*> peer,
+	MsgId before,
+	MsgId after,
+	Fn<void(const MTPmessages_Messages &)> done);
+
 // Bots get BOT_METHOD_INVALID from messages.getHistory, so a chat shows
 // the newest messages known for it, fetched by id and scanned for when
 // only a few are known. Returns 0 when nothing can be requested.
