@@ -20,7 +20,7 @@ import os
 import sys
 
 OLD_TIME = 946684800  # 2000-01-01, older than any build output.
-SKIP_DIRS = {'.git', 'out', 'target', '__pycache__', 'node_modules'}
+SKIP_DIRS = {'.git', 'out', 'target', '__pycache__', 'node_modules', '.ccache', '.sccache', 'ocr_runtime', 'pkg'}
 
 
 def walk(root):

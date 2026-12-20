@@ -538,9 +538,8 @@ jobs:
         wait-all:
 
       - name: Restore Compiler cache (sccache)
-        # With a restored Ninja tree only changed files compile, so the
-        # 1.5 GB compiler cache costs more to download than it saves.
-        if: steps.diff_check.outputs.skip_cpp_build != 'true' && steps.build_tree.outputs.cache-matched-key == ''
+        if: steps.diff_check.outputs.skip_cpp_build != 'true'
+        continue-on-error: true
         uses: actions/cache/restore@v4
         with:
           path: .sccache
@@ -628,6 +627,8 @@ jobs:
             -DCMAKE_CXX_COMPILER_LAUNCHER=sccache ^
             -DCMAKE_MSVC_DEBUG_INFORMATION_FORMAT= ^
             -DCMAKE_POLICY_CMP0141=NEW
+          if errorlevel 1 exit /b 1
+          python ..\tools\ci_ninja_explain.py ..\out
           cd /d "%GITHUB_WORKSPACE%\tdesktop\out"
           type nul > "%RUNNER_TEMP%\ox-build-start" || exit /b 1
           rem -k 0: report every failing translation unit in one run; the step still fails.
@@ -684,7 +685,7 @@ jobs:
       - name: Save Compiler cache (sccache)
         # Successful object compilations remain valid if another source fails.
         # Preserve those objects so the next fix does not rebuild them all.
-        if: always() && !cancelled() && (steps.build.outcome == 'success' || steps.build.outcome == 'failure') && steps.check_sccache.outputs.should_save == 'true' && steps.build_tree.outputs.cache-matched-key == ''
+        if: always() && !cancelled() && (steps.build.outcome == 'success' || steps.build.outcome == 'failure') && steps.check_sccache.outputs.should_save == 'true'
         uses: actions/cache/save@v4
         with:
           path: .sccache
