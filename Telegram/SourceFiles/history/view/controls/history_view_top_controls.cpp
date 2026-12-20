@@ -41,6 +41,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "styles/style_chat.h"
 #include "styles/style_chat_helpers.h"
 #include "ui/chat/group_call_bar.h"
+#include "ui/oxdesk/material.h"
 #include "ui/chat/pinned_bar.h"
 #include "ui/chat/requests_bar.h"
 #include "ui/chat/sponsored_message_bar.h"
@@ -89,18 +90,23 @@ rpl::producer<Ui::MessageBarContent> RootViewContent(
 Ui::PinnedBar::BackdropPainter PinnedBarBackdrop(
 		not_null<Window::SessionController*> controller) {
 	return [=](QPainter &p, not_null<QWidget*> widget, QRect target) {
-		if (Extera::SeeThroughBars()) {
+		if (Extera::SeeThroughBars()
+			&& Extera::Bool(u"md3_glass_headers"_q, true)) {
 			// The chat paints the blurred messages under the bar.
 			auto fill = st::historyPinnedBg->c;
 			fill.setAlpha(118);
 			p.fillRect(target, fill);
 			return;
 		}
-		Window::SectionWidget::PaintBlurredBackdrop(
-			p,
-			controller,
-			widget,
-			target);
+		if (Ui::MaterialDesign()) {
+			p.fillRect(target, st::historyPinnedBg);
+		} else {
+			Window::SectionWidget::PaintBlurredBackdrop(
+				p,
+				controller,
+				widget,
+				target);
+		}
 	};
 }
 

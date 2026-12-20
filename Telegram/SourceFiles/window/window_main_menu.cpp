@@ -135,7 +135,7 @@ void DecorateMd3Divider(not_null<QWidget*> divider) {
 	divider->setProperty("md3_divider_decorated", true);
 	base::install_event_filter(divider, [=](not_null<QEvent*> e) {
 		if (e->type() != QEvent::Paint
-			|| !Extera::Bool(u"material_design"_q)) {
+			|| !Ui::MaterialDesign() || !Ui::MaterialMenus()) {
 			return base::EventFilterResult::Continue;
 		}
 		auto p = QPainter(divider);
@@ -156,76 +156,6 @@ void DecorateMd3Divider(not_null<QWidget*> divider) {
 	});
 }
 
-void DecorateMd3Button(
-		not_null<Ui::AbstractButton*> button,
-		Fn<bool()> isActiveFn = nullptr,
-		bool paintHoverFill = false) {
-	if (button->property("md3_item_decorated").toBool()) {
-		return;
-	}
-	button->setProperty("md3_item_decorated", true);
-	const auto overlay = Ui::CreateChild<Ui::RpWidget>(button.get());
-	overlay->setProperty("md3_overlay", true);
-	overlay->setAttribute(Qt::WA_TransparentForMouseEvents);
-	overlay->setGeometry(QRect(QPoint(), button->size()));
-	overlay->show();
-	button->sizeValue(
-	) | rpl::on_next([=](QSize size) {
-		overlay->setGeometry(QRect(QPoint(), size));
-	}, overlay->lifetime());
-	base::install_event_filter(button, [=](not_null<QEvent*> e) {
-		switch (e->type()) {
-		case QEvent::Enter:
-		case QEvent::Leave:
-		case QEvent::HoverEnter:
-		case QEvent::HoverLeave:
-		case QEvent::MouseButtonPress:
-		case QEvent::MouseButtonRelease:
-			overlay->update();
-			break;
-		default:
-			break;
-		}
-		return base::EventFilterResult::Continue;
-	});
-	overlay->paintRequest(
-	) | rpl::on_next([=] {
-		if (!Extera::Bool(u"material_design"_q)) {
-			return;
-		}
-		const auto w = overlay->width();
-		const auto h = overlay->height();
-		if (w <= 24 || h <= 16) {
-			return;
-		}
-		const auto over = (button->isOver() || button->isDown())
-			&& !button->isDisabled();
-		const auto active = isActiveFn && isActiveFn();
-		if (!over && !active) {
-			return;
-		}
-		const auto pill = QRectF(overlay->rect()).adjusted(8., 2., -8., -2.);
-		const auto radius = std::min(12., pill.height() * 0.5);
-		auto p = QPainter(overlay);
-		auto hq = PainterHighQualityEnabler(p);
-		if (active || (over && paintHoverFill)) {
-			p.setPen(Qt::NoPen);
-			p.setBrush(anim::with_alpha(
-				st::windowFg->c,
-				active ? (over ? 0.09 : 0.05) : 0.08));
-			p.drawRoundedRect(pill, radius, radius);
-		}
-	}, overlay->lifetime());
-}
-
-void DecorateMd3MenuItem(
-		not_null<Ui::SettingsButton*> button) {
-	DecorateMd3Button(
-		button,
-		[=] { return button->toggled(); },
-		!Ui::MaterialDesign() || !Ui::MaterialSettings());
-}
-
 void DecorateMd3Hierarchy(not_null<QWidget*> root, int depth = 0) {
 	if (depth > 2) {
 		return;
@@ -235,12 +165,8 @@ void DecorateMd3Hierarchy(not_null<QWidget*> root, int depth = 0) {
 			continue;
 		}
 		const auto widget = static_cast<QWidget*>(child);
-		if (widget->property("md3_overlay").toBool()) {
+		if (dynamic_cast<Ui::AbstractButton*>(widget)) {
 			continue;
-		} else if (const auto settingsBtn = dynamic_cast<Ui::SettingsButton*>(widget)) {
-			DecorateMd3MenuItem(settingsBtn);
-		} else if (const auto button = dynamic_cast<Ui::AbstractButton*>(widget)) {
-			DecorateMd3Button(button, nullptr, true);
 		} else if (const auto shadow = dynamic_cast<Ui::PlainShadow*>(widget)) {
 			DecorateMd3Divider(shadow);
 		} else {
@@ -535,6 +461,12 @@ MainMenu::MainMenu(
 		style::PaletteChanged(),
 		Extera::Config::Instance().boolChanges(
 			u"material_design"_q
+		) | rpl::skip(1) | rpl::to_empty,
+		Extera::Config::Instance().boolChanges(
+			u"md3_menus_media"_q
+		) | rpl::skip(1) | rpl::to_empty,
+		Extera::Config::Instance().boolChanges(
+			u"md3_settings_catalog"_q
 		) | rpl::skip(1) | rpl::to_empty
 	) | rpl::on_next([=] {
 		updateMaterialMenuStyle();
@@ -746,7 +678,6 @@ void MainMenu::setupArchive() {
 		tr::lng_archived_name(),
 		menuButtonStyle(),
 		{ &st::menuIconArchiveOpen });
-	DecorateMd3MenuItem(button);
 	const auto archiveShadow = inner->add(
 		object_ptr<Ui::PlainShadow>(inner),
 		{ 0, st::mainMenuSkip, 0, st::mainMenuSkip });
@@ -953,13 +884,7 @@ void MainMenu::setupMenu() {
 	// make calls or keep saved messages; hide what would only fail.
 	const auto botAccount = Extera::BotAccount::Is(&_controller->session());
 	if (!_controller->session().supportMode() && !botAccount) {
-		SetupMenuBots(
-			_menu,
-			controller,
-			&menuButtonStyle(),
-			[=](not_null<Ui::SettingsButton*> button) {
-				DecorateMd3MenuItem(button);
-			});
+		SetupMenuBots(_menu, controller, &menuButtonStyle());
 
 		_menu->add(
 			object_ptr<Ui::PlainShadow>(_menu),
@@ -1300,7 +1225,9 @@ void MainMenu::updateMaterialMenuStyle() {
 		return;
 	}
 	_mdStyles->button = st::mainMenuButton;
-	if (Extera::Bool(u"material_design"_q)) {
+	if (Ui::MaterialDesign()
+		&& Ui::MaterialMenus()
+		&& Ui::MaterialSettings()) {
 		_mdStyles->button.textBg = st::mainMenuBg;
 		_mdStyles->button.textBgOver = st::mainMenuBg;
 	}
@@ -1317,7 +1244,7 @@ void MainMenu::paintEvent(QPaintEvent *e) {
 
 	p.fillRect(clip, st::mainMenuBg);
 	if (cover.intersects(clip)) {
-		if (Extera::Bool(u"material_design"_q)) {
+		if (Ui::MaterialDesign() && Ui::MaterialMenus()) {
 			auto hq = PainterHighQualityEnabler(p);
 			const auto cardRect = QRectF(
 				8.,

@@ -565,6 +565,8 @@ private:
 	void migrateWelcomeFieldToRichEditor();
 
 	const style::ComposeControls &_st;
+	const bool _materialField;
+	const std::unique_ptr<style::InputField> _fieldStyle;
 	ChatHelpers::ComposeFeatures _features;
 	const not_null<Ui::RpWidget*> _parent;
 	const not_null<QWidget*> _panelsParent;

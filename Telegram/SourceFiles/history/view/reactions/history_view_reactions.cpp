@@ -501,7 +501,7 @@ void InlineList::paint(
 		if (bubbleProgress > 0.) {
 			auto hq = PainterHighQualityEnabler(p);
 			p.setPen(Qt::NoPen);
-			const auto md = Extera::Bool(u"material_design"_q);
+			const auto md = Extera::MaterialChats();
 			auto opacity = 1.;
 			auto color = QColor();
 			if (inbubble) {

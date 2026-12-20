@@ -191,7 +191,7 @@ giftBoxResaleFilter: PopupMenu(popupMenuWithIcons) {
 giftBoxResaleColorSize: 18px;
 giftBoxResaleColorTop: 1px;
 giftBoxPadding: margins(11px, 4px, 11px, 24px);
-giftBoxGiftSkip: point(10px, 8px);
+giftBoxGiftSkip: point(14px, 12px);
 giftBoxGiftHeight: 164px;
 giftBoxGiftSmall: 108px;
 giftBoxGiftTiny: 72px;

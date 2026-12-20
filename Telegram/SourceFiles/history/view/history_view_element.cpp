@@ -252,7 +252,7 @@ Images::CornersMaskRef KeyboardStyle::buttonRounding(
 	using namespace Ui;
 	using Radius = CachedCornerRadius;
 	using Corner = BubbleCornerRounding;
-	if (Extera::Bool(u"material_design"_q)) {
+	if (Extera::MaterialChats()) {
 		if (_mdMasksSmall[0].isNull()) {
 			_mdMasksSmall = CornersMask(style::ConvertScale(12));
 		}
@@ -295,7 +295,7 @@ void KeyboardStyle::paintButtonBg(
 	Expects(st != nullptr);
 
 	using Corner = Ui::BubbleCornerRounding;
-	const auto md = Extera::Bool(u"material_design"_q);
+	const auto md = Extera::MaterialChats();
 	const auto key = CacheKey{
 		rounding.key(),
 		color,
@@ -497,7 +497,7 @@ void KeyboardStyle::paintButtonLoading(
 	const auto key = CacheKey{
 		rounding.key(),
 		color,
-		Extera::Bool(u"material_design"_q),
+		Extera::MaterialChats(),
 		rect.width(),
 		rect.height(),
 	};

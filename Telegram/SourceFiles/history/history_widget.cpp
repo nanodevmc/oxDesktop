@@ -12385,6 +12385,7 @@ void HistoryWidget::drawField(QPainter &p, const QRect &rect) {
 	const auto material = Extera::Bool(u"material_design"_q)
 		&& Extera::Bool(u"ox_md3_chats"_q, true)
 		&& !_field->isHidden();
+	const auto glass = Extera::Bool(u"ox_md3_glow"_q, true);
 	if (!material) {
 		p.fillRect(myrtlrect(0, backy, width(), backh), st::historyReplyBg);
 		if (!_field->isHidden()) {
@@ -12409,7 +12410,7 @@ void HistoryWidget::drawField(QPainter &p, const QRect &rect) {
 				p.save();
 				p.setRenderHint(QPainter::Antialiasing);
 				p.setPen(Qt::NoPen);
-				p.setBrush(QColor(0, 0, 0, 14));
+				p.setBrush(QColor(0, 0, 0, glass ? 14 : 0));
 				p.drawRoundedRect(
 					surface.translated(0., style::ConvertScale(2)),
 					radius + 1.,
@@ -12420,7 +12421,7 @@ void HistoryWidget::drawField(QPainter &p, const QRect &rect) {
 					shape.addRoundedRect(surface, radius, radius);
 					p.save();
 					p.setClipPath(shape);
-					if (!seeThroughBars()) {
+					if (glass && !seeThroughBars()) {
 						Window::SectionWidget::PaintBlurredBackdrop(
 							p,
 							controller(),
@@ -12431,35 +12432,35 @@ void HistoryWidget::drawField(QPainter &p, const QRect &rect) {
 				}
 
 				auto fill = st::historyReplyBg->c;
-				fill.setAlpha(seeThroughBars()
-					? 136
-					: Extera::Bool(u"ox_md3_glow"_q, true) ? 132 : 148);
+				fill.setAlpha(glass ? (seeThroughBars() ? 136 : 132) : 255);
 				p.setBrush(fill);
 				p.drawRoundedRect(surface, radius, radius);
 
-				auto accent = st::windowBgActive->c;
-				accent.setAlpha(
-					Extera::Bool(u"ox_md3_glow"_q, true) ? 14 : 8);
-				auto wash = QLinearGradient(
-					surface.topLeft(),
-					surface.bottomLeft());
-				wash.setColorAt(0., accent);
-				accent.setAlpha(0);
-				wash.setColorAt(1., accent);
-				p.setBrush(wash);
-				p.drawRoundedRect(
-					surface.adjusted(1., 1., -1., -1.),
-					std::max(0., radius - 1.),
-					std::max(0., radius - 1.));
+				if (glass) {
+					auto accent = st::windowBgActive->c;
+					accent.setAlpha(
+						Extera::Bool(u"ox_md3_glow"_q, true) ? 14 : 8);
+					auto wash = QLinearGradient(
+						surface.topLeft(),
+						surface.bottomLeft());
+					wash.setColorAt(0., accent);
+					accent.setAlpha(0);
+					wash.setColorAt(1., accent);
+					p.setBrush(wash);
+					p.drawRoundedRect(
+						surface.adjusted(1., 1., -1., -1.),
+						std::max(0., radius - 1.),
+						std::max(0., radius - 1.));
 
-				auto outline = Extera::Bool(u"ox_md3_glow"_q, true)
-					? st::windowBgActive->c
-					: st::historyComposeIconFg->c;
-				outline.setAlpha(
-					Extera::Bool(u"ox_md3_glow"_q, true) ? 42 : 28);
-				p.setBrush(Qt::NoBrush);
-				p.setPen(QPen(outline, 1.));
-				p.drawRoundedRect(surface, radius, radius);
+					auto outline = Extera::Bool(u"ox_md3_glow"_q, true)
+						? st::windowBgActive->c
+						: st::historyComposeIconFg->c;
+					outline.setAlpha(
+						Extera::Bool(u"ox_md3_glow"_q, true) ? 42 : 28);
+					p.setBrush(Qt::NoBrush);
+					p.setPen(QPen(outline, 1.));
+					p.drawRoundedRect(surface, radius, radius);
+				}
 				p.restore();
 			}
 		}
@@ -12481,7 +12482,7 @@ void HistoryWidget::drawField(QPainter &p, const QRect &rect) {
 				p.save();
 				p.setRenderHint(QPainter::Antialiasing);
 				p.setPen(Qt::NoPen);
-				p.setBrush(QColor(0, 0, 0, 18));
+				p.setBrush(QColor(0, 0, 0, glass ? 18 : 0));
 				p.drawRoundedRect(
 					surface.translated(0., style::ConvertScale(3)),
 					radius + 2.,
@@ -12492,7 +12493,7 @@ void HistoryWidget::drawField(QPainter &p, const QRect &rect) {
 					shape.addRoundedRect(surface, radius, radius);
 					p.save();
 					p.setClipPath(shape);
-					if (!seeThroughBars()) {
+					if (glass && !seeThroughBars()) {
 						Window::SectionWidget::PaintBlurredBackdrop(
 							p,
 							controller(),
@@ -12503,35 +12504,35 @@ void HistoryWidget::drawField(QPainter &p, const QRect &rect) {
 				}
 
 				auto fill = st::historyComposeAreaBg->c;
-				fill.setAlpha(seeThroughBars()
-					? 140
-					: Extera::Bool(u"ox_md3_glow"_q, true) ? 164 : 176);
+				fill.setAlpha(glass ? (seeThroughBars() ? 140 : 164) : 255);
 				p.setBrush(fill);
 				p.drawRoundedRect(surface, radius, radius);
 
-				auto highlight = st::windowBgActive->c;
-				highlight.setAlpha(
-					Extera::Bool(u"ox_md3_glow"_q, true) ? 22 : 12);
-				auto wash = QLinearGradient(
-					surface.topLeft(),
-					surface.bottomLeft());
-				wash.setColorAt(0., highlight);
-				highlight.setAlpha(0);
-				wash.setColorAt(1., highlight);
-				p.setBrush(wash);
-				p.drawRoundedRect(
-					surface.adjusted(1., 1., -1., -1.),
-					std::max(0., radius - 1.),
-					std::max(0., radius - 1.));
+				if (glass) {
+					auto highlight = st::windowBgActive->c;
+					highlight.setAlpha(
+						Extera::Bool(u"ox_md3_glow"_q, true) ? 22 : 12);
+					auto wash = QLinearGradient(
+						surface.topLeft(),
+						surface.bottomLeft());
+					wash.setColorAt(0., highlight);
+					highlight.setAlpha(0);
+					wash.setColorAt(1., highlight);
+					p.setBrush(wash);
+					p.drawRoundedRect(
+						surface.adjusted(1., 1., -1., -1.),
+						std::max(0., radius - 1.),
+						std::max(0., radius - 1.));
 
-				auto outline = Extera::Bool(u"ox_md3_glow"_q, true)
-					? st::windowBgActive->c
-					: st::historyComposeIconFg->c;
-				outline.setAlpha(
-					Extera::Bool(u"ox_md3_glow"_q, true) ? 58 : 36);
-				p.setBrush(Qt::NoBrush);
-				p.setPen(QPen(outline, 1.));
-				p.drawRoundedRect(surface, radius, radius);
+					auto outline = Extera::Bool(u"ox_md3_glow"_q, true)
+						? st::windowBgActive->c
+						: st::historyComposeIconFg->c;
+					outline.setAlpha(
+						Extera::Bool(u"ox_md3_glow"_q, true) ? 58 : 36);
+					p.setBrush(Qt::NoBrush);
+					p.setPen(QPen(outline, 1.));
+					p.drawRoundedRect(surface, radius, radius);
+				}
 				p.restore();
 			}
 		}

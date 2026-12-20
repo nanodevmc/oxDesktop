@@ -368,11 +368,15 @@ void LayerWidget::paintEvent(QPaintEvent *e) {
 
 	const auto clip = e->rect();
 	const auto radius = st::boxRadius;
+	const auto masked = Ui::RoundedLayers() && !mask().isEmpty();
 	const auto &corners = Ui::CachedCornerPixmaps(Ui::BoxCorners);
 	if (!_tillBottom) {
 		const auto bottom = QRect{ 0, height() - radius, width(), radius };
 		if (clip.intersects(bottom)) {
-			if (const auto rounding = _contentWrap->bottomSkipRounding()) {
+			if (masked) {
+				const auto rounding = _contentWrap->bottomSkipRounding();
+				p.fillRect(bottom, rounding ? rounding->color() : st::boxBg);
+			} else if (const auto rounding = _contentWrap->bottomSkipRounding()) {
 				rounding->paint(p, rect(), RectPart::FullBottom);
 			} else {
 				Ui::FillRoundRect(p, bottom, st::boxBg, {
@@ -388,9 +392,13 @@ void LayerWidget::paintEvent(QPaintEvent *e) {
 	if (_contentWrap->animatingShow()) {
 		const auto top = QRect{ 0, 0, width(), radius };
 		if (clip.intersects(top)) {
-			Ui::FillRoundRect(p, top, st::boxBg, {
-				.p = { corners.p[0], corners.p[1], QPixmap(), QPixmap() }
-			});
+			if (masked) {
+				p.fillRect(top, st::boxBg);
+			} else {
+				Ui::FillRoundRect(p, top, st::boxBg, {
+					.p = { corners.p[0], corners.p[1], QPixmap(), QPixmap() }
+				});
+			}
 		}
 		p.fillRect(0, radius, width(), height() - 2 * radius, st::boxBg);
 	}

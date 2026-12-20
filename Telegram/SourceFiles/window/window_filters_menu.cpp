@@ -36,6 +36,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/boxes/confirm_box.h"
 #include "ui/effects/animations.h"
 #include "ui/painter.h"
+#include "ui/oxdesk/material.h"
 #include "ui/wrap/slide_wrap.h"
 #include "ui/wrap/vertical_layout.h"
 #include "ui/wrap/vertical_layout_reorder.h"
@@ -149,7 +150,6 @@ void FiltersMenu::setup() {
 	setupMainMenuIcon();
 	_menu.setIsMenuButton(true);
 	_menu.setAccessibleName(tr::lng_main_menu(tr::now));
-	decorateMd3Button(&_menu, -2);
 
 	_outer.setAttribute(Qt::WA_OpaquePaintEvent);
 	_outer.show();
@@ -247,9 +247,12 @@ void FiltersMenu::setup() {
 	Core::App().settings().chatFiltersTabsModeValue(
 	) | rpl::skip(1) | rpl::on_next(rebuildButtons, _outer.lifetime());
 
-	Extera::Config::Instance().boolChanges(
-		u"material_design"_q
-	) | rpl::skip(1) | rpl::on_next(rebuildButtons, _outer.lifetime());
+	rpl::combine(
+		Extera::Config::Instance().boolChanges(u"material_design"_q),
+		Extera::Config::Instance().boolChanges(u"md3_menus_media"_q)
+	) | rpl::skip(1) | rpl::on_next([=] {
+		rebuildButtons();
+	}, _outer.lifetime());
 
 	style::PaletteChanged(
 	) | rpl::on_next([=] {
@@ -627,7 +630,7 @@ void FiltersMenu::updateMaterialStyles() {
 	_mdStyles->textOnly = st::windowFiltersButtonTextOnly;
 	_mdStyles->textAndIcons = st::windowFiltersButton;
 	_mdStyles->iconsOnly = st::windowFiltersButtonIconsOnly;
-	if (Extera::Bool(u"material_design"_q)) {
+	if (Ui::MaterialDesign() && Ui::MaterialMenus()) {
 		auto pillColor = anim::color(
 			st::windowFiltersButton.textBg->c,
 			st::windowFiltersButton.textFgActive->c,
@@ -640,91 +643,8 @@ void FiltersMenu::updateMaterialStyles() {
 	}
 }
 
-void FiltersMenu::decorateMd3Button(
-		not_null<Ui::SideBarButton*> button,
-		FilterId id) {
-	if (button->property("md3_filter_decorated").toBool()) {
-		return;
-	}
-	button->setProperty("md3_filter_decorated", true);
-	const auto overlay = Ui::CreateChild<Ui::RpWidget>(button.get());
-	overlay->setAttribute(Qt::WA_TransparentForMouseEvents);
-	overlay->setGeometry(QRect(QPoint(), button->size()));
-	overlay->show();
-	button->sizeValue(
-	) | rpl::on_next([=](QSize size) {
-		overlay->setGeometry(QRect(QPoint(), size));
-	}, overlay->lifetime());
-	base::install_event_filter(button, [=](not_null<QEvent*> e) {
-		switch (e->type()) {
-		case QEvent::Enter:
-		case QEvent::Leave:
-		case QEvent::HoverEnter:
-		case QEvent::HoverLeave:
-		case QEvent::MouseButtonPress:
-		case QEvent::MouseButtonRelease:
-			overlay->update();
-			break;
-		default:
-			break;
-		}
-		return base::EventFilterResult::Continue;
-	});
-	if (id >= 0) {
-		_session->activeChatsFilter(
-		) | rpl::on_next([=](FilterId) {
-			overlay->update();
-		}, overlay->lifetime());
-	}
-	overlay->paintRequest(
-	) | rpl::on_next([=] {
-		if (!Extera::Bool(u"material_design"_q)) {
-			return;
-		}
-		const auto w = overlay->width();
-		const auto h = overlay->height();
-		if (w <= 24 || h <= 24) {
-			return;
-		}
-		const auto active = (id >= 0) && (id == _activeFilterId);
-		const auto over = !active && (button->isOver() || button->isDown());
-		if (!active && !over) {
-			return;
-		}
-		const auto pill = QRectF(overlay->rect()).adjusted(6.5, 3.5, -6.5, -3.5);
-		auto p = QPainter(overlay);
-		auto hq = PainterHighQualityEnabler(p);
-		if (active) {
-			p.setBrush(Qt::NoBrush);
-			p.setPen(QPen(
-				anim::with_alpha(st::windowFiltersButton.textFgActive->c, 0.34),
-				1.));
-			p.drawRoundedRect(pill, 14., 14.);
-
-			const auto indicatorH = std::min(
-				22.,
-				std::max(12., pill.height() - 16.));
-			const auto indicator = QRectF(
-				1.5,
-				pill.center().y() - indicatorH * 0.5,
-				3.,
-				indicatorH);
-			p.setPen(Qt::NoPen);
-			p.setBrush(st::windowFiltersButton.textFgActive);
-			p.drawRoundedRect(indicator, 1.5, 1.5);
-		} else if (over) {
-			p.setBrush(
-				anim::with_alpha(st::windowFiltersButton.textFg->c, 0.08));
-			p.setPen(QPen(
-				anim::with_alpha(st::windowFiltersButton.textFg->c, 0.14),
-				1.));
-			p.drawRoundedRect(pill, 14., 14.);
-		}
-	}, overlay->lifetime());
-}
-
 const style::SideBarButton &FiltersMenu::buttonStyle() const {
-	if (Extera::Bool(u"material_design"_q) && _mdStyles) {
+	if (Ui::MaterialDesign() && Ui::MaterialMenus() && _mdStyles) {
 		using Mode = Ui::ChatsFiltersTabsMode;
 		switch (tabsMode()) {
 		case Mode::TextOnly: return _mdStyles->textOnly;
@@ -933,7 +853,6 @@ base::unique_qptr<Ui::SideBarButton> FiltersMenu::prepareButton(
 			}
 		}, raw->lifetime());
 	}
-	decorateMd3Button(raw, id);
 	return button;
 }
 
