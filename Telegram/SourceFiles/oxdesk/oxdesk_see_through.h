@@ -67,10 +67,7 @@ inline void PaintSeeThroughBand(
 		p.drawImage(target, image);
 		return;
 	}
-	// The band is blurred anyway: render and blur it at a quarter of its
-	// size and scale it back up. That is 16x fewer pixels to paint and blur
-	// on every scroll frame (x4 more on HiDPI), with no visible difference.
-	constexpr auto kDown = kSeeThroughDownsample;
+	const auto kDown = (percent <= 25) ? 1 : (percent <= 50) ? 2 : 4;
 	const auto small = QSize(
 		std::max((target.width() + kDown - 1) / kDown, 1),
 		std::max((target.height() + kDown - 1) / kDown, 1));
