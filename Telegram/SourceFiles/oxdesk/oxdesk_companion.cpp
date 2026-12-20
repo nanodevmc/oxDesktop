@@ -14,6 +14,7 @@
 #include "main/main_session.h"
 #include "ui/basic_click_handlers.h"
 #include "ui/boxes/single_choice_box.h"
+#include "ui/color_contrast.h"
 #include "ui/layers/generic_box.h"
 #include "ui/rp_widget.h"
 #include "ui/widgets/buttons.h"
@@ -594,9 +595,11 @@ void AddModelGrid(Ui::GenericBox *box, Editor *editor, int count) {
 				st::companionGap, st::companionGap,
 				st::companionGap, st::companionGap));
 			p.setPen(Qt::NoPen);
-			p.setBrush(i == editor->preview.appearance.model
+			const auto selected = (i == editor->preview.appearance.model);
+			const auto background = selected
 				? st::windowBgActive->c
-				: st::windowBgOver->c);
+				: st::windowBgOver->c;
+			p.setBrush(background);
 			p.drawRoundedRect(card, st::companionRadius, st::companionRadius);
 			if (editor->images[i].isNull()
 				|| editor->images[i].devicePixelRatio() != ratio) {
@@ -609,9 +612,16 @@ void AddModelGrid(Ui::GenericBox *box, Editor *editor, int count) {
 				cell.center().x() - size / 2,
 				cell.top() + st::companionGap,
 				size, size), editor->images[i]);
-			p.setPen(i == editor->preview.appearance.model
-				? st::windowActiveTextFg
-				: st::windowFg);
+			auto foreground = selected
+				? st::windowActiveTextFg->c
+				: st::windowFg->c;
+			if (Ui::CountContrast(foreground, background) < 4.5) {
+				const auto black = QColor(Qt::black);
+				const auto white = QColor(Qt::white);
+				foreground = (Ui::CountContrast(black, background)
+					> Ui::CountContrast(white, background)) ? black : white;
+			}
+			p.setPen(foreground);
 			p.setFont(st::semiboldFont);
 			p.drawText(QRect(
 				cell.left() + st::companionGap,
