@@ -42,6 +42,9 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "data/data_session.h"
 #include "data/data_subscriptions.h"
 #include "data/data_user.h"
+#include "extera/extera_plugins.h"
+
+#include <QtCore/QJsonArray>
 #include "history/history.h"
 #include "history/history_item.h"
 #include "history/history_item_components.h" // HistoryServicePaymentRefund.
@@ -194,6 +197,29 @@ void ToggleStarGiftSaved(
 	using Flag = MTPpayments_SaveStarGift::Flag;
 	const auto api = &show->session().api();
 	const auto channelGift = savedId.chat();
+	const auto target = channelGift
+		? u"c"_q + QString::number(savedId.chatSavedId())
+		: u"u"_q + QString::number(savedId.userMessageId().bare);
+	const auto decision = Extera::Plugins::NotifyGiftAction(
+		channelGift
+			? Extera::Plugins::DialogId(channelGift)
+			: Extera::Plugins::DialogId(show->session().user()),
+		QJsonObject{
+			{ u"action"_q, u"save"_q },
+			{ u"target"_q, target },
+			{ u"unsaved"_q, !save },
+			{ u"gifts"_q, QJsonArray{ QJsonObject{
+				{ u"id"_q, target },
+				{ u"unsaved"_q, save },
+			} } },
+		});
+	if (decision.contains(u"unsaved"_q)
+		&& decision.value(u"unsaved"_q).toBool() != !save) {
+		if (done) {
+			done(false);
+		}
+		return;
+	}
 	api->request(MTPpayments_SaveStarGift(
 		MTP_flags(save ? Flag(0) : Flag::f_unsave),
 		Api::InputSavedStarGiftId(savedId)
