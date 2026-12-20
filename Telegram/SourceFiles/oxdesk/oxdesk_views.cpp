@@ -8,6 +8,7 @@
 #include "ui/widgets/scroll_area.h"
 #include "ui/widgets/labels.h"
 #include "ui/wrap/vertical_layout.h"
+#include "ui/wrap/padding_wrap.h"
 #include "window/window_controller.h"
 #include "window/window_session_controller.h"
 #include "styles/palette.h"
@@ -74,6 +75,11 @@ public:
 		resizeToWidth(widthNoMargins());
 	}
 
+	void setViewportHeight(int height) {
+		viewportHeight = height;
+		remeasure();
+	}
+
 protected:
 	int resizeGetHeight(int newWidth) override {
 		if (!content) {
@@ -84,7 +90,9 @@ protected:
 			: content->sizeHint().height();
 		const auto maximum = std::max(120, window()->height()
 			* std::clamp(Int(u"plugins_window_height_percent"_q), 40, 100) / 100);
-		const auto result = std::clamp(height, 0, maximum);
+		const auto result = viewportHeight > 0
+			? std::min(viewportHeight, maximum)
+			: std::clamp(height, 0, maximum);
 		scroll->setGeometry(0, 0, newWidth, result);
 		const auto width = scroll->viewport()->width();
 		const auto contentHeight = content->hasHeightForWidth()
@@ -97,7 +105,65 @@ protected:
 private:
 	QPointer<QWidget> content;
 	QScrollArea *scroll = nullptr;
+	int viewportHeight = 0;
 
+};
+
+class SheetResizeGrip final : public QWidget {
+public:
+	SheetResizeGrip(
+		QWidget *parent,
+		Ui::GenericBox *box,
+		SheetHolder *holder)
+	: QWidget(parent)
+	, _box(box)
+	, _holder(holder) {
+		setCursor(Qt::SizeFDiagCursor);
+	}
+
+protected:
+	void mousePressEvent(QMouseEvent *event) override {
+		if (event->button() == Qt::LeftButton && _box && _holder) {
+			_start = event->globalPosition().toPoint();
+			_size = QSize(_box->width(), _holder->height());
+			_dragging = true;
+		}
+	}
+
+	void mouseMoveEvent(QMouseEvent *event) override {
+		if (!_dragging || !_box || !_holder) {
+			return;
+		}
+		const auto delta = event->globalPosition().toPoint() - _start;
+		const auto width = std::clamp(_size.width() + delta.x(), 200,
+			std::max(200, _holder->window()->width() - int(st::boxPadding.left() + st::boxPadding.right())));
+		const auto height = std::clamp(_size.height() + delta.y(), 120,
+			std::max(120, int(_holder->window()->height())));
+		const auto oldHeight = _box->height();
+		_box->setWidth(width);
+		_holder->setViewportHeight(height);
+		_box->animateHeightFrom(oldHeight);
+	}
+
+	void mouseReleaseEvent(QMouseEvent *event) override {
+		if (event->button() == Qt::LeftButton) {
+			_dragging = false;
+		}
+	}
+
+	void paintEvent(QPaintEvent *event) override {
+		auto painter = QPainter(this);
+		painter.setPen(palette().color(QPalette::Mid));
+		const auto r = rect().adjusted(3, 3, -3, -3);
+		painter.drawLine(r.bottomLeft(), r.topRight());
+	}
+
+private:
+	QPointer<Ui::GenericBox> _box;
+	QPointer<SheetHolder> _holder;
+	QPoint _start;
+	QSize _size;
+	bool _dragging = false;
 };
 
 struct SheetEntry {
@@ -363,10 +429,8 @@ public:
 }
 
 [[nodiscard]] int SheetWidth() {
-	const auto available = std::clamp(
-		WidthPx - int(st::boxPadding.left() + st::boxPadding.right()),
-		360,
-		840);
+	const auto available = std::max(200,
+		WidthPx - int(st::boxPadding.left() + st::boxPadding.right()));
 	return std::max(200, available
 		* std::clamp(Int(u"plugins_window_width_percent"_q), 40, 100) / 100);
 }
@@ -1313,7 +1377,18 @@ void ShowSheet(const QString &payload) {
 			auto holder = object_ptr<SheetHolder>(new SheetHolder(box));
 			const auto holderRaw = holder.data();
 			holderRaw->setContent(root);
+			holderRaw->setViewportHeight(std::max(120,
+				box->window()->height()
+				* std::clamp(Int(u"plugins_window_height_percent"_q), 40, 100) / 100));
 			box->addRow(std::move(holder), QMargins());
+			auto gripRow = object_ptr<Ui::FixedHeightWidget>(box, st::lineWidth * 12);
+			const auto gripParent = gripRow.data();
+			const auto grip = new SheetResizeGrip(gripParent, box, holderRaw);
+			gripParent->sizeValue() | rpl::on_next([=](QSize size) {
+				grip->setGeometry(size.width() - st::lineWidth * 12, 0,
+					st::lineWidth * 12, size.height());
+			}, gripParent->lifetime());
+			box->addRow(std::move(gripRow), QMargins());
 			Sheets[id].holder = holderRaw;
 			Sheets[id].close = crl::guard(holderRaw, [=] {
 				box->closeBox();
@@ -1381,7 +1456,13 @@ void RenderCanvas(int64 id, int width, int height, const QString &ops) {
 	if (width <= 0 || height <= 0) {
 		return;
 	}
-	auto image = QImage(width, height, QImage::Format_ARGB32_Premultiplied);
+	const auto ratio = style::DevicePixelRatio();
+	if (qint64(width) * height * ratio * ratio > 16 * 1024 * 1024) {
+		return;
+	}
+	auto image = QImage(width * ratio, height * ratio,
+		QImage::Format_ARGB32_Premultiplied);
+	image.setDevicePixelRatio(ratio);
 	image.fill(Qt::transparent);
 	{
 		QPainter p(&image);
