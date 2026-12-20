@@ -53,6 +53,7 @@ public:
 		QWidget *parent,
 		not_null<Window::SessionNavigation*> navigation,
 		const style::InfoTopBar &st,
+		bool opaque,
 		SelectedItems &&items);
 
 	[[nodiscard]] auto backRequest() const {
@@ -153,6 +154,7 @@ private:
 	const not_null<Window::SessionNavigation*> _navigation;
 
 	const style::InfoTopBar &_st;
+	const bool _opaque;
 	std::optional<Ui::RoundRect> _roundRect;
 	QPointer<Ui::FadeWrap<Ui::IconButton>> _back;
 	std::vector<base::unique_qptr<Ui::RpWidget>> _buttons;

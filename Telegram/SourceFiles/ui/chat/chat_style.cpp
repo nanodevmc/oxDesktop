@@ -120,7 +120,7 @@ int HistoryServiceMsgInvertedShrink() {
 }
 
 ColorIndexValues SimpleColorIndexValues(QColor color, int patternIndex) {
-	const auto md = Extera::Bool(u"material_design"_q);
+	const auto md = Extera::MaterialChats();
 	auto bg = color;
 	bg.setAlpha((md ? 0.16 : kDefaultBgOpacity) * 255);
 	auto result = ColorIndexValues{
@@ -210,7 +210,7 @@ ChatStyle::ColoredPalette &ChatStyle::ColoredPalette::operator=(
 }
 
 ChatStyle::ChatStyle(rpl::producer<ColorIndicesCompressed> colorIndices)
-: _materialDesign(Extera::Bool(u"material_design"_q)) {
+: _materialDesign(Extera::MaterialChats()) {
 	if (colorIndices) {
 		_colorIndicesLifetime = std::move(
 			colorIndices
@@ -749,7 +749,7 @@ void ChatStyle::assignPalette(not_null<const style::palette*> palette) {
 }
 
 void ChatStyle::syncMaterialDesign() const {
-	const auto enabled = Extera::Bool(u"material_design"_q);
+	const auto enabled = Extera::MaterialChats();
 	if (_materialDesign == enabled) {
 		return;
 	}
@@ -902,7 +902,7 @@ ColorIndexValues ChatStyle::computeColorIndexValues(
 			&historyPeer8NameFgSelected(),
 		};
 		const auto paletteIndex = ColorIndexToPaletteIndex(colorIndex);
-		const auto md = Extera::Bool(u"material_design"_q);
+		const auto md = Extera::MaterialChats();
 		auto result = ColorIndexValues{
 			.name = (*(selected ? listSelected : list)[paletteIndex])->c,
 		};
@@ -927,7 +927,7 @@ ColorIndexValues ChatStyle::computeColorIndexValues(
 	auto result = ColorIndexValues{
 		.outlines = { color(0), color(1), color(2) }
 	};
-	const auto md = Extera::Bool(u"material_design"_q);
+	const auto md = Extera::MaterialChats();
 	result.bg = result.outlines[0];
 	result.bg.setAlpha((md ? 0.16 : kDefaultBgOpacity) * 255);
 	result.name = selected
@@ -1102,7 +1102,7 @@ not_null<Text::QuotePaintCache*> ChatStyle::collectibleCache(
 		bool selected) const {
 	EnsureBlockquoteCache(cache, [&] {
 		const auto name = collectibleNameColor(collectible, selected);
-		const auto md = Extera::Bool(u"material_design"_q);
+		const auto md = Extera::MaterialChats();
 		auto bg = name;
 		bg.setAlpha((md ? 0.16 : kDefaultBgOpacity) * 255);
 

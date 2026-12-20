@@ -14,6 +14,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include <algorithm>
 
 #include "oxdesk/oxdesk_config.h"
+#include "oxdesk/oxdesk_material_surface.h"
 #include "oxdesk/oxdesk_ocr.h"
 
 #include "apiwrap.h"
@@ -439,9 +440,7 @@ void RefreshCaptionQuoteCaches(
 }
 
 bool PaintMediaGlass(QPainter &p, QRectF rect, double radius, QColor base) {
-	if (!Ui::MaterialDesign() || !Ui::MaterialMenus()
-		|| !Extera::Bool(u"ox_md3_glow"_q, true)
-		|| !Extera::Bool(u"md3_glass_media"_q, true)
+	if (!Extera::MaterialMedia()
 		|| PowerSaving::On(PowerSaving::kAnimations)) {
 		return false;
 	}

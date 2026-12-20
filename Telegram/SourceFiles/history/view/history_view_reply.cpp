@@ -971,7 +971,7 @@ void Reply::paint(
 		cache->bg = QColor(0, 0, 0, 0);
 	}
 	Ui::Text::ValidateQuotePaintCache(*cache, quoteSt);
-	const auto md = Extera::Bool(u"material_design"_q);
+	const auto md = Extera::MaterialChats();
 	const auto mdCardPath = md
 		? PaintMd3ReplyCard(
 			p,
@@ -1191,7 +1191,7 @@ void Reply::paint(
 void Reply::createRippleAnimation(
 		not_null<const Element*> view,
 		QSize size) {
-	const auto radius = Extera::Bool(u"material_design"_q)
+	const auto radius = Extera::MaterialChats()
 		? std::min(style::ConvertScale(12), size.height() / 2)
 		: st::messageQuoteStyle.radius;
 	_ripple.animation = std::make_unique<Ui::RippleAnimation>(

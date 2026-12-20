@@ -464,6 +464,7 @@ void WrapWidget::createTopBar() {
 		this,
 		_controller.get(),
 		TopBarStyle(wrapValue),
+		_controller->section().type() == Section::Type::Settings,
 		std::move(selectedItems));
 	_topBar->selectionActionRequests(
 	) | rpl::on_next([=](SelectionAction action) {

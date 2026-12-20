@@ -74,7 +74,6 @@ private:
 	void openFiltersSettings();
 	void setupDragAndDrop();
 	void updateMaterialStyles();
-	void decorateMd3Button(not_null<Ui::SideBarButton*> button, FilterId id);
 
 	struct MdStyles;
 

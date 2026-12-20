@@ -178,6 +178,18 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 namespace HistoryView {
 namespace {
 
+void SetComposeFieldStyle(
+		style::InputField &result,
+		const style::InputField &base,
+		bool material) {
+	result = base;
+	if (material) {
+		result.textBg = st::historyComposeFieldMd3.textBg;
+		result.textBgActive = st::historyComposeFieldMd3.textBgActive;
+	}
+}
+
+
 class AttachButton final : public Extera::IconPackButton {
 public:
 	using IconPackButton::IconPackButton;
@@ -1323,6 +1335,13 @@ ComposeControls::ComposeControls(
 : _st(descriptor.stOverride
 	? *descriptor.stOverride
 	: st::defaultComposeControls)
+, _materialField(descriptor.regularWindow
+	&& descriptor.mode == ComposeControlsMode::Normal)
+, _fieldStyle([&] {
+	auto result = std::make_unique<style::InputField>(_st.field);
+	SetComposeFieldStyle(*result, _st.field, _materialField && Extera::MaterialChats());
+	return result;
+}())
 , _features(descriptor.features)
 , _parent(parent)
 , _panelsParent(descriptor.panelsParent
@@ -1378,12 +1397,7 @@ ComposeControls::ComposeControls(
 , _field(
 	Ui::CreateChild<Ui::InputField>(
 		_wrap.get(),
-		(descriptor.regularWindow
-			&& descriptor.mode == ComposeControlsMode::Normal
-			&& Extera::Bool(u"material_design"_q)
-			&& Extera::Bool(u"ox_md3_chats"_q, true))
-			? st::historyComposeFieldMd3
-			: _st.field,
+		*_fieldStyle,
 		Ui::InputField::Mode::MultiLine,
 		tr::lng_message_ph()))
 , _richDraftPreview(std::make_unique<Controls::RichDraftPreview>(
@@ -1431,6 +1445,19 @@ ComposeControls::ComposeControls(
 , _unavailableEmojiPasted(std::move(descriptor.unavailableEmojiPasted))
 , _saveDraftTimer([=] { saveDraft(); })
 , _saveCloudDraftTimer([=] { saveCloudDraft(); }) {
+	if (_materialField) {
+		rpl::combine(
+			Extera::Config::Instance().boolChanges(u"material_design"_q),
+			Extera::Config::Instance().boolChanges(u"ox_md3_chats"_q)
+		) | rpl::skip(1) | rpl::on_next([=] {
+			SetComposeFieldStyle(*_fieldStyle, _st.field, Extera::MaterialChats());
+			_field->setAttribute(
+				Qt::WA_OpaquePaintEvent,
+				_fieldStyle->textBg->c.alphaF() >= 1. && !_fieldStyle->borderRadius);
+			_field->update();
+			_wrap->update();
+		}, _wrap->lifetime());
+	}
 	const auto packPainter = [](QString resourceName) {
 		return [resourceName = std::move(resourceName)](
 				QPainter &p,
@@ -6257,7 +6284,7 @@ void ComposeControls::paintBackground(QPainter &p, QRect full, QRect clip) {
 		// With see-through bars the chat paints the blurred messages under
 		// the composer itself; a wallpaper copy here would hide them.
 		const auto seeThrough = Extera::SeeThroughBars();
-		if (!seeThrough) {
+		if (glow && !seeThrough) {
 			p.save();
 			p.setClipPath(shape, Qt::IntersectClip);
 			Window::SectionWidget::PaintBlurredBackdrop(
@@ -6269,9 +6296,12 @@ void ComposeControls::paintBackground(QPainter &p, QRect full, QRect clip) {
 		}
 
 		auto fill = st::historyComposeAreaBg->c;
-		fill.setAlpha(seeThrough ? 140 : glow ? 164 : 176);
+		fill.setAlpha(seeThrough ? 140 : glow ? 164 : 255);
 		p.setBrush(fill);
 		p.drawRoundedRect(surface, radius, radius);
+		if (!glow) {
+			return;
+		}
 
 		auto highlight = st::historyComposeIconFg->c;
 		highlight.setAlpha(glow ? 12 : 6);

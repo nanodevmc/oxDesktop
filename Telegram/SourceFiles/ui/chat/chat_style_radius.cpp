@@ -28,7 +28,7 @@ base::options::toggle UseSmallMsgBubbleRadius({
 const char kOptionUseSmallMsgBubbleRadius[] = "use-small-msg-bubble-radius";
 
 int BubbleRadiusSmall() {
-	if (Extera::Bool(u"material_design"_q) && !UseSmallMsgBubbleRadius.value()) {
+	if (Extera::MaterialChats() && !UseSmallMsgBubbleRadius.value()) {
 		return std::max(st::bubbleRadiusSmall, style::ConvertScale(6));
 	}
 	return st::bubbleRadiusSmall;
@@ -38,7 +38,7 @@ int BubbleRadiusLarge() {
 	if (UseSmallMsgBubbleRadius.value()) {
 		return st::bubbleRadiusSmall;
 	}
-	if (Extera::Bool(u"material_design"_q)) {
+	if (Extera::MaterialChats()) {
 		return std::max(st::bubbleRadiusLarge, style::ConvertScale(18));
 	}
 	return st::bubbleRadiusLarge;
@@ -62,7 +62,7 @@ int MsgFileThumbRadiusLarge() {
 	if (UseSmallMsgBubbleRadius.value()) {
 		return st::msgFileThumbRadiusSmall;
 	}
-	if (Extera::Bool(u"material_design"_q)) {
+	if (Extera::MaterialChats()) {
 		return std::max(st::msgFileThumbRadiusLarge, style::ConvertScale(14));
 	}
 	return st::msgFileThumbRadiusLarge;

@@ -733,6 +733,10 @@ bool Bool(const QString &key, bool fallback) {
 	return Config::Instance().boolValue(key);
 }
 
+bool MaterialChats() {
+	return Bool(u"material_design"_q) && Bool(u"ox_md3_chats"_q, true);
+}
+
 int Int(const QString &key) {
 	return Config::Instance().intValue(key);
 }

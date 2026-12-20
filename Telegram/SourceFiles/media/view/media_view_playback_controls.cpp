@@ -539,7 +539,7 @@ void PlaybackControls::paintEvent(QPaintEvent *e) {
 		_childrenHidden = false;
 	}
 	Ui::FillRoundRect(p, rect(), st::mediaviewSaveMsgBg, Ui::MediaviewSaveCorners);
-	if (Extera::MaterialPlayer()) {
+	if (Extera::MaterialMedia()) {
 		Extera::PaintMaterialWash(p, QRectF(rect()).adjusted(
 			st::lineWidth, st::lineWidth, -st::lineWidth, -st::lineWidth),
 			st::mediaviewCaptionRadius, QColor(Qt::white));

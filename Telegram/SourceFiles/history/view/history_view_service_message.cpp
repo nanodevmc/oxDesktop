@@ -197,7 +197,7 @@ void PaintPreparedDate(
 			+ st::msgServicePadding.left()
 			+ st::msgServicePadding.left(),
 		height);
-	if (Extera::Bool(u"material_design"_q)) {
+	if (Extera::MaterialChats()) {
 		const auto surfaceHint = st ? st->windowBg()->c : st::windowBg->c;
 		PaintMd3ServicePill(p, rect, bg->c, fg->c, surfaceHint, true);
 	} else {
@@ -342,7 +342,7 @@ void ServiceMessagePainter::PaintBubble(
 		QPainter &p,
 		not_null<const Ui::ChatStyle*> st,
 		QRect rect) {
-	if (Extera::Bool(u"material_design"_q) && rect.height() > 0) {
+	if (Extera::MaterialChats() && rect.height() > 0) {
 		PaintMd3ServicePill(
 			p,
 			rect,
@@ -360,7 +360,7 @@ void ServiceMessagePainter::PaintBubble(
 		const style::color &bg,
 		const Ui::CornersPixmaps &corners,
 		QRect rect) {
-	if (Extera::Bool(u"material_design"_q) && rect.height() > 0) {
+	if (Extera::MaterialChats() && rect.height() > 0) {
 		PaintMd3ServicePill(
 			p,
 			rect,

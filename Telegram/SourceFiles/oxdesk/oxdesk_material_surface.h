@@ -16,6 +16,12 @@ namespace Extera {
 		&& Bool(u"md3_glass_headers"_q, true);
 }
 
+[[nodiscard]] inline bool MaterialMedia() {
+	return Ui::MaterialDesign() && Ui::MaterialMenus()
+		&& Bool(u"ox_md3_glow"_q, true)
+		&& Bool(u"md3_glass_media"_q, true);
+}
+
 [[nodiscard]] inline bool MaterialPlayer() {
 	return Ui::MaterialDesign() && Ui::MaterialMenus()
 		&& Bool(u"ox_md3_glow"_q, true)

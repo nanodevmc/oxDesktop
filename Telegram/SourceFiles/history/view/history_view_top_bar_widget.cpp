@@ -183,11 +183,7 @@ TopBarWidget::TopBarWidget(
 , _menuToggle(this, st::topBarMenuToggle)
 , _titlePeerText(st::windowMinWidth / 3)
 , _onlineUpdater([=] { updateOnlineDisplay(); }) {
-	// This widget paints its own opaque legacy surface when MD3 is off. Keep
-	// background erasure disabled from construction so the translucent chat header
-	// is composited correctly on its very first frame.
 	setAttribute(Qt::WA_OpaquePaintEvent, false);
-	setAttribute(Qt::WA_NoSystemBackground, true);
 	const auto setPackPainter = [](auto &button, QString resource) {
 		button->setIconPainter([resource = std::move(resource)](
 				QPainter &p,
@@ -1392,7 +1388,7 @@ void TopBarWidget::updateControlsGeometry() {
 	_clear->moveToRight(st::topBarActionSkip, selectedButtonsTop);
 
 	if (!_cancelChoose->isHidden()) {
-		_leftTaken = 0;
+		_leftTaken = st::topBarEdgePadding;
 		_cancelChoose->moveToLeft(_leftTaken, otherButtonsTop);
 		_leftTaken += _cancelChoose->width();
 	} else if (_back->isHidden()) {
@@ -1450,14 +1446,14 @@ void TopBarWidget::updateControlsGeometry() {
 		updateSearchJumpToDateVisibility();
 	}
 
-	_rightTaken = 0;
+	_rightTaken = st::topBarEdgePadding;
 	if (rootChatsListBar() && _activeChat.key.folder()) {
 		const auto &toggle = st::topBarMenuToggle;
 		const auto narrowLeft = (_narrowWidth - toggle.icon.width()) / 2
 			- toggle.iconPosition.x();
 		_menuToggle->moveToLeft(
 			anim::interpolate(
-				width() - _menuToggle->width(),
+				width() - _menuToggle->width() - st::topBarEdgePadding,
 				narrowLeft,
 				_narrowRatio),
 			otherButtonsTop);

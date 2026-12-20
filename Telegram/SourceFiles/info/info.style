@@ -906,7 +906,7 @@ topBarMenuPosition: point(-6px, 45px);
 topBarMenuGroupCallSkip: 20px;
 topBarBack: icon {{ "title_back", lightButtonFg }};
 topBarArrowPadding: margins(42px, 8px, 20px, 8px);
-topBarNameRightPadding: 6px;
+topBarNameRightPadding: 8px;
 topBarClearButton: RoundButton(defaultLightButton) {
 	width: -18px;
 }
@@ -929,6 +929,7 @@ topBarCloseChoose: IconButton(topBarSearch) {
 	iconPosition: point(10px, -1px);
 	rippleAreaPosition: point(7px, 7px);
 }
+topBarEdgePadding: 4px;
 topBarSkip: -5px;
 topBarCallSkip: -1px;
 topBarMenuToggle: IconButton(topBarSearch) {
@@ -1378,4 +1379,4 @@ peerQrEmojiStripSize: 26px;
 peerQrEmojiStripPadding: 9px;
 peerQrEmojiStripBottom: 18px;
 
-profileGiftGridSkip: point(16px, 14px);
+profileGiftGridSkip: point(20px, 18px);

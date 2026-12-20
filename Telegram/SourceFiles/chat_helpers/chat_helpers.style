@@ -1357,7 +1357,7 @@ historyTextStyle: TextStyle(defaultTextStyle) {
 }
 historyComposeField: InputField(defaultInputField) {
 	style: historyTextStyle;
-	textMargins: margins(0px, 0px, 0px, 0px);
+	textMargins: margins(2px, 0px, 2px, 0px);
 	textAlign: align(left);
 	textFg: historyComposeAreaFg;
 	textBg: historyComposeAreaBg;
@@ -1381,7 +1381,7 @@ historyComposeFieldMd3: InputField(historyComposeField) {
 }
 historyComposeFieldMaxHeight: 224px;
 historyComposeFieldFadeHeight: 6px;
-historySendRight: 4px;
+historySendRight: 8px;
 historySendPadding: 11px;
 // historyMinHeight: 56px;
 

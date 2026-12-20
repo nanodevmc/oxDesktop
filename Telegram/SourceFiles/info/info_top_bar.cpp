@@ -57,16 +57,17 @@ TopBar::TopBar(
 	QWidget *parent,
 	not_null<Window::SessionNavigation*> navigation,
 	const style::InfoTopBar &st,
+	bool opaque,
 	SelectedItems &&selectedItems)
 : RpWidget(parent)
 , _navigation(navigation)
 , _st(st)
+, _opaque(opaque)
 , _selectedItems(Section::MediaType::kCount) {
 	if (_st.radius) {
 		_roundRect.emplace(_st.radius, _st.bg);
 	}
 	setAttribute(Qt::WA_OpaquePaintEvent, false);
-	setAttribute(Qt::WA_NoSystemBackground, true);
 	setSelectedItems(std::move(selectedItems));
 	updateControlsVisibility(anim::type::instant);
 }
@@ -534,6 +535,13 @@ void TopBar::updateStoriesGeometry(int newWidth) {
 
 void TopBar::paintEvent(QPaintEvent *e) {
 	auto p = QPainter(this);
+
+	if (_opaque) {
+		auto color = _st.bg->c;
+		color.setAlpha(255);
+		p.fillRect(e->rect(), color);
+		return;
+	}
 
 	const auto glass = Extera::MaterialHeaders()
 		&& Ui::MaterialProfiles();
