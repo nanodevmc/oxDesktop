@@ -60,6 +60,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/effects/toggle_arrow.h"
 #include "ui/text/text_options.h"
 #include "ui/widgets/menu/menu_add_action_callback_factory.h"
+#include "ui/widgets/checkbox.h"
 #include "ui/widgets/popup_menu.h"
 #include "ui/widgets/scroll_area.h"
 #include "ui/widgets/shadow.h"
@@ -222,7 +223,7 @@ void DecorateMd3MenuItem(
 	DecorateMd3Button(
 		button,
 		[=] { return button->toggled(); },
-		true);
+		!Ui::MaterialDesign() || !Ui::MaterialSettings());
 }
 
 void DecorateMd3Hierarchy(not_null<QWidget*> root, int depth = 0) {

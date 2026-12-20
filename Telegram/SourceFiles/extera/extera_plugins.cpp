@@ -120,6 +120,7 @@ struct State {
 	PyThreadState *mainThread = nullptr;
 	PyObject *dispatch = nullptr;
 	rpl::event_stream<> listChanges;
+	rpl::event_stream<> sdkChanges;
 	rpl::event_stream<QString> settingsChanges;
 	QString sdkNotified;
 	bool sdkRetry = false;
@@ -966,6 +967,14 @@ PyObject *NativePluginsChanged(PyObject *self, PyObject *args) {
 	Py_RETURN_NONE;
 }
 
+PyObject *NativeSdkUpdateChanged(PyObject *self, PyObject *args) {
+	crl::on_main([] {
+		Instance().sdkChanges.fire({});
+		NotifySdkUpdate();
+	});
+	Py_RETURN_NONE;
+}
+
 PyObject *NativeOpenPluginSettings(PyObject *self, PyObject *args) {
 	const char *id = nullptr;
 	if (!PyArg_ParseTuple(args, "s", &id)) {
@@ -1629,6 +1638,7 @@ PyMethodDef NativeMethods[] = {
 	{ "settings_changed", NativeSettingsChanged, METH_VARARGS, nullptr },
 	{ "get_cache_dir", NativeGetCacheDir, METH_VARARGS, nullptr },
 	{ "plugins_changed", NativePluginsChanged, METH_VARARGS, nullptr },
+	{ "sdk_update_changed", NativeSdkUpdateChanged, METH_VARARGS, nullptr },
 	{ "open_plugin_settings", NativeOpenPluginSettings, METH_VARARGS, nullptr },
 	{ "pick_file", NativePickFile, METH_VARARGS, nullptr },
 	{ "current_peer", NativeCurrentPeer, METH_VARARGS, nullptr },
@@ -2354,6 +2364,10 @@ void ClickMenuItem(const QString &id, QJsonObject context) {
 
 rpl::producer<> listChanges() {
 	return Instance().listChanges.events();
+}
+
+rpl::producer<> sdkChanges() {
+	return Instance().sdkChanges.events();
 }
 
 rpl::producer<QString> settingsChanges() {
