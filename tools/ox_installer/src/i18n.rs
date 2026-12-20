@@ -12,7 +12,7 @@ pub static FALLBACK_LOCALE: LocaleStrings = LocaleStrings {
     installed: "✓ Already installed",
     folder_installed: "Client installed in this folder",
     folder_empty: "Client not installed in this folder",
-    client_running: "Close oxDesktop before installing or updating, then try again.",
+    client_running: "Close oxDesktop, including its tray icon (right-click → “Close oxDesktop”), then click Install or Repair again.",
     process_check_failed: "Could not check whether oxDesktop is running. Installation has stopped.",
     downgrade: "! Beta / newer version",
     cancel: "Cancel",
