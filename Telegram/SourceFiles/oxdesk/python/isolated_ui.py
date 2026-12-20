@@ -222,6 +222,9 @@ class View:
     def setVisibility(self, value):
         self._set("visibility", int(value))
 
+    def _set_pressed_feedback(self):
+        self._set("pressed_feedback", True)
+
     def setPadding(self, left, top, right, bottom):
         self._set("padding", [int(left), int(top), int(right), int(bottom)])
 
@@ -625,6 +628,7 @@ def dynamic_proxy(*interfaces):
 
 def modules(existing):
     import types
+    from android_webkit import CookieManager, ScaleStateListAnimator
     result = dict(existing)
 
     def module(name):
@@ -646,8 +650,9 @@ def modules(existing):
         "android.text": (TextWatcher, InputFilter),
         "android.content": (DialogInterface, Context),
         "android.app": (AlertDialog, Activity),
+        "android.webkit": (CookieManager,),
         "org.telegram.ui.ActionBar": (AlertDialog, Theme),
-        "org.telegram.ui.Components": (BottomSheet, LayoutHelper),
+        "org.telegram.ui.Components": (BottomSheet, LayoutHelper, ScaleStateListAnimator),
     }
     for name, classes in exports.items():
         target = module(name)
@@ -670,6 +675,8 @@ def modules(existing):
         "android.app.AlertDialog": AlertDialog,
         "android.content.Context": Context, "android.app.Activity": Activity,
         "android.graphics.Typeface": Typeface, "android.util.TypedValue": TypedValue,
+        "android.webkit.CookieManager": CookieManager,
+        "org.telegram.ui.Components.ScaleStateListAnimator": ScaleStateListAnimator,
         "org.telegram.ui.ActionBar.Theme": Theme,
         "org.telegram.ui.ActionBar.AlertDialog": AlertDialog,
         "org.telegram.ui.Components.BottomSheet": BottomSheet,

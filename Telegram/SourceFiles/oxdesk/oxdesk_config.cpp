@@ -194,6 +194,8 @@ constexpr auto kSaveDelay = crl::time(1000);
 		{ u"plugins_sort_mode"_q, 0 },
 		{ u"plugins_developer_mode"_q, false },
 		{ u"plugins_compact_view"_q, false },
+		{ u"plugins_window_width_percent"_q, 100 },
+		{ u"plugins_window_height_percent"_q, 100 },
 		{ u"plugins_unknown_sources"_q, false },
 		// New opt-in key prevents the previous default-on preference from
 		// enabling an unverified worker after upgrade.

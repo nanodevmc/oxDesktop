@@ -858,7 +858,10 @@ def install() -> None:
         for mod_name, mappings in _build_widget_shims().items():
             SHIMS.setdefault(mod_name, {}).update(mappings)
         import android_animation
+        import android_webkit
         import oxd_tables
+        SHIMS.setdefault("android.webkit", {})["CookieManager"] = android_webkit.CookieManager
+        SHIMS.setdefault("org.telegram.ui.Components", {})["ScaleStateListAnimator"] = android_webkit.ScaleStateListAnimator
         for mod_name, mappings in android_animation.shims().items():
             SHIMS.setdefault(mod_name, {}).update(mappings)
         for mod_name, mappings in oxd_tables.shims().items():

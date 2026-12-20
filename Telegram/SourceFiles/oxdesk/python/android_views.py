@@ -1044,6 +1044,24 @@ class View(metaclass=_UiClassMeta):
         self._touch = listener
         self._apply({"op": "touch_listener", "enabled": listener is not None})
 
+    def _set_pressed_feedback(self):
+        if self.__dict__.get("_pressed_feedback"):
+            return
+        self.__dict__["_pressed_feedback"] = True
+        previous = self._touch
+
+        class Feedback:
+            def onTouch(listener, view, event):
+                action = event.getActionMasked()
+                if action == MotionEvent.ACTION_DOWN:
+                    view._apply({"op": "press_scale", "value": 0.96})
+                elif action in (MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL):
+                    view._apply({"op": "press_scale", "value": 1.0})
+                callback = getattr(previous, "onTouch", previous)
+                return callback(view, event) if callable(callback) else False
+
+        self.setOnTouchListener(Feedback())
+
     def setClipChildren(self, value):
         pass
 
