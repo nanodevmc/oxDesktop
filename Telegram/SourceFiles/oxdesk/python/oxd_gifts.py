@@ -46,8 +46,142 @@ class StarsController:
             self._saved_pinned = None
             self._native_action = False
             self._pin_limit = None
+            self.currentRequestId = -1
+            self.craftingGiftId = 0
+            self.shown = False
+            self._load_token = None
+            self._snapshot = False
+
+        def cancel(self):
+            self._load_token = None
+            if self.currentRequestId != -1:
+                from tgnet_bridge import ConnectionsManager
+
+                ConnectionsManager.getInstance(self.currentAccount).cancelRequest(
+                    self.currentRequestId, True)
+                self.currentRequestId = -1
+            self.loading = False
+
+        def invalidate(self, load):
+            self.cancel()
+            self._snapshot = False
+            self.gifts.clear()
+            self.lastOffset = None
+            self.endReached = False
+            if load or self.shown:
+                self.load()
+
+        def forCrafting(self, gift_id):
+            self.craftingGiftId = int(gift_id)
+
+        def toggleTypeIncludeFlag(self, flag):
+            flag = int(flag)
+            mask = self.getMask(flag)
+            if not mask or flag & ~mask:
+                return
+            flags = (self._filters & mask) ^ flag
+            if not flags:
+                flags = mask & ~flag
+            updated = (self._filters & ~mask) | flags
+            if updated != self._filters:
+                self._filters = updated
+                self.invalidate(True)
+
+        def eq(self, first, second):
+            if first is None or second is None:
+                return first is second
+            return len(first) == len(second) and all(
+                a is b for a, b in zip(first, second))
+
+        def notifyUpdate(self):
+            from oxd_android import NotificationCenter
+
+            NotificationCenter.getInstance(self.currentAccount).postNotificationName(
+                NotificationCenter.starUserGiftsLoaded, self.dialogId, self)
+
+        def processCrafting(self, giftsToRemove, giftToAdd):
+            changed = False
+            for gift in giftsToRemove or ():
+                gift_id = getattr(gift, "id", None)
+                if gift_id is None:
+                    continue
+                for index, saved in enumerate(self.gifts):
+                    if getattr(getattr(saved, "gift", None), "id", None) == gift_id:
+                        del self.gifts[index]
+                        self.totalCount = max(0, self.totalCount - 1)
+                        changed = True
+                        break
+            if changed:
+                self.notifyUpdate()
+            if giftToAdd is not None:
+                from tgnet_bridge import ConnectionsManager
+
+                request = tl_runtime.TLRPC.TL_payments_getSavedStarGift(
+                    stargift=[tl_runtime.TLRPC.TL_inputSavedStarGiftSlug(
+                        slug=giftToAdd.slug)])
+
+                def received(result, error=None):
+                    gifts = getattr(result, "gifts", None)
+                    if not gifts:
+                        return
+                    index = next((i for i, g in enumerate(self.gifts)
+                                  if not getattr(g, "pinned_to_top", False)),
+                                 len(self.gifts))
+                    self.gifts.insert(index, gifts[0])
+                    self.notifyUpdate()
+
+                ConnectionsManager.getInstance(self.currentAccount).sendRequest(
+                    request, received)
 
         def load(self, *args):
+            if self._snapshot or self.loading or self.endReached:
+                return self.gifts
+            from tgnet_bridge import ConnectionsManager, get_input_peer
+
+            rpc = tl_runtime.TLRPC
+            first = self.lastOffset is None
+            if self.craftingGiftId:
+                request = rpc.TL_payments_getCraftStarGifts(
+                    gift_id=self.craftingGiftId, offset=self.lastOffset or "",
+                    limit=15 if first else 30)
+            else:
+                request = rpc.TL_payments_getSavedStarGifts(
+                    flags=64 if self.isCollection else 0,
+                    peer=get_input_peer(self.dialogId),
+                    offset=self.lastOffset or "", limit=15 if first else 30,
+                    sort_by_value=not self.sort_by_date,
+                    exclude_unupgradable=not self.isInclude_limited(),
+                    exclude_upgradable=not self.isInclude_upgradable(),
+                    exclude_unlimited=not self.isInclude_unlimited(),
+                    exclude_unique=not self.isInclude_unique(),
+                    exclude_saved=not self.isInclude_displayed(),
+                    exclude_unsaved=not self.isInclude_hidden(),
+                    collection_id=self.collectionId)
+            self.loading = True
+            token = object()
+            self._load_token = token
+
+            def received(result, error=None):
+                if self._load_token is not token:
+                    return
+                self.loading = False
+                self.currentRequestId = -1
+                gifts = getattr(result, "gifts", None)
+                if gifts is None:
+                    self.endReached = True
+                else:
+                    if first:
+                        self.gifts.clear()
+                    self.gifts.extend(gifts)
+                    self.lastOffset = getattr(result, "next_offset", None)
+                    self.totalCount = int(getattr(result, "count", len(self.gifts)))
+                    self.endReached = self.lastOffset is None
+                self.notifyUpdate()
+
+            request_id = ConnectionsManager.getInstance(
+                self.currentAccount).sendRequest(request, received)
+            if self._load_token is token and self.loading:
+                self.currentRequestId = request_id
             return self.gifts
 
         def get(self, index):
@@ -75,10 +209,14 @@ class StarsController:
         def setFilters(self, flags):
             self._filters = int(flags)
             self.sort_by_date = True
+            self.invalidate(True)
 
         def resetFilters(self):
+            if not self.hasFilters():
+                return
             self._filters = self.INCLUDE_TYPE_MASK | self.INCLUDE_VISIBILITY_MASK
             self.sort_by_date = True
+            self.invalidate(True)
 
         def getMask(self, flag):
             if flag & self.INCLUDE_TYPE_MASK:
@@ -88,7 +226,11 @@ class StarsController:
             return 0
 
         def forceTypeIncludeFlag(self, flag, invalidate=False):
-            self._filters = (self._filters & ~self.getMask(flag)) | flag
+            updated = (self._filters & ~self.getMask(flag)) | flag
+            if self._filters != updated:
+                self._filters = updated
+                if invalidate:
+                    self.invalidate(True)
 
         def hasFilters(self):
             return not self.sort_by_date or self._filters != (
@@ -311,7 +453,9 @@ def transform(dialog, encoded):
                                 "updateGiftsUnsaved", "getInput", "sendPinnedOrder",
                                 "setCollectionId", "hasUniqueGift", "updateGiftsCollections",
                                 "replaceUniqueGiftLocally", "isOrderChanged", "restoreOrder",
-                                "reorderPinned", "reorderDone", "sendReorder"))):
+                                "reorderPinned", "reorderDone", "sendReorder", "cancel",
+                                "invalidate", "forCrafting", "processCrafting", "eq",
+                                "toggleTypeIncludeFlag", "notifyUpdate"))):
         return encoded
     data = tl_runtime.deserialize(base64.b64decode(encoded, validate=True))
     if not hasattr(data, "gifts") or not hasattr(data, "count"):
@@ -324,7 +468,11 @@ def transform(dialog, encoded):
         result = StarsController.getProfileGiftsList(dialog)
         if result is None:
             return encoded
-        result.load()
+        current._snapshot = True
+        try:
+            result.load()
+        finally:
+            current._snapshot = False
         if oxd_java.has_shim_hooks(StarsController.GiftsList, "get"):
             data.gifts = [gift for i in range(result.gifts.size())
                           if (gift := result.get(i)) is not None]
@@ -404,13 +552,16 @@ def _perform_action(current, items, args):
 def transform_user(dialog, encoded, profile):
     import oxd_java
     import tgnet_bridge
+    import wallet_compat
 
     controller = tgnet_bridge.MessagesController
     activity = tgnet_bridge.ProfileActivity
-    if not (any(oxd_java.has_shim_hooks(controller, name) for name in (
+    if not (wallet_compat.has_hooks()
+            or any(oxd_java.has_shim_hooks(controller, name) for name in (
             "processUserInfo", "putUserFull", "getUserFull"))
             or (profile == int(dialog) and any(oxd_java.has_shim_hooks(activity, name)
-                for name in ("updateProfileData", "updateListAnimated", "didReceivedNotification")))):
+                for name in ("updateProfileData", "updateListAnimated",
+                             "didReceivedNotification", "updateRowsIds")))):
         return encoded
     data = tl_runtime.deserialize(base64.b64decode(encoded, validate=True))
     full = getattr(data, "full_user", None)
@@ -419,6 +570,7 @@ def transform_user(dialog, encoded, profile):
     dialog = int(dialog)
     previous = tgnet_bridge._full_users.get(dialog)
     try:
+        wallet_compat.update_profile(full, tgnet_bridge.get_user(dialog))
         instance = controller.getInstance()
         full = instance.processUserInfo(full, dialog)
         if full is None:
@@ -431,6 +583,7 @@ def transform_user(dialog, encoded, profile):
             fragment = activity(dialog)
             fragment.didReceivedNotification(NotificationCenter.userInfoDidLoad, 0, full)
             fragment.updateProfileData()
+            fragment.updateRowsIds()
             fragment.updateListAnimated()
             full = fragment.userInfo or full
         if full is None:

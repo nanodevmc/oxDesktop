@@ -40,11 +40,16 @@ def register_framework(registry, module, resolver):
     from dextrace.vm.android_stubs import VOID, ObjectRef, Value, Wide
     import android_api
     import android_views
+    import android_shapes
     import inspect
     import oxd_android
     import oxd_java
 
     graphics = {
+        "Landroid/graphics/drawable/ShapeDrawable;": android_shapes.ShapeDrawable,
+        "Landroid/graphics/drawable/shapes/RectShape;": android_shapes.RectShape,
+        "Landroid/graphics/drawable/shapes/OvalShape;": android_shapes.OvalShape,
+        "Landroid/graphics/drawable/shapes/RoundRectShape;": android_shapes.RoundRectShape,
         "Landroid/graphics/drawable/GradientDrawable;": android_views.GradientDrawable,
         "Landroid/graphics/drawable/ColorDrawable;": android_views.ColorDrawable,
         "Landroid/graphics/drawable/Drawable;": android_views.Drawable,

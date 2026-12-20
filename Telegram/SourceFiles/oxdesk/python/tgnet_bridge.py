@@ -465,6 +465,13 @@ class ProfileActivity(ChatActivity):
     def __init__(self, dialog):
         super().__init__(dialog)
         self.userInfo = _full_users.get(int(dialog))
+        self.rowCount = 0
+        self.walletCardRow = -1
+
+    def updateRowsIds(self):
+        card = getattr(self.userInfo, "wallet_card", None)
+        self.walletCardRow = 0 if card is not None else -1
+        self.rowCount = int(card is not None)
 
     def getClass(self):
         import tl_runtime
@@ -779,6 +786,8 @@ class AccountInstance(_Instance):
 def install(shims):
     import oxd_gifts
     oxd_gifts.install(shims)
+    import wallet_compat
+    wallet_compat.install(shims)
     tgnet = shims.setdefault("org.telegram.tgnet", {})
     tgnet.update({
         "TLRPC": TLRPC,
