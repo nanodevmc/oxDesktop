@@ -836,7 +836,7 @@ void InnerWidget::validateButtons() {
 	const auto vskip = (_collectionsTabs && !_collectionsTabs->isHidden())
 		? (padding.top() + _collectionsTabs->height() + padding.top())
 		: padding.bottom();
-	const auto row = _single.height() + st::giftBoxGiftSkip.y();
+	const auto row = _single.height() + st::profileGiftGridSkip.y();
 	const auto totalRows = (int(_list->size()) + _perRow - 1) / _perRow;
 	const auto fromRow = std::clamp(
 		(std::max(_visibleFrom - vskip, 0) / row) - kPreloadButtonRows,
@@ -856,10 +856,10 @@ void InnerWidget::validateButtons() {
 	_viewsForWidth = width();
 
 	const auto available = _viewsForWidth - padding.left() - padding.right();
-	const auto skipw = st::giftBoxGiftSkip.x();
+	const auto skipw = st::profileGiftGridSkip.x();
 	const auto fullw = _perRow * (_single.width() + skipw) - skipw;
 	const auto left = padding.left() + (available - fullw) / 2;
-	const auto oneh = _single.height() + st::giftBoxGiftSkip.y();
+	const auto oneh = _single.height() + st::profileGiftGridSkip.y();
 	auto x = left;
 	auto y = vskip + fromRow * oneh;
 	auto views = std::vector<View>();
@@ -1752,7 +1752,7 @@ int InnerWidget::resizeGetHeight(int width) {
 	const auto padding = st::giftBoxPadding;
 	const auto count = int(_list->size());
 	const auto available = width - padding.left() - padding.right();
-	const auto skipw = st::giftBoxGiftSkip.x();
+	const auto skipw = st::profileGiftGridSkip.x();
 	_perRow = std::min(
 		(available + skipw) / (_singleMin.width() + skipw),
 		std::max(count, 1));
@@ -1780,7 +1780,7 @@ int InnerWidget::resizeGetHeight(int width) {
 	const auto rowsPerCount = rows
 		? rows
 		: ((std::min(_entries->total, kPerPage) + _perRow - 1) / _perRow);
-	const auto skiph = st::giftBoxGiftSkip.y();
+	const auto skiph = st::profileGiftGridSkip.y();
 
 	const auto resultPerCount = result
 		+ (rowsPerCount
@@ -2290,10 +2290,10 @@ int InnerWidget::giftFromGlobalPos(const QPoint &p) const {
 		? (padding.top() + _collectionsTabs->height() + padding.top())
 		: padding.bottom();
 	const auto row = (l.y() >= vskip)
-		? ((l.y() - vskip) / (_single.height() + st::giftBoxGiftSkip.y()))
+		? ((l.y() - vskip) / (_single.height() + st::profileGiftGridSkip.y()))
 		: -1;
 	const auto available = width() - padding.left() - padding.right();
-	const auto skipw = st::giftBoxGiftSkip.x();
+	const auto skipw = st::profileGiftGridSkip.x();
 	const auto fullw = _perRow * (_single.width() + skipw) - skipw;
 	const auto left = padding.left() + (available - fullw) / 2;
 	const auto col = (l.x() >= left)
@@ -2315,8 +2315,8 @@ QPoint InnerWidget::posFromIndex(int index) const {
 		? (padding.top() + _collectionsTabs->height() + padding.top())
 		: padding.bottom();
 	const auto available = width() - padding.left() - padding.right();
-	const auto skipw = st::giftBoxGiftSkip.x();
-	const auto skiph = st::giftBoxGiftSkip.y();
+	const auto skipw = st::profileGiftGridSkip.x();
+	const auto skiph = st::profileGiftGridSkip.y();
 	const auto fullw = _perRow * (_single.width() + skipw) - skipw;
 	const auto left = padding.left() + (available - fullw) / 2;
 	const auto extend = _delegate.buttonExtend();
