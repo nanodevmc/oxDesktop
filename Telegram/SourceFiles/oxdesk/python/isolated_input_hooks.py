@@ -271,12 +271,22 @@ class _JavaClass:
         return InputClass(str(name))
 
 
+_language = None
+
+
+def set_language(code):
+    global _language
+    _language = str(code or "") or None
+
+
 class _JavaLocale:
     def __init__(self, language="", country=""):
         self.language, self.country = str(language), str(country)
 
     @classmethod
     def getDefault(cls):
+        if _language:
+            return cls(_language)
         import locale
         parts = (locale.getlocale()[0] or "").split("_", 1)
         return cls(*parts)

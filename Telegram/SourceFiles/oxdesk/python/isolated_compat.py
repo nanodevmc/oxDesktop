@@ -752,6 +752,9 @@ def handle(name, data):
         return _on_send(data)
     if name == "update":
         return _on_update(data)
+    if name == "app_event" and data.get("event") == "oxdesktop_language_changed":
+        isolated_input_hooks.set_language(data.get("language"))
+        return None
     if name == "app_event":
         _instance.on_app_event(str(data.get("event") or ""))
         return None

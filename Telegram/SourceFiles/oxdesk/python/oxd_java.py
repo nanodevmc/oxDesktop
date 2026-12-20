@@ -21,7 +21,10 @@ _language = None
 
 def set_language(code):
     global _language
-    _language = (str(code or "").split("-")[0].split("_")[0].lower()) or None
+    import oxd_i18n
+    normalized = oxd_i18n.normalize(code)
+    _language = (normalized if normalized.isascii() and normalized.isalpha()
+                 and 1 <= len(normalized) <= 8 else "en")
 
 
 def language():

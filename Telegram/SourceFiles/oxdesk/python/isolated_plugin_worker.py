@@ -366,11 +366,15 @@ def _verify_os_boundary():
 
 
 def _validate_init(message):
-    if not isinstance(message, dict) or set(message) not in (
-        {"version", "kind", "plugin_id", "capabilities"},
-        {"version", "kind", "plugin_id", "capabilities", "mode"},
-    ):
+    if (not isinstance(message, dict)
+            or set(message) - {"mode", "language"} != {
+                "version", "kind", "plugin_id", "capabilities"}):
         raise protocol.ProtocolError("invalid worker initialization")
+    language = message.get("language")
+    if language is not None and (not isinstance(language, str)
+                                  or not language.isascii() or not language.isalpha()
+                                  or not 1 <= len(language) <= 8):
+        raise protocol.ProtocolError("invalid worker language")
     mode = message.get("mode", "v1")
     if mode not in protocol.WORKER_MODES or mode == "v1" and "mode" in message:
         raise protocol.ProtocolError("unsupported worker mode")
@@ -488,7 +492,11 @@ def main(argv=None):
         return 64
     try:
         _verify_os_boundary()
-        plugin_id, capabilities, mode = _validate_init(_read_frame())
+        init = _read_frame()
+        plugin_id, capabilities, mode = _validate_init(init)
+        if mode == "compat":
+            import isolated_input_hooks
+            isolated_input_hooks.set_language(init.get("language"))
         transport = _Transport(plugin_id, capabilities)
         isolated_plugin_sdk._install_transport(transport)
         _write_frame({

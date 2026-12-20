@@ -103,6 +103,10 @@ class UniversalFragment:
     def getActionBar(self):
         return self._bar
 
+    def getParentActivity(self):
+        from android_utils import get_activity
+        return get_activity()
+
     def getParentLayout(self):
         return self
 

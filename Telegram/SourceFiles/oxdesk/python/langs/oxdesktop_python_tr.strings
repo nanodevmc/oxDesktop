@@ -26,3 +26,6 @@
 "ox_py_sandbox_security_launch" = "Program başlatma engellendi.";
 "ox_py_sandbox_security_internal" = "{name} eklentiler tarafından kullanılamıyor.";
 "ox_py_sandbox_security_listen" = "Ağ bağlantılarını dinleme engellendi.";
+"ox_py_worker_timeout" = "Yalıtılmış eklenti işlemi zamanında hazır olmadı.";
+"ox_py_worker_failed" = "Yalıtılmış eklenti işlemi başarısız oldu. Ayrıntılar için günlüğe bakın.";
+"ox_py_worker_cleanup_failed" = "Yalıtılmış eklenti işlemi kapatılamadı. Günlüğe bakın.";

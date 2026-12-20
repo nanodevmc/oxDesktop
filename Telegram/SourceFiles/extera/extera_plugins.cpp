@@ -94,6 +94,11 @@ namespace Extera::Plugins {
 namespace {
 
 [[nodiscard]] QString PythonLanguageCode() {
+	const auto &language = Lang::GetInstance();
+	if (language.isCustom()) {
+		const auto base = language.baseId().trimmed();
+		return !base.isEmpty() ? base : language.nativeName();
+	}
 	auto result = Lang::Id().trimmed().toLower();
 	if (result.startsWith(u"oxdesktop_"_q)) {
 		result = result.mid(10);

@@ -68,6 +68,10 @@ class AndroidViewsBridgeTests(unittest.TestCase):
         self.assertEqual(tree["children"][1]["view"]["type"], "progressbar")
         self.assertEqual(image._data()["scale_type"], image.ScaleType.CENTER_CROP)
 
+    def test_fragment_parent_activity(self):
+        fragment = plugin_fragments.UniversalFragment(object())
+        self.assertIsNotNone(fragment.getParentActivity())
+
     def test_fragment_lifecycle(self):
         events = []
 

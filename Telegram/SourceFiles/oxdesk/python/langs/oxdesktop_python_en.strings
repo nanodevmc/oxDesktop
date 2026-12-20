@@ -45,3 +45,6 @@
 "ox_py_iso_modules" = "Modules the sandbox does not provide: {items}";
 "ox_py_iso_dynamic" = "Runs code generated at run time (eval/exec)";
 "ox_py_iso_async" = "Uses asynchronous code";
+"ox_py_worker_timeout" = "The isolated plugin process did not become ready in time.";
+"ox_py_worker_failed" = "The isolated plugin process failed. See the log for details.";
+"ox_py_worker_cleanup_failed" = "Could not close the isolated plugin process. See the log for details.";

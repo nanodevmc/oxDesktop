@@ -26,3 +26,6 @@
 "ox_py_sandbox_security_launch" = "Das Starten von Programmen wurde blockiert.";
 "ox_py_sandbox_security_internal" = "{name} ist für Plugins nicht verfügbar.";
 "ox_py_sandbox_security_listen" = "Das Abhören von Netzwerkverbindungen wurde blockiert.";
+"ox_py_worker_timeout" = "Der isolierte Plugin-Prozess wurde nicht rechtzeitig bereit.";
+"ox_py_worker_failed" = "Der isolierte Plugin-Prozess ist fehlgeschlagen. Details stehen im Protokoll.";
+"ox_py_worker_cleanup_failed" = "Der isolierte Plugin-Prozess konnte nicht beendet werden. Details stehen im Protokoll.";
