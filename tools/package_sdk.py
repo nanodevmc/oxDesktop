@@ -67,12 +67,19 @@ def build():
     if len(data) > sdk.MAX_ARCHIVE:
         raise ValueError("SDK archive exceeds limit")
     manifest = {
-        "schema": 1,
+        "schema": 2,
         "version": version,
         "runtime_api": sdk._RUNTIME_API,
         "sha256": hashlib.sha256(data).hexdigest(),
         "files": {name: hashlib.sha256(value).hexdigest() for name, value in files.items()},
         "native_api": sorted(references),
+        "capabilities": {
+            "qt.meta": 1,
+            "telegram.requests": 1,
+            "messages.send": 1,
+            "messages.history": 1,
+            "hooks.events": 1,
+        },
     }
     return sdk.validate_manifest(manifest), data
 

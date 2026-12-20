@@ -5,6 +5,36 @@
 # https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 
 add_executable(Telegram WIN32 MACOSX_BUNDLE)
+
+set(OXD_PLUGIN_BINDINGS_HEADER "" CACHE FILEPATH "Qt header for generated plugin bindings")
+set(OXD_PLUGIN_BINDINGS_CLASSES "" CACHE STRING "QObject classes to expose")
+set(OXD_PLUGIN_BINDINGS_CLANG_ARGS "" CACHE STRING "Additional libclang arguments")
+if (OXD_PLUGIN_BINDINGS_HEADER AND OXD_PLUGIN_BINDINGS_CLASSES)
+    find_package(Python3 REQUIRED COMPONENTS Interpreter)
+    set(binding_args)
+    foreach (name IN LISTS OXD_PLUGIN_BINDINGS_CLASSES)
+        list(APPEND binding_args "--class=${name}")
+    endforeach()
+    foreach (arg IN LISTS OXD_PLUGIN_BINDINGS_CLANG_ARGS)
+        list(APPEND binding_args "--clang-arg=${arg}")
+    endforeach()
+    set(binding_file "${CMAKE_CURRENT_BINARY_DIR}/oxd_plugin_bindings.h")
+    add_custom_command(
+        OUTPUT "${binding_file}"
+        COMMAND "${Python3_EXECUTABLE}"
+            "${CMAKE_CURRENT_SOURCE_DIR}/../tools/generate_plugin_bindings.py"
+            "--header=${OXD_PLUGIN_BINDINGS_HEADER}"
+            "--output=${binding_file}" ${binding_args}
+        DEPENDS "${OXD_PLUGIN_BINDINGS_HEADER}"
+            "${CMAKE_CURRENT_SOURCE_DIR}/../tools/generate_plugin_bindings.py"
+        VERBATIM)
+    add_custom_target(oxd_plugin_bindings DEPENDS "${binding_file}")
+    add_dependencies(Telegram oxd_plugin_bindings)
+    target_compile_definitions(Telegram PRIVATE
+        OXD_PLUGIN_BINDINGS_ENABLED
+        "OXD_PLUGIN_BINDINGS_HEADER=\"${OXD_PLUGIN_BINDINGS_HEADER}\""
+        "OXD_PLUGIN_BINDINGS_GENERATED=\"${binding_file}\"")
+endif()
 init_non_host_target(Telegram)
 
 add_subdirectory(lib_rpl)

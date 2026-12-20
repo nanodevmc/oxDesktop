@@ -17,18 +17,13 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
+      - name: Install binding generator dependencies
+        run: python -m pip install libclang==18.1.1
       - name: Check Python calls against C++ exports
         run: python -B tools/check_plugin_native_api.py
       - name: Validate complete SDK bundle
         run: python -B tools/package_sdk.py
-      - name: Test SDK and saved tags
+      - name: Test all plugin SDK modules
         run: |
-          python -B -m unittest discover -s Telegram/SourceFiles/oxdesk/python/tests -p 'test_sdk_update.py'
-          python -B -m unittest discover -s Telegram/SourceFiles/oxdesk/python/tests -p 'test_saved_tags.py'
-          python -B -m unittest discover -s Telegram/SourceFiles/oxdesk/python/tests -p 'test_plugin_api_check.py'
-          python -B -m unittest discover -s Telegram/SourceFiles/oxdesk/python/tests -p 'test_android_views_bridge.py'
-          python -B -m unittest discover -s Telegram/SourceFiles/oxdesk/python/tests -p 'test_isolated_ui.py'
-          python -B -S -m unittest discover -s Telegram/SourceFiles/oxdesk/python/tests -p 'test_source_encodings.py'
-          python -B -S -m unittest discover -s Telegram/SourceFiles/oxdesk/python/tests -p 'test_elyx_archive.py'
-          python -B -S -m unittest discover -s Telegram/SourceFiles/oxdesk/python/tests -p 'test_android_widget_compat.py'
-          python -B -S -m unittest discover -s Telegram/SourceFiles/oxdesk/python/tests -p 'test_dex_bridge.py'
+          python -B -S -m unittest discover -s Telegram/SourceFiles/oxdesk/python/tests -p 'test_*.py'
+          python -B -m unittest discover -s tools -p 'test_*.py'

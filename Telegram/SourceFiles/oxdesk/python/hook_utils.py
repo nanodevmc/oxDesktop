@@ -64,8 +64,71 @@ def set_static_private_field(clazz: Any, name: str, value: Any) -> bool:
         return False
 
 
-get_field = get_private_field
 set_field = set_private_field
+
+
+def java_class(clazz):
+    import android_api
+    import oxd_java
+
+    if isinstance(clazz, android_api.ClassRef):
+        return clazz
+    if isinstance(clazz, type):
+        return android_api.ClassRef(getattr(clazz, "_java_name", clazz.__name__), clazz)
+    if isinstance(clazz, str):
+        name = clazz.strip()
+        if (name in ("void", "boolean", "byte", "char", "short", "int", "long", "float", "double")
+                or name.endswith("[]") or name.startswith("[")
+                or android_api.resolve(name) or isinstance(oxd_java.lookup(name), type)):
+            return android_api.ClassRef(name)
+    return None
+
+
+def _parameters(types):
+    result = [java_class(value) for value in types]
+    return result if all(value is not None for value in result) else None
+
+
+def get_method(clazz, method_name, *param_types):
+    owner, params = java_class(clazz), _parameters(param_types)
+    if owner is None or params is None:
+        return None
+    for _ in range(32):
+        if owner is None:
+            break
+        try:
+            method = owner.getDeclaredMethod(method_name, *params)
+            method.setAccessible(True)
+            return method
+        except Exception:
+            owner = owner.getSuperclass()
+    return None
+
+
+def get_constructor(clazz, *param_types):
+    owner, params = java_class(clazz), _parameters(param_types)
+    if owner is None or params is None:
+        return None
+    try:
+        constructor = owner.getDeclaredConstructor(*params)
+        constructor.setAccessible(True)
+        return constructor
+    except Exception:
+        return None
+
+
+def get_field(clazz, field_name):
+    owner = java_class(clazz)
+    for _ in range(32):
+        if owner is None:
+            break
+        try:
+            field = owner.getDeclaredField(field_name)
+            field.setAccessible(True)
+            return field
+        except Exception:
+            owner = owner.getSuperclass()
+    return None
 
 
 class HookUtils:

@@ -16,11 +16,14 @@ import uuid
 import zipfile
 
 import _sdk_version
+import sdk_capabilities
+import sdk_signature
 
 
 SDK_REQUIRED = frozenset((
     "_sdk_version.py", "version.txt", "_compat.py", "base_plugin.py", "extera_host.py",
-    "sdk_bootstrap.py", "tgnet_bridge.py", "saved_tags.py", "tl_runtime.py",
+    "sdk_bootstrap.py", "sdk_signature.py", "sdk_capabilities.py", "sdk_bindings.py",
+    "tgnet_bridge.py", "saved_tags.py", "tl_runtime.py",
     "android_api_db.json.gz", "tl/api.tl", "ui/__init__.py",
     "langs/oxdesktop_python_en.strings", "yaml/__init__.py", "dex_bridge.py", "dex_java.py",
     "dex_framework.py",
@@ -32,6 +35,7 @@ RELEASE_URL = (
 )
 MAX_ARCHIVE = 16 * 1024 * 1024
 MAX_FILE = 4 * 1024 * 1024
+MAX_UNPACKED = 64 * 1024 * 1024
 CHECK_INTERVAL = 5 * 60
 _BUNDLED_VERSION = _sdk_version.__version__
 _RUNTIME_API = _sdk_version.SDK_RUNTIME_API
@@ -61,6 +65,8 @@ def source_version(source):
 def valid_file_name(name):
     if not isinstance(name, str) or not 0 < len(name) <= 180:
         return False
+    if re.fullmatch(r"vendor_wheels/(?:beautifulsoup4|soupsieve|typing_extensions)-[0-9.]+-py3-none-any\.whl", name):
+        return True
     if name in ("version.txt", "dextrace/dalvik/data/bytecode.txt"):
         return True
     parts = name.split("/")
@@ -75,9 +81,9 @@ def valid_file_name(name):
 
 def validate_manifest(manifest, allow_incompatible_runtime=False):
     if (not isinstance(manifest, dict)
-            or set(manifest) != {
-                "schema", "version", "runtime_api", "sha256", "files", "native_api"}
-            or type(manifest["schema"]) is not int or manifest["schema"] != 1
+            or set(manifest) - {"signature"} != {
+                "schema", "version", "runtime_api", "sha256", "files", "native_api", "capabilities"}
+            or type(manifest["schema"]) is not int or manifest["schema"] != 2
             or type(manifest["runtime_api"]) is not int
             or manifest["runtime_api"] < 1
             or (not allow_incompatible_runtime and manifest["runtime_api"] != _RUNTIME_API)):
@@ -95,6 +101,12 @@ def validate_manifest(manifest, allow_incompatible_runtime=False):
                    or name.startswith("__") for name in native)
             or len(set(native)) != len(native)):
         raise ValueError("Invalid native SDK API")
+    capabilities = manifest["capabilities"]
+    if (not isinstance(capabilities, dict) or len(capabilities) > 128
+            or any(not isinstance(name, str) or not re.fullmatch(r"[a-z][a-z0-9_.]{0,63}", name)
+                   or type(version) is not int or not 1 <= version <= 65535
+                   for name, version in capabilities.items())):
+        raise ValueError("Invalid native SDK capabilities")
     hashes.extend(files.values())
     if any(not isinstance(value, str) or not re.fullmatch(r"[0-9a-f]{64}", value)
            for value in hashes):
@@ -103,6 +115,8 @@ def validate_manifest(manifest, allow_incompatible_runtime=False):
 
 
 def native_compatible(manifest):
+    if sdk_capabilities.missing(manifest.get("capabilities", {})):
+        return False
     if not manifest["native_api"]:
         return True
     try:
@@ -126,6 +140,26 @@ def _read_file(path, limit):
     return data
 
 
+def _read_pointer(root, name):
+    try:
+        version = _read_file(root / name, 32).decode("ascii").strip()
+        version_parts(version)
+        return version
+    except (OSError, ValueError, UnicodeError):
+        return None
+
+
+def _write_pointer(root, name, version):
+    version_parts(version)
+    with tempfile.NamedTemporaryFile(dir=root, delete=False) as pointer:
+        pointer.write(version.encode("ascii"))
+        pointer_path = Path(pointer.name)
+    try:
+        os.replace(pointer_path, root / name)
+    finally:
+        pointer_path.unlink(missing_ok=True)
+
+
 def _installed(root):
     version = _read_file(root / "active", 32).decode("ascii").strip()
     if version_parts(version) <= version_parts(_BUNDLED_VERSION):
@@ -139,8 +173,14 @@ def _validate_folder(folder, version):
     if folder.is_symlink() or folder.parent.is_symlink():
         raise ValueError("Unexpected SDK directory")
     manifest = validate_manifest(json.loads(_read_file(folder / "manifest.json", 65536)))
+    sdk_signature.verify_manifest(manifest)
     if manifest["version"] != version:
         raise ValueError("SDK version mismatch")
+    for path in folder.rglob("*"):
+        if path.is_symlink() or (path.is_file()
+                and path.relative_to(folder).as_posix() not in manifest["files"]
+                and path != folder / "manifest.json"):
+            raise ValueError("Unexpected SDK file")
     for name in manifest["files"]:
         parent = (folder / name).parent
         while parent != folder:
@@ -156,15 +196,41 @@ def _validate_folder(folder, version):
 
 def activate(directory):
     global _active_version
+    root = Path(directory)
+    _active_version = _BUNDLED_VERSION
     try:
-        installed = _installed(Path(directory))
+        pending = _read_pointer(root, "boot_pending")
+        active = _read_pointer(root, "active")
+        if pending and pending == active:
+            _write_pointer(root, "failed", pending)
+            previous = _read_pointer(root, "previous")
+            if previous:
+                try:
+                    manifest = _validate_folder(root / "versions" / previous, previous)
+                    if not native_compatible(manifest):
+                        previous = None
+                except (OSError, ValueError, UnicodeError, TypeError, RecursionError):
+                    previous = None
+            if previous:
+                _write_pointer(root, "active", previous)
+            else:
+                (root / "active").unlink(missing_ok=True)
+            (root / "boot_pending").unlink(missing_ok=True)
+        installed = _installed(root)
         if installed and native_compatible(installed[2]):
             folder, _active_version, _ = installed
+            _write_pointer(root, "boot_pending", _active_version)
             sys.path.insert(0, str(folder))
             sys.modules.pop("_sdk_version", None)
     except (OSError, ValueError, UnicodeError, TypeError, RecursionError):
         _active_version = _BUNDLED_VERSION
     return _active_version
+
+
+def mark_healthy(directory):
+    root = Path(directory)
+    if _read_pointer(root, "boot_pending") == _active_version:
+        (root / "boot_pending").unlink(missing_ok=True)
 
 
 def active_version():
@@ -174,6 +240,7 @@ def active_version():
 def install_bundle(root, manifest, archive):
     root = Path(root)
     manifest = validate_manifest(manifest)
+    sdk_signature.verify_manifest(manifest)
     version = manifest["version"]
     if version_parts(version) <= version_parts(_active_version):
         return False
@@ -192,7 +259,8 @@ def install_bundle(root, manifest, archive):
         with zipfile.ZipFile(io.BytesIO(archive)) as bundle:
             entries = bundle.infolist()
             if (len(entries) != len(manifest["files"])
-                    or {e.filename for e in entries} != set(manifest["files"])):
+                    or {e.filename for e in entries} != set(manifest["files"])
+                    or sum(e.file_size for e in entries) > MAX_UNPACKED):
                 raise ValueError("Unexpected SDK archive entries")
             for entry in entries:
                 mode = entry.external_attr >> 16
@@ -214,21 +282,19 @@ def install_bundle(root, manifest, archive):
         destination = versions / version
         if destination.exists():
             try:
-                _validate_folder(destination, version)
-                existing = json.loads(_read_file(destination / "manifest.json", 65536))
-                if existing != manifest:
-                    raise ValueError("SDK version already exists with different content")
+                existing = _validate_folder(destination, version)
             except (OSError, ValueError, UnicodeError, TypeError, RecursionError):
                 os.replace(destination, versions / (version + ".invalid-" + uuid.uuid4().hex))
+            else:
+                if existing != manifest:
+                    raise ValueError("SDK version already exists with different content")
         if not destination.exists():
             os.replace(stage, destination)
-        with tempfile.NamedTemporaryFile(dir=root, delete=False) as pointer:
-            pointer.write(version.encode("ascii"))
-            pointer_path = Path(pointer.name)
-        try:
-            os.replace(pointer_path, root / "active")
-        finally:
-            pointer_path.unlink(missing_ok=True)
+        if installed:
+            _write_pointer(root, "previous", installed[1])
+        else:
+            (root / "previous").unlink(missing_ok=True)
+        _write_pointer(root, "active", version)
         return True
     finally:
         if stage.exists():
@@ -246,11 +312,16 @@ def _download(name, limit):
 
 
 def update(directory):
-    manifest = validate_manifest(json.loads(_download("oxdesktop-sdk.json", 65536)))
+    manifest = validate_manifest(json.loads(_download("oxdesktop-sdk-v2.json", 65536)))
+    sdk_signature.verify_manifest(manifest)
     if (version_parts(manifest["version"]) <= version_parts(_active_version)
             or not native_compatible(manifest)):
         return False
-    return install_bundle(directory, manifest, _download("oxdesktop-sdk.zip", MAX_ARCHIVE))
+    return install_bundle(directory, manifest, _download(_archive_name(manifest), MAX_ARCHIVE))
+
+
+def _archive_name(manifest):
+    return "oxdesktop-sdk-" + manifest["version"] + ".zip"
 
 
 def status():
@@ -268,9 +339,12 @@ def _notify():
 
 
 def _check(directory):
-    manifest = validate_manifest(json.loads(_download("oxdesktop-sdk.json", 65536)),
+    manifest = validate_manifest(json.loads(_download("oxdesktop-sdk-v2.json", 65536)),
                                  allow_incompatible_runtime=True)
+    sdk_signature.verify_manifest(manifest)
     version = manifest["version"]
+    if _read_pointer(Path(directory), "failed") == version:
+        return "error", version, None
     try:
         installed = _installed(directory)
     except (OSError, ValueError, UnicodeError, TypeError, RecursionError):
@@ -299,7 +373,7 @@ def _request(install=False):
         global _busy, _state, _version, _pending
         try:
             if install:
-                archive = _download("oxdesktop-sdk.zip", MAX_ARCHIVE)
+                archive = _download(_archive_name(manifest), MAX_ARCHIVE)
                 install_bundle(directory, manifest, archive)
                 state, version, pending = "ready", manifest["version"], None
             else:
