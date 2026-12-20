@@ -152,3 +152,4 @@
 "lng_oxd_about_license" = "Ліцэнзія {gpl_link} версіі 3.";
 "lng_oxd_about_links" = "Сайт: {site_link}\nНавіны: {channel_link}, чат: {chat_link}";
 "lng_oxd_rounded_menu_panels" = "Скругленыя панэлі меню";
+"lng_oxd_edit_history" = "Гісторыя правак";
