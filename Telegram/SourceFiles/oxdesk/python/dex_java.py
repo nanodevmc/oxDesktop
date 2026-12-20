@@ -80,6 +80,32 @@ def register_collections(registry):
     def map_contains(args, heap, trace):
         return Value(int(key(heap, args[1]) in heap.get_value(args[0])))
 
+    def add_all(args, heap, trace):
+        data = list(heap.get_value(args[0]))
+        incoming = list(heap.get_value(args[-1]))
+        if len(data) + len(incoming) > 4096:
+            raise ValueError("DEX collection limit exceeded")
+        index = args[1] if len(args) == 3 else len(data)
+        if not 0 <= index <= len(data):
+            raise IndexError("Java collection index out of bounds")
+        data[index:index] = incoming
+        heap.set_value(args[0], data)
+        return Value(int(bool(incoming)))
+
+    def map_view(kind):
+        def run(args, heap, trace):
+            entries = heap.get_value(args[0])
+            values = []
+            for k, v in entries.items():
+                if isinstance(k, tuple):
+                    handle = heap.allocate(k[0], k[1])
+                else:
+                    handle = k or 0
+                values.append(v if kind == "values" else handle if kind == "keys" else
+                              heap.allocate("Ljava/util/Map$Entry;", (handle, v)))
+            return ObjectRef(heap.allocate("Ljava/util/ArrayList;", values))
+        return run
+
     for cls in ("ArrayList", "LinkedList", "ArrayDeque", "HashSet", "LinkedHashSet", "HashMap",
                 "LinkedHashMap", "WeakHashMap", "concurrent/ConcurrentHashMap"):
         owner = "Ljava/util/" + cls + ";->"
@@ -96,6 +122,10 @@ def register_collections(registry):
         registry[owner + "size()I"] = size
         registry[owner + "isEmpty()Z"] = empty
         registry[owner + "clear()V"] = clear
+        registry[owner + "addAll(Ljava/util/Collection;)Z"] = add_all
+        registry[owner + "iterator()Ljava/util/Iterator;"] = iterator
+    for cls in ("ArrayList", "LinkedList", "List"):
+        registry["Ljava/util/" + cls + ";->addAll(ILjava/util/Collection;)Z"] = add_all
     def deque_add(first, boolean):
         def run(args, heap, trace):
             data = list(heap.get_value(args[0]))
@@ -138,6 +168,13 @@ def register_collections(registry):
         registry[owner + "size()I"] = size
         registry[owner + "isEmpty()Z"] = empty
         registry[owner + "clear()V"] = clear
+        for name, result, kind in (("values", "Collection", "values"),
+                                   ("keySet", "Set", "keys"), ("entrySet", "Set", "entries")):
+            registry[owner + name + "()Ljava/util/" + result + ";"] = map_view(kind)
+    registry["Ljava/util/Map$Entry;->getKey()Ljava/lang/Object;"] = (
+        lambda args, heap, trace: ObjectRef(heap.get_value(args[0])[0]))
+    registry["Ljava/util/Map$Entry;->getValue()Ljava/lang/Object;"] = (
+        lambda args, heap, trace: ObjectRef(heap.get_value(args[0])[1]))
     def empty_collection(kind):
         def create(args, heap, trace):
             value = {} if kind == "HashMap" else ()
@@ -155,6 +192,96 @@ def register_collections(registry):
             lambda args, heap, trace: ObjectRef(args[0]))
     registry["Ljava/util/Iterator;->hasNext()Z"] = has_next
     registry["Ljava/util/Iterator;->next()Ljava/lang/Object;"] = next_item
+    from collections import OrderedDict
+
+    def lru_init(args, heap, trace):
+        if args[1] <= 0:
+            raise ValueError("Invalid LruCache capacity")
+        heap.set_value(args[0], (args[1], OrderedDict()))
+        return VOID
+
+    def lru_get(args, heap, trace):
+        _, entries = heap.get_value(args[0])
+        k = key(heap, args[1])
+        if k not in entries:
+            return ObjectRef(0)
+        entries.move_to_end(k)
+        return ObjectRef(entries[k][1])
+
+    def lru_put(args, heap, trace):
+        capacity, entries = heap.get_value(args[0])
+        k = key(heap, args[1])
+        old = entries.pop(k, (0, 0))[1]
+        entries[k] = (args[1], args[2])
+        while len(entries) > capacity:
+            entries.popitem(last=False)
+        return ObjectRef(old)
+
+    def lru_remove(args, heap, trace):
+        _, entries = heap.get_value(args[0])
+        return ObjectRef(entries.pop(key(heap, args[1]), (0, 0))[1])
+
+    def lru_clear(args, heap, trace):
+        heap.get_value(args[0])[1].clear()
+        return VOID
+
+    owner = "Landroid/util/LruCache;->"
+    registry[owner + "<init>(I)V"] = lru_init
+    registry[owner + "get(Ljava/lang/Object;)Ljava/lang/Object;"] = lru_get
+    registry[owner + "put(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;"] = lru_put
+    registry[owner + "remove(Ljava/lang/Object;)Ljava/lang/Object;"] = lru_remove
+    registry[owner + "evictAll()V"] = lru_clear
+    registry[owner + "size()I"] = lambda args, heap, trace: Value(len(heap.get_value(args[0])[1]))
+    import threading
+
+    def local_init(args, heap, trace):
+        heap.set_value(args[0], threading.local())
+        return VOID
+
+    def local_get(args, heap, trace):
+        return ObjectRef(getattr(heap.get_value(args[0]), "value", 0))
+
+    def local_set(args, heap, trace):
+        heap.get_value(args[0]).value = args[1]
+        return VOID
+
+    def local_remove(args, heap, trace):
+        local = heap.get_value(args[0])
+        if hasattr(local, "value"):
+            del local.value
+        return VOID
+
+    owner = "Ljava/lang/ThreadLocal;->"
+    registry[owner + "<init>()V"] = local_init
+    registry[owner + "get()Ljava/lang/Object;"] = local_get
+    registry[owner + "set(Ljava/lang/Object;)V"] = local_set
+    registry[owner + "remove()V"] = local_remove
+    import secrets
+
+    def random_init(args, heap, trace):
+        return VOID
+
+    def random_int(args, heap, trace):
+        if args[1] <= 0:
+            raise ValueError("Invalid random bound")
+        return Value(secrets.randbelow(args[1]))
+
+    registry["Ljava/security/SecureRandom;-><init>()V"] = random_init
+    registry["Ljava/security/SecureRandom;->nextInt(I)I"] = random_int
+    registry["Ljava/security/SecureRandom;->nextLong()J"] = (
+        lambda args, heap, trace: Wide(int.from_bytes(secrets.token_bytes(8), "little", signed=True)))
+    for kind, desc, accessor in (("Integer", "I", "intValue"), ("Long", "J", "longValue"),
+                                 ("Boolean", "Z", "booleanValue")):
+        owner = "Ljava/lang/" + kind + ";->"
+
+        def box(args, heap, trace, owner=owner, desc=desc):
+            value = args[0] | (args[1] << 32) if desc == "J" else args[0]
+            return ObjectRef(heap.allocate(owner[:-2], value))
+
+        registry[owner + "valueOf(" + desc + ")" + owner[:-2]] = box
+        registry[owner + accessor + "()" + desc] = (
+            lambda args, heap, trace, wide=desc == "J":
+            (Wide if wide else Value)(heap.get_value(args[0])))
 
 
 def register_java(registry, module):
@@ -199,6 +326,16 @@ def register_java(registry, module):
     registry[owner + "substring(II)Ljava/lang/String;"] = substring
     for name, op in (("trim", str.strip), ("toLowerCase", str.lower), ("toUpperCase", str.upper)):
         registry[owner + name + "()Ljava/lang/String;"] = transform(op)
+        if name != "trim":
+            registry[owner + name + "(Ljava/util/Locale;)Ljava/lang/String;"] = transform(op)
+
+    def default_locale(args, heap, trace):
+        import locale
+        return ObjectRef(heap.allocate("Ljava/util/Locale;", locale.getlocale()[0] or "en_US"))
+
+    registry["Ljava/util/Locale;->getDefault()Ljava/util/Locale;"] = default_locale
+    registry["Ljava/util/Locale;->getLanguage()Ljava/lang/String;"] = (
+        lambda args, heap, trace: string(heap, str(heap.get_value(args[0])).split("_")[0].lower()))
 
     def char_at(args, heap, trace):
         raw = text(heap, args[0]).encode("utf-16-le", "surrogatepass")
@@ -208,9 +345,51 @@ def register_java(registry, module):
         return Value(int.from_bytes(raw[index * 2:index * 2 + 2], "little"))
 
     registry[owner + "charAt(I)C"] = char_at
+
+    def index_of(last, character):
+        def run(args, heap, trace):
+            raw = text(heap, args[0]).encode("utf-16-le", "surrogatepass")
+            needle = (chr(args[1]).encode("utf-16-le", "surrogatepass") if character
+                      else text(heap, args[1]).encode("utf-16-le", "surrogatepass"))
+            start = args[2] if len(args) > 2 else (len(raw) // 2 if last else 0)
+            indexes = range(min(start, len(raw) // 2), -1, -1) if last else range(
+                max(0, start), len(raw) // 2 + 1)
+            return Value(next((i for i in indexes if raw.startswith(needle, i * 2)), -1))
+        return run
+
+    for name, last in (("indexOf", False), ("lastIndexOf", True)):
+        for param, character in (("I", True), ("Ljava/lang/String;", False)):
+            for extra in ("", "I"):
+                registry[owner + name + "(" + param + extra + ")I"] = index_of(last, character)
     registry[owner + "equalsIgnoreCase(Ljava/lang/String;)Z"] = (
         lambda args, heap, trace: Value(int(text(heap, args[1]) is not None
             and text(heap, args[0]).lower() == text(heap, args[1]).lower())))
+
+    def split(args, heap, trace):
+        import re
+        pattern = text(heap, args[1])
+        limit = args[2] if len(args) > 2 else 0
+        parts = re.split(pattern, text(heap, args[0]), maxsplit=max(0, limit - 1)) if limit != 1 else [
+            text(heap, args[0])]
+        if limit == 0:
+            while parts and not parts[-1]:
+                parts.pop()
+        handle = heap.allocate_array("[Ljava/lang/String;", len(parts))
+        heap.get_array(handle)[:] = [string(heap, part).handle for part in parts]
+        return ObjectRef(handle)
+
+    registry[owner + "split(Ljava/lang/String;)[Ljava/lang/String;"] = split
+    registry[owner + "split(Ljava/lang/String;I)[Ljava/lang/String;"] = split
+    for kind in ("Integer", "Long"):
+        wide = kind == "Long"
+
+        def parse(args, heap, trace, wide=wide):
+            value = int(text(heap, args[0]), args[1] if len(args) > 1 else 10)
+            return Wide(value) if wide else Value(value)
+
+        for extra in ("", "I"):
+            registry["Ljava/lang/" + kind + ";->parse" + ("Long" if wide else "Int")
+                     + "(Ljava/lang/String;" + extra + ")" + ("J" if wide else "I")] = parse
     registry["Ljava/lang/StringBuilder;->length()I"] = length
 
     def append_builder(kind):
@@ -322,7 +501,8 @@ def plugin_path(path, plugin):
         raise PermissionError("DEX file access requires the owning plugin")
     base = Path(extera_host.PLUGINS_DIR).resolve()
     target = Path(path).resolve()
-    for root in (base / ".data" / plugin, base / "ElyxPlugins" / plugin):
+    for root in (base / ".data" / plugin, base / ".cache" / plugin,
+                 base / "ElyxPlugins" / plugin):
         if root.resolve() == root and (target == root or root in target.parents):
             return target
     raise PermissionError("DEX file access is outside the plugin directory")

@@ -29,6 +29,8 @@
 #include <QtGui/QGuiApplication>
 #include <QtGui/QMouseEvent>
 #include <QtGui/QPainter>
+#include <QtGui/QPainterPath>
+#include <QtGui/QLinearGradient>
 #include <QtWidgets/QLabel>
 #include <QtWidgets/QApplication>
 #include <QtWidgets/QLineEdit>
@@ -810,10 +812,75 @@ void EnsureMetrics() {
 }
 
 void PaintOps(QPainter &p, const QJsonArray &ops) {
+	const auto pathFrom = [](const QJsonArray &commands) {
+		auto path = QPainterPath();
+		for (const auto &command : commands) {
+			const auto a = command.toArray();
+			if (a.isEmpty()) continue;
+			const auto kind = a[0].toString();
+			if (kind == u"move"_q && a.size() >= 3) {
+				path.moveTo(a[1].toDouble(), a[2].toDouble());
+			} else if (kind == u"line"_q && a.size() >= 3) {
+				path.lineTo(a[1].toDouble(), a[2].toDouble());
+			} else if (kind == u"quad"_q && a.size() >= 5) {
+				path.quadTo(a[1].toDouble(), a[2].toDouble(),
+					a[3].toDouble(), a[4].toDouble());
+			} else if (kind == u"cubic"_q && a.size() >= 7) {
+				path.cubicTo(a[1].toDouble(), a[2].toDouble(),
+					a[3].toDouble(), a[4].toDouble(),
+					a[5].toDouble(), a[6].toDouble());
+			} else if (kind == u"close"_q) {
+				path.closeSubpath();
+			} else if (kind == u"circle"_q && a.size() >= 4) {
+				path.addEllipse(QPointF(a[1].toDouble(), a[2].toDouble()),
+					a[3].toDouble(), a[3].toDouble());
+			} else if (kind == u"rrect"_q && a.size() >= 7) {
+				path.addRoundedRect(QRectF(a[1].toDouble(), a[2].toDouble(),
+					a[3].toDouble() - a[1].toDouble(),
+					a[4].toDouble() - a[2].toDouble()),
+					a[5].toDouble(), a[6].toDouble());
+			}
+		}
+		return path;
+	};
+	auto saved = 0;
 	for (const auto &value : ops) {
 		const auto op = value.toObject();
+		const auto name = op.value(u"op"_q).toString();
+		if (name == u"save"_q) {
+			p.save();
+			++saved;
+			continue;
+		} else if (name == u"restore"_q) {
+			if (saved > 0) { p.restore(); --saved; }
+			continue;
+		} else if (name == u"translate"_q || name == u"scale"_q
+			|| name == u"rotate"_q) {
+			const auto a = op.value(u"values"_q).toArray();
+			if (name == u"translate"_q && a.size() >= 2) {
+				p.translate(a[0].toDouble(), a[1].toDouble());
+			} else if (name == u"scale"_q && a.size() >= 2) {
+				p.scale(a[0].toDouble(), a[1].toDouble());
+			} else if (name == u"rotate"_q && !a.isEmpty()) {
+				const auto pivot = a.size() >= 3;
+				if (pivot) p.translate(a[1].toDouble(), a[2].toDouble());
+				p.rotate(a[0].toDouble());
+				if (pivot) p.translate(-a[1].toDouble(), -a[2].toDouble());
+			}
+			continue;
+		} else if (name == u"clip_path"_q) {
+			p.setClipPath(pathFrom(op.value(u"path"_q).toArray()), Qt::IntersectClip);
+			continue;
+		} else if (name == u"clip_rect"_q) {
+			const auto a = op.value(u"rect"_q).toArray();
+			if (a.size() >= 4) p.setClipRect(QRectF(a[0].toDouble(), a[1].toDouble(),
+				a[2].toDouble() - a[0].toDouble(),
+				a[3].toDouble() - a[1].toDouble()), Qt::IntersectClip);
+			continue;
+		}
 		const auto paint = op.value(u"paint"_q).toObject();
-		const auto color = FromArgb(paint.value(u"color"_q).toInteger(0xFF000000));
+		auto color = FromArgb(paint.value(u"color"_q).toInteger(0xFF000000));
+		color.setAlpha(color.alpha() * paint.value(u"alpha"_q).toInt(255) / 255);
 		const auto style = paint.value(u"style"_q).toInt(0);
 		QPen pen(color);
 		if (style == 1) {
@@ -824,7 +891,20 @@ void PaintOps(QPainter &p, const QJsonArray &ops) {
 			p.setPen(Qt::NoPen);
 			p.setBrush(color);
 		}
-		const auto name = op.value(u"op"_q).toString();
+		const auto gradient = paint.value(u"gradient"_q).toObject();
+		const auto points = gradient.value(u"points"_q).toArray();
+		const auto colors = gradient.value(u"colors"_q).toArray();
+		if (style != 1 && points.size() == 4 && colors.size() >= 2) {
+			auto brush = QLinearGradient(points[0].toDouble(), points[1].toDouble(),
+				points[2].toDouble(), points[3].toDouble());
+			const auto positions = gradient.value(u"positions"_q).toArray();
+			for (auto i = 0; i != colors.size(); ++i) {
+				brush.setColorAt(positions.size() == colors.size()
+					? positions[i].toDouble() : double(i) / (colors.size() - 1),
+					FromArgb(colors[i].toInteger()));
+			}
+			p.setBrush(brush);
+		}
 		if (name == u"rrect"_q) {
 			const auto rect = op.value(u"rect"_q).toArray();
 			p.drawRoundedRect(
@@ -845,7 +925,12 @@ void PaintOps(QPainter &p, const QJsonArray &ops) {
 				QPointF(op.value(u"cx"_q).toDouble(), op.value(u"cy"_q).toDouble()),
 				op.value(u"radius"_q).toDouble(),
 				op.value(u"radius"_q).toDouble());
+		} else if (name == u"image"_q) {
+			const auto data = QByteArray::fromBase64(op.value(u"data"_q).toString().toLatin1());
+			const auto image = QImage::fromData(data, "PNG");
+			if (!image.isNull()) p.drawImage(QPointF(0, 0), image);
 		} else if (name == u"line"_q) {
+			if (style != 1) p.setPen(pen);
 			const auto from = op.value(u"from"_q).toArray();
 			const auto to = op.value(u"to"_q).toArray();
 			p.drawLine(
@@ -860,6 +945,8 @@ void PaintOps(QPainter &p, const QJsonArray &ops) {
 					rect[3].toDouble() - rect[1].toDouble()),
 				int(op.value(u"start"_q).toDouble() * 16.),
 				int(op.value(u"sweep"_q).toDouble() * 16.));
+		} else if (name == u"path"_q) {
+			p.drawPath(pathFrom(op.value(u"path"_q).toArray()));
 		} else if (name == u"text"_q) {
 			auto font = QGuiApplication::font();
 			font.setPixelSize(int(paint.value(u"text_size"_q).toDouble(16.)));
@@ -882,12 +969,19 @@ void PaintOps(QPainter &p, const QJsonArray &ops) {
 			QMutexLocker lock(&CanvasMutex);
 			const auto it = Canvases.find(op.value(u"bitmap"_q).toInteger());
 			if (it != Canvases.end()) {
-				p.drawImage(
-					QPointF(op.value(u"x"_q).toDouble(), op.value(u"y"_q).toDouble()),
-					it->second);
+				const auto rect = op.value(u"rect"_q).toArray();
+				if (rect.size() == 4) {
+					p.drawImage(QRectF(rect[0].toDouble(), rect[1].toDouble(),
+						rect[2].toDouble() - rect[0].toDouble(),
+						rect[3].toDouble() - rect[1].toDouble()), it->second);
+				} else {
+					p.drawImage(QPointF(op.value(u"x"_q).toDouble(),
+						op.value(u"y"_q).toDouble()), it->second);
+				}
 			}
 		}
 	}
+	while (saved-- > 0) p.restore();
 }
 
 [[nodiscard]] int64 ColorByName(const QString &name) {

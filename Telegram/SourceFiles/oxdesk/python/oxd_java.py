@@ -2278,6 +2278,8 @@ class ShimMethod:
         return self._return_type
 
     def invoke(self, target=None, *args):
+        if len(args) == 1 and isinstance(args[0], (list, tuple)):
+            args = tuple(args[0])
         owner = target if target is not None else self._cls
         fn = getattr(owner, self._method, None)
         if callable(fn):
@@ -2537,6 +2539,14 @@ def lookup(name):
             value = _compat.SHIMS.get(module, {}).get(outer)
             if value is not None and inner:
                 value = getattr(value, inner, None)
+        if value is None:
+            parts = name.split(".")
+            for split in range(len(parts) - 2, 0, -1):
+                value = _compat.SHIMS.get(".".join(parts[:split]), {}).get(parts[split])
+                if value is not None:
+                    for part in parts[split + 1:]:
+                        value = vars(value).get(part) if isinstance(value, type) else None
+                    break
         if isinstance(value, type):
             _ensure_reflection(value, name)
             return value
