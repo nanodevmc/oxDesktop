@@ -34,4 +34,4 @@ repos:
         # Ignore only those schema diagnostics; keep its other workflow checks.
         args:
           - -ignore
-          - 'unexpected key .*background|unexpected key .*wait|step must run script with'
+          - 'unexpected key .*background|unexpected key .*wait|unexpected key .*parallel|step must run script with'

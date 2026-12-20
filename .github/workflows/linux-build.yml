@@ -213,79 +213,94 @@ jobs:
           id: sync_version
           run: python3 tools/sync_version.py
 
-      - parallel:
-        - name: Free disk space and restore Docker environment from Release
-          id: docker_release
-          if: steps.diff_check.outputs.skip_cpp_build != 'true'
-          shell: bash
-          env:
-            GH_TOKEN: ${{ github.token }}
-            GH_REPO: ${{ github.repository }}
-          run: |
-            set -uo pipefail
-            df -h /
-            pids=()
-            for path in /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup; do
-              sudo rm -rf -- "$path" &
-              pids+=("$!")
-            done
-            if [[ -n "${AGENT_TOOLSDIRECTORY:-}" && "$AGENT_TOOLSDIRECTORY" == /opt/hostedtoolcache ]]; then
-              sudo rm -rf -- "$AGENT_TOOLSDIRECTORY" &
-              pids+=("$!")
-            fi
-            (sudo docker image prune --all --force || true) &
+      - name: Free disk space
+        id: free_disk
+        background: true
+        if: steps.diff_check.outputs.skip_cpp_build != 'true'
+        shell: bash
+        run: |
+          set -uo pipefail
+          trap 'status=$?; printf "%s\n" "$status" > "$RUNNER_TEMP/ox-free-disk.tmp"; mv "$RUNNER_TEMP/ox-free-disk.tmp" "$RUNNER_TEMP/ox-free-disk.status"' EXIT
+          df -h /
+          pids=()
+          for path in /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup; do
+            sudo rm -rf -- "$path" &
             pids+=("$!")
-            (sudo swapoff -a && sudo rm -f /mnt/swapfile) &
+          done
+          if [[ -n "${AGENT_TOOLSDIRECTORY:-}" && "$AGENT_TOOLSDIRECTORY" == /opt/hostedtoolcache ]]; then
+            sudo rm -rf -- "$AGENT_TOOLSDIRECTORY" &
             pids+=("$!")
-            for pid in "${pids[@]}"; do
-              if ! wait "$pid"; then
-                echo "::warning::A disk cleanup operation failed"
-              fi
-            done
-            df -h /
-            command -v zstd >/dev/null 2>&1 || { sudo apt-get update && sudo apt-get install -y zstd; }
-            ARCHIVE="${DOCKER_CACHE_ARCHIVE:-oxDesktop-centos-env-cache-key-missing.tar.zst}"
-            if gh release download ci-cache -R "$GH_REPO" -p "$ARCHIVE" 2>/dev/null \
-              || { [ "$GH_REPO" != "$CI_CACHE_UPSTREAM" ] && gh release download ci-cache -R "$CI_CACHE_UPSTREAM" -p "$ARCHIVE" 2>/dev/null; }; then
-              echo "Found prebuilt Docker environment in release! Loading..."
-              zstd -d -c "$ARCHIVE" | docker load
-              rm -f "$ARCHIVE"
-              echo "DOCKER_CACHE_HIT=true" >> "$GITHUB_ENV"
-            else
-              echo "Prebuilt Docker environment not found in release, will build."
-              echo "DOCKER_CACHE_HIT=false" >> "$GITHUB_ENV"
+          fi
+          (sudo docker image prune --all --force || true) &
+          pids+=("$!")
+          (sudo swapoff -a && sudo rm -f /mnt/swapfile) &
+          pids+=("$!")
+          for pid in "${pids[@]}"; do
+            if ! wait "$pid"; then
+              echo "::warning::A disk cleanup operation failed"
             fi
+          done
+          df -h /
 
-        - name: Restore incremental CMake build tree
-          if: steps.diff_check.outputs.skip_cpp_build != 'true'
-          id: build_tree
-          continue-on-error: true
-          uses: actions/cache/restore@v4
-          with:
-            path: out
-            key: linux-cmake-tree-v1-${{ env.DOCKER_CACHE_ARCHIVE }}-${{ github.sha }}
-            restore-keys: |
-              linux-cmake-tree-v1-${{ env.DOCKER_CACHE_ARCHIVE }}-
+      - name: Restore Docker environment from Release
+        id: docker_release
+        background: true
+        if: steps.diff_check.outputs.skip_cpp_build != 'true'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          for attempt in {1..600}; do
+            test ! -f "$RUNNER_TEMP/ox-free-disk.status" || break
+            sleep 1
+          done
+          test -f "$RUNNER_TEMP/ox-free-disk.status"
+          test "$(cat "$RUNNER_TEMP/ox-free-disk.status")" = 0
+          command -v zstd >/dev/null 2>&1 || { sudo apt-get update && sudo apt-get install -y zstd; }
+          ARCHIVE="${DOCKER_CACHE_ARCHIVE:-oxDesktop-centos-env-cache-key-missing.tar.zst}"
+          if gh release download ci-cache -R "$GH_REPO" -p "$ARCHIVE" 2>/dev/null \
+            || { [ "$GH_REPO" != "$CI_CACHE_UPSTREAM" ] && gh release download ci-cache -R "$CI_CACHE_UPSTREAM" -p "$ARCHIVE" 2>/dev/null; }; then
+            echo "Found prebuilt Docker environment in release! Loading..."
+            zstd -d -c "$ARCHIVE" | docker load
+            rm -f "$ARCHIVE"
+            echo "DOCKER_CACHE_HIT=true" >> "$GITHUB_ENV"
+          else
+            echo "Prebuilt Docker environment not found in release, will build."
+            echo "DOCKER_CACHE_HIT=false" >> "$GITHUB_ENV"
+          fi
 
-        - name: Check restored ccache size
-          id: restored_ccache_size
-          if: steps.diff_check.outputs.skip_cpp_build != 'true'
-          run: |
-            RESTORED_MB=0
-            if [ -d ".ccache" ]; then
-              RESTORED_MB=$(du -sm .ccache 2>/dev/null | cut -f1 || echo 0)
-            fi
-            echo "RESTORED_CCACHE_MB=$RESTORED_MB" >> "$GITHUB_ENV"
-            echo "Restored ccache size: ${RESTORED_MB} MB"
+      - name: Restore incremental CMake build tree
+        if: steps.diff_check.outputs.skip_cpp_build != 'true'
+        id: build_tree
+        continue-on-error: true
+        background: true
+        uses: actions/cache/restore@v4
+        with:
+          path: out
+          key: linux-cmake-tree-v1-${{ env.DOCKER_CACHE_ARCHIVE }}-${{ github.sha }}
+          restore-keys: |
+            linux-cmake-tree-v1-${{ env.DOCKER_CACHE_ARCHIVE }}-
+
+      - name: Check restored ccache size
+        background: true
+        id: restored_ccache_size
+        if: steps.diff_check.outputs.skip_cpp_build != 'true'
+        run: |
+          RESTORED_MB=0
+          if [ -d ".ccache" ]; then
+            RESTORED_MB=$(du -sm .ccache 2>/dev/null | cut -f1 || echo 0)
+          fi
+          echo "RESTORED_CCACHE_MB=$RESTORED_MB" >> "$GITHUB_ENV"
+          echo "Restored ccache size: ${RESTORED_MB} MB"
+
+      - name: Wait for Linux preparation
+        wait: [free_disk, docker_release, build_tree, restored_ccache_size]
 
       - name: Keep unchanged sources older than the restored build tree
         id: source_mtimes
-        background: true
         if: steps.diff_check.outputs.skip_cpp_build != 'true' && steps.build_tree.outputs.cache-matched-key != ''
         run: python3 -B tools/ci_source_mtimes.py apply . out/ox_src_manifest.json
-
-      - name: Wait for Linux preparation
-        wait: source_mtimes
 
       - name: Mark libraries build start
         if: steps.diff_check.outputs.skip_cpp_build != 'true' && env.DOCKER_CACHE_HIT != 'true'
