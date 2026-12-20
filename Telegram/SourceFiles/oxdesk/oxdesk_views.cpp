@@ -4,6 +4,7 @@
 #include "core/application.h"
 #include "extera/extera_plugins.h"
 #include "ui/layers/generic_box.h"
+#include "ui/style/style_core_scale.h"
 #include "ui/rp_widget.h"
 #include "ui/widgets/scroll_area.h"
 #include "ui/widgets/labels.h"
@@ -157,9 +158,12 @@ protected:
 
 	void paintEvent(QPaintEvent *event) override {
 		auto painter = QPainter(this);
-		painter.setPen(palette().color(QPalette::Mid));
-		const auto r = rect().adjusted(3, 3, -3, -3);
-		painter.drawLine(r.bottomLeft(), r.topRight());
+		painter.setRenderHint(QPainter::Antialiasing);
+		painter.setPen(QPen(st::windowSubTextFg->c, style::ConvertScale(1)));
+		const auto r = rect().adjusted(style::ConvertScale(6), style::ConvertScale(6),
+			-style::ConvertScale(6), -style::ConvertScale(6));
+		painter.drawLine(r.right() - r.height(), r.bottom(), r.right(), r.top());
+		painter.drawLine(r.right() - r.height() / 2, r.bottom(), r.right(), r.bottom() - r.height() / 2);
 	}
 
 private:
@@ -825,7 +829,43 @@ void RefreshResource(QLabel *label) {
 		label->clear();
 		return;
 	}
-	const auto icon = name.contains(u"search"_q) ? &st::menuIconSearch
+	const auto more = name.contains(u"more"_q) || name.contains(u"ellipsis"_q);
+	const auto blur = name.contains(u"blur"_q) || name.contains(u"secret"_q);
+	if (more || blur) {
+		const auto ratio = style::DevicePixelRatio();
+		auto pixmap = QPixmap(QSize(24, 24) * ratio);
+		pixmap.setDevicePixelRatio(ratio);
+		pixmap.fill(Qt::transparent);
+		auto p = QPainter(&pixmap);
+		p.setRenderHint(QPainter::Antialiasing);
+		auto color = st::windowSubTextFg->c;
+		if (const auto tint = label->property("tint"); tint.isValid()) {
+			color = FromArgb(tint.toLongLong());
+		}
+		p.setPen(Qt::NoPen);
+		p.setBrush(color);
+		if (more) {
+			for (const auto y : { 6, 12, 18 }) {
+				p.drawEllipse(QPointF(12, y), 1.7, 1.7);
+			}
+		} else {
+			for (const auto x : { 6, 12, 18 }) {
+				for (const auto y : { 6, 12, 18 }) {
+					p.drawEllipse(QPointF(x, y), 1.8, 1.8);
+				}
+			}
+			if (name.contains(u"off"_q)) {
+				p.setPen(QPen(color, 2., Qt::SolidLine, Qt::RoundCap));
+				p.drawLine(QPointF(4, 20), QPointF(20, 4));
+			}
+		}
+		p.end();
+		label->setPixmap(pixmap);
+		return;
+	}
+	const auto icon = name.contains(u"filter"_q) || name.contains(u"list"_q)
+		? &st::menuIconTagFilter
+		: name.contains(u"search"_q) ? &st::menuIconSearch
 		: name.contains(u"close"_q) || name.contains(u"clear"_q)
 		? &st::menuIconCancel
 		: name.contains(u"settings"_q) ? &st::menuIconSettings
@@ -837,7 +877,7 @@ void RefreshResource(QLabel *label) {
 		? &st::menuIconMute
 		: name.contains(u"sound"_q) || name.contains(u"tone"_q)
 		? &st::menuIconUnmute
-		: &st::menuIconInfo;
+		: &st::menuIconFile;
 	auto pixmap = QPixmap(icon->size() * style::DevicePixelRatio());
 	pixmap.setDevicePixelRatio(style::DevicePixelRatio());
 	pixmap.fill(Qt::transparent);
@@ -1599,12 +1639,12 @@ void ShowSheet(const QString &payload) {
 				box->window()->height()
 				* std::clamp(Int(u"plugins_window_height_percent"_q), 40, 100) / 100));
 			box->addRow(std::move(holder), QMargins());
-			auto gripRow = object_ptr<Ui::FixedHeightWidget>(box, st::lineWidth * 12);
+			auto gripRow = object_ptr<Ui::FixedHeightWidget>(box, style::ConvertScale(28));
 			const auto gripParent = gripRow.data();
 			const auto grip = new SheetResizeGrip(gripParent, box, holderRaw);
 			gripParent->sizeValue() | rpl::on_next([=](QSize size) {
-				grip->setGeometry(size.width() - st::lineWidth * 12, 0,
-					st::lineWidth * 12, size.height());
+				grip->setGeometry(size.width() - style::ConvertScale(36), 0,
+					style::ConvertScale(36), size.height());
 			}, gripParent->lifetime());
 			box->addRow(std::move(gripRow), QMargins());
 			Sheets[id].holder = holderRaw;
