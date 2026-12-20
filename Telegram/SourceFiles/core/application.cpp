@@ -288,16 +288,19 @@ Application::Application()
 		u"material_design"_q
 	) | rpl::on_next([=](bool enabled) {
 		Ui::SetMaterialDesign(enabled);
+		ScheduleAppearanceUpdate();
 	}, _lifetime);
 	Extera::Config::Instance().boolChanges(
 		u"md3_motion"_q
 	) | rpl::on_next([](bool enabled) {
 		Ui::SetMaterialMotion(enabled);
+		ScheduleAppearanceUpdate();
 	}, _lifetime);
 	Extera::Config::Instance().boolChanges(
 		u"md3_expressive_cards"_q
 	) | rpl::on_next([](bool enabled) {
 		Ui::SetMaterialExpressiveCards(enabled);
+		ScheduleAppearanceUpdate();
 	}, _lifetime);
 	rpl::combine(
 		Extera::Config::Instance().boolChanges(u"md3_settings_catalog"_q),
@@ -306,9 +309,11 @@ Application::Application()
 		Extera::Config::Instance().boolChanges(u"md3_menus_media"_q)
 	) | rpl::on_next([](bool settings, bool chats, bool profiles, bool menus) {
 		Ui::SetMaterialSurfaces(settings, chats, profiles, menus);
+		ScheduleAppearanceUpdate();
 	}, _lifetime);
 	Extera::Config::Instance().changes() | rpl::filter([](const QString &key) {
-		return key == u"md3_glass_headers"_q
+		return key == u"ox_md3_chats"_q
+			|| key == u"md3_glass_headers"_q
 			|| key == u"md3_glass_player"_q
 			|| key == u"md3_glass_profiles"_q
 			|| key == u"md3_glass_media"_q

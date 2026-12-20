@@ -520,6 +520,20 @@ void Updates::channelDifferenceFail(
 		QString::number(error.code()),
 		error.type(),
 		error.description()));
+	const auto &type = error.type();
+	if (type == u"CHANNEL_INVALID"_q
+		|| type == u"CHANNEL_PRIVATE"_q
+		|| type == u"PEER_ID_INVALID"_q
+		|| type == u"USER_NOT_PARTICIPANT"_q) {
+		_whenGetDiffAfterFail.remove(channel);
+		_channelFailDifferenceTimeout.remove(channel);
+		channel->ptsSetRequesting(false);
+		channel->ptsSetWaitingForShortPoll(-1);
+		if (type == u"CHANNEL_PRIVATE"_q) {
+			channel->privateErrorReceived();
+		}
+		return;
+	}
 	failDifferenceStartTimerFor(channel);
 }
 
@@ -1443,7 +1457,7 @@ void Updates::applyUpdateNoPtsCheck(const MTPUpdate &update) {
 		if (d.vmessage().type() == mtpc_message) { // index forwarded messages to links _overview
 			const auto &data = d.vmessage().c_message();
 			if (_session->data().updateExistingMessage(data)) { // already in blocks
-				LOG(("Skipping message, because it is already in blocks!"));
+				DEBUG_LOG(("Skipping message, because it is already in blocks!"));
 				needToAdd = false;
 			}
 			ProcessScheduledMessageWithElapsedTime(_session, needToAdd, data);
@@ -1549,7 +1563,7 @@ void Updates::applyUpdateNoPtsCheck(const MTPUpdate &update) {
 		if (d.vmessage().type() == mtpc_message) { // index forwarded messages to links _overview
 			const auto &data = d.vmessage().c_message();
 			if (_session->data().updateExistingMessage(data)) { // already in blocks
-				LOG(("Skipping message, because it is already in blocks!"));
+				DEBUG_LOG(("Skipping message, because it is already in blocks!"));
 				needToAdd = false;
 			}
 			ProcessScheduledMessageWithElapsedTime(_session, needToAdd, data);

@@ -3526,7 +3526,7 @@ bool History::isNewPeerMessage(not_null<HistoryItem*> item) const {
 }
 
 void History::unknownMessageDeleted(MsgId messageId) {
-	LOG(("History::unknownMessageDeleted. Peer ID: %1, Message ID: %2.")
+	DEBUG_LOG(("History::unknownMessageDeleted. Peer ID: %1, Message ID: %2.")
 		.arg(peer->id.value & PeerId::kChatTypeMask)
 		.arg(messageId.bare));
 	rememberDeletedMessage(messageId);

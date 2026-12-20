@@ -1130,7 +1130,7 @@ not_null<PeerData*> Session::processChat(const MTPChat &data) {
 
 		minimal = data.is_min();
 		if (minimal && !result->isLoaded()) {
-			LOG(("API Warning: not loaded minimal channel applied."));
+			DEBUG_LOG(("API Info: applying a minimal channel to an unloaded peer."));
 		}
 
 		if (const auto accessHash = data.vaccess_hash()) {
@@ -2021,8 +2021,7 @@ void Session::setupUserIsContactViewer() {
 			}
 		}
 		if (!user->isLoaded()) {
-			LOG(("API Error: "
-				"userIsContactChanged() called for a not loaded user!"));
+			DEBUG_LOG(("API Info: contact state changed before user was loaded."));
 			return;
 		}
 		if (user->isContact()) {
