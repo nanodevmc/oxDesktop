@@ -185,6 +185,8 @@ jobs:
           done
 
       - name: Generate Dockerfile
+        id: generate_dockerfile
+        background: true
         if: steps.diff_check.outputs.skip_cpp_build != 'true'
         run: |
           python3 -m pip install --break-system-packages poetry || pipx install poetry || (curl -sSL --retry 5 --retry-delay 3 https://install.python-poetry.org | python3 -)
@@ -196,7 +198,29 @@ jobs:
           DOCKERFILE_HASH=$(sha256sum Dockerfile | cut -d' ' -f1)
           echo "DOCKER_CACHE_ARCHIVE=oxDesktop-centos-env-${DOCKERFILE_HASH:0:16}.tar.zst" >> "$GITHUB_ENV"
 
+      - name: Restore Compiler cache (ccache)
+        id: restore_ccache
+        background: true
+        if: steps.diff_check.outputs.skip_cpp_build != 'true'
+        uses: actions/cache/restore@v4
+        with:
+          path: .ccache
+          key: ${{ runner.os }}-ccache-${{ github.sha }}-${{ github.run_id }}
+          restore-keys: |
+            ${{ runner.os }}-ccache-${{ github.sha }}-
+            ${{ runner.os }}-ccache-
+
+      - name: Synchronize version from version.txt
+        id: sync_version
+        background: true
+        run: python3 tools/sync_version.py
+
+      - name: Wait for Dockerfile and version
+        wait: [generate_dockerfile, sync_version]
+
       - name: Free disk space
+        id: free_disk
+        background: true
         if: steps.diff_check.outputs.skip_cpp_build != 'true'
         shell: bash
         run: |
@@ -222,6 +246,21 @@ jobs:
           done
           df -h /
 
+      - name: Restore incremental CMake build tree
+        background: true
+        if: steps.diff_check.outputs.skip_cpp_build != 'true'
+        id: build_tree
+        continue-on-error: true
+        uses: actions/cache/restore@v4
+        with:
+          path: out
+          key: linux-cmake-tree-v1-${{ env.DOCKER_CACHE_ARCHIVE }}-${{ github.sha }}
+          restore-keys: |
+            linux-cmake-tree-v1-${{ env.DOCKER_CACHE_ARCHIVE }}-
+
+      - name: Wait for disk cleanup before loading Docker
+        wait: free_disk
+
       - name: Restore Docker environment from Release
         background: true
         if: steps.diff_check.outputs.skip_cpp_build != 'true'
@@ -243,35 +282,6 @@ jobs:
             echo "DOCKER_CACHE_HIT=false" >> "$GITHUB_ENV"
           fi
 
-      - name: Restore incremental CMake build tree
-        background: true
-        if: steps.diff_check.outputs.skip_cpp_build != 'true'
-        id: build_tree
-        continue-on-error: true
-        uses: actions/cache/restore@v4
-        with:
-          path: out
-          key: linux-cmake-tree-v1-${{ env.DOCKER_CACHE_ARCHIVE }}-${{ github.sha }}
-          restore-keys: |
-            linux-cmake-tree-v1-${{ env.DOCKER_CACHE_ARCHIVE }}-
-
-      - name: Restore Compiler cache (ccache)
-        id: restore_ccache
-        background: true
-        if: steps.diff_check.outputs.skip_cpp_build != 'true'
-        uses: actions/cache/restore@v4
-        with:
-          path: .ccache
-          key: ${{ runner.os }}-ccache-${{ github.sha }}-${{ github.run_id }}
-          restore-keys: |
-            ${{ runner.os }}-ccache-${{ github.sha }}-
-            ${{ runner.os }}-ccache-
-
-      - name: Synchronize version from version.txt
-        id: sync_version
-        background: true
-        run: python3 tools/sync_version.py
-
       - name: Wait for restored compiler cache
         wait: restore_ccache
 
@@ -287,8 +297,8 @@ jobs:
           echo "RESTORED_CCACHE_MB=$RESTORED_MB" >> "$GITHUB_ENV"
           echo "Restored ccache size: ${RESTORED_MB} MB"
 
-      - name: Wait for restored build tree and version
-        wait: [build_tree, sync_version]
+      - name: Wait for restored build tree
+        wait: build_tree
 
       - name: Keep unchanged sources older than the restored build tree
         id: source_mtimes
@@ -298,7 +308,7 @@ jobs:
 
 
       - name: Wait for Linux preparation
-        wait-all:
+        wait: [docker_release, restored_ccache_size, source_mtimes]
 
       - name: Mark libraries build start
         if: steps.diff_check.outputs.skip_cpp_build != 'true' && env.DOCKER_CACHE_HIT != 'true'
@@ -317,6 +327,7 @@ jobs:
           echo "LIBS_BUILD_SECONDS=$SECONDS_TAKEN" >> "$GITHUB_ENV"
 
       - name: Publish Docker environment to Release (one-time)
+        background: true
         if: steps.diff_check.outputs.skip_cpp_build != 'true' && success() && env.DOCKER_CACHE_HIT != 'true' && fromJSON(env.LIBS_BUILD_SECONDS || '0') >= 15
         env:
           GH_TOKEN: ${{ github.token }}
