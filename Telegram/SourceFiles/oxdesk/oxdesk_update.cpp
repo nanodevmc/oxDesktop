@@ -439,6 +439,7 @@ QString Changelog() {
 
 void ShowSdkUpdateBox(not_null<Window::SessionController*> controller) {
 	controller->show(Box([=](not_null<Ui::GenericBox*> box) {
+		box->setStyle(st::exteraInstallBox);
 		box->setTitle(tr::lng_oxd_plugins_sdk_version());
 		const auto content = box->verticalLayout();
 		const auto label = content->add(
