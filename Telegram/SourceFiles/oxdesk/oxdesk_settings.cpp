@@ -3642,7 +3642,7 @@ void BuildPluginsEngine(SectionBuilder &builder) {
 		for (const auto &[key, title] : {
 			std::pair{ u"plugins_window_width_percent"_q, &tr::lng_oxd_plugin_window_width },
 			std::pair{ u"plugins_window_height_percent"_q, &tr::lng_oxd_plugin_window_height } }) {
-			AddSlider(builder, key, title,
+			AddSlider(builder, key, *title,
 				{ 40, 50, 60, 70, 80, 90, 100 }, {},
 				[](int value) { return QString::number(value) + u"%"_q; });
 		}
