@@ -71,6 +71,7 @@
 #include "ui/widgets/checkbox.h"
 #include "ui/widgets/continuous_sliders.h"
 #include "ui/widgets/labels.h"
+#include "ui/widgets/color_editor.h"
 #include "ui/widgets/pill_tabs.h"
 #include "ui/wrap/padding_wrap.h"
 #include "ui/wrap/slide_wrap.h"
@@ -144,38 +145,49 @@ void AddToggle(
 		}
 	}
 	if (button && withSubtitle) {
-		button->setAllowTextLines();
-		auto layoutSubtitle = rpl::duplicate(subtitle);
+		button->setColorOverride(QColor(Qt::transparent));
+		const auto heading = Ui::CreateChild<Ui::FlatLabel>(
+			button, rpl::duplicate(titleCopy), st::exteraToggleTitle);
 		const auto label = Ui::CreateChild<Ui::FlatLabel>(
-			button,
-			std::move(subtitle),
-			st::exteraSubtitle);
+			button, std::move(subtitle), st::exteraSubtitle);
+		heading->setAttribute(Qt::WA_TransparentForMouseEvents);
 		label->setAttribute(Qt::WA_TransparentForMouseEvents);
+		heading->show();
 		label->show();
 		const auto &st = subtitleSt;
+		button->widthValue() | rpl::on_next([=, &st](int width) {
+			const auto available = std::max(width
+				- st.padding.left() - st.padding.right()
+				- st.toggleSkip - st.toggle.diameter
+				- st.toggle.width - 2 * st.toggle.border, 1);
+			heading->resizeToWidth(available);
+			label->resizeToWidth(available);
+		}, button->lifetime());
 		rpl::combine(
-			button->widthValue(),
-			std::move(layoutTitle),
-			std::move(layoutSubtitle)
-		) | rpl::on_next([=, &st](int width, const QString &, const QString &) {
-			auto padding = st.padding;
-			padding.setBottom(st::settingsButtonNoIcon.padding.bottom());
-			button->setPaddingOverride(padding);
-			const auto titleHeight = button->height()
-				- padding.top()
-				- padding.bottom();
-			label->resizeToWidth(std::max(width
-				- st.padding.left()
-				- st.padding.right()
-				- st.toggleSkip
-				- st.toggle.diameter * 2, 1));
+			heading->heightValue(),
+			label->heightValue()
+		) | rpl::on_next([=, &st](int titleHeight, int subtitleHeight) {
+			const auto contentHeight = std::max(st.height, titleHeight);
+			heading->moveToLeft(st.padding.left(), st.padding.top());
 			label->moveToLeft(
 				st.padding.left(),
-				padding.top() + titleHeight + st::exteraSubtitleSkip);
-			padding.setBottom(
-				padding.bottom() + label->height() + st::exteraSubtitleSkip);
+				st.padding.top() + contentHeight + st::exteraSubtitleSkip);
+			auto padding = st.padding;
+			padding.setBottom(padding.bottom()
+				+ contentHeight - st.height
+				+ st::exteraSubtitleSkip + subtitleHeight);
 			button->setPaddingOverride(padding);
-		}, label->lifetime());
+		}, button->lifetime());
+	}
+	if (button) {
+		const auto tag = Ui::NewBadge::FeatureTag(key);
+		if (tag != Ui::NewBadge::Tag::None) {
+			Ui::NewBadge::AddTagBadgeAfterButtonText(
+				button,
+				tag,
+				std::move(titleCopy),
+				withSubtitle ? subtitleSt : st::settingsButtonNoIcon);
+		}
 	}
 	if (button) {
 		button->toggledValue(
@@ -1182,6 +1194,33 @@ void ShowAppIconBox(not_null<Window::SessionController*> controller) {
 				grid->update();
 			}
 		}, color->lifetime());
+
+		const auto chooseColor = box->addRow(object_ptr<Ui::SettingsButton>(
+			box, tr::lng_oxd_app_icon_custom(), st::defaultSettingsButton));
+		chooseColor->setClickedCallback([=] {
+			const auto parent = QPointer<Ui::GenericBox>(box.get());
+			controller->show(Box([=](not_null<Ui::GenericBox*> pickerBox) {
+				pickerBox->setTitle(tr::lng_oxd_app_icon_custom());
+				const auto picker = pickerBox->addRow(object_ptr<ColorEditor>(
+					pickerBox, ColorEditor::Mode::RGBA, state->color));
+				pickerBox->setWidth(picker->width());
+				pickerBox->setFocusCallback([=] { picker->setInnerFocus(); });
+				const auto save = [=] {
+					if (parent) {
+						state->color = picker->color().toRgb();
+						state->color.setAlpha(255);
+						state->selected = count - 1;
+						color->setText(state->color.name().toUpper());
+						render();
+						grid->update();
+					}
+					pickerBox->closeBox();
+				};
+				picker->submitRequests() | rpl::on_next(save, picker->lifetime());
+				pickerBox->addButton(tr::lng_settings_save(), save);
+				pickerBox->addButton(tr::lng_cancel(), [=] { pickerBox->closeBox(); });
+			}));
+		});
 
 		const auto square = box->addRow(
 			object_ptr<Ui::Checkbox>(
@@ -4222,67 +4261,21 @@ void PartSmartGhost(SectionBuilder &builder) {
 					controller->show(Box([=](not_null<Ui::GenericBox*> box) {
 						box->setTitle(tr::lng_oxd_anti_delete_color_dialog_title());
 						box->setWidth(st::boxWideWidth);
-						const auto current = Extera::String(u"deleted_mark_color"_q);
-						const auto field = box->addRow(object_ptr<Ui::InputField>(
+						const auto current = QColor(Extera::String(u"deleted_mark_color"_q));
+						const auto editor = box->addRow(object_ptr<ColorEditor>(
 							box,
-							st::defaultInputField,
-							tr::lng_oxd_anti_delete_color_placeholder(),
-							current.isEmpty() ? u"#e53935"_q : current));
-						const auto swatches = std::array{
-							QColor(u"#e53935"_q), QColor(u"#f57c00"_q),
-							QColor(u"#fbc02d"_q), QColor(u"#43a047"_q),
-							QColor(u"#00897b"_q), QColor(u"#1e88e5"_q),
-							QColor(u"#8e24aa"_q), QColor(u"#757575"_q),
-						};
-						const auto palette = box->addRow(
-							object_ptr<Ui::FixedHeightWidget>(
-								box, st::exteraColorSwatchHeight));
-						palette->paintRequest() | rpl::on_next([=] {
-							auto p = QPainter(palette);
-							p.setRenderHint(QPainter::Antialiasing);
-							p.setPen(Qt::NoPen);
-							const auto size = st::exteraColorSwatchSize;
-							const auto step = size + st::exteraColorSwatchGap;
-							const auto left = (palette->width()
-								- int(swatches.size()) * step
-								+ st::exteraColorSwatchGap) / 2;
-							for (auto i = 0; i != swatches.size(); ++i) {
-								p.setBrush(swatches[i]);
-								p.drawEllipse(QRect(left + int(i) * step,
-									0, size, size));
-							}
-						}, palette->lifetime());
-						palette->setCursor(style::cur_pointer);
-						palette->events(
-						) | rpl::filter([](not_null<QEvent*> event) {
-							return event->type() == QEvent::MouseButtonRelease;
-						}) | rpl::on_next([=](not_null<QEvent*> event) {
-							const auto size = st::exteraColorSwatchSize;
-							const auto step = size + st::exteraColorSwatchGap;
-							const auto left = (palette->width()
-								- int(swatches.size()) * step
-								+ st::exteraColorSwatchGap) / 2;
-							const auto point = static_cast<QMouseEvent*>(event.get())->pos();
-							const auto index = (point.x() - left) / step;
-							if (point.x() >= left && index >= 0
-								&& index < int(swatches.size())
-								&& point.x() - left - index * step < size
-								&& point.y() < size) {
-								field->setText(swatches[index].name().toUpper());
-							}
-						}, palette->lifetime());
-						box->addButton(tr::lng_settings_save(), [=] {
-							const auto val = field->getLastText().trimmed();
-							if (!val.isEmpty() && (val.size() != 7
-								|| !val.startsWith('#') || !QColor(val).isValid())) {
-								field->showError();
-								return;
-							}
-							Extera::Config::Instance().setString(
+							ColorEditor::Mode::RGBA,
+							current.isValid() ? current : QColor(u"#e53935"_q)));
+						box->setWidth(editor->width());
+						box->setFocusCallback([=] { editor->setInnerFocus(); });
+						const auto save = [=] {
+							Config().setString(
 								u"deleted_mark_color"_q,
-								val.isEmpty() ? u"#e53935"_q : val);
+								editor->color().name(QColor::HexRgb).toUpper());
 							box->closeBox();
-						});
+						};
+						editor->submitRequests() | rpl::on_next(save, editor->lifetime());
+						box->addButton(tr::lng_settings_save(), save);
 						box->addButton(tr::lng_cancel(), [=] { box->closeBox(); });
 					}));
 				}

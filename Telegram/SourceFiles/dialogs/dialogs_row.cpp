@@ -33,8 +33,11 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/text/text_options.h"
 #include "ui/color_contrast.h"
 #include "ui/painter.h"
+#include "ui/widgets/checkbox.h"
 
 #include "styles/style_dialogs.h"
+#include "styles/style_dialogs_layout.h"
+#include "styles/style_window.h"
 
 namespace Dialogs {
 namespace {
@@ -338,24 +341,15 @@ void BasicRow::addRipple(
 		QSize size,
 		Fn<void()> updateCallback) {
 	if (!_ripple) {
-		const auto mask = (Extera::Bool(u"material_design"_q)
-				&& size.width() > 32
-				&& size.height() > 16)
+		const auto mask = (Ui::MaterialDesign() && Ui::MaterialChatList()
+				&& size.width() > 0 && size.height() > 16)
 			? Ui::RippleAnimation::MaskByDrawer(size, false, [&](QPainter &p) {
-				const auto narrow = (size.width() < style::ConvertScale(130));
-				const auto marginX = style::ConvertScale(narrow ? 4 : 7);
-				const auto marginY = style::ConvertScale(2);
-				const auto radius = std::min(
-					style::ConvertScale(narrow ? 12 : 15),
-					(size.height() - 2 * marginY) / 2);
-				p.drawRoundedRect(
-					QRect(
-						marginX,
-						marginY,
-						size.width() - 2 * marginX,
-						size.height() - 2 * marginY),
-					radius,
-					radius);
+				const auto inset = st::dialogsMaterialRowInset;
+				const auto narrow = size.width() < st::columnMinimalWidthLeft / 2;
+				const auto horizontal = narrow ? inset.left() / 2. : inset.left();
+				const auto card = QRectF(QRect(QPoint(), size)).adjusted(
+					horizontal, inset.top(), -horizontal, -inset.bottom());
+				p.drawRoundedRect(card, card.height() / 2., card.height() / 2.);
 			})
 			: Ui::RippleAnimation::RectMask(size);
 		addRippleWithMask(origin, mask, std::move(updateCallback));
