@@ -30,6 +30,8 @@
 #include "core/ui_integration.h"
 #include "core/file_utilities.h"
 #include "oxdesk/oxdesk_plugin_install_review.h"
+#include "oxdesk/oxdesk_views.h"
+#include "ui/rp_widget.h"
 #include "extera/extera_plugins.h"
 #include "ui/painter.h"
 #include "oxdesk/oxdesk_config.h"
@@ -585,6 +587,23 @@ void FillSettings(
 						st::exteraSubtitle),
 					st::exteraPluginSubtextPadding);
 			}
+		} else if (kind == u"custom_view"_q) {
+			auto row = object_ptr<Ui::RpWidget>(container);
+			const auto raw = row.data();
+			const auto child = Extera::Views::CreateInlineView(
+				item.value(u"view"_q).toObject(),
+				raw);
+			const auto height = std::clamp(
+				item.value(u"height"_q).toInt(),
+				1,
+				st::boxWideWidth * 2);
+			raw->resize(raw->width(), height);
+			raw->widthValue() | rpl::on_next([=](int width) {
+				if (child) {
+					child->setGeometry(0, 0, width, height);
+				}
+			}, raw->lifetime());
+			container->add(std::move(row), st::exteraPluginSubtextPadding);
 		} else if (kind == u"header"_q) {
 			Ui::AddSkip(container);
 			Ui::AddSubsectionTitle(container, rpl::single(text));

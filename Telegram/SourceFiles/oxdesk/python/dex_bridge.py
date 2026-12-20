@@ -78,10 +78,12 @@ def _registry(module, resolver):
 
     result["Ljava/lang/Object;->getClass()Ljava/lang/Class;"] = get_class
     result["Ljava/lang/Class;->getName()Ljava/lang/String;"] = class_name
-    from dex_java import register_collections, register_files, register_java
+    from dex_java import register_collections, register_files, register_java, register_json, register_network
     register_collections(result)
     register_java(result, module)
     register_files(result, module)
+    register_network(result)
+    register_json(result)
     from dex_framework import register_framework
     register_framework(result, module, resolver)
     return result
@@ -111,8 +113,10 @@ class DexModule:
 
         resolver = DexResolver(data)
         self.methods = build_sig_to_codeoff_map(data, resolver)
-        self._vm = DalvikVM(data, resolver, self.methods, stub_registry=_registry(self, resolver),
+        registry = {}
+        self._vm = DalvikVM(data, resolver, self.methods, stub_registry=registry,
                             strict_stubs=True, memory_limit_mb=32)
+        registry.update(_registry(self, resolver))
         from dex_framework import initialize_fields
         initialize_fields(self, resolver)
         self._classes = {_signature(sig)[0] for sig in self.methods}
@@ -143,11 +147,33 @@ class DexModule:
                 raise
 
     def _install_initialization(self):
+        from dataclasses import replace
+
+        for opcode in ("const/high16", "const-wide/high16"):
+            original = self._vm._eval[opcode]
+
+            def high16(insn, state, original=original):
+                return original(replace(insn, param=int(insn.param) >> 16), state)
+
+            self._vm._eval[opcode] = high16
         invoke = self._vm._do_invoke
 
         def do_invoke(insn, state, caller_code_off):
             if insn.mnemonic.startswith("invoke-static") and insn.param:
                 self._initialize(insn.param.split("->", 1)[0])
+            if insn.param and insn.param not in self._vm._stub_registry and insn.param not in self.methods:
+                owner, method = insn.param.split("->", 1)
+                parents = self._vm._hierarchy._superclass
+                seen = set()
+                while owner in parents and owner not in seen:
+                    seen.add(owner)
+                    owner = parents[owner]
+                    if not owner:
+                        break
+                    candidate = owner + "->" + method
+                    if candidate in self._vm._stub_registry:
+                        insn = replace(insn, param=candidate)
+                        break
             return invoke(insn, state, caller_code_off)
 
         self._vm._do_invoke = do_invoke
@@ -164,6 +190,8 @@ class DexModule:
                 def field_access(insn, state, handler=handler):
                     if insn.param and insn.param.startswith((
                             "Landroid/graphics/RectF;->",
+                            "Landroid/graphics/BitmapFactory$Options;->",
+                            "Landroid/util/DisplayMetrics;->",
                             "Lde/robv/android/xposed/XC_MethodHook$MethodHookParam;->")):
                         from dextrace.vm.int_ops import reg_index
                         receiver = state.registers.get(reg_index(insn.regs[1]))
@@ -171,7 +199,10 @@ class DexModule:
                             data = self._vm._heap.get_value(receiver)
                             field, desc = insn.param.split("->", 1)[1].split(":", 1)
                             allowed = ("left", "top", "right", "bottom", "args",
-                                       "thisObject", "method", "returnEarly")
+                                       "thisObject", "method", "returnEarly", "density",
+                                       "scaledDensity", "densityDpi", "widthPixels", "heightPixels",
+                                       "inJustDecodeBounds", "inSampleSize", "inPreferredConfig",
+                                       "inMutable", "outWidth", "outHeight", "outMimeType")
                             if isinstance(data, _External) and field in allowed:
                                 register = reg_index(insn.regs[0])
                                 if insn.mnemonic.startswith("iget"):
@@ -393,6 +424,13 @@ class DexClass:
 
     def getSimpleName(self):
         return self.getName().rsplit(".", 1)[-1].rsplit("$", 1)[-1]
+
+    def getSuperclass(self):
+        desc = self.module._vm._hierarchy._superclass.get(self.desc)
+        if not desc:
+            return None
+        from android_api import ClassRef
+        return self.module.load_class(_name(desc)) or ClassRef(_name(desc))
 
     def _method(self, name, types):
         params = tuple(_descriptor(t) for t in _varargs(types))

@@ -513,13 +513,19 @@ class Paint(metaclass=_compat.LenientMeta):
             "text_align": int(self.text_align),
             "bold": int(self.typeface) == Typeface.DEFAULT_BOLD,
             "alpha": self.alpha,
-            "gradient": self.shader.data if isinstance(self.shader, LinearGradient) else None,
+            "gradient": self.shader.data if isinstance(self.shader, (LinearGradient, RadialGradient)) else None,
         }
 
 
 class LinearGradient:
     def __init__(self, x1, y1, x2, y2, colors, positions, mode):
         self.data = {"points": [x1, y1, x2, y2], "colors": list(colors),
+                     "positions": list(positions) if positions else None}
+
+
+class RadialGradient:
+    def __init__(self, x, y, radius, colors, positions, mode):
+        self.data = {"radial": [x, y, radius], "colors": list(colors),
                      "positions": list(positions) if positions else None}
 
 
@@ -1025,7 +1031,30 @@ class View(metaclass=_UiClassMeta):
     def _data(self):
         data = dict(self._props)
         data["touch_listener"] = self._touch is not None
+        data["clickable"] = self._click is not None
+        drawing = self.__dict__.get("_dex_draw")
+        if drawing:
+            module, target, method = drawing
+            width, height = self.getWidth(), self.getHeight()
+            bitmap = Bitmap.createBitmap(width, height)
+            module.invoke(method, target, (Canvas(bitmap),))
+            bitmap._render()
+            data.update({"type": "imageview", "bitmap": bitmap._id})
         return data
+
+    def getWidth(self):
+        size = self.__dict__.get("_dex_size")
+        return size[0] if size else dp(240)
+
+    def getHeight(self):
+        size = self.__dict__.get("_dex_size")
+        return size[1] if size else dp(120)
+
+    def setMeasuredDimension(self, width, height):
+        self.__dict__["_dex_size"] = (max(1, int(width)), max(1, int(height)))
+
+    def onDraw(self, canvas):
+        pass
 
     def setVisibility(self, visibility):
         visible = visibility == 0
@@ -1033,6 +1062,30 @@ class View(metaclass=_UiClassMeta):
 
     def setAlpha(self, alpha):
         self._apply({"op": "alpha", "value": float(alpha)})
+
+    def setCameraDistance(self, distance):
+        self._props["camera_distance"] = float(distance)
+
+    def setScaleX(self, scale):
+        self._props["scale_x"] = float(scale)
+
+    def setScaleY(self, scale):
+        self._props["scale_y"] = float(scale)
+
+    def setOverScrollMode(self, mode):
+        self._props["overscroll_mode"] = int(mode)
+
+    def setHorizontalScrollBarEnabled(self, enabled):
+        self._props["horizontal_scrollbar"] = bool(enabled)
+
+    def setVerticalScrollBarEnabled(self, enabled):
+        self._props["vertical_scrollbar"] = bool(enabled)
+
+    def setSystemUiVisibility(self, flags):
+        self._props["system_ui_flags"] = int(flags)
+
+    def getSystemUiVisibility(self):
+        return self._props.get("system_ui_flags", 0)
 
     def setTranslationX(self, value):
         self._apply({"op": "translation_x", "value": float(value)})
@@ -1102,15 +1155,24 @@ class View(metaclass=_UiClassMeta):
 
     def setOnClickListener(self, listener):
         self._click = listener
+        self._apply({"op": "clickable", "value": listener is not None})
+
+    def performHapticFeedback(self, feedback, flags=0):
+        return False
 
     def animate(self):
         return ViewPropertyAnimator(self)
 
     def invalidate(self):
-        pass
+        if self._live and self.__dict__.get("_dex_draw") and not self.__dict__.get("_drawing"):
+            self.__dict__["_drawing"] = True
+            try:
+                self._apply({"op": "bitmap", "value": self._data().get("bitmap")})
+            finally:
+                self.__dict__["_drawing"] = False
 
     def postInvalidate(self):
-        pass
+        self.invalidate()
 
     def requestLayout(self):
         pass
@@ -1167,6 +1229,11 @@ class ViewGroup(View):
             return
         if isinstance(params, int):
             index, params = params, None
+        if params is not None:
+            width = getattr(params, "width", 0)
+            height = getattr(params, "height", 0)
+            if width > 0 and height > 0:
+                child.__dict__["_dex_size"] = (int(width), int(height))
         if child._parent is not None and child._parent is not self:
             child._parent.removeView(child)
         child._parent = self
