@@ -2721,7 +2721,7 @@ void AddWhenEditedForwardedAuthorActionHelper(
 					.text = text,
 					.title = tr::lng_oxd_edit_history(),
 				}));
-			});
+			}, &st::menuIconTimer);
 		}
 		if (!item->hideEditedBadge()) {
 			if (insertSeparator && !menu->empty()) {
