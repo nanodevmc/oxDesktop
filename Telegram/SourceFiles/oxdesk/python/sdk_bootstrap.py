@@ -312,7 +312,7 @@ def _download(name, limit):
 
 
 def update(directory):
-    manifest = validate_manifest(json.loads(_download("oxdesktop-sdk-v2.json", 65536)))
+    manifest = validate_manifest(json.loads(_download("oxdesktop-sdk.json", 65536)))
     sdk_signature.verify_manifest(manifest)
     if (version_parts(manifest["version"]) <= version_parts(_active_version)
             or not native_compatible(manifest)):
@@ -321,7 +321,7 @@ def update(directory):
 
 
 def _archive_name(manifest):
-    return "oxdesktop-sdk-" + manifest["version"] + ".zip"
+    return "oxdesktop-sdk.zip"
 
 
 def status():
@@ -339,7 +339,7 @@ def _notify():
 
 
 def _check(directory):
-    manifest = validate_manifest(json.loads(_download("oxdesktop-sdk-v2.json", 65536)),
+    manifest = validate_manifest(json.loads(_download("oxdesktop-sdk.json", 65536)),
                                  allow_incompatible_runtime=True)
     sdk_signature.verify_manifest(manifest)
     version = manifest["version"]

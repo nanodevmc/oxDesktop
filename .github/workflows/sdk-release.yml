@@ -44,48 +44,58 @@ jobs:
       - name: Sign SDK manifest
         env:
           SDK_SIGNING_PRIVATE_KEY: ${{ secrets.SDK_SIGNING_PRIVATE_KEY }}
-        run: |
-          python -B tools/sign_sdk.py sdk-dist/oxdesktop-sdk.json
-          mv sdk-dist/oxdesktop-sdk.json sdk-dist/oxdesktop-sdk-v2.json
+        run: python -B tools/sign_sdk.py sdk-dist/oxdesktop-sdk.json
       - name: Publish prerelease
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
-          version=$(python -c 'import json; print(json.load(open("sdk-dist/oxdesktop-sdk-v2.json"))["version"])')
+          version=$(python -c 'import json; print(json.load(open("sdk-dist/oxdesktop-sdk.json"))["version"])')
           if gh release view sdk-latest >/dev/null 2>&1; then
             previous=$(mktemp -d)
-            if gh release view sdk-latest --json assets --jq '.assets[].name' | grep -Fxq oxdesktop-sdk-v2.json; then
+            assets=$(gh release view sdk-latest --json assets --jq '.assets[].name')
+            if grep -Fxq oxdesktop-sdk-v2.json <<< "$assets"; then
               gh release download sdk-latest --pattern oxdesktop-sdk-v2.json --dir "$previous"
+              previous_manifest="$previous/oxdesktop-sdk-v2.json"
+              legacy=true
+            elif grep -Fxq oxdesktop-sdk.json <<< "$assets"; then
+              gh release download sdk-latest --pattern oxdesktop-sdk.json --dir "$previous"
+              previous_manifest="$previous/oxdesktop-sdk.json"
+              legacy=false
+            else
+              previous_manifest=""
             fi
-            if test -f "$previous/oxdesktop-sdk-v2.json"; then
-            python - "$previous/oxdesktop-sdk-v2.json" <<'PY'
+            if test -n "$previous_manifest"; then
+              python - "$previous_manifest" "$legacy" <<'PY'
           import json, sys
           old = json.load(open(sys.argv[1]))
-          new = json.load(open("sdk-dist/oxdesktop-sdk-v2.json"))
-          if old["version"] == new["version"]:
-              if old != new:
-                  raise SystemExit("SDK changed without a version bump")
-          elif tuple(map(int, new["version"].split("."))) <= tuple(map(int, old["version"].split("."))):
-              raise SystemExit("SDK version must increase")
+          new = json.load(open("sdk-dist/oxdesktop-sdk.json"))
+          if old.get("schema") == 2:
+              if old["version"] == new["version"]:
+                  if old != new:
+                      old_files, new_files = old.get("files", {}), new.get("files", {})
+                      unchanged = lambda value: {k: v for k, v in value.items()
+                          if k not in ("files", "sha256", "signature")}
+                      changed = {k for k in old_files.keys() | new_files.keys()
+                          if old_files.get(k) != new_files.get(k)}
+                      if (sys.argv[2] != "true" or changed != {"sdk_bootstrap.py"}
+                              or unchanged(old) != unchanged(new)):
+                          raise SystemExit("SDK changed without a version bump")
+              elif tuple(map(int, new["version"].split("."))) <= tuple(map(int, old["version"].split("."))):
+                  raise SystemExit("SDK version must increase")
           PY
-            if cmp -s "$previous/oxdesktop-sdk-v2.json" sdk-dist/oxdesktop-sdk-v2.json; then
-              echo "SDK release is already current"
-              exit 0
-            fi
             fi
           else
             gh release create sdk-latest --prerelease --target "$GITHUB_SHA" \
-              --title "oxDesktop SDK $version" --notes "Versioned oxDesktop plugin SDK."
+              --title "oxDesktop SDK $version" --notes "oxDesktop plugin SDK."
           fi
-          cp sdk-dist/oxdesktop-sdk.zip "sdk-dist/oxdesktop-sdk-$version.zip"
-          if gh release view sdk-latest --json assets --jq '.assets[].name' | grep -Fxq "oxdesktop-sdk-$version.zip"; then
-            existing=$(mktemp -d)
-            gh release download sdk-latest --pattern "oxdesktop-sdk-$version.zip" --dir "$existing"
-            cmp "$existing/oxdesktop-sdk-$version.zip" "sdk-dist/oxdesktop-sdk-$version.zip"
-          else
-            gh release upload sdk-latest "sdk-dist/oxdesktop-sdk-$version.zip"
-          fi
-          gh release upload sdk-latest sdk-dist/oxdesktop-sdk-v2.json --clobber
+          gh release upload sdk-latest sdk-dist/oxdesktop-sdk.zip --clobber
+          gh release upload sdk-latest sdk-dist/oxdesktop-sdk.json --clobber
+          assets=$(gh release view sdk-latest --json assets --jq '.assets[].name')
+          while IFS= read -r asset; do
+            if [[ "$asset" == oxdesktop-sdk-v2.json || "$asset" =~ ^oxdesktop-sdk-[0-9]+\.[0-9]+\.[0-9]+\.zip$ ]]; then
+              gh release delete-asset sdk-latest "$asset" --yes
+            fi
+          done <<< "$assets"
           gh release edit sdk-latest --title "oxDesktop SDK $version" --prerelease
