@@ -19,6 +19,7 @@ struct Entry {
 };
 
 constexpr Entry kRussianEntries[] = {
+		{ "lng_oxd_rounded_menu_panels", u"Скруглённые панели меню" },
 		{ "lng_extera_title", u"\u041D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0438 oxDesktop" },
 		{ "lng_extera_categories", u"\u041A\u0430\u0442\u0435\u0433\u043E\u0440\u0438\u0438" },
 		{ "lng_extera_links", u"\u0421\u0441\u044B\u043B\u043A\u0438" },

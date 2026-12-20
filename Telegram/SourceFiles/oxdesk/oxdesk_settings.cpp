@@ -2172,6 +2172,7 @@ void PartAppearance4(SectionBuilder &builder) {
 			.title = tr::lng_oxd_monet_choose_image(),
 			.onClick = [=] { ChooseMonetImage(controller); },
 		});
+		AddToggle(builder, u"rounded_menu_panels"_q, tr::lng_oxd_rounded_menu_panels());
 		AddToggle(builder, u"ox_md3_glow"_q, tr::lng_oxd_md3_glow());
 		AddSwitchGroup(
 			builder,
