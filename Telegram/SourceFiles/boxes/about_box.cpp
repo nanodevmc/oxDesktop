@@ -18,6 +18,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/boxes/confirm_box.h"
 #include "ui/text/text_utilities.h"
 #include "ui/widgets/buttons.h"
+#include "ui/wrap/padding_wrap.h"
+#include "window/main_window.h"
 #include "ui/wrap/vertical_layout.h"
 #include "ui/painter.h"
 #include "ui/rect.h"
@@ -38,22 +40,18 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 namespace {
 
 rpl::producer<TextWithEntities> Text1() {
-	return tr::lng_about_text1(
+	return tr::lng_oxd_about_api(
 		lt_api_link,
 		tr::lng_about_text1_api(tr::url(u"https://core.telegram.org/api"_q)),
 		tr::marked);
 }
 
 rpl::producer<TextWithEntities> Text2() {
-	return tr::lng_about_text2(
+	return tr::lng_oxd_about_license(
 		lt_gpl_link,
 		rpl::single(tr::link(
 			"GNU GPL",
 			"https://github.com/nanodevmc/oxDesktop/blob/main/LICENSE")),
-		lt_github_link,
-		rpl::single(tr::link(
-			"GitHub",
-			"https://github.com/nanodevmc/oxDesktop")),
 		tr::marked);
 }
 
@@ -81,23 +79,43 @@ rpl::producer<TextWithEntities> Text4() {
 } // namespace
 
 void AboutBox(not_null<Ui::GenericBox*> box) {
-	box->setTitle(AppName.utf16());
+	box->setTitle(tr::lng_oxd_project_information());
 
 	auto layout = box->verticalLayout();
 
-	const auto version = layout->add(
-		object_ptr<Ui::LinkButton>(
-			box,
-			tr::lng_about_version(
-				tr::now,
-				lt_version,
-				currentVersionText()),
-			st::aboutVersionLink),
-		QMargins(
-			st::boxRowPadding.left(),
-			-st::lineWidth * 3,
-			st::boxRowPadding.right(),
-			st::boxRowPadding.bottom()));
+	const auto banner = layout->add(
+		object_ptr<Ui::FixedHeightWidget>(box, st::aboutBrandHeight),
+		st::boxRowPadding);
+	const auto version = Ui::CreateChild<Ui::LinkButton>(
+		banner,
+		tr::lng_about_version(tr::now, lt_version, currentVersionText()),
+		st::aboutVersionLink);
+	version->resizeToWidth(version->naturalWidth());
+	version->move(
+		st::aboutBrandPadding * 2 + st::aboutBrandLogo,
+		(st::aboutBrandHeight + st::aboutBrandTitleFont->height
+			+ st::aboutBrandGap - version->height()) / 2);
+	banner->paintRequest(
+	) | rpl::on_next([=] {
+		auto p = QPainter(banner);
+		auto hq = PainterHighQualityEnabler(p);
+		p.setPen(Qt::NoPen);
+		p.setBrush(st::windowBgOver);
+		p.drawRoundedRect(banner->rect(), st::boxRadius, st::boxRadius);
+		const auto logo = QRect(
+			st::aboutBrandPadding,
+			(st::aboutBrandHeight - st::aboutBrandLogo) / 2,
+			st::aboutBrandLogo,
+			st::aboutBrandLogo);
+		p.drawImage(logo, Window::Logo());
+		p.setFont(st::aboutBrandTitleFont);
+		p.setPen(st::windowBoldFg);
+		const auto x = st::aboutBrandPadding * 2 + st::aboutBrandLogo;
+		const auto y = version->y() - st::aboutBrandGap
+			- st::aboutBrandTitleFont->height
+			+ st::aboutBrandTitleFont->ascent;
+		p.drawText(x, y, AppName.utf16());
+	}, banner->lifetime());
 	version->setClickedCallback([=] {
 		if (cRealAlphaVersion()) {
 			auto url = u"https://tdesktop.com/"_q;
@@ -140,10 +158,10 @@ void AboutBox(not_null<Ui::GenericBox*> box) {
 		Ui::AddSkip(layout, st::aboutSkip);
 	};
 
-	addText(Text1());
 	addText(tr::lng_oxd_project_information_about() | rpl::map([](QString text) {
 		return TextWithEntities{ text };
 	}));
+	addText(Text1());
 	addText(Text2());
 	addText(Text3());
 	addText(Text4());

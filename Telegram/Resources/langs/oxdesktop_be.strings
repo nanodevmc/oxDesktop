@@ -144,3 +144,11 @@
 "lng_oxd_app_icon_rose" = "Ружа";
 "lng_oxd_app_icon_custom" = "Свой колер";
 "lng_oxd_app_icon_radius" = "Радыус кутоў квадрата";
+"lng_oxd_project_information" = "Пра праект";
+"lng_oxd_project_information_about" = "oxDesktop — неафіцыйны адкрыты кліент Telegram з наладжваннем тэм, убудовамі, перакладам, распазнаваннем тэксту і прыладамі падключэння.";
+
+"lng_oxd_about_api" = "Пабудаваны на аснове {api_link}.";
+
+"lng_oxd_about_license" = "Ліцэнзія {gpl_link} версіі 3.";
+"lng_oxd_about_links" = "Сайт: {site_link}\nНавіны: {channel_link}, чат: {chat_link}";
+"lng_oxd_rounded_menu_panels" = "Скругленыя панэлі меню";

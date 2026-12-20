@@ -792,7 +792,7 @@
 "lng_oxd_ws_proxy_timeout" = "Connection timeout";
 "lng_oxd_ai_key_provider_help" = "Create an API key in your provider's account: {url}. Enter the key below. For a custom provider, use its API documentation.";
 "lng_oxd_project_information" = "About the project";
-"lng_oxd_project_information_about" = "oxDesktop is an open-source Telegram desktop client. It brings community client features to the desktop: interface settings, plugins, translation, OCR and connection tools. The source code and project links are below.";
+"lng_oxd_project_information_about" = "oxDesktop is an unofficial open-source Telegram client with customizable themes, plugins, translation, text recognition and connection tools.";
 
 "lng_oxd_ai_key_custom_help" = "Enter an API key from your provider, its compatible API endpoint and the model name listed in its documentation.";
 "lng_oxd_plugins_sort" = "Sort plugins";
@@ -902,7 +902,9 @@
 "lng_oxd_companion_large" = "Large";
 
 "lng_about_text1" = "Unofficial Telegram client based on {api_link}\nwith additional desktop features.";
+"lng_oxd_about_api" = "Based on the {api_link}.";
 "lng_about_text2" = "This software is licensed under {gpl_link} version 3.\nSource code is available on {github_link}.";
+"lng_oxd_about_license" = "Licensed under {gpl_link} version 3.";
 "lng_extera_lastseen_days#few" = "last seen {count} days ago";
 "lng_extera_lastseen_days#many" = "last seen {count} days ago";
 "lng_extera_seconds#few" = "{count} seconds";
@@ -934,3 +936,4 @@
 "lng_oxd_sdk_update_ready" = "Version {version} is installed. Restart oxDesktop to activate it.";
 "lng_oxd_sdk_update_incompatible" = "Version {version} requires a newer oxDesktop.";
 "lng_oxd_sdk_update_downloading" = "Downloading and installing the SDK...";
+"lng_oxd_rounded_menu_panels" = "Rounded menu panels";

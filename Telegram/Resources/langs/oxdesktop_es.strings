@@ -773,7 +773,7 @@
 "lng_oxd_ws_proxy_timeout" = "Tiempo de conexión agotado";
 "lng_oxd_ai_key_provider_help" = "Crea una clave API en la cuenta de tu proveedor: {url}. Introduce la clave a continuación. Para un proveedor personalizado, utiliza su documentación API.";
 "lng_oxd_project_information" = "Acerca del proyecto";
-"lng_oxd_project_information_about" = "oxDesktop es un cliente de código abierto de Telegram Desktop. Trae las funciones del cliente de la comunidad al escritorio: ajustes de interfaz, plugins, traducción, OCR y herramientas de conexión. El código fuente y los enlaces del proyecto están a continuación.";
+"lng_oxd_project_information_about" = "oxDesktop es un cliente de Telegram no oficial y de código abierto con temas personalizables, plugins, traducción, reconocimiento de texto y herramientas de conexión.";
 
 "lng_oxd_ai_key_custom_help" = "Introduzca una clave API de su proveedor, su API compatible y el nombre del modelo listado en su documentación.";
 "lng_oxd_plugins_sort" = "Ordenar plugins";
@@ -840,3 +840,8 @@
 "lng_oxd_app_icon_rose" = "Rosa";
 "lng_oxd_app_icon_custom" = "Color personalizado";
 "lng_oxd_app_icon_radius" = "Radio de las esquinas";
+
+"lng_oxd_about_api" = "Basado en la {api_link}.";
+
+"lng_oxd_about_license" = "Licencia {gpl_link} versión 3.";
+"lng_oxd_rounded_menu_panels" = "Paneles de menú redondeados";
