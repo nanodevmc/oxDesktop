@@ -146,6 +146,11 @@ themeWarningHeight: 150px;
 themeWarningTextTop: 60px;
 
 aboutWidth: 390px;
+aboutBrandHeight: 76px;
+aboutBrandLogo: 48px;
+aboutBrandPadding: 12px;
+aboutBrandGap: 2px;
+aboutBrandTitleFont: font(19px semibold);
 aboutVersionLink: LinkButton(defaultLinkButton) {
 	color: windowSubTextFg;
 	overColor: windowSubTextFg;

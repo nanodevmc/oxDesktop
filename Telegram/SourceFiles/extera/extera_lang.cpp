@@ -996,14 +996,28 @@ const std::vector<StringPair> &GetCustomEntries(const QString &twoLetterCode) {
 } // namespace
 
 bool ApplyCustom(const QString &twoLetterCode, Fn<void(const QByteArray&, const QByteArray&)> apply) {
+	const auto projectKey = [](const QByteArray &key) {
+		return key.startsWith("lng_oxd_")
+			|| key.startsWith("lng_extera_")
+			|| key.startsWith("lng_ox_");
+	};
+	const auto applyPair = [&](const StringPair &pair) {
+		apply(pair.first, pair.second);
+		if (pair.first.startsWith("lng_extera_")) {
+			apply(QByteArray("lng_ox_") + pair.first.mid(11), pair.second);
+		}
+	};
+	if (twoLetterCode.compare(QString::fromLatin1("en"), Qt::CaseInsensitive) != 0) {
+		for (const auto &pair : GetCustomEntries(QString::fromLatin1("en"))) {
+			if (projectKey(pair.first)) {
+				applyPair(pair);
+			}
+		}
+	}
 	const auto &pairs = GetCustomEntries(twoLetterCode);
 	if (!pairs.empty()) {
 		for (const auto &pair : pairs) {
-			apply(pair.first, pair.second);
-			const auto keyLen = pair.first.size();
-			if (keyLen > 11 && pair.first.startsWith("lng_extera_")) {
-				apply(QByteArray("lng_ox_") + pair.first.mid(11), pair.second);
-			}
+			applyPair(pair);
 		}
 		return true;
 	}
@@ -1034,6 +1048,18 @@ QString LookupCustom(const QString &twoLetterCode, std::string_view key) {
 		for (const auto &entry : kRussianEntries) {
 			if (key == entry.key) {
 				return QString::fromUtf16(entry.value);
+			}
+		}
+	}
+	if (qKey.startsWith("lng_oxd_")
+		|| qKey.startsWith("lng_extera_")
+		|| qKey.startsWith("lng_ox_")) {
+		const auto fallback = qKey.startsWith("lng_ox_")
+			? QByteArray("lng_extera_") + qKey.mid(7)
+			: qKey;
+		for (const auto &pair : GetCustomEntries(QString::fromLatin1("en"))) {
+			if (pair.first == qKey || pair.first == fallback) {
+				return QString::fromUtf8(pair.second);
 			}
 		}
 	}
