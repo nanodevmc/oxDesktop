@@ -45,6 +45,18 @@ class UiTests(unittest.TestCase):
         operation = capability[3:]
         return self.session.request(operation[6:] if operation.startswith("sheet.") else operation, args)
 
+    def test_linear_weight_survives_the_broker(self):
+        root = ui.LinearLayout()
+        root.setOrientation(ui.LinearLayout.HORIZONTAL)
+        child = ui.TextView(text="label")
+        root.addView(child, ui.LayoutHelper.createLinear(0, -2, 1.0))
+        self.assertTrue(schema.valid_tree(root._tree()))
+        dialog = ui.BottomSheet.Builder().setCustomView(root).show()
+        native = self.session._sheets[dialog._id]["views"][root._id]
+        self.assertEqual(native.getChildAt(0)._parent, native)
+        self.assertEqual(native._children[0]["params"].weight, 1.0)
+        self.assertFalse(schema._params({"weight": float("inf")}))
+
     def test_dialog_events_updates_and_cleanup(self):
         clicked = []
         dismissed = []

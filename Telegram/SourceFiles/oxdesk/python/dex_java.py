@@ -325,6 +325,23 @@ def register_java(registry, module):
     def string(heap, value):
         return ObjectRef(heap.allocate("Ljava/lang/String;", value))
 
+    def reference_init(args, heap, trace):
+        heap.set_value(args[0], args[1])
+        return VOID
+
+    def reference_get(args, heap, trace):
+        return ObjectRef(heap.get_value(args[0]) or 0)
+
+    def reference_clear(args, heap, trace):
+        heap.set_value(args[0], 0)
+        return VOID
+
+    for owner in ("Ljava/lang/ref/WeakReference;", "Ljava/lang/ref/Reference;"):
+        registry[owner + "->get()Ljava/lang/Object;"] = reference_get
+        registry[owner + "->clear()V"] = reference_clear
+    registry["Ljava/lang/ref/WeakReference;-><init>(Ljava/lang/Object;)V"] = reference_init
+    registry["Ljava/lang/ref/WeakReference;-><init>(Ljava/lang/Object;Ljava/lang/ref/ReferenceQueue;)V"] = reference_init
+
     def string_charset(args, heap, trace):
         data = bytes(value & 255 for value in heap.get_array(args[1]))
         charset = heap.get_value(args[2]) if args[2] else "UTF-8"

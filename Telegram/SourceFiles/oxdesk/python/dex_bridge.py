@@ -264,8 +264,14 @@ class DexModule:
             if value.module is not self:
                 raise TypeError("DEX object belongs to another class loader")
             return value.handle
-        if desc == "Ljava/lang/String;" and isinstance(value, str):
-            return heap.allocate(desc, value)
+        binding = getattr(value, "__dict__", {}).get("_dex_view")
+        if binding and desc.startswith("L"):
+            module, target, _ = binding
+            if module is not self:
+                raise TypeError("DEX view belongs to another class loader")
+            return target.handle
+        if desc in ("Ljava/lang/String;", "Ljava/lang/CharSequence;") and isinstance(value, str):
+            return heap.allocate("Ljava/lang/String;", value)
         if desc == "Ljava/lang/Object;" and isinstance(value, (str, bool, int)):
             kind = ("Ljava/lang/String;" if isinstance(value, str) else
                     "Ljava/lang/Boolean;" if isinstance(value, bool) else "Ljava/lang/Integer;")
@@ -308,6 +314,9 @@ class DexModule:
             data = self._vm._heap.get_value(value)
             if isinstance(data, _External):
                 return data.value
+            if isinstance(data, str) and desc in (
+                    "Ljava/lang/String;", "Ljava/lang/CharSequence;", "Ljava/lang/Object;"):
+                return data
             if desc == "Ljava/lang/Object;" and isinstance(data, (str, int, bool)):
                 return data
             if desc.startswith("["):

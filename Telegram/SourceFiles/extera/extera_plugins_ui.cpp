@@ -62,6 +62,7 @@
 #include "base/call_delayed.h"
 #include "core/click_handler_types.h"
 #include <QtWidgets/QTextEdit>
+#include <QtWidgets/QLayout>
 #include <QtCore/QRegularExpression>
 #include "ui/effects/animations.h"
 #include "ui/boxes/confirm_box.h"
@@ -70,6 +71,7 @@
 #include "styles/style_settings.h"
 
 #include <QtCore/QJsonArray>
+#include <QtCore/QEvent>
 #include <QtCore/QJsonDocument>
 #include <QtCore/QSet>
 #include <QtCore/QFile>
@@ -96,6 +98,51 @@ void ShowPluginSettingsPage(
 	const QString &title);
 
 namespace {
+
+class InlinePluginView final : public Ui::RpWidget {
+public:
+	InlinePluginView(QWidget *parent, const QJsonObject &node, int height)
+	: Ui::RpWidget(parent)
+	, _child(Extera::Views::CreateInlineView(node, this))
+	, _height(height) {
+		if (_child) {
+			_child->installEventFilter(this);
+		}
+	}
+
+protected:
+	int resizeGetHeight(int width) override {
+		if (!_child || width <= 0) {
+			return 0;
+		}
+		const auto preferred = _child->layout()
+			? (_child->hasHeightForWidth()
+				? _child->heightForWidth(width)
+				: _child->sizeHint().height())
+			: _height;
+		const auto height = std::clamp(preferred > 0 ? preferred : _height,
+			1, int(st::boxWideWidth * 2));
+		_child->setGeometry(0, 0, width, height);
+		return height;
+	}
+
+	bool eventFilter(QObject *watched, QEvent *event) override {
+		if (watched == _child && event->type() == QEvent::LayoutRequest
+			&& !_resizePending) {
+			_resizePending = true;
+			QTimer::singleShot(0, this, [=] {
+				_resizePending = false;
+				resizeToWidth(width(), true);
+			});
+		}
+		return Ui::RpWidget::eventFilter(watched, event);
+	}
+
+private:
+	QWidget *_child = nullptr;
+	int _height = 0;
+	bool _resizePending = false;
+};
 
 
 void ShowPluginRepository(
@@ -594,21 +641,10 @@ void FillSettings(
 					st::exteraPluginSubtextPadding);
 			}
 		} else if (kind == u"custom_view"_q) {
-			auto row = object_ptr<Ui::RpWidget>(container);
-			const auto raw = row.data();
-			const auto child = Extera::Views::CreateInlineView(
+			auto row = object_ptr<InlinePluginView>(
+				container,
 				item.value(u"view"_q).toObject(),
-				raw);
-			const auto height = std::clamp(
-				item.value(u"height"_q).toInt(),
-				1,
-				st::boxWideWidth * 2);
-			raw->resize(raw->width(), height);
-			raw->widthValue() | rpl::on_next([=](int width) {
-				if (child) {
-					child->setGeometry(0, 0, width, height);
-				}
-			}, raw->lifetime());
+				item.value(u"height"_q).toInt());
 			container->add(std::move(row), st::exteraPluginSubtextPadding);
 		} else if (kind == u"header"_q) {
 			Ui::AddSkip(container);

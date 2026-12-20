@@ -977,7 +977,11 @@ class View(metaclass=_UiClassMeta):
     def _live(self, value):
         value = bool(value)
         old = self.__dict__.get("_live_flag", False)
+        if value and not old:
+            self._dex_lifecycle("onAttachedToWindow")
         self.__dict__["_live_flag"] = value
+        if old and not value:
+            self._dex_lifecycle("onDetachedFromWindow")
         listeners = self.__dict__.get("_attach_listeners")
         if value == old or not listeners:
             return
@@ -986,6 +990,24 @@ class View(metaclass=_UiClassMeta):
         # Deliver outside the view lock the caller may hold.
         for listener in list(listeners):
             anim._later((lambda l: lambda: anim._call(l, method, self))(listener), 0)
+
+    def _dex_lifecycle(self, name):
+        binding = self.__dict__.get("_dex_view")
+        if not binding:
+            return
+        module, target, owner = binding
+        sig = owner + "->" + name + "()V"
+        if sig not in module.methods:
+            return
+        from android_utils import call_for_plugin
+
+        call_for_plugin(self._owner, module.invoke, sig, target, ())
+
+    def onAttachedToWindow(self):
+        pass
+
+    def onDetachedFromWindow(self):
+        pass
 
     def addOnAttachStateChangeListener(self, listener):
         if listener is None:
@@ -1058,7 +1080,7 @@ class View(metaclass=_UiClassMeta):
 
     def getWidth(self):
         size = self.__dict__.get("_dex_size")
-        return size[0] if size else dp(240)
+        return size[0] if size else self.__dict__.get("_layout_width", dp(240))
 
     def getHeight(self):
         size = self.__dict__.get("_dex_size")
@@ -1066,6 +1088,18 @@ class View(metaclass=_UiClassMeta):
 
     def setMeasuredDimension(self, width, height):
         self.__dict__["_dex_size"] = (max(1, int(width)), max(1, int(height)))
+
+    def getMeasuredWidth(self):
+        return self.getWidth()
+
+    def getMeasuredHeight(self):
+        return self.getHeight()
+
+    def onMeasure(self, width_spec, height_spec):
+        spec = self.MeasureSpec
+        self.setMeasuredDimension(
+            spec.getSize(width_spec) or self.getWidth(),
+            spec.getSize(height_spec) or self.getHeight())
 
     def onDraw(self, canvas):
         pass
@@ -1203,7 +1237,17 @@ class View(metaclass=_UiClassMeta):
         pass
 
     def measure(self, width_spec, height_spec):
-        pass
+        binding = self.__dict__.get("_dex_view")
+        if binding:
+            module, target, owner = binding
+            sig = owner + "->onMeasure(II)V"
+            if sig in module.methods:
+                from android_utils import call_for_plugin
+
+                call_for_plugin(self._owner, module.invoke, sig, target,
+                                (width_spec, height_spec))
+                return
+        self.onMeasure(width_spec, height_spec)
 
     def bringToFront(self):
         self._apply({"op": "bring_to_front"})
@@ -1271,7 +1315,7 @@ class ViewGroup(View):
                 "op": "add_view",
                 "parent": self._id,
                 "index": self._children.index(entry),
-                "view": _node(child, entry["params"]),
+                "view": _node(child, entry["params"], self.getWidth()),
                 "params": _params(entry["params"]),
             }
             _send_update(payload)
@@ -1308,19 +1352,23 @@ class ViewGroup(View):
 
 
 class LinearLayout(ViewGroup):
-    VERTICAL = 0
-    HORIZONTAL = 1
+    HORIZONTAL = 0
+    VERTICAL = 1
 
     class LayoutParams(LayoutParams):
-        pass
+        def __init__(self, width=-2, height=-2, weight_or_gravity=None):
+            weighted = isinstance(weight_or_gravity, float)
+            super().__init__(width, height, None if weighted else weight_or_gravity)
+            self.weight = weight_or_gravity if weighted else 0.0
 
     def __init__(self, context=None):
         ViewGroup.__init__(self, context)
         self._props["type"] = "linearlayout"
-        self._props["orientation"] = 0
+        self._props["orientation"] = 1
 
     def setOrientation(self, orientation):
-        self._set_prop("orientation", int(orientation), {"op": "orientation", "value": int(orientation)})
+        orientation = 0 if int(orientation) == self.VERTICAL else 1
+        self._set_prop("orientation", orientation, {"op": "orientation", "value": orientation})
 
 
 class FrameLayout(ViewGroup):
@@ -1655,10 +1703,15 @@ class TextWatcher:
 from android_animation import DecelerateInterpolator, OvershootInterpolator  # noqa: E402,F401
 
 
-def _child(entry):
+def _child(entry, width=None):
+    view, params = entry["view"], entry["params"]
+    node = _node(view, params, width)
+    size = _params(params)
+    if view.__dict__.get("_dex_draw") and size.get("h", -2) < 0:
+        size["h"] = view.getMeasuredHeight()
     return {
-        "params": _params(entry["params"]),
-        "view": _node(entry["view"], entry["params"]),
+        "params": size,
+        "view": node,
     }
 
 
@@ -1675,10 +1728,31 @@ def _params(params):
     }
 
 
-def _node(view, params=None):
+def _node(view, params=None, width=None):
+    requested = getattr(params, "width", -2)
+    if requested > 0:
+        width = requested
+    width = width or view.getWidth()
+    view.__dict__["_layout_width"] = width
+    if view.__dict__.get("_dex_draw"):
+        height = getattr(params, "height", -2)
+        height_spec = (View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY)
+                       if height > 0 else 0)
+        view.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+                     height_spec)
     data = view._data()
     data["id"] = view._id
-    data["children"] = [_child(e) for e in view._children]
+    horizontal = (isinstance(view, LinearLayout)
+                  and view._props.get("orientation") == 1)
+    flexible = [e for e in view._children if horizontal and
+                (getattr(e["params"], "weight", 0) > 0
+                 or (getattr(e["params"], "width", -2) == 0
+                     and getattr(e["params"], "height", -2) != 1))]
+    fixed = sum(max(0, getattr(e["params"], "width", 0))
+                for e in view._children if e not in flexible) if horizontal else 0
+    share = max(1, (width - fixed) // len(flexible)) if flexible else width
+    data["children"] = [_child(e, share if e in flexible else width)
+                        for e in view._children]
     return data
 
 
@@ -1717,9 +1791,9 @@ def _show_sheet(root, style):
     with _lock:
         _ids[0] += 1
         sheet_id = _ids[0]
+    _mark_live(root, sheet_id)
     tree = _node(root)
     payload = {"id": sheet_id, "style": style, "root": tree}
-    _mark_live(root, sheet_id)
     native = _native("views_show_sheet")
     if native is None:
         return None
