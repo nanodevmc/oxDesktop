@@ -222,7 +222,7 @@ void DecorateMd3MenuItem(
 	DecorateMd3Button(
 		button,
 		[=] { return button->toggled(); },
-		false);
+		true);
 }
 
 void DecorateMd3Hierarchy(not_null<QWidget*> root, int depth = 0) {
@@ -252,11 +252,9 @@ void DecorateMd3Hierarchy(not_null<QWidget*> root, int depth = 0) {
 
 struct MainMenu::MdStyles {
 	MdStyles()
-	: hoverBg(QColor(0, 0, 0, 0))
-	, button(st::mainMenuButton) {
+	: button(st::mainMenuButton) {
 	}
 
-	style::owned_color hoverBg;
 	style::SettingsButton button;
 };
 
@@ -1302,14 +1300,8 @@ void MainMenu::updateMaterialMenuStyle() {
 	}
 	_mdStyles->button = st::mainMenuButton;
 	if (Extera::Bool(u"material_design"_q)) {
-		auto hoverColor = anim::color(
-			st::mainMenuBg->c,
-			st::windowBgActive->c,
-			0.12);
-		hoverColor.setAlpha(255);
-		_mdStyles->hoverBg.update(hoverColor);
 		_mdStyles->button.textBg = st::mainMenuBg;
-		_mdStyles->button.textBgOver = _mdStyles->hoverBg.color();
+		_mdStyles->button.textBgOver = st::mainMenuBg;
 	}
 }
 
