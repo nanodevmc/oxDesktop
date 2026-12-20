@@ -1165,6 +1165,7 @@ class ViewGroup(View):
                 "parent": self._id,
                 "index": self._children.index(entry),
                 "view": _node(child, entry["params"]),
+                "params": _params(entry["params"]),
             }
             _send_update(payload)
 
@@ -1222,6 +1223,33 @@ class FrameLayout(ViewGroup):
     def __init__(self, context=None):
         ViewGroup.__init__(self, context)
         self._props["type"] = "framelayout"
+
+
+class TextureView(View):
+    def __init__(self, context=None):
+        super().__init__(context)
+        self._props["type"] = "textureview"
+
+
+class AspectRatioFrameLayout(FrameLayout):
+    RESIZE_MODE_FIT = 0
+    RESIZE_MODE_FIXED_WIDTH = 1
+    RESIZE_MODE_FIXED_HEIGHT = 2
+    RESIZE_MODE_FILL = 3
+    RESIZE_MODE_ZOOM = 4
+
+    def __init__(self, context=None):
+        super().__init__(context)
+        self._props["type"] = "aspectratio"
+
+    def setAspectRatio(self, ratio, rotation=0):
+        ratio = float(ratio)
+        if int(rotation) % 180:
+            ratio = 1.0 / ratio if ratio else 0.0
+        self._set_prop("aspect_ratio", ratio, {"op": "aspect_ratio", "value": ratio})
+
+    def setResizeMode(self, mode):
+        self._set_prop("resize_mode", int(mode), {"op": "resize_mode", "value": int(mode)})
 
 
 class ScrollView(ViewGroup):
@@ -1429,9 +1457,19 @@ class SeekBar(SeekBarView):
 
 
 class ImageView(View):
+    class ScaleType:
+        FIT_CENTER = 0
+        CENTER_CROP = 1
+        CENTER = 2
+        FIT_XY = 3
+
     def __init__(self, context=None):
         View.__init__(self, context)
         self._props.update({"type": "imageview", "bitmap": None})
+
+    def setScaleType(self, scale_type):
+        self._set_prop("scale_type", int(scale_type),
+                       {"op": "scale_type", "value": int(scale_type)})
 
     def setImageBitmap(self, bitmap):
         if bitmap is None:
@@ -1448,6 +1486,12 @@ class ImageView(View):
 
     def setColorFilter(self, color, *args):
         self._set_prop("tint", int(color), {"op": "tint", "value": int(color)})
+
+
+class ProgressBar(View):
+    def __init__(self, context=None, *args):
+        super().__init__(context)
+        self._props["type"] = "progressbar"
 
 
 class TextWatcher:

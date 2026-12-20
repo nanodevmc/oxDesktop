@@ -2756,7 +2756,7 @@ void AddWhenEditedForwardedAuthorActionHelper(
 					}
 					box->addButton(tr::lng_close(), [=] { box->closeBox(); });
 				}));
-			}, &st::menuIconTimer);
+			}, &st::menuIconGroupLog);
 		}
 		if (!item->hideEditedBadge()) {
 			if (insertSeparator && !menu->empty()) {

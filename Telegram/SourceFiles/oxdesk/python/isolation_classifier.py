@@ -31,7 +31,8 @@ _STDLIB = frozenset((
     "threading", "pathlib", "weakref", "os", "__future__",
 ))
 
-_SDK = frozenset(("base_plugin", "ui", "ui.settings", "ui.bulletin"))
+_SDK = frozenset(("base_plugin", "ui", "ui.settings", "ui.bulletin", "ui.alert",
+                  "saved_tags"))
 
 _MODULE_ATTRS = {
     "java": frozenset(("jclass", "dynamic_proxy", "jarray", "cast", "jint", "jlong",
@@ -50,7 +51,7 @@ _MODULE_ATTRS = {
     "org.telegram.ui.ActionBar": frozenset(("AlertDialog", "Theme")),
     "hook_utils": frozenset(("find_class",)),
     "org.telegram.ui": frozenset(("ChatActivity",)),
-    "org.telegram.messenger": frozenset(("SendMessagesHelper", "MessagesController")),
+    "org.telegram.messenger": frozenset(("SendMessagesHelper", "MessagesController", "UserObject")),
     "org.telegram.ui.Components": frozenset((
         "ChatActivityEnterView", "EditTextBoldCursor", "EditTextEmoji",
         "PhotoViewerCaptionEnterView", "BottomSheet", "LayoutHelper",

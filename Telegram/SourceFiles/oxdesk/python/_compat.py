@@ -723,6 +723,9 @@ class _VideoPlayer(Stub):
     def __init__(self):
         super().__init__("org.telegram.ui.Components.VideoPlayer")
 
+    def preparePlayer(self, uri, media_type):
+        raise RuntimeError("Embedded Android VideoPlayer is unavailable on desktop")
+
 
 def _build_widget_shims() -> Dict[str, Dict[str, Any]]:
     import android_views
@@ -738,10 +741,12 @@ def _build_widget_shims() -> Dict[str, Dict[str, Any]]:
             "EditText": android_views.EditText,
             "SeekBar": android_views.SeekBar,
             "ImageView": android_views.ImageView,
+            "ProgressBar": android_views.ProgressBar,
             "Toast": _Toast,
         },
         "android.view": {
             "View": android_views.View,
+            "TextureView": android_views.TextureView,
             "Gravity": android_views.Gravity,
             "MotionEvent": android_views.MotionEvent,
             "WindowInsets": android_views.WindowInsets,
@@ -771,6 +776,9 @@ def _build_widget_shims() -> Dict[str, Dict[str, Any]]:
             "LayoutHelper": android_views.LayoutHelper,
             "VideoPlayer": _VideoPlayer,
             "SeekBarView": android_views.SeekBarView,
+        },
+        "org.telegram.ui": {
+            "AspectRatioFrameLayout": android_views.AspectRatioFrameLayout,
         },
         "org.telegram.ui.ActionBar": {
             "BottomSheet": android_views.BottomSheet,

@@ -370,6 +370,29 @@ def _run_now(func, delay=0):
     (run if callable(run) else func)()
 
 
+class _AlertBuilder(isolated_ui.AlertDialog.Builder):
+    set_title = isolated_ui.AlertDialog.Builder.setTitle
+    set_message = isolated_ui.AlertDialog.Builder.setMessage
+    set_positive_button = isolated_ui.AlertDialog.Builder.setPositiveButton
+    set_negative_button = isolated_ui.AlertDialog.Builder.setNegativeButton
+    set_neutral_button = isolated_ui.AlertDialog.Builder.setNeutralButton
+    set_items = isolated_ui.AlertDialog.Builder.setItems
+    set_view = isolated_ui.AlertDialog.Builder.setView
+    set_on_dismiss_listener = isolated_ui.AlertDialog.Builder.setOnDismissListener
+
+    def set_cancelable(self, value):
+        return self
+
+    setCancelable = set_cancelable
+
+
+class _UserObject:
+    @staticmethod
+    def isReplyUser(user):
+        value = user.get("id", 0) if isinstance(user, dict) else getattr(user, "id", 0)
+        return int(value or 0) == 1271266957
+
+
 def _send(peer, text):
     try:
         peer = int(peer)
@@ -405,6 +428,10 @@ def _make_modules():
 
     bulletin = types.ModuleType("ui.bulletin")
     bulletin.BulletinHelper = BulletinHelper()
+    alert = types.ModuleType("ui.alert")
+    alert.AlertDialogBuilder = _AlertBuilder
+    modules = isolated_ui.modules(input_modules())
+    modules["org.telegram.messenger"].UserObject = _UserObject
 
     android = types.ModuleType("android_utils")
     android.log = lambda data: _log("[%s] %s" % (_plugin_id, data))
@@ -433,9 +460,10 @@ def _make_modules():
     client.show_error_bulletin = lambda message, *a, **k: _toast(message)
     client.__getattr__ = lambda name: _Unsupported("client_utils").__getattr__(name)
     return {
-        **isolated_ui.modules(input_modules()),
+        **modules,
         "base_plugin": base,
         "ui.bulletin": bulletin,
+        "ui.alert": alert,
         "android_utils": android,
         "client_utils": client,
     }
@@ -519,6 +547,7 @@ def load(path, plugin_id, transport):
         sys.modules[name] = module
     import ui  # real package: settings descriptors are pure data
     ui.bulletin = sys.modules["ui.bulletin"]
+    ui.alert = sys.modules["ui.alert"]
     spec = importlib.util.spec_from_file_location(
         "oxd_isolated_plugin", path,
         loader=importlib.machinery.SourceFileLoader("oxd_isolated_plugin", path))

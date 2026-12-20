@@ -1731,6 +1731,10 @@ class UserObject(JavaObject):
         return int(UserObject._get(user, "id", 0) or 0) == tgnet_bridge.self_id()
 
     @staticmethod
+    def isReplyUser(user):
+        return int(UserObject._get(user, "id", 0) or 0) == 1271266957
+
+    @staticmethod
     def isDeleted(user):
         return bool(UserObject._get(user, "deleted", False))
 
