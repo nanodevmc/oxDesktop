@@ -475,6 +475,17 @@ ChatWidget::ChatWidget(
 	}, lifetime());
 
 	setupRoot();
+	session().data().viewRepaintRequest(
+	) | rpl::on_next([=](Data::RequestViewRepaint data) {
+		if (seeThroughBars() && data.view->delegate().get() == _inner.data()) {
+			Extera::UpdateSeeThroughBandsForItem(
+				this,
+				_scroll->geometry(),
+				_scroll->scrollTop(),
+				_inner->itemTop(data.view),
+				data.view->height());
+		}
+	}, lifetime());
 
 	_peer->updateFull();
 	const auto settingsPeer = _peer->migrateToOrMe();

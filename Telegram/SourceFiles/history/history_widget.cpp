@@ -435,6 +435,17 @@ HistoryWidget::HistoryWidget(
 	session().downloaderTaskFinished() | rpl::on_next([=] {
 		update();
 	}, lifetime());
+	session().data().viewRepaintRequest(
+	) | rpl::on_next([=](Data::RequestViewRepaint data) {
+		if (seeThroughBars()) {
+			Extera::UpdateSeeThroughBandsForItem(
+				this,
+				_scroll->geometry(),
+				_scroll->scrollTop(),
+				_list->itemTop(data.view),
+				data.view->height());
+		}
+	}, lifetime());
 
 	_scroll->setHandleTouch(false);
 	_scroll->lockWheelDirection();

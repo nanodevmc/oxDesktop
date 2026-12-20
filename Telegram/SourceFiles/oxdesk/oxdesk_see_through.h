@@ -27,6 +27,32 @@ namespace Extera {
 
 inline constexpr auto kSeeThroughDownsample = 4;
 
+inline void UpdateSeeThroughBandsForItem(
+		not_null<QWidget*> widget,
+		QRect viewport,
+		int scrollTop,
+		int itemTop,
+		int itemHeight) {
+	if (itemTop < 0 || itemHeight <= 0) {
+		return;
+	}
+	const auto item = QRect(
+		0,
+		itemTop - scrollTop + viewport.y(),
+		widget->width(),
+		itemHeight);
+	const auto top = QRect(0, 0, widget->width(), viewport.y());
+	const auto bottom = QRect(
+		0,
+		viewport.y() + viewport.height(),
+		widget->width(),
+		widget->height() - viewport.y() - viewport.height());
+	if (Bool(u"md3_glass_headers"_q, true)) {
+		widget->update(item.intersected(top));
+	}
+	widget->update(item.intersected(bottom));
+}
+
 // Paints the `source` part of `list` (in its own coordinates) blurred into
 // `target` of the painter's device. The list is rendered into an image, not
 // through the active painter, so it is safe inside a paintEvent.
