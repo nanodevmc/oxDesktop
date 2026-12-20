@@ -78,6 +78,7 @@ QJsonObject NotifyChatInput(int64 dialog, const QString &method, const QString &
 [[nodiscard]] bool IsTrustedSource(not_null<PeerData*> peer);
 
 [[nodiscard]] rpl::producer<> listChanges();
+[[nodiscard]] rpl::producer<> sdkChanges();
 [[nodiscard]] rpl::producer<QString> settingsChanges();
 void notifyListChanged();
 

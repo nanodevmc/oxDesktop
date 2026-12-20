@@ -262,7 +262,7 @@ def _notify():
     try:
         import _extera
         if _extera.sdk_update_ui:
-            _extera.plugins_changed()
+            _extera.sdk_update_changed()
     except (ImportError, AttributeError):
         pass
 

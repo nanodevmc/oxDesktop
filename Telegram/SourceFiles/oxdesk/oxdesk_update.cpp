@@ -494,7 +494,7 @@ void ShowSdkUpdateBox(not_null<Window::SessionController*> controller) {
 			}
 		});
 		refresh();
-		Plugins::listChanges() | rpl::on_next(refresh, box->lifetime());
+		Plugins::sdkChanges() | rpl::on_next(refresh, box->lifetime());
 	}));
 }
 
