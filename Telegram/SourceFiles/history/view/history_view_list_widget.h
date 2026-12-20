@@ -386,6 +386,7 @@ public:
 	[[nodiscard]] Fn<Element*(const HistoryItem*)> viewLookup() const;
 	Element *viewByPosition(Data::MessagePosition position) const;
 	std::optional<int> scrollTopForView(not_null<Element*> view) const;
+	[[nodiscard]] int itemTop(not_null<const Element*> view) const;
 	[[nodiscard]] bool animatedScrolling() const;
 	bool isAbovePosition(Data::MessagePosition position) const;
 	bool isBelowPosition(Data::MessagePosition position) const;
@@ -801,7 +802,6 @@ private:
 	std::unique_ptr<QMimeData> prepareDrag();
 	void performDrag();
 	style::cursor computeMouseCursor() const;
-	int itemTop(not_null<const Element*> view) const;
 	void repaintItem(FullMsgId itemId);
 	void repaintItem(const Element *view);
 	void repaintItem(const Element *view, QRect rect);
