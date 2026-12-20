@@ -8,6 +8,7 @@ on:
       - '!Telegram/SourceFiles/oxdesk/python/tests/**'
       - 'Telegram/SourceFiles/extera/extera_plugins.cpp'
       - 'tools/package_sdk.py'
+      - 'tools/sign_sdk.py'
       - 'Telegram/ThirdParty/DexTrace'
       - '.gitmodules'
       - 'tools/check_plugin_native_api.py'
@@ -34,42 +35,57 @@ jobs:
           python-version: '3.11'
       - name: Test SDK bundles
         run: |
-          python -B -m unittest discover -s Telegram/SourceFiles/oxdesk/python/tests -p 'test_sdk_update.py'
+          python -B -S -m unittest discover -s Telegram/SourceFiles/oxdesk/python/tests -p 'test_*.py'
           python -B -m unittest discover -s tests -p 'test_version_files.py'
       - name: Check native plugin API
         run: python -B tools/check_plugin_native_api.py
       - name: Package SDK
         run: python -B tools/package_sdk.py --output sdk-dist
+      - name: Sign SDK manifest
+        env:
+          SDK_SIGNING_PRIVATE_KEY: ${{ secrets.SDK_SIGNING_PRIVATE_KEY }}
+        run: |
+          python -B tools/sign_sdk.py sdk-dist/oxdesktop-sdk.json
+          mv sdk-dist/oxdesktop-sdk.json sdk-dist/oxdesktop-sdk-v2.json
       - name: Publish prerelease
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
-          version=$(python -c 'import json; print(json.load(open("sdk-dist/oxdesktop-sdk.json"))["version"])')
+          version=$(python -c 'import json; print(json.load(open("sdk-dist/oxdesktop-sdk-v2.json"))["version"])')
           if gh release view sdk-latest >/dev/null 2>&1; then
             previous=$(mktemp -d)
-            gh release download sdk-latest --pattern oxdesktop-sdk.json --dir "$previous"
-            python - "$previous/oxdesktop-sdk.json" <<'PY'
+            if gh release view sdk-latest --json assets --jq '.assets[].name' | grep -Fxq oxdesktop-sdk-v2.json; then
+              gh release download sdk-latest --pattern oxdesktop-sdk-v2.json --dir "$previous"
+            fi
+            if test -f "$previous/oxdesktop-sdk-v2.json"; then
+            python - "$previous/oxdesktop-sdk-v2.json" <<'PY'
           import json, sys
           old = json.load(open(sys.argv[1]))
-          new = json.load(open("sdk-dist/oxdesktop-sdk.json"))
+          new = json.load(open("sdk-dist/oxdesktop-sdk-v2.json"))
           if old["version"] == new["version"]:
               if old != new:
                   raise SystemExit("SDK changed without a version bump")
-          elif (len(old["version"].split(".")) == 4 and len(new["version"].split(".")) == 3):
-              pass
           elif tuple(map(int, new["version"].split("."))) <= tuple(map(int, old["version"].split("."))):
               raise SystemExit("SDK version must increase")
           PY
-            if cmp -s "$previous/oxdesktop-sdk.json" sdk-dist/oxdesktop-sdk.json; then
+            if cmp -s "$previous/oxdesktop-sdk-v2.json" sdk-dist/oxdesktop-sdk-v2.json; then
               echo "SDK release is already current"
               exit 0
+            fi
             fi
           else
             gh release create sdk-latest --prerelease --target "$GITHUB_SHA" \
               --title "oxDesktop SDK $version" --notes "Versioned oxDesktop plugin SDK."
           fi
-          gh release upload sdk-latest sdk-dist/oxdesktop-sdk.zip --clobber
-          gh release upload sdk-latest sdk-dist/oxdesktop-sdk.json --clobber
+          cp sdk-dist/oxdesktop-sdk.zip "sdk-dist/oxdesktop-sdk-$version.zip"
+          if gh release view sdk-latest --json assets --jq '.assets[].name' | grep -Fxq "oxdesktop-sdk-$version.zip"; then
+            existing=$(mktemp -d)
+            gh release download sdk-latest --pattern "oxdesktop-sdk-$version.zip" --dir "$existing"
+            cmp "$existing/oxdesktop-sdk-$version.zip" "sdk-dist/oxdesktop-sdk-$version.zip"
+          else
+            gh release upload sdk-latest "sdk-dist/oxdesktop-sdk-$version.zip"
+          fi
+          gh release upload sdk-latest sdk-dist/oxdesktop-sdk-v2.json --clobber
           gh release edit sdk-latest --title "oxDesktop SDK $version" --prerelease

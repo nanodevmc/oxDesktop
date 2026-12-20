@@ -52,11 +52,13 @@
 #include "oxdesk/oxdesk_plugin_trust.h"
 
 #include <atomic>
+#include <array>
 #include <chrono>
 #include <future>
 #include <memory>
 #include <cstdio>
 #include <string>
+#include <stdexcept>
 #include <deque>
 #include <thread>
 #include <QtCore/QMutex>
@@ -87,8 +89,16 @@
 #endif // Q_OS_LINUX
 #include <QtCore/QJsonArray>
 #include <QtCore/QJsonDocument>
+#include <QtCore/QMetaMethod>
+#include <QtCore/QMetaProperty>
+#include <QtCore/QPointer>
 #include <QtGui/QClipboard>
 #include <QtGui/QGuiApplication>
+#include <QtWidgets/QApplication>
+
+#ifdef OXD_PLUGIN_BINDINGS_ENABLED
+#include OXD_PLUGIN_BINDINGS_HEADER
+#endif
 
 namespace Extera::Plugins {
 namespace {
@@ -1592,6 +1602,219 @@ PyObject *NativeAppVersionFull(PyObject *self, PyObject *args) {
 	return PyLong_FromLongLong(AppVersion);
 }
 
+QHash<quint64, QPointer<QObject>> QtObjects;
+quint64 NextQtObject = 1;
+
+quint64 QtObjectId(QObject *object) {
+	if (!object) {
+		return 0;
+	}
+	for (auto i = QtObjects.begin(); i != QtObjects.end();) {
+		if (!i.value()) {
+			i = QtObjects.erase(i);
+		} else if (i.value() == object) {
+			return i.key();
+		} else {
+			++i;
+		}
+	}
+	if (QtObjects.size() >= 4096) {
+		throw std::runtime_error("Qt object limit reached");
+	}
+	const auto id = NextQtObject++;
+	QtObjects.insert(id, object);
+	return id;
+}
+
+bool QtJsonType(QMetaType type) {
+	switch (type.id()) {
+	case QMetaType::Bool:
+	case QMetaType::Int:
+	case QMetaType::UInt:
+	case QMetaType::LongLong:
+	case QMetaType::ULongLong:
+	case QMetaType::Double:
+	case QMetaType::Float:
+	case QMetaType::QString:
+	case QMetaType::QStringList:
+	case QMetaType::QVariantList:
+	case QMetaType::QVariantMap:
+	case QMetaType::QVariant:
+		return true;
+	}
+	return false;
+}
+
+QVariant QtArgument(const QJsonValue &value, QMetaType type) {
+	if (!QtJsonType(type)) {
+		throw std::runtime_error("Unsupported Qt argument type");
+	}
+	auto result = value.toVariant();
+	if (type.id() != QMetaType::QVariant && !result.convert(type)) {
+		throw std::runtime_error("Cannot convert Qt argument");
+	}
+	return result;
+}
+
+#ifdef OXD_PLUGIN_BINDINGS_ENABLED
+#include OXD_PLUGIN_BINDINGS_GENERATED
+#endif
+
+QJsonObject QtBridge(const QJsonObject &request) {
+	if (!qApp || QThread::currentThread() != qApp->thread()) {
+		throw std::runtime_error("Qt bridge requires the UI thread");
+	}
+	const auto op = request.value(u"op"_q).toString();
+	if (op == u"root"_q) {
+		const auto kind = request.value(u"kind"_q).toString();
+		auto object = (kind == u"focus"_q)
+			? QApplication::focusWidget()
+			: QApplication::activeWindow();
+		return { { u"id"_q, QString::number(QtObjectId(object)) } };
+	}
+	auto valid = false;
+	const auto id = request.value(u"id"_q).toString().toULongLong(&valid);
+	const auto i = QtObjects.find(id);
+	if (!valid || i == QtObjects.end() || !i.value()) {
+		throw std::runtime_error("Qt object has been destroyed");
+	}
+	const auto object = i.value().data();
+	const auto meta = object->metaObject();
+	if (op == u"describe"_q) {
+		auto methods = QJsonArray();
+		auto properties = QJsonArray();
+		for (auto n = 0; n != meta->methodCount(); ++n) {
+			const auto method = meta->method(n);
+			if (method.access() == QMetaMethod::Public) {
+				methods.push_back(QString::fromLatin1(method.methodSignature()));
+			}
+		}
+		for (auto n = 0; n != meta->propertyCount(); ++n) {
+			properties.push_back(QString::fromLatin1(meta->property(n).name()));
+		}
+		return {
+			{ u"class"_q, QString::fromLatin1(meta->className()) },
+			{ u"methods"_q, methods },
+			{ u"properties"_q, properties },
+		};
+	} else if (op == u"children"_q) {
+		auto children = QJsonArray();
+		for (const auto child : object->children()) {
+			children.push_back(QJsonObject{
+				{ u"id"_q, QString::number(QtObjectId(child)) },
+				{ u"class"_q, QString::fromLatin1(child->metaObject()->className()) },
+			});
+		}
+		return { { u"children"_q, children } };
+	} else if (op == u"get"_q || op == u"set"_q) {
+		const auto name = request.value(u"name"_q).toString().toLatin1();
+		const auto index = meta->indexOfProperty(name.constData());
+		if (index < 0) {
+			throw std::runtime_error("Unknown Qt property");
+		}
+		const auto property = meta->property(index);
+		if (!QtJsonType(property.metaType())) {
+			throw std::runtime_error("Unsupported Qt property type");
+		}
+		if (op == u"set"_q) {
+			if (!property.isWritable() || !property.write(object,
+					QtArgument(request.value(u"value"_q), property.metaType()))) {
+				throw std::runtime_error("Cannot write Qt property");
+			}
+			return {};
+		}
+		if (!property.isReadable()) {
+			throw std::runtime_error("Cannot read Qt property");
+		}
+		return { { u"value"_q, QJsonValue::fromVariant(property.read(object)) } };
+	} else if (op == u"invoke"_q) {
+		const auto name = request.value(u"name"_q).toString().toLatin1();
+		const auto values = request.value(u"args"_q).toArray();
+		if (values.size() > 10) {
+			throw std::runtime_error("Too many Qt arguments");
+		}
+		auto selected = QMetaMethod();
+		for (auto n = 0; n != meta->methodCount(); ++n) {
+			const auto method = meta->method(n);
+			if (method.access() != QMetaMethod::Public
+				|| method.parameterCount() != values.size()
+				|| (method.name() != name && method.methodSignature() != name)) {
+				continue;
+			}
+			if (selected.isValid()) {
+				throw std::runtime_error("Ambiguous Qt method; use its full signature");
+			}
+			selected = method;
+		}
+		if (!selected.isValid()) {
+#ifdef OXD_PLUGIN_BINDINGS_ENABLED
+			auto result = QVariant();
+			if (InvokeGeneratedQt(object, name, values, result)) {
+				return { { u"value"_q, QJsonValue::fromVariant(result) } };
+			}
+#endif
+			throw std::runtime_error("Unknown Qt method");
+		}
+		auto storage = std::array<QVariant, 10>();
+		auto arguments = std::array<QGenericArgument, 10>();
+		for (auto n = 0; n != values.size(); ++n) {
+			const auto type = selected.parameterMetaType(n);
+			storage[n] = QtArgument(values[n], type);
+			arguments[n] = QGenericArgument(
+				type.name(),
+				(type.id() == QMetaType::QVariant)
+					? static_cast<const void*>(&storage[n])
+					: storage[n].constData());
+		}
+		const auto type = selected.returnMetaType();
+		if (type.id() != QMetaType::Void && !QtJsonType(type)) {
+			throw std::runtime_error("Unsupported Qt return type");
+		}
+		auto result = (type.id() == QMetaType::Void) ? QVariant() : QVariant(type);
+		auto variantResult = QVariant();
+		const auto ret = (type.id() == QMetaType::Void)
+			? QGenericReturnArgument()
+			: (type.id() == QMetaType::QVariant)
+			? QGenericReturnArgument(type.name(), &variantResult)
+			: QGenericReturnArgument(type.name(), result.data());
+		if (!selected.invoke(object, Qt::DirectConnection, ret,
+				arguments[0], arguments[1], arguments[2], arguments[3],
+				arguments[4], arguments[5], arguments[6], arguments[7],
+				arguments[8], arguments[9])) {
+			throw std::runtime_error("Qt method invocation failed");
+		}
+		return { { u"value"_q, QJsonValue::fromVariant(
+			(type.id() == QMetaType::QVariant) ? variantResult : result) } };
+	}
+	throw std::runtime_error("Unknown Qt bridge operation");
+}
+
+PyObject *NativeQtBridge(PyObject *self, PyObject *args) {
+	const char *payload = nullptr;
+	if (!PyArg_ParseTuple(args, "s", &payload)) {
+		return nullptr;
+	}
+	const auto request = QJsonDocument::fromJson(QByteArray(payload)).object();
+	try {
+		const auto result = QJsonDocument(QtBridge(request)).toJson(
+			QJsonDocument::Compact);
+		return PyUnicode_FromStringAndSize(result.constData(), result.size());
+	} catch (const std::exception &error) {
+		PyErr_SetString(PyExc_RuntimeError, error.what());
+		return nullptr;
+	}
+}
+
+PyObject *NativeCapabilities(PyObject *self, PyObject *args) {
+	return Py_BuildValue(
+		"{s:i,s:i,s:i,s:i,s:i}",
+		"qt.meta", 1,
+		"telegram.requests", 1,
+		"messages.send", 1,
+		"messages.history", 1,
+		"hooks.events", 1);
+}
+
 QMutex gUiOverridesMutex;
 base::flat_map<QString, base::flat_map<QString, UiOverride>> gUiOverrides;
 // Lets paint code skip the mutex while no plugin overrides any UI.
@@ -1654,6 +1877,8 @@ PyObject *NativeClearUiOverride(PyObject *self, PyObject *args) {
 }
 
 PyMethodDef NativeMethods[] = {
+	{ "native_capabilities", NativeCapabilities, METH_NOARGS, nullptr },
+	{ "qt_bridge", NativeQtBridge, METH_VARARGS, nullptr },
 	{ "log", NativeLog, METH_VARARGS, nullptr },
 	{ "toast", NativeToast, METH_VARARGS, nullptr },
 	{ "open_url", NativeOpenUrl, METH_VARARGS, nullptr },
@@ -2138,8 +2363,22 @@ void StartNow() {
 	}
 	state.dispatch = PyObject_GetAttrString(module, "dispatch");
 	Py_DECREF(module);
-	state.mainThread = PyEval_SaveThread();
 	state.started = (state.dispatch != nullptr);
+	if (state.started) {
+		auto *bootstrap = PyImport_ImportModule("sdk_bootstrap");
+		if (bootstrap) {
+			if (auto *healthy = PyObject_CallMethod(
+					bootstrap, "mark_healthy", "s", sdkDirectory.constData())) {
+				Py_DECREF(healthy);
+			} else {
+				PyErr_Clear();
+			}
+			Py_DECREF(bootstrap);
+		} else {
+			PyErr_Clear();
+		}
+	}
+	state.mainThread = PyEval_SaveThread();
 	if (!state.started) {
 		return;
 	}

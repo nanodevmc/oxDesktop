@@ -12,6 +12,7 @@ import zipfile
 ROOT = Path(__file__).resolve().parents[5]
 sys.path.insert(0, str(ROOT / "tools"))
 import package_sdk
+import sdk_test_signing as signing
 
 sdk = package_sdk.sdk
 
@@ -33,29 +34,34 @@ def newer_bundle(version=None, extra=None):
             archive.writestr(extra, b"unexpected")
     data = stream.getvalue()
     manifest = {
-        "schema": 1, "version": version, "runtime_api": 1,
+        "schema": 2, "version": version, "runtime_api": 1,
         "sha256": hashlib.sha256(data).hexdigest(),
         "files": {name: hashlib.sha256(value).hexdigest() for name, value in files.items()},
-        "native_api": [],
+        "native_api": [], "capabilities": {},
     }
-    return manifest, data
+    return signing.sign_manifest(manifest), data
 
 
 class SdkUpdateTests(unittest.TestCase):
+    def setUp(self):
+        key = patch.object(sdk.sdk_signature, "PUBLIC_KEY", signing.PUBLIC_BASE64)
+        key.start()
+        self.addCleanup(key.stop)
+
     def test_check_interval_and_available_version(self):
         version = next_version()
-        manifest = {"version": version, "runtime_api": sdk._RUNTIME_API}
+        manifest = signing.sign_manifest({"version": version, "runtime_api": sdk._RUNTIME_API})
         with patch.object(sdk, "_download", return_value=json.dumps(manifest).encode()) as download, \
                 patch.object(sdk, "validate_manifest", side_effect=lambda value, **kwargs: value), \
                 patch.object(sdk, "_installed", return_value=None), \
                 patch.object(sdk, "native_compatible", return_value=True):
             self.assertEqual(sdk._check(Path("unused")), ("available", version, manifest))
-        download.assert_called_once_with("oxdesktop-sdk.json", 65536)
+        download.assert_called_once_with("oxdesktop-sdk-v2.json", 65536)
         self.assertEqual(sdk.CHECK_INTERVAL, 300)
 
     def test_check_reports_incompatible_and_installed_versions(self):
         version = next_version()
-        manifest = {"version": version, "runtime_api": sdk._RUNTIME_API}
+        manifest = signing.sign_manifest({"version": version, "runtime_api": sdk._RUNTIME_API})
         with patch.object(sdk, "_download", return_value=json.dumps(manifest).encode()), \
                 patch.object(sdk, "validate_manifest", side_effect=lambda value, **kwargs: value), \
                 patch.object(sdk, "_installed", return_value=None), \
@@ -70,6 +76,7 @@ class SdkUpdateTests(unittest.TestCase):
     def test_new_runtime_is_reported_as_incompatible(self):
         manifest, _ = newer_bundle()
         manifest["runtime_api"] += 1
+        signing.sign_manifest(manifest)
         with patch.object(sdk, "_download", return_value=json.dumps(manifest).encode()), \
                 patch.object(sdk, "_installed", return_value=None):
             self.assertEqual(sdk._check(Path("unused")),
@@ -176,6 +183,54 @@ class SdkUpdateTests(unittest.TestCase):
             (root / "versions" / manifest["version"] / "base_plugin.py").write_text("bad")
             self.assertEqual(sdk.activate(root), sdk._BUNDLED_VERSION)
             self.assertTrue(sdk.install_bundle(root, manifest, data))
+
+    def test_unlisted_file_invalidates_installed_sdk(self):
+        manifest, data = newer_bundle()
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            sdk.install_bundle(root, manifest, data)
+            (root / "versions" / manifest["version"] / "injected.py").write_text("pass")
+            self.assertEqual(sdk.activate(root), sdk._BUNDLED_VERSION)
+
+    def test_unhealthy_boot_rolls_back_to_previous_version(self):
+        first, first_data = newer_bundle()
+        second, second_data = newer_bundle(next_version(2))
+        old_path, old_version = sys.path[:], sdk._active_version
+        try:
+            with tempfile.TemporaryDirectory() as directory:
+                root = Path(directory)
+                self.assertTrue(sdk.install_bundle(root, first, first_data))
+                self.assertEqual(sdk.activate(root), first["version"])
+                sdk.mark_healthy(root)
+                self.assertFalse((root / "boot_pending").exists())
+                self.assertTrue(sdk.install_bundle(root, second, second_data))
+                self.assertEqual(sdk.activate(root), second["version"])
+                self.assertEqual(sdk.activate(root), first["version"])
+                self.assertEqual(sdk._read_pointer(root, "failed"), second["version"])
+                self.assertEqual(sdk._read_pointer(root, "active"), first["version"])
+                sdk.mark_healthy(root)
+        finally:
+            sys.path[:] = old_path
+            sdk._active_version = old_version
+
+    def test_unsigned_and_modified_manifests_are_rejected(self):
+        manifest, data = newer_bundle()
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            for candidate in ({k: v for k, v in manifest.items() if k != "signature"},
+                              dict(manifest, capabilities={"qt.meta": 1})):
+                with self.assertRaises(ValueError):
+                    sdk.install_bundle(root, candidate, data)
+            self.assertFalse((root / "active").exists())
+
+    def test_capability_negotiation_prevents_installation(self):
+        manifest, _ = newer_bundle()
+        manifest["capabilities"] = {"qt.meta": 2}
+        signing.sign_manifest(manifest)
+        with patch.object(sdk.sdk_capabilities, "available", return_value={"qt.meta": 1}), \
+                patch.object(sdk, "_download", return_value=json.dumps(manifest).encode()), \
+                patch.object(sdk, "_installed", return_value=None):
+            self.assertEqual(sdk._check(Path("unused")), ("incompatible", manifest["version"], None))
 
     def test_native_exports_and_paths(self):
         manifest, data = newer_bundle()

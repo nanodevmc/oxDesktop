@@ -574,7 +574,11 @@ class ClassRef:
     def getDeclaredMethods(self, *args):
         entry = self._entry()
         if entry is not None:
-            return [JavaMethod(self, m) for m in entry.get("m", [])]
+            methods = [JavaMethod(self, m) for m in entry.get("m", [])]
+            names = {method.getName() for method in methods}
+            methods.extend(method for method in self._python_methods()
+                           if method.getName() not in names)
+            return methods
         return self._python_methods()
 
     def getMethods(self, *args):
@@ -632,7 +636,12 @@ class ClassRef:
 
     def getDeclaredFields(self, *args):
         entry = self._entry() or {}
-        return [JavaField(self, f) for f in entry.get("f", [])]
+        fields = list(entry.get("f", []))
+        existing = {field[0] for field in fields}
+        for name, value in _FRAMEWORK_FIELDS.get(self._name, {}).items():
+            if name not in existing:
+                fields.append([name, PUBLIC | STATIC | FINAL, "int", ["=", value]])
+        return [JavaField(self, field) for field in fields]
 
     def getFields(self, *args):
         result, current, depth = [], self, 0

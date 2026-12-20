@@ -6,6 +6,8 @@ Provides thread-safe persistence, caching, and notification for plugin configura
 import json as _json
 import os as _os
 import threading as _threading
+import copy as _copy
+import tempfile as _tempfile
 
 _lock = _threading.RLock()
 _settings_cache = {}
@@ -15,7 +17,33 @@ _notifier = None
 
 def configure(settings_dir):
     global _settings_dir
-    _settings_dir = settings_dir
+    with _lock:
+        _settings_dir = settings_dir
+        _settings_cache.clear()
+
+
+def init(plugins_dir_path, all_shared_prefs):
+    configure(_os.path.join(plugins_dir_path, "settings"))
+    if all_shared_prefs is None:
+        return []
+    iterator = all_shared_prefs.entrySet().iterator()
+    migrated, keys = {}, []
+    while iterator.hasNext():
+        entry = iterator.next()
+        key = str(entry.getKey())
+        if not key.startswith("plugin_setting_"):
+            continue
+        parts = key[len("plugin_setting_"):].split("_", 1)
+        if len(parts) != 2 or not all(parts):
+            continue
+        plugin_id, setting = parts
+        if _os.path.exists(_path(plugin_id)):
+            continue
+        migrated.setdefault(plugin_id, {})[setting] = entry.getValue()
+        keys.append(key)
+    with _lock:
+        _settings_cache.update(migrated)
+        return keys if _save_settings_to_file() else []
 
 
 def set_notifier(fn):
@@ -118,6 +146,23 @@ def get_settings(plugin_id):
         return dict(_cached(plugin_id))
 
 
+def get_all_settings(plugin_id):
+    with _lock:
+        return _copy.deepcopy(_cached(plugin_id))
+
+
+def set_all_settings(plugin_id, settings):
+    with _lock:
+        previous = _copy.deepcopy(_cached(plugin_id))
+        _settings_cache[plugin_id] = _copy.deepcopy(dict(settings))
+        if not _save_settings_to_file():
+            _settings_cache[plugin_id] = previous
+
+
+def clear_settings(plugin_id):
+    set_all_settings(plugin_id, {})
+
+
 def remove_setting(plugin_id, key):
     with _lock:
         if plugin_id in _settings_cache:
@@ -138,10 +183,25 @@ def _save_settings_to_file():
         try:
             _os.makedirs(_settings_dir, exist_ok=True)
         except Exception:
-            return
+            return False
+        success = True
         for plugin_id, values in list(_settings_cache.items()):
+            temporary = None
             try:
-                with open(_path(plugin_id), "w", encoding="utf-8") as handle:
+                with _tempfile.NamedTemporaryFile(
+                        mode="w", encoding="utf-8", dir=_settings_dir, delete=False) as handle:
+                    temporary = handle.name
                     _json.dump(values, handle, ensure_ascii=False)
+                    handle.flush()
+                    _os.fsync(handle.fileno())
+                _os.replace(temporary, _path(plugin_id))
+                temporary = None
             except Exception:
-                continue
+                success = False
+            finally:
+                if temporary:
+                    try:
+                        _os.unlink(temporary)
+                    except OSError:
+                        pass
+        return success

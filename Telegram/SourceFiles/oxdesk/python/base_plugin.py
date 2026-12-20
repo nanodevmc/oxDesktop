@@ -7,6 +7,7 @@ interception hooks for desktop plugins.
 import json
 import sys
 from dataclasses import dataclass
+from enum import Enum
 from typing import Any, Callable, Dict, List, Optional
 
 import _compat
@@ -62,6 +63,11 @@ class AppEvent:
     @staticmethod
     def from_java(event: str) -> Optional[str]:
         return _APP_EVENT_FROM_JAVA.get(event)
+
+
+class IntentHookType(Enum):
+    BEFORE = 0
+    AFTER = 1
 
 
 _APP_EVENT_FROM_JAVA = {
@@ -560,12 +566,56 @@ class BasePlugin:
         return value
 
     def _extera_attach(self, plugin_id: str):
+        from extera_utils import lifecycle
+        lifecycle.begin(plugin_id)
+        self._lifecycle = lifecycle._scope(plugin_id)
         self._extera_plugin_id = plugin_id
         self.id = plugin_id
         self._extera_state("_extera_request_hooks", list)
         self._extera_state("_extera_menu_callbacks", dict)
         if "_extera_send_message_registered" not in self.__dict__:
             self.__dict__["_extera_send_message_registered"] = False
+
+    @property
+    def stop_event(self):
+        scope = getattr(self, "_lifecycle", None)
+        return scope.stop_event if scope else None
+
+    def register_cleanup(self, cleanup):
+        scope = getattr(self, "_lifecycle", None)
+        if scope is None:
+            raise RuntimeError("Plugin lifecycle is not initialized")
+        return scope.register_cleanup(cleanup)
+
+    def add_file_hook(self, file_info):
+        from file_utils import FilesController
+        if not isinstance(file_info, FilesController.FileInfo):
+            raise ValueError("Expected FilesController.FileInfo")
+        return FilesController.register(file_info)
+
+    def remove_file_hook(self, ext, secret):
+        from file_utils import FilesController
+        if not ext or not secret:
+            raise ValueError("Expected extension and secret")
+        FilesController.unregister(ext, secret)
+
+    def add_intent_hook(self, info, type):
+        from intents import IntentsManager
+        if not isinstance(info, IntentsManager.HandlerInfo) or not isinstance(type, IntentHookType):
+            raise ValueError("Expected IntentsManager.HandlerInfo and IntentHookType")
+        register = (IntentsManager.new_global_before_handler
+                    if type is IntentHookType.BEFORE else
+                    IntentsManager.new_global_after_handler)
+        return register(info)
+
+    def remove_intent_hook(self, handler_id):
+        from intents import IntentsManager
+        if isinstance(handler_id, IntentsManager.HandlerHandle):
+            handler_id.unhandle()
+        elif isinstance(handler_id, str) and handler_id:
+            IntentsManager.unhandle(handler_id)
+        else:
+            raise ValueError("Expected an intent handler handle or ID")
 
     @property
     def plugin_id(self) -> Optional[str]:
@@ -577,8 +627,13 @@ class BasePlugin:
     @property
     def logger(self):
         if "_extera_logger" not in self.__dict__:
-            self.__dict__["_extera_logger"] = _PluginLogger(self)
+            from log_utils import get_logger
+            self.__dict__["_extera_logger"] = get_logger(f"plugin.{self.id or type(self).__name__}")
         return self.__dict__["_extera_logger"]
+
+    @logger.setter
+    def logger(self, value):
+        self.__dict__["_extera_logger"] = value
 
     def get_setting(self, key: str, default=None):
         import plugin_settings
@@ -730,6 +785,8 @@ class BasePlugin:
         notes = self.__dict__.setdefault("_oxd_unsupported", [])
         if short not in notes and len(notes) < 32:
             notes.append(short)
+            return True
+        return False
 
     def _oxd_virtual_hook(self, target, method_name, handler_obj, priority):
         key = self._oxd_target(target, method_name)
@@ -787,8 +844,8 @@ class BasePlugin:
         shim = self._oxd_shim_hook(clazz, method_name, handler_obj, priority)
         if shim is not None:
             return UnhookIdList((str(shim),), self)
-        self._oxd_note_hook(clazz, method_name)
-        self.log(f"{kind} requires the Android runtime, not available on desktop")
+        if self._oxd_note_hook(clazz, method_name):
+            self.log(f"{kind} requires the Android runtime, not available on desktop")
         return UnhookIdList(("oxd_unsupported",), self)
 
     def hook_method(self, method, handler=None, priority: int = 50, filters=None,
@@ -911,3 +968,5 @@ class BasePlugin:
                 getattr(module, cleanup)(self._extera_plugin_id)
             except Exception:
                 pass
+        from extera_utils import lifecycle
+        lifecycle.stop(self._extera_plugin_id)

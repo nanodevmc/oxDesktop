@@ -1,8 +1,10 @@
 import contextlib
+import contextvars
 import threading
 
 _scopes = {}
 _lock = threading.RLock()
+_current = contextvars.ContextVar("plugin_lifecycle", default=None)
 
 
 def _current_plugin_id():
@@ -18,19 +20,29 @@ class PluginScope:
         self.plugin_id = plugin_id
         self.stop_event = threading.Event()
         self._cleanups = []
+        self._lock = threading.RLock()
 
     def close(self):
-        self.stop_event.set()
-        cleanups, self._cleanups = self._cleanups, []
+        with self._lock:
+            self.stop_event.set()
+            cleanups, self._cleanups = self._cleanups, []
         for cleanup in reversed(cleanups):
             try:
-                cleanup()
+                cleanup.cancel()
             except Exception:
                 pass
 
     def register_cleanup(self, cleanup):
-        self._cleanups.append(cleanup)
-        return cleanup
+        if not callable(cleanup):
+            raise TypeError("Cleanup must be callable")
+        callback = ManagedCallback(None, scope=self, allow_stopped=True)
+        callback.set_cancel(cleanup)
+        with self._lock:
+            if self.stop_event.is_set():
+                callback.cancel()
+            else:
+                self._cleanups.append(callback)
+        return callback
 
 
 class ManagedCallback:
@@ -53,8 +65,10 @@ class ManagedCallback:
     def cancel(self):
         self._cancelled = True
         if self._cancel:
+            cancel, self._cancel = self._cancel, None
             try:
-                self._cancel()
+                with cleanup_context(self.scope):
+                    cancel()
             except Exception:
                 pass
 
@@ -67,10 +81,18 @@ class ManagedCallback:
             return None
         if self._once:
             self._cancelled = True
-        return self._fn(*args, **kwargs)
+        if self._fn is None:
+            return None
+        token = _current.set(self.scope)
+        try:
+            return self._fn(*args, **kwargs)
+        finally:
+            _current.reset(token)
 
 
 def _scope(plugin_id=None, create=True):
+    if plugin_id is None and _current.get() is not None:
+        return _current.get()
     plugin_id = plugin_id or _current_plugin_id()
     if not plugin_id:
         return None
@@ -103,6 +125,16 @@ def stop_all():
         stop(plugin_id)
 
 
+@contextlib.contextmanager
+def plugin_context(plugin_id):
+    scope = _scope(plugin_id)
+    token = _current.set(scope)
+    try:
+        yield scope
+    finally:
+        _current.reset(token)
+
+
 def capture_scope(fn=None):
     scope = _scope()
     if fn is None:
@@ -116,7 +148,11 @@ def bind(fn, *, once=False):
 
 @contextlib.contextmanager
 def cleanup_context(scope):
-    yield
+    token = _current.set(scope)
+    try:
+        yield
+    finally:
+        _current.reset(token)
 
 
 def bind_task(fn, *, once=False, scope=None):

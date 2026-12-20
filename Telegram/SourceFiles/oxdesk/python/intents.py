@@ -144,10 +144,30 @@ def _matches(filters: Dict[str, Any], context: Dict[str, Any]) -> bool:
                     return False
             except Exception:
                 return False
+    for flag in filters.get("blacklist_flags") or ():
+        try:
+            if int(context.get("flags") or 0) & int(flag):
+                return False
+        except (TypeError, ValueError):
+            return False
     return True
 
 
 class IntentsManager:
+    @dataclass
+    class HandlerInfo:
+        callback: Callable
+        scheme: Optional[str] = None
+        host: Optional[str] = None
+        path: Optional[str] = None
+        required_path_args_names: Optional[List[str]] = None
+        priority: Optional[int] = 0
+        action: Optional[str] = None
+        whitelist_flags: Optional[List[int]] = None
+        blacklist_flags: Optional[List[int]] = None
+        type: Optional[str] = None
+        categories: Optional[List[str]] = None
+
     class HandlerNotRegistered(Exception):
         pass
 
@@ -176,6 +196,13 @@ class IntentsManager:
     @staticmethod
     def _register(before: bool, fn: Optional[Callable], priority: int,
                   filters: Dict[str, Any]):
+        if isinstance(fn, IntentsManager.HandlerInfo):
+            info = fn
+            fn = info.callback
+            priority = info.priority or 0
+            filters = {name: getattr(info, name) for name in (
+                "scheme", "host", "path", "required_path_args_names", "action",
+                "whitelist_flags", "blacklist_flags", "type", "categories")}
         if fn is None:
             return lambda real_fn: IntentsManager._register(before, real_fn,
                                                             priority, filters)
