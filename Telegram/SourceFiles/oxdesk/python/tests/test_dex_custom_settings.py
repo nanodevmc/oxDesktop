@@ -15,6 +15,71 @@ from ui.settings import Custom, describe
 
 
 class CustomSettingsTests(unittest.TestCase):
+    def test_dex_view_attaches_before_serialization(self):
+        root = views.FrameLayout()
+        events = []
+
+        class Module:
+            methods = {"LExample;->onAttachedToWindow()V",
+                       "LExample;->onDetachedFromWindow()V"}
+
+            def invoke(self, signature, target, args):
+                events.append(signature)
+                if "onAttachedToWindow" in signature:
+                    root.addView(views.TextView(text="Catalog"))
+
+        root._dex_view = (Module(), object(), "LExample;")
+        row = describe(Custom(view=root), 0)
+        self.assertEqual(row["view"]["children"][0]["view"]["text"], "Catalog")
+        views._mark_live(root, root._id)
+        root._live = False
+        self.assertEqual(events, ["LExample;->onAttachedToWindow()V",
+                                  "LExample;->onDetachedFromWindow()V"])
+
+    def test_android_linear_orientation_and_weight(self):
+        root = views.LinearLayout()
+        root.setOrientation(views.LinearLayout.VERTICAL)
+        self.assertEqual(root._data()["orientation"], 0)
+        root.setOrientation(views.LinearLayout.HORIZONTAL)
+        self.assertEqual(root._data()["orientation"], 1)
+        params = views.LinearLayout.LayoutParams(0, -2, 1.0)
+        self.assertEqual(views._params(params)["weight"], 1.0)
+        self.assertIsNone(params.gravity)
+
+    def test_dex_view_round_trips_as_its_original_object(self):
+        from test_dex_bridge import fixture
+        from dex_bridge import DexModule, DexObject
+
+        module = DexModule(fixture(False))
+        handle = module._vm._heap.allocate("LTest;")
+        view = views.FrameLayout()
+        view._dex_view = (module, DexObject(module, handle), "LTest;")
+        self.assertEqual(module._to_vm(view, "Landroid/view/View;"), handle)
+        self.assertEqual(module._from_vm(module._to_vm("label", "Ljava/lang/CharSequence;"),
+                                         "Ljava/lang/CharSequence;"), "label")
+
+    def test_drawn_views_measure_with_their_column_width(self):
+        root = views.LinearLayout()
+        root.setOrientation(views.LinearLayout.HORIZONTAL)
+
+        class Module:
+            methods = {"LExample;->onMeasure(II)V"}
+
+            def invoke(self, signature, target, args):
+                if "onMeasure" in signature:
+                    target.setMeasuredDimension(views.View.MeasureSpec.getSize(args[0]), 30)
+
+        module = Module()
+        for _ in range(2):
+            child = views.View()
+            child._dex_view = (module, child, "LExample;")
+            child._dex_draw = (module, child, "LExample;->onDraw(Landroid/graphics/Canvas;)V")
+            root.addView(child, views.LinearLayout.LayoutParams(0, -2, 1.0))
+        node = views._node(root)
+        for entry in node["children"]:
+            self.assertEqual(entry["params"]["h"], 30)
+        self.assertEqual(root.getChildAt(0).getWidth(), root.getWidth() // 2)
+
     def test_custom_view_preserves_children_and_clicks(self):
         root = views.LinearLayout()
         child = views.TextView(text="Choose")

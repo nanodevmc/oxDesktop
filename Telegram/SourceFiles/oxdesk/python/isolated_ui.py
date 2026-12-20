@@ -62,7 +62,8 @@ class LayoutParams:
     def __init__(self, width=-2, height=-2, gravity=None):
         self.width = width
         self.height = height
-        self.gravity = gravity
+        self.weight = gravity if isinstance(gravity, float) else 0.0
+        self.gravity = None if isinstance(gravity, float) else gravity
         self.margins = [0, 0, 0, 0]
 
     def setMargins(self, left, top, right, bottom):
@@ -71,6 +72,8 @@ class LayoutParams:
 
     def _data(self):
         result = {"w": self.width, "h": self.height, "margins": self.margins}
+        if self.weight:
+            result["weight"] = self.weight
         if self.gravity is not None:
             result["gravity"] = self.gravity
         return result
@@ -83,11 +86,11 @@ class LayoutHelper:
     @staticmethod
     def _make(width, height, args):
         args = list(args)
-        if args and isinstance(args[0], float):
-            args.pop(0)
+        weight = args.pop(0) if args and isinstance(args[0], float) else 0.0
         gravity = args.pop(0) if len(args) in (1, 5) else None
         size = lambda value: int(value) if value < 0 else dp(value)
         result = LayoutParams(size(width), size(height), gravity)
+        result.weight = weight
         if len(args) == 4:
             result.setMargins(*(dp(value) for value in args))
         return result
@@ -326,8 +329,8 @@ class ViewGroup(View):
 
 
 class LinearLayout(ViewGroup):
-    VERTICAL = 0
-    HORIZONTAL = 1
+    HORIZONTAL = 0
+    VERTICAL = 1
     LayoutParams = LayoutParams
 
     def __init__(self, context=None):

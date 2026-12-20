@@ -699,47 +699,54 @@ void AddFrameChild(
 	placed->raise();
 }
 
+void AddBoxChild(
+		const QJsonObject &node,
+		const QJsonObject &entry,
+		not_null<QBoxLayout*> layout,
+		not_null<QWidget*> parent,
+		bool frame,
+		int index) {
+	const auto params = entry.value(u"params"_q).toObject();
+	auto child = BuildNode(entry.value(u"view"_q).toObject(), parent);
+	if (!child) {
+		return;
+	}
+	ApplySize(child, params);
+	const auto gravity = params.value(u"gravity"_q);
+	const auto weight = int(params.value(u"weight"_q).toDouble() * 100);
+	const auto margins = params.value(u"margins"_q).toArray();
+	auto wrapped = child;
+	if (margins.size() == 4
+		&& (margins[0].toInt() || margins[1].toInt()
+			|| margins[2].toInt() || margins[3].toInt())) {
+		auto holder = new QWidget(parent);
+		holder->setAttribute(Qt::WA_TransparentForMouseEvents);
+		auto inner = new QVBoxLayout(holder);
+		inner->setContentsMargins(
+			margins[0].toInt(), margins[1].toInt(),
+			margins[2].toInt(), margins[3].toInt());
+		inner->setSpacing(0);
+		inner->addWidget(child);
+		child->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
+		ApplySize(holder, params);
+		wrapped = holder;
+	}
+	auto alignment = Qt::Alignment();
+	if (frame && gravity.isDouble()) {
+		alignment = AlignmentFromGravity(gravity.toInt());
+	} else if (!frame && node.contains(u"child_gravity"_q)) {
+		alignment = AlignmentFromGravity(node.value(u"child_gravity"_q).toInt());
+	}
+	layout->insertWidget(index, wrapped, weight, alignment);
+}
+
 void BuildChildren(
 		const QJsonObject &node,
 		not_null<QBoxLayout*> layout,
 		not_null<QWidget*> parent,
 		bool frame) {
-	const auto children = node.value(u"children"_q).toArray();
-	for (const auto &value : children) {
-		const auto entry = value.toObject();
-		const auto params = entry.value(u"params"_q).toObject();
-		auto child = BuildNode(entry.value(u"view"_q).toObject(), parent);
-		if (!child) {
-			continue;
-		}
-		ApplySize(child, params);
-		const auto gravity = params.value(u"gravity"_q);
-		const auto weight = int(params.value(u"weight"_q).toDouble() * 100);
-		const auto margins = params.value(u"margins"_q).toArray();
-		auto wrapped = child;
-		if (margins.size() == 4
-			&& (margins[0].toInt() || margins[1].toInt()
-				|| margins[2].toInt() || margins[3].toInt())) {
-			auto holder = new QWidget(parent);
-			holder->setAttribute(Qt::WA_TransparentForMouseEvents);
-			auto inner = new QVBoxLayout(holder);
-			inner->setContentsMargins(
-				margins[0].toInt(), margins[1].toInt(),
-				margins[2].toInt(), margins[3].toInt());
-			inner->setSpacing(0);
-			inner->addWidget(child);
-			child->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
-			ApplySize(holder, params);
-			wrapped = holder;
-		}
-		if (frame && gravity.isDouble()) {
-			layout->addWidget(wrapped, weight, AlignmentFromGravity(gravity.toInt()));
-		} else if (!frame && node.contains(u"child_gravity"_q)) {
-			layout->addWidget(wrapped, weight, AlignmentFromGravity(
-				node.value(u"child_gravity"_q).toInt()));
-		} else {
-			layout->addWidget(wrapped, weight);
-		}
+	for (const auto &value : node.value(u"children"_q).toArray()) {
+		AddBoxChild(node, value.toObject(), layout, parent, frame, layout->count());
 	}
 }
 
@@ -1171,11 +1178,9 @@ void ApplyUpdate(const QJsonObject &payload) {
 		if (auto layout = qobject_cast<QGridLayout*>(parentWidget->layout())) {
 			AddFrameChild(layout, parentWidget.data(), payload);
 		} else if (auto layout = qobject_cast<QBoxLayout*>(parentWidget->layout())) {
-			auto child = BuildNode(payload.value(u"view"_q).toObject(), parentWidget);
-			if (child) {
-				const auto index = payload.value(u"index"_q).toInt(layout->count());
-				layout->insertWidget(std::clamp(index, 0, layout->count()), child);
-			}
+			const auto index = payload.value(u"index"_q).toInt(layout->count());
+			AddBoxChild(QJsonObject(), payload, layout, parentWidget.data(),
+				false, std::clamp(index, 0, layout->count()));
 		}
 		return;
 	}

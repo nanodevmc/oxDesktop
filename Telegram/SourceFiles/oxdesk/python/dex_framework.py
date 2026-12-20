@@ -13,6 +13,7 @@ def initialize_fields(module, resolver):
         "Landroid/graphics/Typeface;": android_views.Typeface,
         "Landroid/graphics/Color;": oxd_java.Color,
         "Landroid/view/View;": android_views.View,
+        "Landroid/view/View$MeasureSpec;": android_views.View.MeasureSpec,
     }
     for index in range(resolver._hdr.field_ids_size):
         sig = resolver.get_field_sig(index)
@@ -65,6 +66,7 @@ def register_framework(registry, module, resolver):
         "Landroid/graphics/Typeface;": android_views.Typeface,
         "Landroid/graphics/Color;": oxd_java.Color,
         "Landroid/view/View;": android_views.View,
+        "Landroid/view/View$MeasureSpec;": android_views.View.MeasureSpec,
         "Landroid/view/ViewGroup;": android_views.ViewGroup,
         "Landroid/widget/FrameLayout;": android_views.FrameLayout,
         "Landroid/widget/LinearLayout;": android_views.LinearLayout,
@@ -95,9 +97,11 @@ def register_framework(registry, module, resolver):
                 heap.set_value(words[0], _External(instance))
                 if isinstance(instance, android_views.View):
                     owner = heap.get_class(words[0])
+                    target = DexObject(module, words[0])
+                    instance._dex_view = (module, target, owner)
                     draw = owner + "->onDraw(Landroid/graphics/Canvas;)V"
                     if draw in module.methods:
-                        instance._dex_draw = (module, DexObject(module, words[0]), draw)
+                        instance._dex_draw = (module, target, draw)
                 return VOID
             return initialize
         method = inspect.getattr_static(cls, name, None)

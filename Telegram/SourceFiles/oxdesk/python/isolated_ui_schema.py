@@ -66,9 +66,11 @@ def valid_property(key, value):
 
 
 def _params(value):
-    if not isinstance(value, dict) or set(value) - {"w", "h", "gravity", "margins"}:
+    if not isinstance(value, dict) or set(value) - {"w", "h", "gravity", "margins", "weight"}:
         return False
     return (all(_integer(value[key], -2, 4096) for key in ("w", "h") if key in value)
+            and ("weight" not in value or (type(value["weight"]) in (int, float)
+                                          and 0 <= value["weight"] <= 100))
             and ("gravity" not in value or valid_property("gravity", value["gravity"]))
             and ("margins" not in value or _edges(value["margins"])))
 

@@ -125,8 +125,10 @@ class UiSession:
         for child in node["children"]:
             child_view = self._build(child["node"], sheet, item)
             data = child["params"]
-            params = views.LayoutParams(
-                data.get("w", -2), data.get("h", -2), data.get("gravity"))
+            weight = data.get("weight", 0)
+            params = views.LinearLayout.LayoutParams(
+                data.get("w", -2), data.get("h", -2),
+                float(weight) if weight else data.get("gravity"))
             params.setMargins(*data.get("margins", [0, 0, 0, 0]))
             view.addView(child_view, params)
         return view
