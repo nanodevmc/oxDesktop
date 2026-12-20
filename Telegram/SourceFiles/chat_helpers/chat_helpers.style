@@ -1381,8 +1381,8 @@ historyComposeFieldMd3: InputField(historyComposeField) {
 }
 historyComposeFieldMaxHeight: 224px;
 historyComposeFieldFadeHeight: 6px;
-historySendRight: 2px;
-historySendPadding: 9px;
+historySendRight: 4px;
+historySendPadding: 11px;
 // historyMinHeight: 56px;
 
 historyAttach: IconButton(defaultIconButton) {

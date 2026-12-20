@@ -22,7 +22,7 @@ msgDateFont: font(13px);
 msgMinWidth: 160px;
 msgPhotoSize: 33px;
 msgPhotoSkip: 40px;
-msgPadding: margins(11px, 8px, 11px, 8px);
+msgPadding: margins(14px, 9px, 14px, 9px);
 msgTagBadgePadding: margins(5px, -1px, 5px, 0px);
 msgTagBadgeBoostSkip: 2px;
 
@@ -258,7 +258,7 @@ historyBotMenuButton: RoundButton(defaultActiveButton) {
 }
 
 topicButtonSkip: 3px;
-topicButtonPadding: margins(6px, 3px, 8px, 3px);
+topicButtonPadding: margins(9px, 4px, 11px, 4px);
 topicButtonArrowSkip: 8px;
 topicButtonArrowPosition: point(3px, 3px);
 topicButtonArrow: icon{{ "dialogs/dialogs_topic_arrow", historyReplyIconFg }};
