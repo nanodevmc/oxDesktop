@@ -424,7 +424,12 @@ impl InstallerApp {
             let flags = MF_STRING | if index == self.locale_idx { MF_CHECKED } else { 0 };
             unsafe { AppendMenuW(menu, flags, index + 1, name.as_ptr()); }
         }
-        let mut window = RECT::default();
+        let mut window = RECT {
+            left: 0,
+            top: 0,
+            right: 0,
+            bottom: 0,
+        };
         unsafe { GetWindowRect(hwnd, &mut window); }
         let button = Layout::language_rect(WIN_WIDTH);
         let selected = unsafe {
