@@ -552,15 +552,9 @@ class _Context(Stub):
         return self
 
 
-_BROWSER_EXTERNAL = [True]
-
-
 class _Browser:
     @staticmethod
     def openUrl(context: Any, url: Any, *args: Any) -> Any:
-        if not _BROWSER_EXTERNAL[0]:
-            _BROWSER_EXTERNAL[0] = True
-            return None
         target_str = str(getattr(url, "toString", lambda: url)())
         return _open_url(target_str)
 
@@ -729,6 +723,8 @@ class _VideoPlayer(Stub):
 
 def _build_widget_shims() -> Dict[str, Dict[str, Any]]:
     import android_views
+    from android_ui_values import ActivityInfo, EditorInfo
+    from oxd_java import TextUtils
     android_views.SeekBarView.SeekBarViewDelegate = _java_interface(
         "org.telegram.ui.Components.SeekBarView$SeekBarViewDelegate")
     return {
@@ -765,8 +761,11 @@ def _build_widget_shims() -> Dict[str, Dict[str, Any]]:
             "Drawable": android_views.Drawable,
             "LayerDrawable": android_views.LayerDrawable,
         },
+        "android.view.inputmethod": {"EditorInfo": EditorInfo},
+        "android.content.pm": {"ActivityInfo": ActivityInfo},
         "android.text": {
             "TextWatcher": android_views.TextWatcher,
+            "TextUtils": TextUtils,
         },
         "android.view.animation": {
             "DecelerateInterpolator": android_views.DecelerateInterpolator,

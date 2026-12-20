@@ -2,6 +2,7 @@
 
 from isolated_ui_schema import MAX_SHEETS, MAX_TEXT
 from android_input_filter import InputFilter
+from android_ui_values import EditorInfo, ActivityInfo
 
 _call = None
 _next = 0
@@ -135,6 +136,18 @@ class GradientDrawable:
         if self.color is not None:
             result["color"] = self.color
         return result
+
+
+class TextUtils:
+    class TruncateAt:
+        START = "START"
+        MIDDLE = "MIDDLE"
+        END = "END"
+        MARQUEE = "MARQUEE"
+
+    @staticmethod
+    def isEmpty(value):
+        return value is None or len(str(value)) == 0
 
 
 class _Interface:
@@ -357,6 +370,9 @@ class TextView(View):
     def getText(self):
         return self._props.get("text", "")
 
+    def setEllipsize(self, mode):
+        self._set("ellipsize", str(mode) if mode is not None else "")
+
     def setTextColor(self, color):
         self._set("color", int(color))
 
@@ -394,6 +410,15 @@ class EditText(TextView):
 
     def getFilters(self):
         return list(self._filters)
+
+    def setHintTextColor(self, color):
+        self._set("hint_color", int(color))
+
+    def setInputType(self, value):
+        self._set("input_type", int(value))
+
+    def setImeOptions(self, value):
+        self._ime_options = int(value)
 
     def setHint(self, hint):
         self._set("hint", str(hint or ""))
@@ -460,6 +485,34 @@ class _Sheet:
 
 
 class BottomSheet:
+    def __init__(self, *args):
+        self._view = None
+        self._sheet = None
+        self._provider = args[2] if len(args) > 2 else None
+
+    def getResourcesProvider(self):
+        return self._provider
+
+    def fixNavigationBar(self, *args):
+        return self
+
+    def setCustomView(self, view):
+        self._view = view
+        return self
+
+    def show(self):
+        if self._view is not None and self._sheet is None:
+            self._sheet = _Sheet(self._view, "sheet", self._closed).show()
+        return self._sheet
+
+    def _closed(self, *args):
+        self._sheet = None
+
+    def dismiss(self):
+        if self._sheet is not None:
+            self._sheet.dismiss()
+            self._sheet = None
+
     class Builder:
         def __init__(self, context=None, *args):
             self._view = None
@@ -647,11 +700,13 @@ def modules(existing):
         "android.graphics.drawable": (ColorDrawable, GradientDrawable),
         "android.graphics": (Typeface,),
         "android.util": (TypedValue,),
-        "android.text": (TextWatcher, InputFilter),
+        "android.text": (TextWatcher, InputFilter, TextUtils),
         "android.content": (DialogInterface, Context),
+        "android.content.pm": (ActivityInfo,),
+        "android.view.inputmethod": (EditorInfo,),
         "android.app": (AlertDialog, Activity),
         "android.webkit": (CookieManager,),
-        "org.telegram.ui.ActionBar": (AlertDialog, Theme),
+        "org.telegram.ui.ActionBar": (AlertDialog, Theme, BottomSheet),
         "org.telegram.ui.Components": (BottomSheet, LayoutHelper, ScaleStateListAnimator),
     }
     for name, classes in exports.items():
@@ -670,16 +725,21 @@ def modules(existing):
         "android.widget.LinearLayout": LinearLayout, "android.widget.FrameLayout": FrameLayout,
         "android.widget.ScrollView": ScrollView, "android.text.TextWatcher": TextWatcher,
         "android.text.InputFilter": InputFilter,
+        "android.text.TextUtils": TextUtils,
+        "android.text.TextUtils$TruncateAt": TextUtils.TruncateAt,
         "android.text.InputFilter$LengthFilter": InputFilter.LengthFilter,
         "android.content.DialogInterface": DialogInterface,
         "android.app.AlertDialog": AlertDialog,
         "android.content.Context": Context, "android.app.Activity": Activity,
+        "android.content.pm.ActivityInfo": ActivityInfo,
+        "android.view.inputmethod.EditorInfo": EditorInfo,
         "android.graphics.Typeface": Typeface, "android.util.TypedValue": TypedValue,
         "android.webkit.CookieManager": CookieManager,
         "org.telegram.ui.Components.ScaleStateListAnimator": ScaleStateListAnimator,
         "org.telegram.ui.ActionBar.Theme": Theme,
         "org.telegram.ui.ActionBar.AlertDialog": AlertDialog,
         "org.telegram.ui.Components.BottomSheet": BottomSheet,
+        "org.telegram.ui.ActionBar.BottomSheet": BottomSheet,
         "org.telegram.ui.Components.LayoutHelper": LayoutHelper,
     }
 

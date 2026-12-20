@@ -1683,6 +1683,14 @@ class Base64(JavaObject):
 class TextUtils(JavaObject):
     _java_name = "android.text.TextUtils"
 
+    class TruncateAt:
+        START = "START"
+        MIDDLE = "MIDDLE"
+        END = "END"
+        MARQUEE = "MARQUEE"
+
+    TruncateAt._java_name = "android.text.TextUtils$TruncateAt"
+
     @staticmethod
     def isEmpty(value):
         return value is None or len(str(value)) == 0
@@ -2239,6 +2247,7 @@ _register(Object, Runnable, Integer, Long, Short, Byte, Float, Double, Boolean, 
           Base64, TextUtils, UserObject, ChatObject, BuildVars, FileLog, Utilities, LocaleController,
           MessageObject, Objects, ReflectiveOperationException, NoSuchMethodException, NoSuchFieldException,
           KeyFactory, Signature, X509EncodedKeySpec, Modifier)
+_CLASSES["android.text.TextUtils$TruncateAt"] = TextUtils.TruncateAt
 for _alias, _cls in (("java.util.LinkedList", ArrayList), ("java.util.List", ArrayList),
                      ("java.util.Vector", ArrayList), ("java.util.LinkedHashMap", HashMap),
                      ("java.util.TreeMap", HashMap), ("java.util.Map", HashMap),

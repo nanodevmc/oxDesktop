@@ -1995,6 +1995,11 @@ def _view_click(args):
     return android_views.dispatch_click(args.get("id"))
 
 
+def _view_long_click(args):
+    import android_views
+    return android_views.dispatch_long_click(args.get("id"))
+
+
 def _text_changed(args):
     import android_views
     return android_views.dispatch_text_changed(args.get("id"), args.get("text"))
@@ -2476,6 +2481,7 @@ _METHODS = {
     "request_hook": _request_hook_dispatch,
     "request_callback": _request_callback,
     "view_click": _view_click,
+    "view_long_click": _view_long_click,
     "text_changed": _text_changed,
     "view_editor_action": _view_editor_action,
     "view_touch": _view_touch,

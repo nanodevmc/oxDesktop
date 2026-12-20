@@ -45,11 +45,13 @@ _MODULE_ATTRS = {
     "android.graphics.drawable": frozenset(("ColorDrawable", "GradientDrawable")),
     "android.graphics": frozenset(("Typeface",)),
     "android.util": frozenset(("TypedValue",)),
-    "android.text": frozenset(("TextWatcher", "InputFilter")),
+    "android.text": frozenset(("TextWatcher", "InputFilter", "TextUtils")),
+    "android.content.pm": frozenset(("ActivityInfo",)),
+    "android.view.inputmethod": frozenset(("EditorInfo",)),
     "android.content": frozenset(("DialogInterface", "Context")),
     "android.app": frozenset(("AlertDialog", "Activity")),
     "android.webkit": frozenset(("CookieManager",)),
-    "org.telegram.ui.ActionBar": frozenset(("AlertDialog", "Theme")),
+    "org.telegram.ui.ActionBar": frozenset(("AlertDialog", "Theme", "BottomSheet")),
     "hook_utils": frozenset(("find_class",)),
     "org.telegram.ui": frozenset(("ChatActivity",)),
     "org.telegram.messenger": frozenset(("SendMessagesHelper", "MessagesController", "UserObject")),
@@ -107,6 +109,11 @@ def check(source, meta=None):
         return False, reasons + ["source cannot be parsed"]
 
     imported = {}  # local alias -> module for client modules
+    class_loaders = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.ImportFrom) and node.module == "java":
+            class_loaders.update(alias.asname or alias.name for alias in node.names
+                                 if alias.name == "jclass")
     has_plugin_class = False
     for node in ast.walk(tree):
         if isinstance(node, ast.Import):
@@ -148,6 +155,13 @@ def check(source, meta=None):
         elif isinstance(node, ast.Call):
             func = node.func
             name = getattr(func, "attr", getattr(func, "id", ""))
+            if (name in class_loaders or name == "jclass") and node.args:
+                value = node.args[0]
+                if (isinstance(value, ast.Constant) and isinstance(value.value, str)
+                        and value.value in ("dalvik.system.DexClassLoader",
+                                            "dalvik.system.InMemoryDexClassLoader",
+                                            "dalvik.system.PathClassLoader")):
+                    reasons.append("import " + value.value)
             if name == "add_hook":
                 literal = (node.args and isinstance(node.args[0], ast.Constant)
                            and isinstance(node.args[0].value, str))

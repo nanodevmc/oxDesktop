@@ -34,6 +34,10 @@
 #include <QtGui/QMouseEvent>
 #include <QtGui/QPainter>
 #include <QtGui/QPainterPath>
+#include <QtGui/QRegion>
+#include <QtGui/QPalette>
+#include <QtGui/QResizeEvent>
+#include <QtGui/QStyleHints>
 #include <QtGui/QLinearGradient>
 #include <QtGui/QRadialGradient>
 #include <QtWidgets/QLabel>
@@ -322,6 +326,155 @@ protected:
 
 };
 
+class PluginLineEdit final : public QLineEdit {
+public:
+	using QLineEdit::QLineEdit;
+
+protected:
+	void paintEvent(QPaintEvent *event) override {
+		QLineEdit::paintEvent(event);
+		if (!hasFocus() || hasSelectedText() || !property("cursor_color").isValid()) {
+			return;
+		}
+		auto caret = cursorRect();
+		caret.setLeft(caret.center().x());
+		const auto width = property("cursor_width").toInt();
+		const auto height = property("cursor_size").toInt();
+		caret.setWidth(std::max(1, width));
+		if (height > 0 && height < caret.height()) {
+			caret.moveTop(caret.top() + (caret.height() - height) / 2);
+			caret.setHeight(height);
+		}
+		auto painter = QPainter(this);
+		painter.fillRect(caret, property("cursor_color").value<QColor>());
+	}
+
+};
+
+class ElidingLabel final : public ClickLabel {
+public:
+	using ClickLabel::ClickLabel;
+
+	void setSourceText(const QString &text) {
+		_source = text;
+		refresh();
+	}
+
+	void setElideMode(const QString &mode) {
+		_mode = (mode == u"START"_q) ? Qt::ElideLeft
+			: (mode == u"MIDDLE"_q) ? Qt::ElideMiddle
+			: (mode == u"END"_q) ? Qt::ElideRight
+			: Qt::ElideNone;
+		refresh();
+	}
+
+protected:
+	void resizeEvent(QResizeEvent *event) override {
+		ClickLabel::resizeEvent(event);
+		refresh();
+	}
+
+private:
+	void refresh() {
+		const auto width = std::max(0, contentsRect().width() - 2 * margin());
+		setText((_mode == Qt::ElideNone)
+			? _source
+			: fontMetrics().elidedText(_source, _mode, width));
+	}
+
+	QString _source;
+	Qt::TextElideMode _mode = Qt::ElideNone;
+
+};
+
+class ViewInteraction final : public QObject {
+public:
+	ViewInteraction(QWidget *widget, int64 id)
+	: QObject(widget)
+	, _widget(widget)
+	, _id(id) {
+		setObjectName(u"oxdesk_view_interaction"_q);
+		widget->installEventFilter(this);
+		_timer.setSingleShot(true);
+		QObject::connect(&_timer, &QTimer::timeout, this, [this] {
+			_handled = Extera::Plugins::Call(u"view_long_click"_q, QJsonObject{
+				{ u"id"_q, double(_id) },
+			}).toBool();
+		});
+	}
+
+	void setLongClick(bool enabled) {
+		_longClick = enabled;
+		if (!enabled) {
+			_timer.stop();
+		}
+	}
+
+	void setClip(bool enabled) {
+		_widget->setProperty("clip_to_outline", enabled);
+		_clip = enabled;
+		updateClip();
+	}
+
+protected:
+	bool eventFilter(QObject*, QEvent *event) override {
+		if (event->type() == QEvent::Resize) {
+			updateClip();
+		} else if (event->type() == QEvent::MouseButtonPress) {
+			const auto mouse = static_cast<QMouseEvent*>(event);
+			_handled = false;
+			_start = mouse->pos();
+			if (_longClick && mouse->button() == Qt::LeftButton) {
+				_timer.start(QApplication::styleHints()->mousePressAndHoldInterval());
+			}
+		} else if (event->type() == QEvent::MouseMove) {
+			const auto mouse = static_cast<QMouseEvent*>(event);
+			if ((mouse->pos() - _start).manhattanLength()
+				> QApplication::startDragDistance()) {
+				_timer.stop();
+			}
+		} else if (event->type() == QEvent::MouseButtonRelease) {
+			_timer.stop();
+			if (_handled) {
+				_handled = false;
+				return true;
+			}
+		} else if (event->type() == QEvent::Leave) {
+			_timer.stop();
+		}
+		return false;
+	}
+
+private:
+	void updateClip() {
+		const auto radius = _widget->property("outline_radius").toDouble();
+		if (!_clip || radius <= 0.) {
+			_widget->clearMask();
+			return;
+		}
+		auto path = QPainterPath();
+		path.addRoundedRect(QRectF(_widget->rect()), radius, radius);
+		_widget->setMask(QRegion(path.toFillPolygon().toPolygon()));
+	}
+
+	QWidget *_widget;
+	const int64 _id;
+	QTimer _timer;
+	QPoint _start;
+	bool _longClick = false;
+	bool _clip = false;
+	bool _handled = false;
+
+};
+
+ViewInteraction *Interaction(QWidget *widget, int64 id) {
+	const auto existing = widget->findChild<QObject*>(
+		u"oxdesk_view_interaction"_q, Qt::FindDirectChildrenOnly);
+	return existing
+		? static_cast<ViewInteraction*>(existing)
+		: new ViewInteraction(widget, id);
+}
+
 class ClickWidget final : public QWidget {
 public:
 	ClickWidget(QWidget *parent, int64 id, bool clickable)
@@ -473,6 +626,7 @@ void ApplyBackground(QWidget *widget, const QJsonObject &data) {
 	if (data.isEmpty()) {
 		return;
 	}
+	widget->setProperty("outline_radius", data.value(u"radius"_q).toDouble());
 	const auto kind = data.value(u"kind"_q).toString();
 	if (kind == u"bitmap"_q) {
 		return;
@@ -616,6 +770,32 @@ void ApplyCommon(QWidget *widget, const QJsonObject &node) {
 			padding[2].toInt(), padding[3].toInt());
 	}
 	ApplyBackground(widget, node.value(u"bg"_q).toObject());
+	const auto longClick = node.value(u"long_clickable"_q).toBool();
+	const auto clip = node.value(u"clip_to_outline"_q).toBool();
+	if (longClick || clip) {
+		const auto interaction = Interaction(widget, int64(node.value(u"id"_q).toDouble()));
+		interaction->setLongClick(longClick);
+		interaction->setClip(clip);
+	}
+	if (node.value(u"cursor_color"_q).isDouble()) {
+		widget->setProperty("cursor_color", FromArgb(node.value(u"cursor_color"_q).toInteger()));
+	}
+	for (const auto key : { "cursor_size", "cursor_width", "ime_options" }) {
+		const auto value = node.value(QLatin1String(key));
+		if (value.isDouble()) {
+			widget->setProperty(key, value.toInt());
+		}
+	}
+	if (node.value(u"hint_color"_q).isDouble()) {
+		auto palette = widget->palette();
+		palette.setColor(QPalette::PlaceholderText,
+			FromArgb(node.value(u"hint_color"_q).toInteger()));
+		widget->setPalette(palette);
+	}
+	const auto inputType = node.value(u"input_type"_q).toInt() & 15;
+	if (inputType == 2 || inputType == 3) {
+		widget->setInputMethodHints(Qt::ImhDigitsOnly);
+	}
 	const auto visibility = node.value(u"visibility"_q).toInt(0);
 	if (widget->parentWidget()) {
 		widget->setVisible(visibility == 0);
@@ -729,7 +909,7 @@ void RefreshResource(QLabel *label) {
 	}
 	if (type == u"textview"_q || type == u"edittext"_q) {
 		if (type == u"edittext"_q) {
-			auto edit = new QLineEdit(parent);
+			auto edit = new PluginLineEdit(parent);
 			if (const auto limit = node.value(u"max_length"_q); limit.isDouble()) {
 				edit->setMaxLength(limit.toInt());
 			}
@@ -744,16 +924,17 @@ void RefreshResource(QLabel *label) {
 			QObject::connect(edit, &QLineEdit::returnPressed, [=] {
 				Extera::Plugins::Call(u"view_editor_action"_q, QJsonObject{
 					{ u"id"_q, double(id) },
-					{ u"action_id"_q, 0 },
+					{ u"action_id"_q, edit->property("ime_options").toInt() & 255 },
 				});
 			});
 			ApplySize(edit, QJsonObject());
 			ApplyCommon(edit, node);
 			return edit;
 		}
-		auto label = new ClickLabel(parent);
+		auto label = new ElidingLabel(parent);
 		label->setTextFormat(Qt::PlainText);
-		label->setText(node.value(u"text"_q).toString());
+		label->setSourceText(node.value(u"text"_q).toString());
+		label->setElideMode(node.value(u"ellipsize"_q).toString());
 		const auto single = node.value(u"single_line"_q).toBool(false);
 		label->setWordWrap(!single);
 		auto font = label->font();
@@ -967,6 +1148,10 @@ void ApplyUpdate(const QJsonObject &payload) {
 		if (const auto clickable = dynamic_cast<ClickWidget*>(widget.data())) {
 			clickable->setClickable(payload.value(u"value"_q).toBool());
 		}
+	} else if (op == u"long_clickable"_q) {
+		Interaction(widget, id)->setLongClick(payload.value(u"value"_q).toBool());
+	} else if (op == u"clip_to_outline"_q) {
+		Interaction(widget, id)->setClip(payload.value(u"value"_q).toBool());
 	} else if (op == u"scale_type"_q) {
 		widget->setProperty("scale_type", payload.value(u"value"_q).toInt());
 		widget->update();
@@ -1024,7 +1209,9 @@ void ApplyUpdate(const QJsonObject &payload) {
 			RefreshResource(label);
 		}
 	} else if (op == u"text"_q) {
-		if (auto label = qobject_cast<QLabel*>(widget)) {
+		if (auto label = dynamic_cast<ElidingLabel*>(widget.data())) {
+			label->setSourceText(payload.value(u"value"_q).toString());
+		} else if (auto label = qobject_cast<QLabel*>(widget)) {
 			label->setText(payload.value(u"value"_q).toString());
 		} else if (auto edit = qobject_cast<QLineEdit*>(widget)) {
 			edit->setText(payload.value(u"value"_q).toString());
@@ -1049,6 +1236,25 @@ void ApplyUpdate(const QJsonObject &payload) {
 		if (auto label = qobject_cast<QLabel*>(widget)) {
 			label->setWordWrap(!payload.value(u"value"_q).toBool());
 		}
+	} else if (op == u"ellipsize"_q) {
+		if (auto label = dynamic_cast<ElidingLabel*>(widget.data())) {
+			label->setElideMode(payload.value(u"value"_q).toString());
+		}
+	} else if (op == u"cursor_color"_q) {
+		widget->setProperty("cursor_color", FromArgb(payload.value(u"value"_q).toInteger()));
+		widget->update();
+	} else if (op == u"cursor_size"_q || op == u"cursor_width"_q || op == u"ime_options"_q) {
+		widget->setProperty(op.toUtf8().constData(), payload.value(u"value"_q).toInt());
+		widget->update();
+	} else if (op == u"hint_color"_q) {
+		auto palette = widget->palette();
+		palette.setColor(QPalette::PlaceholderText,
+			FromArgb(payload.value(u"value"_q).toInteger()));
+		widget->setPalette(palette);
+	} else if (op == u"input_type"_q) {
+		const auto type = payload.value(u"value"_q).toInt() & 15;
+		widget->setInputMethodHints((type == 2 || type == 3)
+			? Qt::ImhDigitsOnly : Qt::ImhNone);
 	} else if (op == u"hint"_q) {
 		if (auto edit = qobject_cast<QLineEdit*>(widget)) {
 			edit->setPlaceholderText(payload.value(u"value"_q).toString());
@@ -1075,6 +1281,12 @@ void ApplyUpdate(const QJsonObject &payload) {
 	} else if (op == u"bg"_q) {
 		widget->setStyleSheet(QString());
 		ApplyBackground(widget, payload.value(u"value"_q).toObject());
+		const auto interaction = widget->findChild<QObject*>(
+			u"oxdesk_view_interaction"_q, Qt::FindDirectChildrenOnly);
+		if (interaction) {
+			static_cast<ViewInteraction*>(interaction)->setClip(
+				widget->property("clip_to_outline").toBool());
+		}
 	} else if (op == u"padding"_q) {
 		const auto padding = payload.value(u"value"_q).toArray();
 		if (padding.size() == 4 && widget->layout()) {
