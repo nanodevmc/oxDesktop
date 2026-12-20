@@ -6,7 +6,6 @@ For license and copyright information please follow this link:
 https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "history/view/media/history_view_photo.h"
-#include "oxdesk/oxdesk_see_through_paint.h"
 
 #include "oxdesk/oxdesk_config.h"
 
@@ -786,7 +785,7 @@ bool Photo::paintUserpicFrame(
 		} else {
 			_streamed->frozenFrame = QImage();
 			p.drawImage(rect, _streamed->instance.frame(request));
-			if (markFrameShown && !Extera::RenderingSeeThroughBand) {
+			if (markFrameShown) {
 				_streamed->instance.markFrameShown();
 			}
 		}
