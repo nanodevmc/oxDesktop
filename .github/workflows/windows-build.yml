@@ -534,10 +534,9 @@ jobs:
         id: sccache
         uses: mozilla-actions/sccache-action@v0.0.11
 
-      - name: Wait for incremental CMake build tree
-        wait-all:
-
       - name: Restore Compiler cache (sccache)
+        id: restore_sccache
+        background: true
         if: steps.diff_check.outputs.skip_cpp_build != 'true'
         continue-on-error: true
         uses: actions/cache/restore@v4
@@ -547,20 +546,6 @@ jobs:
           restore-keys: |
             windows-sccache-v2-${{ runner.os }}-
             windows-sccache-${{ runner.os }}-
-
-      - name: Check restored sccache size
-        if: steps.diff_check.outputs.skip_cpp_build != 'true'
-        shell: pwsh
-        run: |
-          $sizeMb = 0.0
-          $sccacheDir = if ($env:SCCACHE_DIR) { $env:SCCACHE_DIR } else { Join-Path $env:GITHUB_WORKSPACE '.sccache' }
-          if (Test-Path $sccacheDir) {
-            $bytes = (Get-ChildItem -Path $sccacheDir -Recurse -File -ErrorAction SilentlyContinue | Measure-Object -Property Length -Sum).Sum
-            if ($bytes) { $sizeMb = [math]::Round($bytes / 1MB, 2) }
-          }
-          "RESTORED_SCCACHE_MB=$sizeMb" >> $env:GITHUB_ENV
-          Write-Host "Restored sccache size: $sizeMb MB"
-          sccache --version
 
       # -vcvars_ver=14.44 is what docs/building-win.md pins for Windows 7
       # support. If a runner's VS install doesn't ship that exact toolset
@@ -578,11 +563,36 @@ jobs:
           Select-String -LiteralPath $file -Pattern 'kExteraBuild ='
 
       - name: Synchronize version from version.txt
+        id: sync_version
+        background: true
         shell: cmd
         run: cd /d %GITHUB_WORKSPACE%\tdesktop && python tools\sync_version.py
 
+      - name: Wait for restored compiler cache
+        wait: restore_sccache
+
+      - name: Check restored sccache size
+        id: check_restored_sccache
+        background: true
+        if: steps.diff_check.outputs.skip_cpp_build != 'true'
+        shell: pwsh
+        run: |
+          $sizeMb = 0.0
+          $sccacheDir = if ($env:SCCACHE_DIR) { $env:SCCACHE_DIR } else { Join-Path $env:GITHUB_WORKSPACE '.sccache' }
+          if (Test-Path $sccacheDir) {
+            $bytes = (Get-ChildItem -Path $sccacheDir -Recurse -File -ErrorAction SilentlyContinue | Measure-Object -Property Length -Sum).Sum
+            if ($bytes) { $sizeMb = [math]::Round($bytes / 1MB, 2) }
+          }
+          "RESTORED_SCCACHE_MB=$sizeMb" >> $env:GITHUB_ENV
+          Write-Host "Restored sccache size: $sizeMb MB"
+          sccache --version
+
+      - name: Wait for restored build tree and version
+        wait: [build_tree, sync_version]
+
       - name: Keep unchanged sources older than the restored build tree
         id: source_mtimes
+        background: true
         # Checkout stamps every file with the current time, which makes
         # Ninja rebuild the whole restored tree. Files whose content matches
         # the last successful build get an old time, so only real changes
@@ -591,8 +601,8 @@ jobs:
         shell: cmd
         run: python tdesktop\tools\ci_source_mtimes.py apply tdesktop tdesktop\out\ox_src_manifest.json
 
-      - name: Wait for embedded Python
-        wait: fetch_python
+      - name: Wait for incremental CMake build tree
+        wait-all:
 
       - name: Configure and build
         id: build
@@ -637,6 +647,8 @@ jobs:
 
       - name: Analyze oxDesktop C++ modules
         if: always() && steps.build.outcome != 'skipped'
+        id: cpp_analysis
+        background: true
         shell: cmd
         run: |
           call "%VCVARS64%" -vcvars_ver=14.44
@@ -695,6 +707,7 @@ jobs:
           }
 
       - name: Save Compiler cache (sccache)
+        id: save_sccache
         background: true
         # Successful object compilations remain valid if another source fails.
         # Preserve those objects so the next fix does not rebuild them all.
@@ -883,10 +896,9 @@ jobs:
           Copy-Item $builtInstaller $finalInstaller -Force
           "BUILD_VERSION=$packageVersion" >> $env:GITHUB_ENV
 
-      - name: Wait for incremental cache saves
-        wait-all:
-
       - name: Publish Cargo cache to Release
+        id: publish_cargo_cache
+        background: true
         # Re-uploading the same dependencies every run took ~3 minutes.
         if: success() && (env.CARGO_CACHE_KEY == '' || env.CARGO_CACHE_KEY != env.CARGO_CACHE_KEY_RESTORED)
         continue-on-error: true
@@ -916,6 +928,8 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Failed to upload Cargo cache.' }
 
       - name: Upload linker map for crash reports
+        id: linker_map
+        background: true
         if: steps.diff_check.outputs.skip_cpp_build != 'true'
         uses: actions/upload-artifact@v4
         with:
@@ -953,3 +967,6 @@ jobs:
           RELEASE_TAG: ${{ github.event.release.tag_name }}
           GH_REPO: ${{ github.repository }}
         run: gh release upload "$env:RELEASE_TAG" "oxDesktop-portable-x64.$env:BUILD_VERSION.zip" "package-build\oxDesktop-setup-x64.$env:BUILD_VERSION.exe" -R "$env:GH_REPO" --clobber
+
+      - name: Wait for incremental cache saves
+        wait: [save_tree, save_sccache]
