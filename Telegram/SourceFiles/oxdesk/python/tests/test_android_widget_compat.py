@@ -13,6 +13,7 @@ from _native_stub import register
 native = register(native)
 
 import _compat
+import android_api
 import android_views
 import oxd_android
 
@@ -60,6 +61,23 @@ class AndroidWidgetTests(unittest.TestCase):
         self.assertEqual(stub.getName(), name)
         self.assertEqual(stub._class.getName(), name)
         self.assertEqual(stub._class.getSimpleName(), "ListAdapter")
+
+    def test_reflection_includes_desktop_methods_alongside_metadata(self):
+        class DesktopClass:
+            def existing(self):
+                return "existing"
+
+            def desktopOnly(self, value):
+                return value
+
+        ref = android_api.ClassRef("example.DesktopClass", DesktopClass)
+        metadata = {"m": [["existing", android_api.PUBLIC, "String", []]]}
+        with patch.object(ref, "_entry", return_value=metadata):
+            methods = ref.getDeclaredMethods()
+            self.assertEqual([method.getName() for method in methods],
+                             ["existing", "desktopOnly"])
+            self.assertEqual(ref.getDeclaredMethod("desktopOnly", object).invoke(
+                DesktopClass(), "value"), "value")
 
 
 if __name__ == "__main__":

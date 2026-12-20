@@ -19,6 +19,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "data/data_credits.h"
 #include "data/data_session.h"
 #include "data/data_user.h"
+#include "extera/extera_plugins.h"
 #include "info/peer_gifts/info_peer_gifts_collections.h"
 #include "info/peer_gifts/info_peer_gifts_common.h"
 #include "info/info_controller.h"
@@ -51,6 +52,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "styles/style_menu_icons.h"
 
 #include <QtWidgets/QApplication>
+#include <cstring>
 
 namespace Info::PeerGifts {
 namespace {
@@ -59,6 +61,32 @@ constexpr auto kPreloadPages = 2;
 constexpr auto kPerPage = 50;
 constexpr auto kScrollFactor = 0.05;
 constexpr auto kPreloadButtonRows = 2;
+
+[[nodiscard]] MTPpayments_SavedStarGifts TransformGifts(
+		not_null<PeerData*> peer,
+		const MTPpayments_SavedStarGifts &result) {
+	if (!Extera::Plugins::Started()) {
+		return result;
+	}
+	auto buffer = mtpBuffer();
+	result.write(buffer);
+	const auto bytes = QByteArray(
+		reinterpret_cast<const char*>(buffer.constData()),
+		buffer.size() * sizeof(mtpPrime));
+	const auto changed = Extera::Plugins::TransformPluginData(
+		u"gifts_list"_q,
+		Extera::Plugins::DialogId(peer),
+		bytes);
+	if (changed == bytes || changed.size() % sizeof(mtpPrime)) {
+		return result;
+	}
+	buffer.resize(changed.size() / sizeof(mtpPrime));
+	std::memcpy(buffer.data(), changed.constData(), changed.size());
+	auto from = buffer.constData();
+	const auto till = from + buffer.size();
+	auto parsed = MTPpayments_SavedStarGifts();
+	return (parsed.read(from, till) && from == till) ? parsed : result;
+}
 
 [[nodiscard]] GiftDescriptor DescriptorForGift(
 		not_null<PeerData*> to,
@@ -721,7 +749,8 @@ void InnerWidget::loadMore() {
 }
 
 void InnerWidget::loaded(const MTPpayments_SavedStarGifts &result) {
-	const auto &data = result.data();
+	const auto gifts = TransformGifts(_peer, result);
+	const auto &data = gifts.data();
 
 	_loadMoreRequestId = 0;
 	_collectionsLoadedCallback = nullptr;

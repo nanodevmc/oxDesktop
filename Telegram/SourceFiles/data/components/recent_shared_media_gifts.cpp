@@ -15,10 +15,14 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "data/data_document.h"
 #include "data/data_peer.h"
 #include "data/data_session.h"
+#include "extera/extera_plugins.h"
 #include "lang/lang_keys.h"
 #include "main/main_app_config.h"
 #include "main/main_session.h"
 #include "ui/toast/toast.h"
+
+#include <QtCore/QJsonArray>
+#include <set>
 
 namespace Data {
 namespace {
@@ -26,6 +30,42 @@ namespace {
 constexpr auto kReloadThreshold = 60 * crl::time(1000);
 constexpr auto kMaxGifts = 3;
 constexpr auto kMaxPinnedGifts = 6;
+
+QString PluginGiftId(const SavedStarGiftId &id) {
+	return id.isUser()
+		? u"u"_q + QString::number(id.userMessageId().bare)
+		: u"c"_q + QString::number(id.chatSavedId());
+}
+
+QJsonObject GiftAction(
+		not_null<PeerData*> peer,
+		const std::vector<SavedStarGift> &gifts,
+		QJsonObject action) {
+	auto entries = QJsonArray();
+	for (const auto &gift : gifts) {
+		entries.push_back(QJsonObject{
+			{ u"id"_q, PluginGiftId(gift.manageId) },
+			{ u"pinned"_q, gift.pinned },
+			{ u"date"_q, double(gift.date) },
+		});
+	}
+	if (action.value(u"action"_q).toString() == u"toggle"_q) {
+		const auto target = action.value(u"target"_q).toString();
+		const auto found = ranges::any_of(gifts, [&](const SavedStarGift &gift) {
+			return PluginGiftId(gift.manageId) == target;
+		});
+		if (!found) {
+			entries.push_back(QJsonObject{
+				{ u"id"_q, target },
+				{ u"pinned"_q, false },
+			});
+		}
+	}
+	action.insert(u"gifts"_q, entries);
+	return Extera::Plugins::NotifyGiftAction(
+		Extera::Plugins::DialogId(peer),
+		action);
+}
 
 } // namespace
 
@@ -178,6 +218,39 @@ void RecentSharedMediaGifts::togglePinned(
 				}
 			}
 		}
+		const auto decision = GiftAction(peer, gifts, QJsonObject{
+			{ u"action"_q, u"toggle"_q },
+			{ u"target"_q, PluginGiftId(manageId) },
+			{ u"pinned"_q, pinned },
+			{ u"limit"_q, limit },
+		});
+		if (decision.contains(u"order"_q)) {
+			const auto order = decision.value(u"order"_q).toArray();
+			auto selected = std::vector<SavedStarGiftId>();
+			for (const auto &value : order) {
+				const auto key = value.toString();
+				if (key == PluginGiftId(manageId)) {
+					selected.push_back(manageId);
+					continue;
+				}
+				for (const auto &gift : gifts) {
+					if (gift.pinned && PluginGiftId(gift.manageId) == key) {
+						selected.push_back(gift.manageId);
+						break;
+					}
+				}
+			}
+			const auto hasTarget = ranges::find(selected, manageId)
+				!= end(selected);
+			if (selected.size() != order.size()
+				|| selected.size() > limit
+				|| hasTarget != pinned
+				|| std::set<SavedStarGiftId>(
+					begin(selected), end(selected)).size() != selected.size()) {
+				return;
+			}
+			manageIds = std::move(selected);
+		}
 
 		const auto updateLocal = [=] {
 				using GiftAction = Data::GiftUpdate::Action;
@@ -259,6 +332,29 @@ void RecentSharedMediaGifts::reorderPinned(
 			manageIds.push_back(gift.manageId);
 		}
 		base::reorder(manageIds, oldPosition, newPosition);
+		const auto decision = GiftAction(peer, gifts, QJsonObject{
+			{ u"action"_q, u"reorder"_q },
+			{ u"from"_q, oldPosition },
+			{ u"to"_q, newPosition },
+		});
+		if (decision.contains(u"order"_q)) {
+			const auto order = decision.value(u"order"_q).toArray();
+			auto selected = std::vector<SavedStarGiftId>();
+			for (const auto &value : order) {
+				for (const auto &gift : gifts) {
+					if (PluginGiftId(gift.manageId) == value.toString()) {
+						selected.push_back(gift.manageId);
+						break;
+					}
+				}
+			}
+			if (selected.size() != gifts.size()
+				|| std::set<SavedStarGiftId>(
+					begin(selected), end(selected)).size() != selected.size()) {
+				return;
+			}
+			manageIds = std::move(selected);
+		}
 
 		updatePinnedOrder(show, peer, gifts, manageIds, nullptr);
 	};

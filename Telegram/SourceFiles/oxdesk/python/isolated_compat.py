@@ -417,6 +417,7 @@ def _send_text(peer, text, *args, **kwargs):
 
 
 def _make_modules():
+    import isolated_files
     base = types.ModuleType("base_plugin")
     for name, value in (
         ("BasePlugin", BasePlugin), ("HookResult", HookResult),
@@ -461,6 +462,8 @@ def _make_modules():
     client.__getattr__ = lambda name: _Unsupported("client_utils").__getattr__(name)
     return {
         **modules,
+        "file_utils": isolated_files.module(_plugin_id, _call),
+        "pathlib": isolated_files.pathlib_module(_call),
         "base_plugin": base,
         "ui.bulletin": bulletin,
         "ui.alert": alert,
@@ -542,6 +545,15 @@ def load(path, plugin_id, transport):
     global _transport, _plugin_id, _instance
     _transport = transport
     _plugin_id = plugin_id
+    import os
+    import isolated_requests
+
+    wheels = os.path.join(os.path.dirname(__file__), "vendor_wheels")
+    if os.path.isdir(wheels):
+        for name in sorted(os.listdir(wheels)):
+            if name.endswith(".whl"):
+                sys.path.insert(0, os.path.join(wheels, name))
+    isolated_requests.install(_call)
     isolated_ui.configure(_call)
     for name, module in _make_modules().items():
         sys.modules[name] = module

@@ -14,6 +14,7 @@ import tl_runtime
 from saved_tags import reaction_key, ReactionsLayoutInBubble
 
 TLRPC = tl_runtime.TLRPC
+_full_users = {}
 
 
 def peer_info(dialog_id):
@@ -215,11 +216,19 @@ class MessagesController(_Instance):
         return get_user(user_id)
 
     def getUserFull(self, user_id):
+        if int(user_id) in _full_users:
+            return _full_users[int(user_id)]
         info = peer_info(user_id)
         if info.get("type") != "user" or not info.get("full_loaded"):
             return None
         return TLRPC.TL_userFull(id=int(info.get("bare_id") or user_id),
                                  about=info.get("about") or None)
+
+    def processUserInfo(self, full, *args):
+        return full
+
+    def putUserFull(self, user_id, full):
+        _full_users[int(user_id)] = full
 
     def loadFullUser(self, user, class_guid=0, force=False):
         user_id = int(getattr(user, "id", user) or 0)
@@ -453,6 +462,10 @@ class ChatActivity(_Instance):
 
 
 class ProfileActivity(ChatActivity):
+    def __init__(self, dialog):
+        super().__init__(dialog)
+        self.userInfo = _full_users.get(int(dialog))
+
     def getClass(self):
         import tl_runtime
         return tl_runtime._ClassInfo("ProfileActivity")
@@ -462,6 +475,15 @@ class ProfileActivity(ChatActivity):
 
     def getChatId(self):
         return -self._dialog_id if self._dialog_id < 0 else 0
+
+    def updateProfileData(self):
+        self.userInfo = _full_users.get(self._dialog_id, self.userInfo)
+
+    def updateListAnimated(self, *args):
+        return None
+
+    def didReceivedNotification(self, *args):
+        return None
 
 
 class DialogsActivity(ChatActivity):
@@ -755,6 +777,8 @@ class AccountInstance(_Instance):
 
 
 def install(shims):
+    import oxd_gifts
+    oxd_gifts.install(shims)
     tgnet = shims.setdefault("org.telegram.tgnet", {})
     tgnet.update({
         "TLRPC": TLRPC,
