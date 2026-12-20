@@ -20,6 +20,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "core/version.h"
 #include "history/history_location_manager.h"
 #include "core/crash_reports.h"
+#include "oxdesk/oxdesk_app_icon.h"
 #include "core/version.h"
 
 #include <QtCore/QOperatingSystemVersion>
@@ -189,6 +190,7 @@ bool ManageAppLink(
 	QString exe = QDir::toNativeSeparators(cExeDir() + cExeName()), dir = QDir::toNativeSeparators(QDir(cWorkingDir()).absolutePath());
 	shellLink->SetArguments(args);
 	shellLink->SetPath(exe.toStdWString().c_str());
+	shellLink->SetIconLocation(exe.toStdWString().c_str(), 0);
 	shellLink->SetWorkingDirectory(dir.toStdWString().c_str());
 	shellLink->SetDescription(description);
 
@@ -672,12 +674,21 @@ bool OpenSystemSettings(SystemSettingsType type) {
 }
 
 void NewVersionLaunched(int oldVersion) {
+	if (Extera::AppIcon::UsesCustomIcon()) {
+		Extera::AppIcon::ApplyToShortcuts();
+	}
 	if (oldVersion <= 4009009) {
 		AppUserModelId::CheckPinned();
 	}
-	if (oldVersion > 0 && oldVersion < 2008012) {
-		// Reset icons cache, because we've changed the application icon.
+	if (oldVersion > 0) {
 		if (Dlls::SHChangeNotify) {
+			const auto exe = QDir::toNativeSeparators(
+				cExeDir() + cExeName()).toStdWString();
+			Dlls::SHChangeNotify(
+				SHCNE_UPDATEITEM,
+				SHCNF_PATHW,
+				exe.c_str(),
+				nullptr);
 			Dlls::SHChangeNotify(
 				SHCNE_ASSOCCHANGED,
 				SHCNF_IDLIST,

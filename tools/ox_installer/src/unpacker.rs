@@ -501,6 +501,7 @@ pub fn run_install(options: &InstallOptions, cancel_flag: &AtomicBool) -> Result
         stage_payload(&root, None, options, cancel_flag, &mut archive)?;
         return Ok(());
     }
+    let updating = root.join("oxDesktop.exe").is_file();
 
     // Keep staging and backups on the destination volume for atomic file replacement.
     let lock = root.join(".ox-install-lock");
@@ -528,6 +529,7 @@ pub fn run_install(options: &InstallOptions, cancel_flag: &AtomicBool) -> Result
     result?;
     let target_dir = without_verbatim_prefix(&root);
     let target_exe = target_dir.join("oxDesktop.exe");
+    crate::shortcuts::refresh_shell_item(&target_exe);
 
     // Migrate old app-root Python DLL copies only after the private assembly has
     // been installed. Preserve files changed independently by the user.
@@ -549,12 +551,14 @@ pub fn run_install(options: &InstallOptions, cancel_flag: &AtomicBool) -> Result
             let desktop_dir = Path::new(&user_profile).join("Desktop");
             if desktop_dir.exists() {
                 let shortcut_file = desktop_dir.join("oxDesktop.lnk");
-                integrated &= crate::shortcuts::create_shortcut(
-                    &shortcut_file,
-                    &target_exe,
-                    "oxDesktop - Secure Telegram Client",
-                    &target_dir,
-                );
+                if !updating || !shortcut_file.is_file() {
+                    integrated &= crate::shortcuts::create_shortcut(
+                        &shortcut_file,
+                        &target_exe,
+                        "oxDesktop - Secure Telegram Client",
+                        &target_dir,
+                    );
+                }
             }
         }
     }
@@ -569,12 +573,14 @@ pub fn run_install(options: &InstallOptions, cancel_flag: &AtomicBool) -> Result
                 .join("oxDesktop");
             let _ = fs::create_dir_all(&start_menu_programs);
             let shortcut_file = start_menu_programs.join("oxDesktop.lnk");
-            integrated &= crate::shortcuts::create_shortcut(
-                &shortcut_file,
-                &target_exe,
-                "oxDesktop - Secure Telegram Client",
-                &target_dir,
-            );
+            if !updating || !shortcut_file.is_file() {
+                integrated &= crate::shortcuts::create_shortcut(
+                    &shortcut_file,
+                    &target_exe,
+                    "oxDesktop - Secure Telegram Client",
+                    &target_dir,
+                );
+            }
         }
     }
 
