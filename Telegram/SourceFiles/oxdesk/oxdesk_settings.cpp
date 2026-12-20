@@ -3639,13 +3639,16 @@ void AddCategoryGrid(SectionBuilder &builder) {
 void BuildPluginsEngine(SectionBuilder &builder) {
 	builder.addSubsectionTitle(tr::lng_extera_plugins_settings());
 	builder.card([&] {
-		for (const auto &[key, title] : {
-			std::pair{ u"plugins_window_width_percent"_q, &tr::lng_oxd_plugin_window_width },
-			std::pair{ u"plugins_window_height_percent"_q, &tr::lng_oxd_plugin_window_height } }) {
-			AddSlider(builder, key, *title,
-				{ 40, 50, 60, 70, 80, 90, 100 }, {},
-				[](int value) { return QString::number(value) + u"%"_q; });
-		}
+		AddSlider(builder, u"plugins_window_width_percent"_q,
+			tr::lng_oxd_plugin_window_width,
+			{ 40, 50, 60, 70, 80, 90, 100 }, {},
+			[](int value) { return QString::number(value) + u"%"_q; });
+		AddAbout(builder, tr::lng_oxd_plugin_window_width_about());
+		AddSlider(builder, u"plugins_window_height_percent"_q,
+			tr::lng_oxd_plugin_window_height,
+			{ 40, 50, 60, 70, 80, 90, 100 }, {},
+			[](int value) { return QString::number(value) + u"%"_q; });
+		AddAbout(builder, tr::lng_oxd_plugin_window_height_about());
 	});
 	builder.addSkip();
 	const auto controller = builder.controller();
@@ -3696,13 +3699,15 @@ void BuildPluginsEngine(SectionBuilder &builder) {
 		AddToggle(
 			builder,
 			u"plugins_safe_mode"_q,
-			tr::lng_extera_plugins_safe());
+			tr::lng_extera_plugins_safe(),
+			{},
+			tr::lng_extera_plugins_safe_about());
 		AddToggle(
 			builder,
 			u"plugins_no_auto_safe"_q,
 			tr::lng_oxd_no_auto_safe());
 	});
-	AddAbout(builder, tr::lng_extera_plugins_safe_about());
+
 
 	// Export used to sit between the toggles and the safe mode note, as an
 	// icon-less row that did not line up with the rest; it has its own card.

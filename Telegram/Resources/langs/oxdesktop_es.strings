@@ -942,3 +942,17 @@
 "lng_oxd_plugin_port_saved" = "El complemento adaptado se guardó para revisión. Puedes instalarlo desde la carpeta abierta.";
 "lng_oxd_main_menu_width" = "Ancho del menú principal";
 "lng_oxd_delete_local_copy" = "¿Eliminar la copia guardada localmente de este mensaje?";
+
+"lng_oxd_plugin_window_width" = "Ancho de la ventana del plugin";
+
+"lng_oxd_plugin_window_height" = "Altura de la ventana del plugin";
+
+"lng_oxd_plugin_window_width_about" = "Ancho predeterminado como porcentaje de la ventana del cliente.";
+
+"lng_oxd_plugin_window_height_about" = "Altura predeterminada. Puedes redimensionar la ventana desde la esquina inferior derecha.";
+
+"lng_oxd_plugins_refresh" = "Actualizar lista de plugins";
+
+"lng_oxd_plugins_refreshed" = "Lista de plugins actualizada";
+
+"lng_oxd_plugins_refresh_failed" = "No se pudo actualizar la lista de plugins";
