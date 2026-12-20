@@ -936,3 +936,17 @@
 "lng_oxd_plugin_port_saved" = "Перенесений плагін збережено для перевірки. Його можна встановити з відкритої папки.";
 "lng_oxd_main_menu_width" = "Ширина головного меню";
 "lng_oxd_delete_local_copy" = "Видалити локально збережену копію цього повідомлення?";
+
+"lng_oxd_plugin_window_width" = "Ширина вікна плагіна";
+
+"lng_oxd_plugin_window_height" = "Висота вікна плагіна";
+
+"lng_oxd_plugin_window_width_about" = "Типова ширина вікна у відсотках від ширини клієнта.";
+
+"lng_oxd_plugin_window_height_about" = "Типова висота вікна. Відкрите вікно можна розтягнути за правий нижній кут.";
+
+"lng_oxd_plugins_refresh" = "Оновити список плагінів";
+
+"lng_oxd_plugins_refreshed" = "Список плагінів оновлено";
+
+"lng_oxd_plugins_refresh_failed" = "Не вдалося оновити список плагінів";

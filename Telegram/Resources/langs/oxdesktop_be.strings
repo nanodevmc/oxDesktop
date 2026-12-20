@@ -936,3 +936,17 @@
 "lng_oxd_plugin_port_saved" = "Перанесеная ўбудова захаваная для праверкі. Яе можна ўсталяваць з адкрытай папкі.";
 "lng_oxd_main_menu_width" = "Шырыня галоўнага меню";
 "lng_oxd_delete_local_copy" = "Выдаліць лакальна захаваную копію гэтага паведамлення?";
+
+"lng_oxd_plugin_window_width" = "Шырыня акна плагіна";
+
+"lng_oxd_plugin_window_height" = "Вышыня акна плагіна";
+
+"lng_oxd_plugin_window_width_about" = "Прадвызначаная шырыня акна ў працэнтах ад шырыні кліента.";
+
+"lng_oxd_plugin_window_height_about" = "Прадвызначаная вышыня акна. Адкрытае акно можна расцягнуць за правы ніжні кут.";
+
+"lng_oxd_plugins_refresh" = "Абнавіць спіс плагінаў";
+
+"lng_oxd_plugins_refreshed" = "Спіс плагінаў абноўлены";
+
+"lng_oxd_plugins_refresh_failed" = "Не ўдалося абнавіць спіс плагінаў";

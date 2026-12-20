@@ -10669,3 +10669,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 "lng_oxd_sdk_update_ready" = "Version {version} is installed. Restart oxDesktop to activate it.";
 "lng_oxd_sdk_update_incompatible" = "Version {version} requires a newer oxDesktop.";
 "lng_oxd_sdk_update_downloading" = "Downloading and installing the SDK...";
+
+"lng_oxd_plugin_window_width_about" = "Default width for plugin windows, as a percentage of the client window.";
+
+"lng_oxd_plugin_window_height_about" = "Default height for plugin windows. Resize an open window from its bottom-right corner.";
