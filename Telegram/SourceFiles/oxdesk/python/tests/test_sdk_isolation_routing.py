@@ -153,60 +153,42 @@ class JavaSdkTests(unittest.TestCase):
 
 
 class IsolationRoutingTests(unittest.TestCase):
-    def test_enabled_isolation_never_instantiates_in_process(self):
+    def test_compatible_plugin_always_uses_worker(self):
         record = extera_host.Record("test.plugin", {"id": "test"})
-        with patch.object(extera_host, "_auto_isolation", True), \
-                patch.object(extera_host, "_blocked_reason", return_value=None), \
-                patch.object(extera_host, "_auto_isolation_compatible", return_value=True), \
-                patch.object(extera_host, "_activate_isolated_worker") as worker, \
-                patch.object(extera_host, "_instantiate") as instantiate:
+        with patch.object(extera_host, "_blocked_reason", return_value=None),                 patch.object(extera_host, "_auto_isolation_compatible", return_value=True),                 patch.object(extera_host, "_activate_isolated_worker") as worker,                 patch.object(extera_host, "_instantiate") as instantiate:
+            extera_host._set_auto_isolation({"enabled": False})
             extera_host._activate(record)
         worker.assert_called_once_with(record, mode="compat")
         instantiate.assert_not_called()
 
-    def test_compat_manifest_routes_to_worker(self):
-        record = extera_host.Record("test.plugin", {"id": "test", "isolation": "compat"})
-        with patch.object(extera_host, "_blocked_reason", return_value=None), \
-                patch.object(extera_host, "_auto_isolation_compatible", return_value=True), \
-                patch.object(extera_host, "_activate_isolated_worker") as worker, \
-                patch.object(extera_host, "_instantiate") as instantiate:
+    def test_plugin_metadata_cannot_override_routing(self):
+        record = extera_host.Record("test.plugin", {"id": "test", "isolation": "unknown"})
+        with patch.object(extera_host, "_blocked_reason", return_value=None),                 patch.object(extera_host, "_auto_isolation_compatible", return_value=True),                 patch.object(extera_host, "_activate_isolated_worker") as worker:
             extera_host._activate(record)
         worker.assert_called_once_with(record, mode="compat")
-        instantiate.assert_not_called()
 
-    def test_compat_manifest_cannot_bypass_classification(self):
-        record = extera_host.Record("test.plugin", {"id": "test", "isolation": "compat"})
-        with patch.object(extera_host, "_blocked_reason", return_value=None), \
-                patch.object(extera_host, "_auto_isolation_compatible", return_value=False), \
-                patch.object(extera_host, "_activate_isolated_worker") as worker:
+    def test_incompatible_plugin_retains_reasons_and_uses_client(self):
+        record = extera_host.Record("test.plugin", {"id": "test"})
+        def incompatible(item):
+            item.isolation_reasons = ["import android"]
+            return False
+        def load_library(item):
+            item.library = True
+        with patch.object(extera_host, "_blocked_reason", return_value=None),                 patch.object(extera_host, "_auto_isolation_compatible", side_effect=incompatible),                 patch.object(extera_host, "_activate_isolated_worker") as worker,                 patch.object(extera_host, "_instantiate", side_effect=load_library) as instantiate:
             extera_host._activate(record)
-        self.assertTrue(record.isolation_blocked)
-        self.assertTrue(record.error)
         worker.assert_not_called()
+        instantiate.assert_called_once_with(record)
+        self.assertEqual(record.isolation_reasons, ["import android"])
 
-    def test_switch_restarts_enabled_plugins(self):
+    def test_plugin_import_is_blocked_when_compatible(self):
         record = extera_host.Record("test.plugin", {"id": "test"})
-        with patch.object(extera_host, "_auto_isolation", False), \
-                patch.object(extera_host, "_safe_mode", False), \
-                patch.dict(extera_host._records, {"test": record}, clear=True), \
-                patch.object(extera_host, "is_enabled", return_value=True), \
-                patch.object(extera_host, "_deactivate") as stop, \
-                patch.object(extera_host, "_activate") as start, \
-                patch.object(record, "info", return_value={}):
-            extera_host._set_auto_isolation({"enabled": True})
-        stop.assert_called_once_with(record)
-        start.assert_called_once_with(record)
-
-    def test_plugin_import_is_blocked_in_isolation(self):
-        record = extera_host.Record("test.plugin", {"id": "test"})
-        with patch.object(extera_host, "_auto_isolation", True), \
-                patch.dict(extera_host._records, {"test": record}, clear=True):
+        with patch.object(extera_host, "_auto_isolation_compatible", return_value=True),                 patch.dict(extera_host._records, {"test": record}, clear=True):
             with self.assertRaises(ImportError):
                 extera_host._PluginModuleFinder().find_spec("test")
 
     def test_unverified_worker_preserves_requested_state(self):
         record = extera_host.Record("test.plugin", {"id": "test"})
-        with patch.object(extera_host, "_auto_isolation", True),                 patch.object(extera_host, "LINUX_PLUGIN_WORKER_RUNTIME_VERIFIED", False),                 patch.object(extera_host, "WINDOWS_PLUGIN_WORKER_RUNTIME_VERIFIED", False),                 patch.object(extera_host, "_set_enabled_state") as save:
+        with patch.object(extera_host, "LINUX_PLUGIN_WORKER_RUNTIME_VERIFIED", False),                 patch.object(extera_host, "WINDOWS_PLUGIN_WORKER_RUNTIME_VERIFIED", False),                 patch.object(extera_host, "_set_enabled_state") as save:
             extera_host._activate_isolated_worker(record, mode="compat")
         self.assertTrue(record.isolation_blocked)
         self.assertTrue(record.error)

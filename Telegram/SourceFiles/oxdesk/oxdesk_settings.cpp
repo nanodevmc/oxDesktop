@@ -3736,13 +3736,6 @@ void BuildPluginsEngine(SectionBuilder &builder) {
 		}
 		AddToggle(
 			builder,
-		u"plugins_auto_isolation_v2"_q,
-			tr::lng_oxd_plugins_auto_isolation(),
-			{},
-			tr::lng_oxd_plugins_auto_isolation_about(),
-			true);
-		AddToggle(
-			builder,
 			u"plugins_safe_mode"_q,
 			tr::lng_extera_plugins_safe());
 		AddToggle(
