@@ -20,6 +20,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "history/history_item.h"
 #include "main/main_app_config.h"
 #include "main/main_session.h"
+#include "oxdesk/oxdesk_bot_account.h"
 #include "window/window_separate_id.h"
 #include "window/window_session_controller.h"
 
@@ -662,6 +663,9 @@ NewsReadMark::Unread NewsReadMark::CurrentUnread(
 }
 
 void NewsReadMark::requestRefresh(const base::flat_set<PeerId> &channels) {
+	if (Extera::BotAccount::Is(_session)) {
+		return;
+	}
 	auto histories = std::vector<not_null<History*>>();
 	for (const auto peerId : channels) {
 		if (const auto history = TrackedHistory(_session, peerId)) {

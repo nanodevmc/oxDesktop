@@ -21,6 +21,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "history/history_item.h"
 #include "history/history_unread_things.h"
 #include "main/main_session.h"
+#include "oxdesk/oxdesk_bot_account.h"
 #include "storage/storage_facade.h"
 #include "storage/storage_shared_media.h"
 #include "tgw/tgw_storage.h"
@@ -296,6 +297,12 @@ void SavedMessages::clearAllUnreadReactions() {
 }
 
 void SavedMessages::sendLoadMore() {
+	if (Extera::BotAccount::Is(&session())) {
+		markUnsupported();
+		_chatsList.setLoaded();
+		_pinnedLoaded = true;
+		return;
+	}
 	if (_loadMoreRequestId) {
 		return;
 	}
@@ -343,6 +350,11 @@ void SavedMessages::sendLoadMore() {
 }
 
 void SavedMessages::loadPinned() {
+	if (Extera::BotAccount::Is(&session())) {
+		markUnsupported();
+		_pinnedLoaded = true;
+		return;
+	}
 	if (_pinnedRequestId || parentChat()) {
 		return;
 	}
@@ -453,7 +465,7 @@ SavedMessages::ApplyResult SavedMessages::applyReceivedSublists(
 			}
 			entry->updateChatListExistence();
 		}
-	} else if (!lastValid) {
+	} else if (!lastValid && !result.offset.id) {
 		LOG(("API Error: Unknown message in the end of a slice."));
 		result.allLoaded = true;
 	} else if (dialogs.type() == mtpc_messages_savedDialogs) {

@@ -35,6 +35,7 @@ constexpr auto kHistoryLimit = 200;
 constexpr auto kFewMessages = 40;
 constexpr auto kDiscoverWindows = 20;
 constexpr auto kHistoryScanWindows = 20;
+constexpr auto kChannelRetryDelay = 5 * crl::time(60 * 1000);
 constexpr auto kCacheMagic = quint32(0x0D8B0C01);
 constexpr auto kCacheVersion = qint32(1);
 
@@ -167,6 +168,15 @@ public:
 		return _scanCursor;
 	}
 	void setScanCursor(MsgId id);
+	[[nodiscard]] bool channelAvailable(PeerId peer, uint64 hash) const {
+		const auto i = _channelFailures.find(peer);
+		return hash && (i == end(_channelFailures)
+			|| i->second.first != hash
+			|| crl::now() >= i->second.second);
+	}
+	void channelFailed(PeerId peer, uint64 hash) {
+		_channelFailures[peer] = { hash, crl::now() + kChannelRetryDelay };
+	}
 
 	template <typename Callback>
 	void enumerateMessages(PeerId only, Callback &&callback) const {
@@ -191,6 +201,7 @@ private:
 	const QString _idsPath;
 	const QString _cachePath;
 	base::flat_map<PeerId, Entry> _chats;
+	base::flat_map<PeerId, std::pair<uint64, crl::time>> _channelFailures;
 	base::flat_map<PeerId, QByteArray> _users;
 	base::flat_map<PeerId, QByteArray> _chatsData;
 	MsgId _scanCursor = 0;
@@ -641,6 +652,14 @@ mtpRequestId FetchIds(
 		return 0;
 	}
 	const auto channelPeer = channel ? channel->id : PeerId();
+	const auto channelHash = channel ? channel->accessHash() : 0;
+	if (channel && (channel->isForbidden()
+		|| !channelHash
+		|| (Find(session) && !Find(session)->channelAvailable(
+			channelPeer, channelHash)))) {
+		base::take(state->done)({});
+		return 0;
+	}
 	const auto finishOne = [=] {
 		if (--state->pending == 0 && state->done) {
 			base::take(state->done)(base::take(state->result));
@@ -687,7 +706,15 @@ mtpRequestId FetchIds(
 			to.chats.append(part.chats);
 			finishOne();
 		});
-		const auto failed = crl::guard(session, [=] {
+		const auto failed = crl::guard(session, [=](const MTP::Error &error) {
+			if (channelPeer && (error.type() == u"CHANNEL_INVALID"_q
+				|| error.type() == u"CHANNEL_PRIVATE"_q
+				|| error.type() == u"PEER_ID_INVALID"_q
+				|| error.type() == u"USER_NOT_PARTICIPANT"_q)) {
+				if (const auto tracker = Find(session)) {
+					tracker->channelFailed(channelPeer, channelHash);
+				}
+			}
 			finishOne();
 		});
 		const auto id = channel
@@ -916,10 +943,12 @@ void LoadDialogEntries(
 			|| i->second.messages.contains(i->second.lastId)) {
 			continue;
 		}
-		if (const auto channel = session->data().channelLoaded(
-				peerToChannel(peer))) {
-			channels.emplace_back(channel, i->second.lastId);
-		} else if (!peer.is<ChannelId>()) {
+		if (peer.is<ChannelId>()) {
+			if (const auto channel = session->data().channelLoaded(
+					peerToChannel(peer))) {
+				channels.emplace_back(channel, i->second.lastId);
+			}
+		} else {
 			common.push_back(i->second.lastId);
 		}
 	}

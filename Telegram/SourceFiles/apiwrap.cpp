@@ -1288,6 +1288,10 @@ void ApiWrap::reloadPinnedDialogs(Data::Folder *folder) {
 mtpRequestId ApiWrap::sendPinnedDialogsRequest(
 		Data::Folder *folder,
 		Fn<void()> finish) {
+	if (Extera::BotAccount::Is(_session)) {
+		base::call_delayed(0, _session, std::move(finish));
+		return 0;
+	}
 	return request(MTPmessages_GetPinnedDialogs(
 		MTP_int(folder ? folder->id() : 0)
 	)).done([=](const MTPmessages_PeerDialogs &result) {
@@ -1498,7 +1502,7 @@ void ApiWrap::gotUserFull(
 void ApiWrap::requestPeerSettings(not_null<PeerData*> peer) {
 	if (!_requestedPeerSettings.emplace(peer).second) {
 		return;
-	} else if (peer->isMonoforum()) {
+	} else if (peer->isMonoforum() || Extera::BotAccount::Is(_session)) {
 		peer->setBarSettings(PeerBarSettings());
 		_requestedPeerSettings.erase(peer);
 		return;
@@ -3226,6 +3230,10 @@ void ApiWrap::refreshFileReference(
 			fail();
 		}
 	}, [&](Data::FileOriginCloudDraft data) {
+		if (Extera::BotAccount::Is(_session)) {
+			fail();
+			return;
+		}
 		const auto peer = _session->data().peer(data.peerId);
 		if (data.topicRootId) {
 			request(MTPmessages_GetForumTopicsByID(
@@ -3787,6 +3795,28 @@ void ApiWrap::requestMessageAfterTime(
 	PeerId monoforumPeerId,
 	TimeId when,
 	Callback &&callback) {
+	if (Extera::BotAccount::Is(_session)) {
+		if (topicRootId || monoforumPeerId) {
+			callback(ShowAtUnreadMsgId);
+			return;
+		}
+		Extera::BotAccount::RequestCachedHistory(peer, 0, 0, crl::guard(
+			_session,
+			[when, callback = std::forward<Callback>(callback)](
+					const MTPmessages_Messages &result) {
+				if (result.type() == mtpc_messages_messages) {
+					const auto &messages = result.c_messages_messages().vmessages().v;
+					for (auto i = messages.rbegin(); i != messages.rend(); ++i) {
+						if (DateFromMessage(*i) >= when) {
+							callback(IdFromMessage(*i));
+							return;
+						}
+					}
+				}
+				callback(ShowAtUnreadMsgId);
+			}));
+		return;
+	}
 	// API returns a message with date <= offset_date.
 	// So we request a message with offset_date = desired_date - 1 and add_offset = -1.
 	// This should give us the first message with date >= desired_date.

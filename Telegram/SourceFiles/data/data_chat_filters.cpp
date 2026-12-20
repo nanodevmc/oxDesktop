@@ -26,6 +26,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "history/history_unread_things.h"
 #include "main/main_app_config.h"
 #include "main/main_session.h"
+#include "oxdesk/oxdesk_bot_account.h"
 #include "ui/chat/more_chats_bar.h"
 #include "ui/ui_utility.h"
 
@@ -1050,6 +1051,9 @@ rpl::producer<TagColorChanged> ChatFilters::tagColorChanged() const {
 }
 
 bool ChatFilters::loadNextExceptions(bool chatsListLoaded) {
+	if (Extera::BotAccount::Is(&_owner->session())) {
+		return false;
+	}
 	if (_exceptionsLoadRequestId) {
 		return true;
 	} else if (!chatsListLoaded
@@ -1106,6 +1110,9 @@ void ChatFilters::refreshHistory(not_null<History*> history) {
 }
 
 void ChatFilters::requestSuggested() {
+	if (Extera::BotAccount::Is(&_owner->session())) {
+		return;
+	}
 	if (_suggestedRequestId) {
 		return;
 	}
