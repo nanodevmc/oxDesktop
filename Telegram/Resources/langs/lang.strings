@@ -10269,6 +10269,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 "lng_oxd_md3_chats" = "Chat Controls";
 "lng_oxd_md3_glow" = "Liquid Glass and Glow";
 "lng_oxd_md3_motion" = "Expressive motion";
+"lng_oxd_rounded_menu_panels" = "Rounded menu panels";
 "lng_oxd_monet_system" = "System";
 "lng_oxd_monet_theme" = "Theme";
 "lng_oxd_monet_image" = "Image";

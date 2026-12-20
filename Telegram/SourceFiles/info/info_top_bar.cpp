@@ -22,6 +22,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "info/info_controller.h"
 #include "info/info_wrap_widget.h"
 #include "lang/lang_keys.h"
+#include "ui/layers/layer_widget.h"
 #include "ui/widgets/fields/input_field.h"
 #include "ui/widgets/buttons.h"
 #include "ui/widgets/labels.h"
@@ -537,15 +538,22 @@ void TopBar::paintEvent(QPaintEvent *e) {
 	const auto glass = Extera::MaterialHeaders()
 		&& Ui::MaterialProfiles();
 	if (glass) {
-		const auto surface = QRectF(rect()).adjusted(
-			st::lineWidth, st::lineWidth, -st::lineWidth, -st::lineWidth);
+		const auto wrap = dynamic_cast<WrapWidget*>(parentWidget());
+		const auto panel = Ui::RoundedLayers()
+			&& wrap
+			&& (wrap->wrap() == Wrap::Layer);
+		const auto surface = panel
+			? QRectF(rect())
+			: QRectF(rect()).adjusted(
+				st::lineWidth, st::lineWidth, -st::lineWidth, -st::lineWidth);
 		auto color = _st.bg->c;
 		color.setAlpha(190);
 		p.setRenderHint(QPainter::Antialiasing);
 		p.setPen(Qt::NoPen);
 		p.setBrush(color);
-		p.drawRoundedRect(surface, height() / 2., height() / 2.);
-		Extera::PaintMaterialWash(p, surface, height() / 2.,
+		const auto radius = panel ? 0. : height() / 2.;
+		p.drawRoundedRect(surface, radius, radius);
+		Extera::PaintMaterialWash(p, surface, radius,
 			st::windowActiveTextFg->c);
 	} else if (!_roundRect) {
 		p.fillRect(e->rect(), _st.bg);
