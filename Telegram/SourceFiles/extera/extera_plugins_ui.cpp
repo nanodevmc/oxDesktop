@@ -1124,7 +1124,7 @@ void SetupPluginIcon(
 		if (!image) {
 			image = state->media->thumbnailInline();
 		}
-		if (!image) {
+		if (!image || image->original().isNull()) {
 			return;
 		}
 		const auto ratio = style::DevicePixelRatio();
@@ -1147,7 +1147,7 @@ void SetupPluginIcon(
 		const auto rect = QRect(left, 0, size, size);
 		const auto radius = st::exteraInstallIconRadius;
 		p.setPen(Qt::NoPen);
-		if (state->failed && state->image.isNull()) {
+		if (state->image.isNull()) {
 			p.setBrush(st::windowBgActive);
 			p.drawRoundedRect(rect, radius, radius);
 			st::exteraIconPlugins.paintInCenter(
@@ -1684,6 +1684,7 @@ void FillPluginsList(
 				PluginIconValue(info.value(u"icon"_q)),
 				iconSize,
 				0);
+			icon->show();
 			rpl::combine(
 				button->geometryValue(),
 				meta->geometryValue()
@@ -1793,11 +1794,12 @@ void FillPluginsList(
 						st::exteraPluginDescriptionPadding);
 					const auto about = isolated
 						? tr::lng_oxd_plugin_isolated_about(tr::now)
-						: (tr::lng_oxd_plugin_not_isolated_about(tr::now)
-							+ (reasons.isEmpty()
-								? QString()
-								: (u"\n\n\u2022 "_q
-									+ reasons.join(u"\n\u2022 "_q))));
+						: (reasons.isEmpty()
+							? tr::lng_oxd_plugin_not_isolated_about(tr::now)
+								.section(u"\n\n"_q, 0, 0)
+							: tr::lng_oxd_plugin_not_isolated_about(tr::now)
+								+ u"\n\n\u2022 "_q
+								+ reasons.join(u"\n\u2022 "_q));
 					status->setClickedCallback([=] {
 						ShowPluginError(controller, name, about);
 					});
@@ -1818,6 +1820,7 @@ void FillPluginsList(
 					st::exteraPluginAction);
 				button->setIconOverride(&icon, &icon);
 				button->setClickedCallback(std::move(callback));
+				button->show();
 				buttons.push_back(button);
 				return button;
 			};
@@ -1836,6 +1839,7 @@ void FillPluginsList(
 				pinButton->setIconOverride(icon, icon);
 			};
 			setPinIcon(*pinState);
+			pinButton->show();
 			pinButton->setClickedCallback([=] {
 				const auto isPinned = !*pinState;
 				*pinState = isPinned;
@@ -1887,6 +1891,7 @@ void FillPluginsList(
 				actions,
 				st::exteraPluginAction);
 			more->setIconOverride(&st::exteraIconMore, &st::exteraIconMore);
+			more->show();
 			more->setClickedCallback([=] {
 				*menu = base::make_unique_q<Ui::PopupMenu>(
 					more,
@@ -1938,6 +1943,7 @@ void FillPluginsList(
 			remove->setIconOverride(
 				&st::menuIconDeleteAttention,
 				&st::menuIconDeleteAttention);
+			remove->show();
 			remove->setClickedCallback([=] {
 				controller->show(Ui::MakeConfirmBox({
 					.text = tr::lng_extera_plugins_delete_sure(),

@@ -92,6 +92,33 @@ class NamedHookTests(unittest.TestCase):
         finally:
             token.unhook()
 
+    def test_native_saved_tag_name_uses_registered_hook(self):
+        _compat.install()
+        import extera_host
+
+        plugin = base_plugin.BasePlugin()
+        plugin._extera_attach("test")
+        token = plugin.hook_method(
+            "getSavedTagName", after=lambda param: param.setResult("Override"))
+        try:
+            self.assertEqual(extera_host._saved_tag_name({
+                "kind": "emoji", "value": "a", "title": "Original",
+            }), "Override")
+        finally:
+            token.unhook()
+
+    def test_isolated_saved_tag_name_event(self):
+        plugin = isolated_compat.BasePlugin()
+        token = plugin.hook_method(
+            "getSavedTagName", after=lambda param: param.setResult("Override"))
+        try:
+            self.assertTrue(isolated_compat.hooks()["tag_names"])
+            self.assertEqual(isolated_compat.handle("saved_tag_name", {
+                "kind": "custom", "value": "123", "title": "Original",
+            }), "Override")
+        finally:
+            token.unhook()
+
     def test_isolated_native_rename_event(self):
         plugin = isolated_compat.BasePlugin()
         token = plugin.hook_method(

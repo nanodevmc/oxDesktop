@@ -22,6 +22,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "info/info_controller.h"
 #include "info/info_wrap_widget.h"
 #include "lang/lang_keys.h"
+#include "ui/layers/layer_widget.h"
 #include "ui/widgets/fields/input_field.h"
 #include "ui/widgets/buttons.h"
 #include "ui/widgets/labels.h"
@@ -64,7 +65,8 @@ TopBar::TopBar(
 	if (_st.radius) {
 		_roundRect.emplace(_st.radius, _st.bg);
 	}
-	setAttribute(Qt::WA_OpaquePaintEvent, !_roundRect);
+	setAttribute(Qt::WA_OpaquePaintEvent, false);
+	setAttribute(Qt::WA_NoSystemBackground, true);
 	setSelectedItems(std::move(selectedItems));
 	updateControlsVisibility(anim::type::instant);
 }
@@ -533,19 +535,33 @@ void TopBar::updateStoriesGeometry(int newWidth) {
 void TopBar::paintEvent(QPaintEvent *e) {
 	auto p = QPainter(this);
 
-	if (!_roundRect) {
+	const auto glass = Extera::MaterialHeaders()
+		&& Ui::MaterialProfiles();
+	if (glass) {
+		const auto wrap = dynamic_cast<WrapWidget*>(parentWidget());
+		const auto panel = Ui::RoundedLayers()
+			&& wrap
+			&& (wrap->wrap() == Wrap::Layer);
+		const auto surface = panel
+			? QRectF(rect())
+			: QRectF(rect()).adjusted(
+				st::lineWidth, st::lineWidth, -st::lineWidth, -st::lineWidth);
+		auto color = _st.bg->c;
+		color.setAlpha(190);
+		p.setRenderHint(QPainter::Antialiasing);
+		p.setPen(Qt::NoPen);
+		p.setBrush(color);
+		const auto radius = panel ? 0. : height() / 2.;
+		p.drawRoundedRect(surface, radius, radius);
+		Extera::PaintMaterialWash(p, surface, radius,
+			st::windowActiveTextFg->c);
+	} else if (!_roundRect) {
 		p.fillRect(e->rect(), _st.bg);
 	} else {
 		_roundRect->paintSomeRounded(
 			p,
 			rect(),
 			RectPart::TopLeft | RectPart::TopRight);
-	}
-	if (Extera::MaterialHeaders() && Ui::MaterialProfiles()) {
-		const auto surface = QRectF(rect()).adjusted(
-			st::lineWidth, st::lineWidth, -st::lineWidth, -st::lineWidth);
-		Extera::PaintMaterialWash(p, surface, height() / 2.,
-			st::windowActiveTextFg->c);
 	}
 }
 

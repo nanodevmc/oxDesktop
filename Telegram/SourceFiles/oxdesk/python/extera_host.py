@@ -496,9 +496,6 @@ class Record:
             "capabilities": self.capabilities or {},
             "format": "elyx" if self.elyx else "plugin",
             # Report the effective state, not the plugin's requested mode.
-            # A worker-v1 manifest is not evidence that an OS sandbox was
-            # successfully created, and compat mode is set while startup is
-            # still pending.
             "isolation": ("compat" if worker_running and self.worker_mode == "compat"
                           else "worker" if worker_running
                           else "none"),
@@ -564,7 +561,7 @@ class _PluginModuleFinder(importlib.abc.MetaPathFinder):
         record = _records.get(fullname)
         if record is None or getattr(record, "elyx", False):
             return None
-        if _auto_isolation:
+        if _auto_isolation_compatible(record):
             raise ImportError("Plugin imports into the client are disabled during isolation")
         target_path = record.path
         import zipfile
@@ -739,35 +736,15 @@ def _instantiate(record):
 def _activate(record):
     record.error = None
     record.isolation_blocked = False
+    record.isolation_reasons = None
     blocked = _blocked_reason(record)
     if blocked:
         record.error = blocked
         _set_enabled_state(record.id, False)
         log(f"plugin {record.id} blocked: {blocked}")
         return
-    isolation = record.meta.get("isolation")
-    if isolation == "worker-v1":
-        _activate_isolated_worker(record)
-        return
-    if isolation == "compat":
-        if not _auto_isolation_compatible(record):
-            record.isolation_blocked = True
-            record.error = _text("ox_py_isolation_incompatible")
-            return
+    if _auto_isolation_compatible(record):
         _activate_isolated_worker(record, mode="compat")
-        return
-    if not isolation and _auto_isolation:
-        if not _auto_isolation_compatible(record):
-            record.isolation_blocked = True
-            record.error = _text("ox_py_isolation_incompatible")
-            return
-        _activate_isolated_worker(record, mode="compat")
-        return
-    if not isolation and _auto_isolation_compatible(record):
-        record.isolation_reasons = [_text("ox_py_auto_isolation_disabled")]
-    if isolation:
-        record.error = _text("ox_py_isolation_unsupported", mode=str(isolation))
-        _set_enabled_state(record.id, False)
         return
     try:
         if record.instance is None and not record.library:
@@ -823,9 +800,6 @@ def _activate(record):
             pass
 
 
-# Automatic isolation is opt-in until the packaged OS workers pass runtime
-# checks. Enabling it never permits an in-process fallback.
-_auto_isolation = False
 # Messages an isolated plugin may send, per minute.
 WORKER_SEND_LIMIT_PER_MINUTE = 20
 
@@ -863,7 +837,7 @@ def _auto_isolation_compatible(record):
         return False
     if record.library:
         return False
-    return record.elyx or record.path.lower().endswith(".plugin")
+    return record.elyx or record.path.lower().endswith((".plugin", ".py"))
 
 
 def _worker_toast(plugin_id, text):
@@ -910,7 +884,7 @@ def _compat_workers(hook):
 
 def _activate_isolated_worker(record, mode="v1"):
     def reject(error):
-        if mode == "compat" and _auto_isolation:
+        if mode == "compat":
             record.isolation_blocked = True
             record.isolation_reasons = [error]
             record.error = error
@@ -942,7 +916,7 @@ def _activate_isolated_worker(record, mode="v1"):
             reject("The isolated worker cannot read the archive layout.")
             return
     elif (record.elyx or record.meta.get("is_archive")
-            or not record.path.lower().endswith(expected)):
+            or not record.path.lower().endswith((".plugin", ".py") if mode == "compat" else expected)):
         reject("The isolated worker supports only standalone " + expected + " plugins.")
         return
     if record.meta.get("requirements"):
@@ -1096,7 +1070,7 @@ def _worker_finished(record, worker, failure, clean_exit, stop):
     if failure and not was_stopping:
         record.error = failure
         record.isolation_reasons = [failure]
-        if record.worker_mode == "compat" and _auto_isolation:
+        if record.worker_mode == "compat":
             record.isolation_blocked = True
         else:
             _set_enabled_state(record.id, False)
@@ -1239,8 +1213,6 @@ def load_all():
             meta = read_metadata(path)
         except Exception as e:
             log(f"bad plugin file {name}: {e}")
-            continue
-        if name.lower().endswith(".py") and not meta.get("isolation"):
             continue
         record = Record(path, meta)
         _records[record.id] = record
@@ -1711,6 +1683,33 @@ def _virtual_incoming(account, update):
                 break
 
 
+def _saved_tag_name(args):
+    import oxd_java
+    import tgnet_bridge
+    from saved_tags import ReactionsLayoutInBubble
+
+    kind, value, title = args.get("kind"), args.get("value"), args.get("title")
+    if (kind not in ("emoji", "custom") or not isinstance(value, str)
+            or not 0 < len(value) <= 128 or not isinstance(title, str)):
+        return None
+    if kind == "custom" and (len(value) > 20 or not value.isascii()
+                             or not value.isdecimal() or not 0 < int(value) < 2 ** 64):
+        return None
+    for record in _compat_workers("tag_names"):
+        ok, result = record.worker.call_event(
+            "saved_tag_name", {"kind": kind, "value": value, "title": title}, 0.25)
+        if ok and isinstance(result, str):
+            title = result[:256]
+    controller = tgnet_bridge.MessagesController
+    if oxd_java.has_shim_hooks(controller, "getSavedTagName"):
+        reaction = (ReactionsLayoutInBubble.VisibleReaction.fromCustomEmoji(int(value))
+                    if kind == "custom" else ReactionsLayoutInBubble.VisibleReaction.fromEmojicon(value))
+        result = controller.getInstance().getSavedTagName(reaction)
+        if isinstance(result, str):
+            title = result[:256]
+    return title
+
+
 def _saved_tag_rename(args):
     import oxd_java
     import tgnet_bridge
@@ -1760,6 +1759,8 @@ def _event(args):
     kind = args.get("type")
     account = args.get("account", 0)
     base = _base()
+    if kind == "saved_tag_name":
+        return _saved_tag_name(args)
     if kind == "saved_tag_rename":
         return _saved_tag_rename(args)
     if kind == "update":
@@ -1975,18 +1976,9 @@ def _install(args):
     meta = read_metadata(path)
     os.makedirs(PLUGINS_DIR, exist_ok=True)
     import oxd_elyx
-    worker_mode = meta.get("isolation") == "worker-v1"
-    if meta.get("isolation") and not worker_mode and meta.get("isolation") != "compat":
-        raise ValueError("unsupported plugin isolation mode")
-    if worker_mode and (
-        not path.lower().endswith(".py")
-        or oxd_elyx.is_elyx(path)
-        or meta.get("is_archive")
-    ):
-        raise ValueError("worker-v1 installation accepts only standalone .py plugins")
     extension = (
         oxd_elyx.canonical_extension(path) if oxd_elyx.is_elyx(path)
-        else ".py" if worker_mode else ".plugin")
+        else ".py" if path.lower().endswith(".py") and not meta.get("is_archive") else ".plugin")
     target = os.path.join(PLUGINS_DIR, meta["id"] + extension)
     old = _records.get(meta["id"])
     if old:
@@ -2243,11 +2235,10 @@ def _enable_fault_log():
 
 
 def _init(args):
-    global PLUGINS_DIR, SETTINGS_DIR, _safe_mode, _auto_isolation
+    global PLUGINS_DIR, SETTINGS_DIR, _safe_mode
     PLUGINS_DIR = args["plugins"]
     SETTINGS_DIR = args["settings"]
     _safe_mode = bool(args.get("safe_mode"))
-    _auto_isolation = bool(args.get("auto_isolation", False))
     _enable_fault_log()
     if _worker_platform_verified():
         log(
@@ -2313,20 +2304,6 @@ def _set_safe_mode(args):
 
 
 def _set_auto_isolation(args):
-    global _auto_isolation
-    enabled = bool(args.get("enabled"))
-    if enabled == _auto_isolation:
-        return [r.info() for r in _records.values()]
-    _auto_isolation = enabled
-    records = list(_records.values())
-    for record in records:
-        if is_enabled(record.id):
-            _deactivate(record)
-    for record in records:
-        record.isolation_reasons = None
-        record.isolation_blocked = False
-        if is_enabled(record.id) and not _safe_mode and record.worker_thread is None:
-            _activate(record)
     return [r.info() for r in _records.values()]
 
 

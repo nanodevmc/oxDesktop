@@ -145,7 +145,31 @@ themeWarningWidth: boxWideWidth;
 themeWarningHeight: 150px;
 themeWarningTextTop: 60px;
 
+editHistoryCardGap: margins(0px, 0px, 0px, 6px);
+editHistoryCardPadding: margins(12px, 10px, 12px, 10px);
+editHistoryCardMargin: margins(20px, 0px, 20px, 10px);
+editHistoryDate: FlatLabel(defaultFlatLabel) {
+	minWidth: 0px;
+	align: align(topleft);
+	textFg: windowSubTextFg;
+	style: TextStyle(defaultTextStyle) {
+		font: font(13px semibold);
+	}
+}
+editHistoryText: FlatLabel(defaultFlatLabel) {
+	minWidth: 0px;
+	align: align(topleft);
+	style: TextStyle(defaultTextStyle) {
+		lineHeight: 21px;
+	}
+}
+
 aboutWidth: 390px;
+aboutBrandHeight: 76px;
+aboutBrandLogo: 48px;
+aboutBrandPadding: 12px;
+aboutBrandGap: 2px;
+aboutBrandTitleFont: font(19px semibold);
 aboutVersionLink: LinkButton(defaultLinkButton) {
 	color: windowSubTextFg;
 	overColor: windowSubTextFg;

@@ -4,8 +4,8 @@
 
 oxDesktop supports OS-restricted workers for a limited set of plugins on Linux
 and Windows. Runtime verification is required on each platform. macOS is
-unsupported. Ordinary plugins can still run in the client process when
-automatic isolation is off. The plugin manager shows the effective mode.
+unsupported. Compatible plugins are routed automatically. The plugin manager
+shows the effective mode and reasons when isolation is unavailable.
 
 The global all-plugin isolation flags remain false. Python audit hooks and
 permission prompts provide best-effort guardrails for in-process plugins.
@@ -13,14 +13,11 @@ They do not form an OS security boundary.
 
 ## Worker modes
 
-A standalone Python plugin can declare `__isolation__ = "worker-v1"` and use
-the small `isolated_plugin_sdk.api` interface for logging and plugin-scoped
-settings. Its `on_start(api)` callback runs in the worker.
-
-Automatic isolation can route compatible ordinary plugins through the compat
-worker. The compatibility classifier rejects unsupported APIs, external
-requirements and package formats. A plugin that cannot run in the selected
-worker stays disabled. A failed worker is never retried in the client process.
+The host checks ordinary plugins automatically and routes compatible plugins
+through the worker. The compatibility classifier rejects unsupported APIs,
+external requirements and package formats. Incompatible plugins can run in
+the client process under the existing trust and security checks. A failed
+worker is never retried in the client process.
 Self-contained EAF and Elyx archives can use the compat worker when they contain
 only the entry point, manifest and optional refmap. Archives with additional
 files require the in-process loader.

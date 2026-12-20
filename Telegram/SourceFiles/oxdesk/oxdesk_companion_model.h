@@ -38,7 +38,7 @@ public:
 		float reaction) const;
 
 private:
-	enum class Part { Body, Head, Eyes, LeftArm, RightArm, Tail };
+	enum class Part { Body, Head, Eyes, LeftArm, RightArm, Tail, Crown };
 	struct Face {
 		std::array<QVector3D, 4> points;
 		std::array<QVector3D, 4> normals;
@@ -72,6 +72,7 @@ struct CompanionLimits {
 	bool customColor = false;
 };
 
+[[nodiscard]] QColor CompanionPaletteColor(int index);
 [[nodiscard]] CompanionAppearance CompanionForBadge(BadgeKind kind);
 [[nodiscard]] CompanionLimits CompanionLimitsForBadge(BadgeKind kind);
 [[nodiscard]] QString CompanionRole(BadgeKind kind);

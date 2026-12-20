@@ -145,6 +145,10 @@ void Rasterize(
 
 } // namespace
 
+QColor CompanionPaletteColor(int index) {
+	return Color(kPalettes[std::clamp(index, 0, kCompanionPaletteCount - 1)]);
+}
+
 CompanionModel::CompanionModel() = default;
 
 void CompanionModel::ellipsoid(
@@ -525,12 +529,12 @@ void CompanionModel::setAppearance(CompanionAppearance appearance) {
 		ellipsoid({0, -.04f, .30f}, {.20f, .08f, .10f}, trim, body);
 		break;
 	case 4:
-		ellipsoid({0, .83f, .02f}, {.31f, .09f, .27f}, trim, head);
+		ellipsoid({0, .83f, .02f}, {.31f, .09f, .27f}, trim, Part::Crown);
 		for (auto i = -1; i <= 1; ++i) {
 			cone({i * .18f, .86f, .08f}, {i * .21f, 1.08f, .08f},
-				.105f, .01f, trim, head);
+				.105f, .01f, trim, Part::Crown);
 			ellipsoid({i * .18f, .87f, .27f}, {.055f, .06f, .04f},
-				fabric, head);
+				fabric, Part::Crown);
 		}
 		break;
 	case 5:
@@ -626,11 +630,19 @@ void CompanionModel::paint(
 	const auto moving = (phase >= 0);
 	const auto sway = moving ? std::sin(phase * (2 * kPi / 3.f)) : 0.f;
 	const auto breath = moving ? (1 - std::cos(phase * (2 * kPi / 3.f))) * .012f : 0.f;
-	const auto waveTime = moving ? std::fmod(phase, 3.f) : 0.f;
+	const auto gestureTime = moving ? std::fmod(phase, 18.f) : 0.f;
+	const auto gesture = int(gestureTime / 3.f);
+	const auto waveTime = std::fmod(gestureTime, 3.f);
 	const auto glanceTime = std::clamp((waveTime - .15f) / 1.2f, 0.f, 1.f);
 	const auto glance = std::sin(glanceTime * kPi);
 	const auto waveProgress = std::clamp((waveTime - 1.5f) / 1.3f, 0.f, 1.f);
 	const auto wave = std::pow(std::sin(waveProgress * kPi), 2.f);
+	const auto waveHand = (gesture == 0) ? wave : 0.f;
+	const auto scratch = (gesture == 1) ? wave : 0.f;
+	const auto spin = (gesture == 2) ? waveProgress : 0.f;
+	const auto clap = (gesture == 3) ? wave : 0.f;
+	const auto salute = (gesture == 4) ? wave : 0.f;
+	const auto exercise = (gesture == 5) ? wave : 0.f;
 	const auto flaps = (_appearance.model == 9
 		|| _appearance.model == 10
 		|| _appearance.model == 12);
@@ -638,7 +650,8 @@ void CompanionModel::paint(
 	const auto blink = moving && waveTime > 1.32f && waveTime < 1.47f;
 	auto world = QMatrix4x4();
 	world.translate(0, breath + .07f * reaction + (hops ? .07f * wave : 0), 0);
-	world.rotate(rotation + sway * 2 + reaction * 8, 0, 1, 0);
+	world.rotate(rotation + sway * 2 + reaction * 8
+		+ 360.f * spin * spin * (3.f - 2.f * spin), 0, 1, 0);
 	auto head = world;
 	head.translate(0, .29f, 0);
 	head.rotate(sway * 2 + glance * 4 - reaction * 9, 0, 0, 1);
@@ -652,23 +665,30 @@ void CompanionModel::paint(
 	}
 	auto left = world;
 	left.translate(-.38f, -.11f, 0);
-	left.rotate(sway * 4 + reaction * 28
-		- (flaps ? wave * (34 + 9 * std::sin(waveTime * 11)) : 0),
+	left.rotate(sway * 4 + reaction * 28 + clap * 55
+		- exercise * (65 + 25 * std::sin(waveTime * 9))
+		- (flaps ? waveHand * (34 + 9 * std::sin(waveTime * 11)) : 0),
 		0, 0, 1);
 	left.translate(.38f, .11f, 0);
 	auto right = world;
 	right.translate(.38f, -.11f, 0);
 	right.rotate(
 		-sway * 4 + reaction * 70
-			+ wave * (145 + 12 * std::sin(waveTime * 11)),
+			+ waveHand * (145 + 12 * std::sin(waveTime * 11))
+			+ scratch * (120 + 8 * std::sin(waveTime * 18))
+			- clap * (55 + 12 * std::sin(waveTime * 18))
+			+ salute * 135
+			+ exercise * (65 - 25 * std::sin(waveTime * 9)),
 		0, 0, 1);
 	right.translate(-.38f, .11f, 0);
 	auto tail = world;
 	tail.translate(.34f, -.62f, -.22f);
 	tail.rotate(sway * 10 + reaction * 15 + wave * 14, 0, 1, 0);
 	tail.translate(-.34f, .62f, .22f);
-	const auto matrices = std::array<QMatrix4x4, 6>{
-		world, head, eyes, left, right, tail,
+	auto crown = head;
+	crown.translate(0, salute * .30f, 0);
+	const auto matrices = std::array<QMatrix4x4, 7>{
+		world, head, eyes, left, right, tail, crown,
 	};
 	const auto resolution = std::min(
 		float(p.device()->devicePixelRatioF() * 2),

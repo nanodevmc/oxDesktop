@@ -339,6 +339,10 @@ class Typeface(metaclass=_compat.LenientMeta):
     SANS_SERIF = 3
     SERIF = 4
 
+    @staticmethod
+    def create(family_or_typeface, style=0):
+        return int(style) & Typeface.BOLD_ITALIC
+
 
 class RectF:
     def __init__(self, left=0, top=0, right=0, bottom=0):
@@ -346,6 +350,68 @@ class RectF:
         self.top = float(top)
         self.right = float(right)
         self.bottom = float(bottom)
+
+    def set(self, *args):
+        if len(args) == 1:
+            rect = args[0]
+            args = (rect.left, rect.top, rect.right, rect.bottom)
+        self.left, self.top, self.right, self.bottom = map(float, args)
+
+    def width(self):
+        return self.right - self.left
+
+    def height(self):
+        return self.bottom - self.top
+
+    def centerX(self):
+        return (self.left + self.right) / 2
+
+    def centerY(self):
+        return (self.top + self.bottom) / 2
+
+    def contains(self, x, y):
+        return self.left <= x < self.right and self.top <= y < self.bottom
+
+    def inset(self, x, y):
+        self.left += x
+        self.right -= x
+        self.top += y
+        self.bottom -= y
+
+
+class Path:
+    class Direction:
+        CW = 0
+        CCW = 1
+
+    def __init__(self):
+        self.commands = []
+
+    def rewind(self):
+        self.commands.clear()
+
+    reset = rewind
+
+    def moveTo(self, x, y):
+        self.commands.append(["move", x, y])
+
+    def lineTo(self, x, y):
+        self.commands.append(["line", x, y])
+
+    def quadTo(self, x1, y1, x2, y2):
+        self.commands.append(["quad", x1, y1, x2, y2])
+
+    def cubicTo(self, x1, y1, x2, y2, x3, y3):
+        self.commands.append(["cubic", x1, y1, x2, y2, x3, y3])
+
+    def close(self):
+        self.commands.append(["close"])
+
+    def addCircle(self, x, y, radius, direction):
+        self.commands.append(["circle", x, y, radius])
+
+    def addRoundRect(self, rect, rx, ry, direction):
+        self.commands.append(["rrect", rect.left, rect.top, rect.right, rect.bottom, rx, ry])
 
 
 class Paint(metaclass=_compat.LenientMeta):
@@ -373,6 +439,36 @@ class Paint(metaclass=_compat.LenientMeta):
         self.text_size = 16.0
         self.text_align = Paint.Align.LEFT
         self.typeface = Typeface.DEFAULT
+        self.alpha = 255
+        self.shader = None
+
+    def reset(self):
+        self.__init__()
+
+    def setAlpha(self, alpha):
+        self.alpha = max(0, min(255, int(alpha)))
+
+    def setShader(self, shader):
+        old, self.shader = self.shader, shader
+        return old
+
+    def getStrokeWidth(self):
+        return self.stroke_width
+
+    def setAntiAlias(self, enabled):
+        pass
+
+    def setSubpixelText(self, enabled):
+        pass
+
+    def setStrokeCap(self, cap):
+        pass
+
+    def setStrokeJoin(self, join):
+        pass
+
+    def setLetterSpacing(self, spacing):
+        self.letter_spacing = float(spacing)
 
     def setStyle(self, style):
         self.style = style
@@ -416,7 +512,15 @@ class Paint(metaclass=_compat.LenientMeta):
             "text_size": self.text_size,
             "text_align": int(self.text_align),
             "bold": int(self.typeface) == Typeface.DEFAULT_BOLD,
+            "alpha": self.alpha,
+            "gradient": self.shader.data if isinstance(self.shader, LinearGradient) else None,
         }
+
+
+class LinearGradient:
+    def __init__(self, x1, y1, x2, y2, colors, positions, mode):
+        self.data = {"points": [x1, y1, x2, y2], "colors": list(colors),
+                     "positions": list(positions) if positions else None}
 
 
 class Bitmap:
@@ -431,6 +535,12 @@ class Bitmap:
         self.height = int(height)
         self.ops = []
         self._rendered = False
+
+    def isRecycled(self):
+        return getattr(self, "_recycled", False)
+
+    def recycle(self):
+        self._recycled = True
 
     @staticmethod
     def createBitmap(width, height, config=None):
@@ -456,6 +566,39 @@ class Bitmap:
 class Canvas:
     def __init__(self, bitmap):
         self._bitmap = bitmap
+        self._save_count = 1
+
+    def save(self):
+        count = self._save_count
+        self._save_count += 1
+        self._bitmap.ops.append({"op": "save"})
+        return count
+
+    def restoreToCount(self, count):
+        while self._save_count > max(1, count):
+            self._bitmap.ops.append({"op": "restore"})
+            self._save_count -= 1
+
+    def translate(self, x, y):
+        self._bitmap.ops.append({"op": "translate", "values": [x, y]})
+
+    def scale(self, x, y):
+        self._bitmap.ops.append({"op": "scale", "values": [x, y]})
+
+    def rotate(self, angle, *pivot):
+        self._bitmap.ops.append({"op": "rotate", "values": [angle, *pivot]})
+
+    def clipRect(self, left, top, right, bottom):
+        self._bitmap.ops.append({"op": "clip_rect", "rect": [left, top, right, bottom]})
+        return True
+
+    def clipPath(self, path):
+        self._bitmap.ops.append({"op": "clip_path", "path": list(path.commands)})
+        return True
+
+    def drawPath(self, path, paint):
+        self._draw(paint)
+        self._op({"op": "path", "path": list(path.commands)})
 
     def _op(self, data):
         data["paint"] = self._paint._data() if getattr(self, "_paint", None) else None
@@ -464,12 +607,22 @@ class Canvas:
     def _draw(self, paint):
         self._paint = paint
 
-    def drawRoundRect(self, rect, rx, ry, paint):
+    def drawRoundRect(self, *args):
+        if len(args) == 7:
+            left, top, right, bottom, rx, ry, paint = args
+            rect = RectF(left, top, right, bottom)
+        else:
+            rect, rx, ry, paint = args
         self._draw(paint)
         self._op({"op": "rrect", "rect": [rect.left, rect.top, rect.right, rect.bottom],
                   "rx": float(rx), "ry": float(ry)})
 
-    def drawRect(self, rect, paint):
+    def drawRect(self, *args):
+        if len(args) == 5:
+            left, top, right, bottom, paint = args
+            rect = RectF(left, top, right, bottom)
+        else:
+            rect, paint = args
         self._draw(paint)
         self._op({"op": "rect", "rect": [rect.left, rect.top, rect.right, rect.bottom]})
 
@@ -490,10 +643,19 @@ class Canvas:
         self._draw(paint)
         self._op({"op": "text", "text": str(text), "x": float(x), "y": float(y)})
 
-    def drawBitmap(self, bitmap, left, top, paint=None):
+    def drawBitmap(self, bitmap, *args):
+        if len(args) == 3 and not isinstance(args[0], (float, int)):
+            _, rect, paint = args
+            left, top = rect.left, rect.top
+            dest = [rect.left, rect.top, rect.right, rect.bottom]
+        else:
+            left, top = args[:2]
+            paint = args[2] if len(args) > 2 else None
+            dest = None
         bitmap._render()
+        self._draw(paint)
         self._op({"op": "bitmap", "bitmap": bitmap._id,
-                  "x": float(left), "y": float(top)})
+                  "x": float(left), "y": float(top), "rect": dest})
 
 
 # Views
@@ -740,10 +902,35 @@ class ViewPropertyAnimator:
             anim._call(listener, "onAnimationEnd", self)
 
 
+class WindowInsets:
+    class Type:
+        @staticmethod
+        def ime():
+            return 1 << 3
+
+
 class View(metaclass=_UiClassMeta):
     VISIBLE = 0
     INVISIBLE = 4
     GONE = 8
+
+    class MeasureSpec:
+        UNSPECIFIED = 0
+        EXACTLY = 0x40000000
+        AT_MOST = -0x80000000
+
+        @staticmethod
+        def makeMeasureSpec(size, mode):
+            value = (int(size) & 0x3FFFFFFF) | (int(mode) & 0xC0000000)
+            return value - 0x100000000 if value & 0x80000000 else value
+
+        @staticmethod
+        def getSize(spec):
+            return int(spec) & 0x3FFFFFFF
+
+        @staticmethod
+        def getMode(spec):
+            return View.MeasureSpec.makeMeasureSpec(0, spec)
 
     def __getattr__(self, item):
         if item.startswith("__") or item.startswith("_"):

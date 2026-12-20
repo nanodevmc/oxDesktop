@@ -311,6 +311,13 @@ class _Intent(Stub):
     FLAG_GRANT_READ_URI_PERMISSION = 1
     FLAG_ACTIVITY_NEW_TASK = 0x10000000
 
+    @staticmethod
+    def createChooser(target, title=None, *args):
+        chooser = _Intent("android.intent.action.CHOOSER")
+        object.__setattr__(chooser, "_target", target)
+        object.__setattr__(chooser, "_title", title)
+        return chooser
+
     def __init__(self, action: Optional[str] = None, uri: Optional[Any] = None, *args: Any):
         super().__init__("Intent")
         object.__setattr__(self, "action", action)
@@ -496,6 +503,7 @@ class _Context(Stub):
 
     def startActivityForResult(self, intent: Any, request_code: int = 0, *args: Any) -> None:
         import oxd_picker
+        intent = getattr(intent, "_target", None) or intent
         if oxd_picker.start_for_result(intent, request_code, self):
             return None
         uri_val = getattr(intent, "uri", None)
@@ -505,6 +513,7 @@ class _Context(Stub):
 
     def startActivity(self, intent: Any, *args: Any) -> None:
         import oxd_picker
+        intent = getattr(intent, "_target", None) or intent
         if oxd_picker.start_for_result(intent, 0, self):
             return None
         uri_val = getattr(intent, "uri", None)
@@ -735,6 +744,7 @@ def _build_widget_shims() -> Dict[str, Dict[str, Any]]:
             "View": android_views.View,
             "Gravity": android_views.Gravity,
             "MotionEvent": android_views.MotionEvent,
+            "WindowInsets": android_views.WindowInsets,
         },
         "android.graphics": {
             "Bitmap": android_views.Bitmap,
@@ -779,6 +789,7 @@ SHIMS: Dict[str, Dict[str, Any]] = {
         "ApplicationLoader": _ApplicationLoader,
         "AndroidUtilities": _AndroidUtilities("AndroidUtilities"),
         "LocaleController": _LocaleController("LocaleController"),
+        "Browser": _Browser,
     },
     "org.telegram.ui": {"LaunchActivity": _LaunchActivity},
     "org.telegram.tgnet": {},

@@ -371,6 +371,10 @@ class NotificationCenter(JavaObject, metaclass=_NotificationMeta):
     def getGlobalInstance():
         return NotificationCenter.getInstance(-1)
 
+    @staticmethod
+    def postNotificationName(notification_id, *args):
+        return NotificationCenter.getInstance().postNotificationName(notification_id, *args)
+
 
 for _index, _name in enumerate(_NOTIFICATION_NAMES, start=1):
     setattr(NotificationCenter, _name, _index)
@@ -679,6 +683,15 @@ def _image_bitmap_class():
         def getWidth(self):
             return self.width
 
+        def _render(self):
+            if self._rendered:
+                return
+            import base64
+            buffer = io.BytesIO()
+            self.image.save(buffer, "PNG")
+            self.ops = [{"op": "image", "data": base64.b64encode(buffer.getvalue()).decode("ascii")}]
+            super()._render()
+
         def getHeight(self):
             return self.height
 
@@ -984,6 +997,7 @@ class _DispatchQueue(JavaObject):
 def _patch_utilities():
     import oxd_java
     utilities = oxd_java.Utilities
+    oxd_java._CLASSES[_DispatchQueue._java_name] = _DispatchQueue
     utilities.Callback = Callback
     for suffix in ("0", "2", "3", "4", "5", "Return", "2Return", "3Return"):
         setattr(utilities, "Callback" + suffix, Callback)

@@ -14,10 +14,12 @@
 #include "main/main_session.h"
 #include "ui/basic_click_handlers.h"
 #include "ui/boxes/single_choice_box.h"
+#include "ui/color_contrast.h"
 #include "ui/layers/generic_box.h"
 #include "ui/rp_widget.h"
 #include "ui/widgets/buttons.h"
 #include "ui/widgets/checkbox.h"
+#include "ui/widgets/color_editor.h"
 #include "ui/widgets/fields/input_field.h"
 #include "ui/widgets/labels.h"
 #include "window/window_session_controller.h"
@@ -594,9 +596,11 @@ void AddModelGrid(Ui::GenericBox *box, Editor *editor, int count) {
 				st::companionGap, st::companionGap,
 				st::companionGap, st::companionGap));
 			p.setPen(Qt::NoPen);
-			p.setBrush(i == editor->preview.appearance.model
+			const auto selected = (i == editor->preview.appearance.model);
+			const auto background = selected
 				? st::windowBgActive->c
-				: st::windowBgOver->c);
+				: st::windowBgOver->c;
+			p.setBrush(background);
 			p.drawRoundedRect(card, st::companionRadius, st::companionRadius);
 			if (editor->images[i].isNull()
 				|| editor->images[i].devicePixelRatio() != ratio) {
@@ -609,9 +613,16 @@ void AddModelGrid(Ui::GenericBox *box, Editor *editor, int count) {
 				cell.center().x() - size / 2,
 				cell.top() + st::companionGap,
 				size, size), editor->images[i]);
-			p.setPen(i == editor->preview.appearance.model
-				? st::windowActiveTextFg
-				: st::windowFg);
+			auto foreground = selected
+				? st::windowActiveTextFg->c
+				: st::windowFg->c;
+			if (Ui::CountContrast(foreground, background) < 4.5) {
+				const auto black = QColor(Qt::black);
+				const auto white = QColor(Qt::white);
+				foreground = (Ui::CountContrast(black, background)
+					> Ui::CountContrast(white, background)) ? black : white;
+			}
+			p.setPen(foreground);
 			p.setFont(st::semiboldFont);
 			p.drawText(QRect(
 				cell.left() + st::companionGap,
@@ -850,30 +861,28 @@ void ShowCompanionSettings(Window::SessionController *controller) {
 					const auto parent = base::make_weak(box);
 					controller->show(Box([=](not_null<Ui::GenericBox*> colorBox) {
 						colorBox->setTitle(tr::lng_oxd_companion_custom_color());
-						const auto field = colorBox->addRow(
-							object_ptr<Ui::InputField>(
-								colorBox,
-								st::defaultInputField,
-								tr::lng_oxd_companion_color_hint(),
-								QString()));
-						colorBox->addButton(tr::lng_settings_save(), [=] {
-							const auto text = field->getLastText().trimmed();
-							auto ok = false;
-							const auto color = text.mid(1).toUInt(&ok, 16);
-							if (text.size() != 7 || !text.startsWith('#') || !ok) {
-								field->showError();
-								return;
-							}
+						const auto appearance = editor->preview.appearance;
+						const auto current = (appearance.customColor >= 0)
+							? QColor::fromRgb(uint(appearance.customColor))
+							: CompanionPaletteColor(appearance.palette);
+						const auto picker = colorBox->addRow(object_ptr<ColorEditor>(
+							colorBox, ColorEditor::Mode::RGBA, current));
+						colorBox->setWidth(picker->width());
+						colorBox->setFocusCallback([=] { picker->setInnerFocus(); });
+						const auto save = [=] {
 							if (parent) {
 								editor->dirty = true;
-								editor->preview.appearance.customColor = int(color);
+								editor->preview.appearance.customColor =
+									int(picker->color().rgb() & 0xFFFFFF);
 								UpdatePreview(&editor->preview);
 								for (const auto &refresh : editor->refreshChoices) {
 									refresh();
 								}
 							}
 							colorBox->closeBox();
-						});
+						};
+						picker->submitRequests() | rpl::on_next(save, picker->lifetime());
+						colorBox->addButton(tr::lng_settings_save(), save);
 						colorBox->addButton(tr::lng_cancel(), [=] { colorBox->closeBox(); });
 					}));
 				}

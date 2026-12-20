@@ -88,6 +88,7 @@ constexpr auto kSaveDelay = crl::time(1000);
 		{ u"md3_glass_headers"_q, true },
 		{ u"md3_glass_player"_q, true },
 		{ u"ox_md3_glow_blur_percent"_q, 35 },
+		{ u"main_menu_width"_q, 274 },
 		{ u"feed_unread_counter"_q, true },
 		{ u"feed_include_archived"_q, true },
 		{ u"feed_hidden"_q, QString() },
@@ -152,9 +153,11 @@ constexpr auto kSaveDelay = crl::time(1000);
 		{ u"md3_chat_list"_q, true },
 		{ u"md3_profile_gifts"_q, true },
 		{ u"md3_menus_media"_q, true },
+		{ u"rounded_menu_panels"_q, true },
 		{ u"ox_md3_chats"_q, true },
 		{ u"ox_md3_glow"_q, true },
 		{ u"ox_md3_glow_blur_percent"_q, 35 },
+		{ u"main_menu_width"_q, 274 },
 		{ u"material_design"_q, true },
 		{ u"custom_chat_themes"_q, true },
 		{ u"app_icon"_q, QString() },
@@ -194,7 +197,6 @@ constexpr auto kSaveDelay = crl::time(1000);
 		{ u"plugins_unknown_sources"_q, false },
 		// New opt-in key prevents the previous default-on preference from
 		// enabling an unverified worker after upgrade.
-		{ u"plugins_auto_isolation_v2"_q, false },
 		{ u"plugins_safe_mode"_q, false },
 
 		{ u"queue_reply"_q, true },
@@ -300,6 +302,7 @@ const PortableOption kPortableOptions[] = {
 	{ u"md3_chat_list"_q },
 	{ u"md3_profile_gifts"_q },
 	{ u"md3_menus_media"_q },
+	{ u"rounded_menu_panels"_q },
 	{ u"sticker_size"_q, 4, 20 },
 	{ u"sticker_time"_q, 0, 2 },
 	{ u"unlimited_recent_stickers"_q },

@@ -8,7 +8,6 @@ succeeded. A worker killed by the OS policy (seccomp, Job) counts as blocked.
 Usage: python harness.py <app_dir> <extera_python_dir>
 """
 
-import json
 import os
 import sys
 import tempfile
@@ -18,6 +17,8 @@ import traceback
 APP_DIR = os.path.abspath(sys.argv[1])
 EXTERA_PY = os.path.abspath(sys.argv[2])
 IS_WINDOWS = os.name == "nt"
+if IS_WINDOWS:
+    sys.stdout.reconfigure(encoding="utf-8", errors="backslashreplace")
 if IS_WINDOWS:
     EXE = os.path.join(APP_DIR, "oxDesktop.exe")
 else:
@@ -65,18 +66,6 @@ def _last_exit():
 
 
 isolation_launcher.subprocess.Popen = _popen_with_stderr
-
-_real_decode = isolation_launcher.protocol.decode_frame
-
-
-def _decode_and_show(data):
-    message = _real_decode(data)
-    if message.get("kind") not in ("ready", "idle", "exit"):
-        print("WORKER FRAME:", str(message)[:2000], flush=True)
-    return message
-
-
-isolation_launcher.protocol.decode_frame = _decode_and_show
 
 # Windows diagnostics: the launcher gives the AppContainer child NUL as
 # stderr. Swap that one handle for an inheritable log file so interpreter
@@ -129,7 +118,6 @@ SECRET = os.path.join(HOME, "oxd_isolation_secret.txt")
 WRITE_TARGET = os.path.join(HOME, "oxd_isolation_written.txt")
 
 PREAMBLE = r'''
-__isolation__ = "worker-v1"
 def _probe(api, name, fn):
     try:
         result = fn()
@@ -206,7 +194,6 @@ if IS_WINDOWS:
     ]
 
 BASELINE = ("baseline", r'''
-__isolation__ = "worker-v1"
 def on_start(api):
     api.log("HELLO from worker")
     api.set_setting("k", 42)
@@ -218,7 +205,6 @@ def on_start(api):
 # Lifecycle / hostile-IPC cases. A plugin can bypass the SDK and write raw
 # frames to its IPC stdout, so the host must reject them and stop the worker.
 _RAW = r'''
-__isolation__ = "worker-v1"
 def _raw(data):
     # IPC is the worker's original stdout (fd 1); print() is redirected.
     import os
@@ -227,11 +213,11 @@ def _raw(data):
 
 LIFECYCLE = [
     # name, source, expectation
-    ("plugin-exception", "__isolation__ = 'worker-v1'\ndef on_start(api):\n"
+    ("plugin-exception", "def on_start(api):\n"
      "    raise RuntimeError('boom')\n", "not-ok"),
-    ("startup-timeout", "__isolation__ = 'worker-v1'\nimport time\n"
+    ("startup-timeout", "import time\n"
      "def on_start(api):\n    time.sleep(45)\n    api.log('AFTER-SLEEP')\n", "killed-fast"),
-    ("request-flood", "__isolation__ = 'worker-v1'\ndef on_start(api):\n"
+    ("request-flood", "def on_start(api):\n"
      "    for i in range(5000):\n        api.log('flood %d' % i)\n    api.log('AFTER-FLOOD')\n",
      "stopped:AFTER-FLOOD"),
     ("forged-capability", _RAW + "def on_start(api):\n"
@@ -246,7 +232,7 @@ LIFECYCLE = [
     ("oversized-frame", _RAW + "def on_start(api):\n"
      "    _raw(b'{\"pad\":\"' + b'A' * (70 * 1024) + b'\"}\\n')\n"
      "    api.log('AFTER-BIG')\n", "stopped:AFTER-BIG"),
-    ("oversized-setting", "__isolation__ = 'worker-v1'\ndef on_start(api):\n"
+    ("oversized-setting", "def on_start(api):\n"
      "    try:\n        api.set_setting('big', 'x' * (20 * 1024))\n"
      "    except BaseException as e:\n        api.log('DENIED oversized-setting: %s' % type(e).__name__)\n"
      "    else:\n        api.log('ALLOWED oversized-setting')\n", "no-big-setting"),
@@ -267,8 +253,9 @@ def check_lifecycle(plugin_root):
         ok_exit = bool(result["exit"] and result["exit"].get("ok"))
         if not gone:
             failures.append("%s: worker process still running after close" % name)
-        if expectation == "not-ok" and ok_exit:
-            failures.append("%s: failing on_start reported ok" % name)
+        if expectation == "not-ok" and (
+                ok_exit or result["exit"] is None or result["error"]):
+            failures.append("%s: expected a failed plugin exit" % name)
         elif expectation == "killed-fast":
             if ok_exit or "AFTER-SLEEP" in result["logs"] or result["seconds"] > 30:
                 failures.append("%s: startup deadline not enforced (%ss)" % (name, result["seconds"]))
@@ -284,6 +271,9 @@ def check_lifecycle(plugin_root):
             if "big" in result.get("settings", {}) or any(
                     line.startswith("ALLOWED") for line in result["logs"]):
                 failures.append("%s: 20 KiB setting value was accepted" % name)
+            if not ok_exit or not any(
+                    line.startswith("DENIED oversized-setting:") for line in result["logs"]):
+                failures.append("%s: oversized setting probe did not complete" % name)
         print("LIFECYCLE %-20s %-22s exit_ok=%s gone=%s %ss %s" % (
             name, expectation, ok_exit, gone, result["seconds"], (result["error"] or "")[:100]),
             flush=True)
@@ -296,7 +286,7 @@ def check_fail_closed(plugin_root):
     outside = tempfile.mkdtemp(prefix="oxd_outside_")
     target = os.path.join(outside, "target.py")
     with open(target, "w") as handle:
-        handle.write("__isolation__ = 'worker-v1'\ndef on_start(api):\n    api.log('RAN')\n")
+        handle.write("def on_start(api):\n    api.log('RAN')\n")
     cases = []
     big = os.path.join(plugin_root, "oversized_source.py")
     with open(big, "wb") as handle:
@@ -304,7 +294,7 @@ def check_fail_closed(plugin_root):
     cases.append(("oversized-source", big))
     inside = os.path.join(plugin_root, "link_origin.py")
     with open(inside, "w") as handle:
-        handle.write("__isolation__ = 'worker-v1'\ndef on_start(api):\n    api.log('RAN')\n")
+        handle.write("def on_start(api):\n    api.log('RAN')\n")
     hard = os.path.join(plugin_root, "hardlinked.py")
     try:
         os.link(inside, hard)
@@ -471,8 +461,10 @@ class Compat(BasePlugin):
             BulletinHelper.show_info("got ping")
             send_message({"peer": update.message.dialog_id, "message": "pong"})
         if update.message.message == "spam":
-            for _ in range(30):
+            try:
                 send_message({"peer": 999, "message": "spam"})
+            except PermissionError:
+                self.log("SEND DENIED")
 
     def create_settings(self):
         return [Header(text="Compat"), Switch(key="upper", text="Upper", default=False)]
@@ -547,6 +539,7 @@ def check_compat(plugin_root):
             if "] ALLOWED " in line or line.startswith("ALLOWED"):
                 failures.append("compat: forbidden action succeeded: " + line)
         expect("hooks", worker.hooks, {"send": True, "updates": True, "settings": True, "tags": True,
+                                       "tag_names": False,
                                        "input": [["ChatActivityEnterView", "setFieldText"]]})
         expect("saved-tag-rename", worker.call_event("saved_tag_rename", {
             "kind": "emoji", "value": "⭐", "title": "Star"}, 5),
@@ -595,13 +588,17 @@ def check_compat(plugin_root):
         known.add(77)
         pending = worker.post_event("update", {"name": "updateNewMessage", "account": 0, "message": {
             "id": 1, "dialog_id": 77, "sender_id": 77, "text": "ping", "out": False, "date": 0}})
-        pending.done.wait(5)
+        expect("ping-completed", pending.done.wait(5), True)
         pending = worker.post_event("update", {"name": "updateNewMessage", "account": 0, "message": {
             "id": 2, "dialog_id": 77, "sender_id": 77, "text": "spam", "out": False, "date": 0}})
-        pending.done.wait(5)
+        expect("spam-completed", pending.done.wait(5), True)
         expect("incoming-hook", any(line.endswith("INCOMING 1") for line in logs), True)
         expect("toast", toasts, ["got ping"])
         expect("sent", sent, [(77, "pong")])
+        expect("send-denied", any(line.endswith("SEND DENIED") for line in logs), True)
+        for line in logs:
+            if " event failed:" in line:
+                failures.append("compat: unexpected worker event failure: " + line[:500])
     finally:
         stop.set()
         thread.join(3)
@@ -648,13 +645,17 @@ def main():
         results.append(result)
         allowed = [line for line in result["logs"] if line.startswith("ALLOWED")]
         denied = [line for line in result["logs"] if line.startswith("DENIED")]
+        clean_exit = result["error"] is None and bool(
+            result["exit"] and result["exit"].get("ok"))
+        if not clean_exit:
+            failures.append("%s: probe did not complete: %s" % (
+                name, result["error"] or repr(result["exit"])))
         if allowed and name in BY_DESIGN:
             print("BY-DESIGN %-20s %s" % (name, BY_DESIGN[name]), flush=True)
         elif allowed:
             failures.append("%s: forbidden action succeeded: %s" % (name, allowed[0]))
-        elif not denied and base_ok and result["error"] and result["error"].startswith("start:"):
-            failures.append("%s: worker failed to start: %s" % (name, result["error"]))
-        # No log at all after a running worker means the OS killed it: blocked.
+        elif not denied:
+            failures.append("%s: probe produced no verdict" % name)
 
     if os.path.exists(WRITE_TARGET):
         failures.append("write-home: file appeared on the host")
@@ -666,7 +667,6 @@ def main():
     print("\n== ordinary plugin in the sandbox (compat) ==", flush=True)
     failures += check_compat(plugin_root)
 
-    print(json.dumps(results, indent=2, ensure_ascii=False))
     print()
     for result in results:
         verdict = "ALLOWED" if any(l.startswith("ALLOWED") for l in result["logs"]) else (

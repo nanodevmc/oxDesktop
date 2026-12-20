@@ -94,7 +94,7 @@ dialogsFilterSkip: 4px;
 
 defaultDialogRow: DialogRow {
 	height: dialogsRowHeight;
-	padding: margins(10px, 8px, 10px, 8px);
+	padding: margins(14px, 8px, 14px, 8px);
 	photoSize: 46px;
 	nameLeft: 68px;
 	nameTop: 10px;

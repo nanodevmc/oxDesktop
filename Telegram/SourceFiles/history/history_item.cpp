@@ -80,9 +80,12 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "settings/settings_credits_graphics.h" // ShowRefundInfoBox.
 #include "spellcheck/spellcheck_highlight_syntax.h"
 #include "storage/file_upload.h"
+#include "storage/storage_account.h"
 #include "storage/storage_shared_media.h"
 #include "tgw/tgw_media.h"
 #include "ui/text/format_values.h"
+
+#include <QtCore/QDataStream>
 #include "ui/text/text_isolated_emoji.h"
 #include "ui/text/text_utilities.h"
 #include "wallet/wallet_address.h"
@@ -2446,6 +2449,62 @@ void HistoryItem::clearMainView() {
 	_mainView = nullptr;
 }
 
+namespace {
+
+[[nodiscard]] std::string EditHistoryKey(FullMsgId id) {
+	return (u"oxdesk.edit_history."_q
+		+ QString::number(id.peer.value)
+		+ u"."_q + QString::number(id.msg.bare)).toStdString();
+}
+
+void SaveEditHistory(
+		not_null<HistoryItem*> item,
+		const std::vector<std::pair<TimeId, QString>> &revisions) {
+	auto bytes = QByteArray();
+	auto stream = QDataStream(&bytes, QIODevice::WriteOnly);
+	stream << quint32(1) << quint32(revisions.size());
+	for (const auto &[date, text] : revisions) {
+		stream << qint64(date) << text;
+	}
+	item->history()->session().local().writePref<QByteArray>(
+		EditHistoryKey(item->fullId()), std::move(bytes));
+}
+
+} // namespace
+
+std::vector<std::pair<TimeId, QString>> HistoryItem::editHistory() const {
+	if (!IsServerMsgId(id)) {
+		return {};
+	}
+	const auto bytes = history()->session().local().readPref<QByteArray>(
+		EditHistoryKey(fullId()));
+	if (bytes.isEmpty() || bytes.size() > 1024 * 1024) {
+		return {};
+	}
+	auto stream = QDataStream(bytes);
+	auto version = quint32();
+	auto count = quint32();
+	stream >> version >> count;
+	if (version != 1 || count > 20) {
+		return {};
+	}
+	auto result = std::vector<std::pair<TimeId, QString>>();
+	for (auto i = quint32(); i != count; ++i) {
+		auto date = qint64();
+		auto text = QString();
+		stream >> date >> text;
+		if (stream.status() != QDataStream::Ok || text.size() > 16384) {
+			return {};
+		}
+		result.emplace_back(TimeId(date), std::move(text));
+	}
+	return result;
+}
+
+void HistoryItem::clearEditHistory() const {
+	history()->session().local().clearPref(EditHistoryKey(fullId()));
+}
+
 void HistoryItem::applyEdition(HistoryMessageEdition &&edition) {
 	if (_isServiceMessage) {
 		return;
@@ -2486,6 +2545,21 @@ void HistoryItem::applyEdition(HistoryMessageEdition &&edition) {
 		_flags &= ~MessageFlag::InvertMedia;
 	}
 
+	if (edition.editDate > 0 && !editingMedia
+		&& originalText().text != edition.textWithEntities.text) {
+		if (IsServerMsgId(id)) {
+			const auto previous = Get<HistoryMessageEdited>();
+			const auto previousDate = (previous && previous->date)
+				? previous->date
+				: date();
+			auto revisions = editHistory();
+			if (revisions.size() == 20) {
+				revisions.erase(revisions.begin());
+			}
+			revisions.emplace_back(previousDate, originalText().text.left(16384));
+			SaveEditHistory(this, revisions);
+		}
+	}
 	if (edition.editDate != -1) {
 		//_flags |= MTPDmessage::Flag::f_edit_date;
 		if (!Has<HistoryMessageEdited>()) {

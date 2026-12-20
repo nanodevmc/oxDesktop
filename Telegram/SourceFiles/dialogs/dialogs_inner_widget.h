@@ -331,6 +331,7 @@ private:
 		QRect extera;
 		QImage band;
 		std::pair<uint64, uint64> userpic;
+		int corners = -1;
 		bool bandDirty = true;
 		bool video = false;
 	};

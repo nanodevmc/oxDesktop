@@ -18,6 +18,11 @@ _MODULES = weakref.WeakSet()
 _MAX_DEX = 8 * 1024 * 1024
 
 
+class _External:
+    def __init__(self, value):
+        self.value = value
+
+
 def _descriptor(value):
     if not isinstance(value, str):
         value = getattr(value, "_java_name", None) or value.getName()
@@ -28,6 +33,10 @@ def _descriptor(value):
     if value.startswith(("L", "[")) and (value.endswith(";") or value.startswith("[")):
         return value.replace(".", "/")
     return "L" + value.replace(".", "/") + ";"
+
+
+def _varargs(values):
+    return tuple(values[0]) if len(values) == 1 and isinstance(values[0], (list, tuple)) else values
 
 
 def _name(desc):
@@ -50,7 +59,7 @@ def _missing(message):
     return NoSuchMethodException(message)
 
 
-def _registry(module):
+def _registry(module, resolver):
     from dextrace.vm.android_stubs import REGISTRY, VOID, ObjectRef
 
     allowed = ("Ljava/lang/String;->", "Ljava/lang/StringBuilder;->", "Ljava/lang/Boolean;->")
@@ -73,6 +82,8 @@ def _registry(module):
     register_collections(result)
     register_java(result, module)
     register_files(result, module)
+    from dex_framework import register_framework
+    register_framework(result, module, resolver)
     return result
 
 
@@ -100,10 +111,13 @@ class DexModule:
 
         resolver = DexResolver(data)
         self.methods = build_sig_to_codeoff_map(data, resolver)
-        self._vm = DalvikVM(data, resolver, self.methods, stub_registry=_registry(self),
+        self._vm = DalvikVM(data, resolver, self.methods, stub_registry=_registry(self, resolver),
                             strict_stubs=True, memory_limit_mb=32)
+        from dex_framework import initialize_fields
+        initialize_fields(self, resolver)
         self._classes = {_signature(sig)[0] for sig in self.methods}
         self._initialized = set()
+        self._install_initialization()
         import sys
         host = sys.modules.get("extera_host")
         self._plugin_id = host.current_plugin_id() if host else None
@@ -117,7 +131,7 @@ class DexModule:
         return DexClass(self, desc) if desc in self._classes else None
 
     def _initialize(self, owner):
-        if owner in self._initialized:
+        if owner in self._initialized or owner not in self._classes:
             return
         self._initialized.add(owner)
         sig = owner + "-><clinit>()V"
@@ -127,6 +141,60 @@ class DexModule:
             except Exception:
                 self._initialized.discard(owner)
                 raise
+
+    def _install_initialization(self):
+        invoke = self._vm._do_invoke
+
+        def do_invoke(insn, state, caller_code_off):
+            if insn.mnemonic.startswith("invoke-static") and insn.param:
+                self._initialize(insn.param.split("->", 1)[0])
+            return invoke(insn, state, caller_code_off)
+
+        self._vm._do_invoke = do_invoke
+        create = self._vm._eval["new-instance"]
+
+        def new_instance(insn, state):
+            if insn.param:
+                self._initialize(insn.param)
+            return create(insn, state)
+
+        self._vm._eval["new-instance"] = new_instance
+        for opcode, handler in list(self._vm._eval.items()):
+            if opcode.startswith(("iget", "iput")):
+                def field_access(insn, state, handler=handler):
+                    if insn.param and insn.param.startswith((
+                            "Landroid/graphics/RectF;->",
+                            "Lde/robv/android/xposed/XC_MethodHook$MethodHookParam;->")):
+                        from dextrace.vm.int_ops import reg_index
+                        receiver = state.registers.get(reg_index(insn.regs[1]))
+                        if receiver:
+                            data = self._vm._heap.get_value(receiver)
+                            field, desc = insn.param.split("->", 1)[1].split(":", 1)
+                            allowed = ("left", "top", "right", "bottom", "args",
+                                       "thisObject", "method", "returnEarly")
+                            if isinstance(data, _External) and field in allowed:
+                                register = reg_index(insn.regs[0])
+                                if insn.mnemonic.startswith("iget"):
+                                    value = self._to_vm(getattr(data.value, field), desc)
+                                    if field == "args":
+                                        data.value._dex_args_handle = value
+                                    state.registers.set(register, value)
+                                else:
+                                    setattr(data.value, field, self._from_vm(state.registers.get(register), desc))
+                                return
+                    return handler(insn, state)
+
+                self._vm._eval[opcode] = field_access
+                continue
+            if not opcode.startswith(("sget", "sput")):
+                continue
+
+            def access(insn, state, handler=handler):
+                if insn.param:
+                    self._initialize(insn.param.split("->", 1)[0])
+                return handler(insn, state)
+
+            self._vm._eval[opcode] = access
 
     def _to_vm(self, value, desc):
         heap = self._vm._heap
@@ -138,10 +206,31 @@ class DexModule:
             return value.handle
         if desc == "Ljava/lang/String;" and isinstance(value, str):
             return heap.allocate(desc, value)
+        if desc == "Ljava/lang/Object;" and isinstance(value, (str, bool, int)):
+            kind = ("Ljava/lang/String;" if isinstance(value, str) else
+                    "Ljava/lang/Boolean;" if isinstance(value, bool) else "Ljava/lang/Integer;")
+            return heap.allocate(kind, value)
+        if desc == "Ljava/lang/Object;" and isinstance(getattr(type(value), "_java_name", None), str):
+            return heap.allocate(_descriptor(type(value)._java_name), _External(value))
+        if desc == "Ljava/io/File;" and hasattr(value, "getPath"):
+            return heap.allocate(desc, value.getPath())
         if desc == "Ljava/lang/Class;":
             return heap.allocate(desc, _descriptor(value))
+        if isinstance(value, (list, tuple, set)) and desc.startswith("L"):
+            handle = heap.allocate("Ljava/util/ArrayList;", [])
+            heap.set_value(handle, [self._to_vm(item, "Ljava/lang/Object;") for item in value])
+            return handle
+        if desc.startswith("[") and isinstance(value, (list, tuple)):
+            handle = heap.allocate_array(desc, len(value))
+            heap.get_array(handle)[:] = [self._to_vm(item, desc[1:]) for item in value]
+            return handle
         if desc in _NAMES and desc != "V" and isinstance(value, (int, bool)):
             return int(value)
+        if desc in ("F", "D"):
+            fmt, integer = ("<f", "<I") if desc == "F" else ("<d", "<Q")
+            return struct.unpack(integer, struct.pack(fmt, float(value)))[0]
+        if desc.startswith("L"):
+            return heap.allocate(desc, _External(value))
         raise TypeError("Unsupported DEX argument for " + desc)
 
     def _from_vm(self, value, desc):
@@ -149,15 +238,29 @@ class DexModule:
             return None
         if desc == "Z":
             return bool(value)
+        if desc in ("F", "D"):
+            fmt, integer, mask = (("<f", "<I", 0xFFFFFFFF) if desc == "F" else
+                                  ("<d", "<Q", 0xFFFFFFFFFFFFFFFF))
+            return struct.unpack(fmt, struct.pack(integer, value & mask))[0]
         if desc.startswith(("L", "[")):
             if not value:
                 return None
+            data = self._vm._heap.get_value(value)
+            if isinstance(data, _External):
+                return data.value
+            if desc == "Ljava/lang/Object;" and isinstance(data, (str, int, bool)):
+                return data
+            if desc.startswith("["):
+                return [self._from_vm(item, desc[1:]) for item in data]
+            if isinstance(data, list) and desc in (
+                    "Ljava/util/List;", "Ljava/util/Collection;", "Ljava/util/Set;"):
+                return [self._from_vm(item, "Ljava/lang/Object;") for item in data]
             if desc == "Ljava/lang/String;":
                 return self._vm._heap.get_value(value)
             if desc == "Ljava/lang/Class;":
                 value = self._vm._heap.get_value(value)
                 from android_api import ClassRef
-                return ClassRef(_name(value))
+                return self.load_class(_name(value)) or ClassRef(_name(value))
             return DexObject(self, value)
         return value
 
@@ -292,7 +395,7 @@ class DexClass:
         return self.getName().rsplit(".", 1)[-1].rsplit("$", 1)[-1]
 
     def _method(self, name, types):
-        params = tuple(_descriptor(t) for t in types)
+        params = tuple(_descriptor(t) for t in _varargs(types))
         matches = [sig for sig in self.module.methods
                    if _signature(sig)[:3] == (self.desc, name, params)]
         if len(matches) != 1:
@@ -326,6 +429,26 @@ class DexObject:
     def getClass(self):
         return DexClass(self.module, self.module._vm._heap.get_class(self.handle))
 
+    def run(self):
+        sig = self.module._vm._heap.get_class(self.handle) + "->run()V"
+        return self.module.invoke(sig, self, ())
+
+    def __getattr__(self, name):
+        owner = self.module._vm._heap.get_class(self.handle)
+        matches = [sig for sig in self.module.methods if sig.startswith(owner + "->" + name + "(")]
+        if len(matches) == 1:
+            def invoke(*args):
+                try:
+                    return self.module.invoke(matches[0], self, args)
+                finally:
+                    for arg in args:
+                        handle = getattr(arg, "_dex_args_handle", None)
+                        if handle:
+                            arg.args[:] = self.module._from_vm(handle, "[Ljava/lang/Object;")
+                            del arg._dex_args_handle
+            return invoke
+        raise AttributeError(name)
+
 
 class DexMethod:
     def __init__(self, module, sig):
@@ -341,7 +464,7 @@ class DexMethod:
         return None
 
     def invoke(self, target=None, *args):
-        return self.module.invoke(self.sig, target, args)
+        return self.module.invoke(self.sig, target, _varargs(args))
 
     def newInstance(self, *args):
         with self.module._lock:

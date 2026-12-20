@@ -40,6 +40,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/text/text_utilities.h"
 #include "ui/empty_userpic.h"
 #include "ui/painter.h"
+#include "ui/userpic_view.h"
 #include "ui/widgets/checkbox.h"
 #include "ui/power_saving.h"
 #include "ui/rect.h"
@@ -180,7 +181,7 @@ void PaintMd3RowBackground(
 		inset.top(),
 		-horizontal,
 		-inset.bottom());
-	const auto radius = context.active ? card.height() / 2. : card.height() / 3.;
+	const auto radius = card.height() / 2.;
 	p.save();
 	if (!context.active) {
 		p.setOpacity(p.opacity() * context.selectionProgress);
@@ -802,12 +803,13 @@ void PaintRow(
 			context.width,
 			context.st->photoSize);
 	} else if (!from && hiddenSenderInfo) {
-		hiddenSenderInfo->emptyUserpic.paintCircle(
+		hiddenSenderInfo->emptyUserpic.paintRounded(
 			p,
 			context.st->padding.left(),
 			context.st->padding.top(),
 			context.width,
-			context.st->photoSize);
+			context.st->photoSize,
+			int(::Ui::UserpicRadius(context.st->photoSize)));
 	} else if (!(flags & Flag::AllowUserOnline)) {
 		PaintUserpic(
 			p,
