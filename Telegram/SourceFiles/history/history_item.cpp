@@ -2454,7 +2454,7 @@ namespace {
 [[nodiscard]] std::string EditHistoryKey(FullMsgId id) {
 	return (u"oxdesk.edit_history."_q
 		+ QString::number(id.peer.value)
-		+ u"."_q + QString::number(qint64(id.msg))).toStdString();
+		+ u"."_q + QString::number(id.msg.bare)).toStdString();
 }
 
 void SaveEditHistory(
