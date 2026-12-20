@@ -389,7 +389,24 @@ void RegisterSettingsHandlers(Router &router) {
 
 	router.add(u"settings"_q, {
 		.path = QString(),
-		.action = SettingsSection{ ::Settings::MainId() },
+		.action = CodeBlock{ [](const Context &ctx) {
+			if (!ctx.controller) {
+				return Result::NeedsAuth;
+			}
+			const auto highlight = ctx.params.value(u"highlight"_q);
+			if (highlight == u"extera/badge_mine"_q) {
+				::Settings::ShowExteraMyBadgeBox(ctx.controller);
+				return Result::Handled;
+			}
+			if (!highlight.isEmpty()) {
+				ctx.controller->setHighlightControlId(highlight);
+			}
+			ctx.controller->showSettings(ResolveSectionForHighlight(
+				&ctx.controller->session(),
+				highlight,
+				::Settings::MainId()));
+			return Result::Handled;
+		} },
 	});
 
 	router.add(u"settings"_q, {

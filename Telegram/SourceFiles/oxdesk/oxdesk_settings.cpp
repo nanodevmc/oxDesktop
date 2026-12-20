@@ -2763,7 +2763,7 @@ void PartPlugins2(SectionBuilder &builder) {
 
 void PartOther0(SectionBuilder &builder) {
 	[[maybe_unused]] const auto controller = builder.controller();
-	const auto self = controller->session().user();
+	const auto self = builder.session()->user();
 	const auto hasBadge = Extera::BadgeNumber(self) > 0
 		|| Extera::BadgeKindFor(self) != Extera::BadgeKind::None;
 
@@ -2787,7 +2787,9 @@ void PartOther0(SectionBuilder &builder) {
 			.onClick = [=] { ShowBadgeInfoBox(controller, true); },
 			.keywords = { u"badge"_q, u"my badge"_q },
 		});
-		mine->setColorOverride(st::windowActiveTextFg->c);
+		if (mine) {
+			mine->setColorOverride(st::windowActiveTextFg->c);
+		}
 		const auto companion = builder.addButton({
 			.id = u"extera/companion_mine"_q,
 			.title = tr::lng_oxd_companion_mine(),
@@ -2795,7 +2797,9 @@ void PartOther0(SectionBuilder &builder) {
 			.onClick = [=] { Extera::ShowCompanionSettings(controller); },
 			.keywords = { u"companion"_q, u"pet"_q, u"my pet"_q },
 		});
-		companion->setColorOverride(st::windowActiveTextFg->c);
+		if (companion) {
+			companion->setColorOverride(st::windowActiveTextFg->c);
+		}
 	});
 }
 
@@ -4425,6 +4429,10 @@ rpl::producer<QString> ExteraSection<Index>::title() {
 
 void ShowExteraSupportBox(not_null<Window::SessionController*> controller) {
 	ShowBadgeInfoBox(controller);
+}
+
+void ShowExteraMyBadgeBox(not_null<Window::SessionController*> controller) {
+	ShowBadgeInfoBox(controller, true);
 }
 
 Type ExteraId() {

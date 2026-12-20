@@ -52,6 +52,22 @@ class AndroidViewsBridgeTests(unittest.TestCase):
         self.assertEqual(image._data()["tint"], 0xFF123456)
         self.assertEqual(image._data()["description"], "Search")
 
+    def test_video_layout_nodes_and_image_scale(self):
+        frame = views.FrameLayout()
+        aspect = views.AspectRatioFrameLayout()
+        aspect.setAspectRatio(16 / 9)
+        aspect.setResizeMode(aspect.RESIZE_MODE_ZOOM)
+        aspect.addView(views.TextureView(), views.LayoutHelper.createFrame(-1, -1))
+        frame.addView(aspect, views.LayoutHelper.createFrame(-1, -1))
+        frame.addView(views.ProgressBar(), views.LayoutHelper.createFrame(42, 42))
+        image = views.ImageView()
+        image.setScaleType(image.ScaleType.CENTER_CROP)
+        tree = views._node(frame)
+        self.assertEqual(tree["children"][0]["view"]["type"], "aspectratio")
+        self.assertEqual(tree["children"][0]["view"]["children"][0]["view"]["type"], "textureview")
+        self.assertEqual(tree["children"][1]["view"]["type"], "progressbar")
+        self.assertEqual(image._data()["scale_type"], image.ScaleType.CENTER_CROP)
+
     def test_fragment_lifecycle(self):
         events = []
 

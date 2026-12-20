@@ -32,8 +32,10 @@
 #include <QtGui/QPainterPath>
 #include <QtGui/QLinearGradient>
 #include <QtWidgets/QLabel>
+#include <QtWidgets/QGridLayout>
 #include <QtWidgets/QApplication>
 #include <QtWidgets/QLineEdit>
+#include <QtWidgets/QProgressBar>
 #include <QtWidgets/QScrollArea>
 #include <QtWidgets/QSlider>
 #include <QtWidgets/QStyle>
@@ -195,6 +197,76 @@ protected:
 
 };
 
+class ImageLabel final : public ClickLabel {
+public:
+	using ClickLabel::ClickLabel;
+
+	QSize sizeHint() const override {
+		const auto image = pixmap();
+		return image.isNull() ? QSize(0, 0) : image.size().scaled(
+			QSize(48, 48), Qt::KeepAspectRatio);
+	}
+
+	QSize minimumSizeHint() const override {
+		return QSize(0, 0);
+	}
+
+protected:
+	void paintEvent(QPaintEvent *event) override {
+		const auto image = pixmap();
+		if (image.isNull()) {
+			ClickLabel::paintEvent(event);
+			return;
+		}
+		const auto mode = property("scale_type").toInt();
+		auto target = QRectF(rect());
+		auto source = QRectF(image.rect());
+		if (mode == 1) {
+			const auto scale = std::max(
+				target.width() / source.width(), target.height() / source.height());
+			const auto size = QSizeF(target.width() / scale, target.height() / scale);
+			source = QRectF(QPointF(), size);
+			source.moveCenter(QRectF(image.rect()).center());
+		} else if (mode != 3) {
+			auto size = source.size();
+			if (mode != 2) {
+				size.scale(target.size(), Qt::KeepAspectRatio);
+			}
+			target = QRectF(QPointF(), size);
+			target.moveCenter(QRectF(rect()).center());
+		}
+		auto painter = QPainter(this);
+		painter.setRenderHint(QPainter::SmoothPixmapTransform);
+		painter.drawPixmap(target, image, source);
+	}
+};
+
+class AspectLayout final : public QGridLayout {
+public:
+	using QGridLayout::QGridLayout;
+
+	void setGeometry(const QRect &rect) override {
+		const auto ratio = parentWidget()->property("aspect_ratio").toDouble();
+		if (ratio <= 0. || rect.isEmpty()) {
+			QGridLayout::setGeometry(rect);
+			return;
+		}
+		const auto mode = parentWidget()->property("resize_mode").toInt();
+		auto size = rect.size();
+		if (mode != 3) {
+			const auto width = int(size.height() * ratio);
+			if ((width > size.width()) != (mode == 4)) {
+				size.setHeight(int(size.width() / ratio));
+			} else {
+				size.setWidth(width);
+			}
+		}
+		auto target = QRect(QPoint(), size);
+		target.moveCenter(rect.center());
+		QGridLayout::setGeometry(target);
+	}
+};
+
 [[nodiscard]] QColor FromArgb(int64 value) {
 	const auto argb = uint32(int32(value));
 	return QColor(
@@ -268,6 +340,48 @@ void ApplyBackground(QWidget *widget, const QJsonObject &data) {
 [[nodiscard]] QWidget *BuildNode(
 	const QJsonObject &node,
 	QWidget *parent);
+
+void AddFrameChild(
+		not_null<QGridLayout*> layout,
+		not_null<QWidget*> parent,
+		const QJsonObject &entry) {
+	auto child = BuildNode(entry.value(u"view"_q).toObject(), parent);
+	if (!child) {
+		return;
+	}
+	const auto params = entry.value(u"params"_q).toObject();
+	ApplySize(child, params);
+	const auto margins = params.value(u"margins"_q).toArray();
+	auto placed = child;
+	if (margins.size() == 4
+		&& (margins[0].toInt() || margins[1].toInt()
+			|| margins[2].toInt() || margins[3].toInt())) {
+		placed = new QWidget(parent);
+		auto inner = new QVBoxLayout(placed);
+		inner->setContentsMargins(
+			margins[0].toInt(), margins[1].toInt(),
+			margins[2].toInt(), margins[3].toInt());
+		inner->setSpacing(0);
+		inner->addWidget(child);
+	}
+	const auto gravity = params.value(u"gravity"_q);
+	auto alignment = Qt::Alignment();
+	if (gravity.isDouble()) {
+		const auto flags = gravity.toInt();
+		if (params.value(u"w"_q).toInt(-2) != -1) {
+			if (flags & 0x1) alignment |= Qt::AlignHCenter;
+			if (flags & 0x2) alignment |= Qt::AlignLeft;
+			if (flags & (0x4 | 0x200)) alignment |= Qt::AlignRight;
+		}
+		if (params.value(u"h"_q).toInt(-2) != -1) {
+			if (flags & 0x10) alignment |= Qt::AlignVCenter;
+			if (flags & 0x20) alignment |= Qt::AlignTop;
+			if (flags & 0x40) alignment |= Qt::AlignBottom;
+		}
+	}
+	layout->addWidget(placed, 0, 0, alignment);
+	placed->raise();
+}
 
 void BuildChildren(
 		const QJsonObject &node,
@@ -416,6 +530,13 @@ void RefreshResource(QLabel *label) {
 	const auto type = node.value(u"type"_q).toString();
 	LOG(("PluginViews: build type=%1 id=%2 children=%3").arg(
 		type).arg(id).arg(node.value(u"children"_q).toArray().size()));
+	if (type == u"progressbar"_q) {
+		auto progress = new QProgressBar(parent);
+		progress->setRange(0, 0);
+		progress->setTextVisible(false);
+		ApplyCommon(progress, node);
+		return progress;
+	}
 	if (type == u"scrollview"_q || type == u"horizontalscrollview"_q) {
 		auto area = new Ui::ScrollArea(parent);
 		const auto children = node.value(u"children"_q).toArray();
@@ -496,7 +617,8 @@ void RefreshResource(QLabel *label) {
 		return label;
 	}
 	if (type == u"imageview"_q) {
-		auto label = new ClickLabel(parent);
+		auto label = new ImageLabel(parent);
+		label->setProperty("scale_type", node.value(u"scale_type"_q).toInt());
 		const auto bitmap = node.value(u"bitmap"_q);
 		if (bitmap.isDouble()) {
 			label->setPixmap(CanvasPixmap(int64(bitmap.toDouble())));
@@ -548,6 +670,20 @@ void RefreshResource(QLabel *label) {
 	}
 	auto widget = new QWidget(parent);
 	widget->setAttribute(Qt::WA_TransparentForMouseEvents, false);
+	if (type == u"framelayout"_q || type == u"aspectratio"_q) {
+		widget->setProperty("aspect_ratio", node.value(u"aspect_ratio"_q).toDouble());
+		widget->setProperty("resize_mode", node.value(u"resize_mode"_q).toInt());
+		auto layout = (type == u"aspectratio"_q)
+			? static_cast<QGridLayout*>(new AspectLayout(widget))
+			: new QGridLayout(widget);
+		layout->setContentsMargins(0, 0, 0, 0);
+		layout->setSpacing(0);
+		for (const auto &entry : node.value(u"children"_q).toArray()) {
+			AddFrameChild(layout, widget, entry.toObject());
+		}
+		ApplyCommon(widget, node);
+		return widget;
+	}
 	auto layout = MakeLayout(node);
 	const auto frame = type == u"framelayout"_q;
 	BuildChildren(node, layout, widget, frame);
@@ -558,6 +694,7 @@ void RefreshResource(QLabel *label) {
 }
 
 void RebuildChildren(QWidget *widget, const QJsonObject &payload) {
+	const auto frame = qobject_cast<QGridLayout*>(widget->layout()) != nullptr;
 	const auto children = payload.value(u"children"_q).toArray();
 	for (const auto &value : children) {
 		const auto view = value.toObject().value(u"view"_q).toObject();
@@ -574,6 +711,15 @@ void RebuildChildren(QWidget *widget, const QJsonObject &payload) {
 		Qt::FindDirectChildrenOnly);
 	for (auto child : leftovers) {
 		child->deleteLater();
+	}
+	if (frame) {
+		auto layout = new QGridLayout(widget);
+		layout->setContentsMargins(0, 0, 0, 0);
+		layout->setSpacing(0);
+		for (const auto &value : children) {
+			AddFrameChild(layout, widget, value.toObject());
+		}
+		return;
 	}
 	auto layout = new QVBoxLayout(widget);
 	layout->setContentsMargins(0, 0, 0, 0);
@@ -636,7 +782,9 @@ void ApplyUpdate(const QJsonObject &payload) {
 			return;
 		}
 		const auto parentWidget = parentIt->second;
-		if (auto layout = qobject_cast<QBoxLayout*>(parentWidget->layout())) {
+		if (auto layout = qobject_cast<QGridLayout*>(parentWidget->layout())) {
+			AddFrameChild(layout, parentWidget.data(), payload);
+		} else if (auto layout = qobject_cast<QBoxLayout*>(parentWidget->layout())) {
 			auto child = BuildNode(payload.value(u"view"_q).toObject(), parentWidget);
 			if (child) {
 				const auto index = payload.value(u"index"_q).toInt(layout->count());
@@ -650,7 +798,16 @@ void ApplyUpdate(const QJsonObject &payload) {
 		return;
 	}
 	auto widget = it->second;
-	if (op == u"visibility"_q) {
+	if (op == u"scale_type"_q) {
+		widget->setProperty("scale_type", payload.value(u"value"_q).toInt());
+		widget->update();
+	} else if (op == u"aspect_ratio"_q || op == u"resize_mode"_q) {
+		widget->setProperty(op.toUtf8().constData(), payload.value(u"value"_q).toVariant());
+		if (const auto layout = widget->layout()) {
+			layout->invalidate();
+			layout->activate();
+		}
+	} else if (op == u"visibility"_q) {
 		widget->setVisible(payload.value(u"value"_q).toInt() == 0);
 	} else if (op == u"alpha"_q) {
 		auto existing = qobject_cast<QGraphicsOpacityEffect*>(
