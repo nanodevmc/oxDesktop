@@ -490,7 +490,7 @@ class Record:
                 or worker_running,
             "starting": bool(self.worker_starting or (self.worker is not None and not worker_running)),
             "library": self.library,
-            "error": self.error,
+            "error": _localized_worker_error(self.error),
             "installing": self.installing,
             "has_settings": self._has_settings(),
             "path": self.path,
@@ -824,14 +824,35 @@ def _worker_platform_verified():
     return False
 
 
+def _localized_worker_error(error):
+    if isinstance(error, _LocalizedText):
+        return oxd_i18n.tr(error.key, **error.arguments)
+    if not isinstance(error, str):
+        return error
+    if error.startswith("Isolated plugin worker failed: "):
+        if error.endswith("plugin worker did not become ready"):
+            return oxd_i18n.tr("ox_py_worker_timeout")
+        return oxd_i18n.tr("ox_py_worker_failed")
+    if error == "Isolated plugin worker exited after an error.":
+        return oxd_i18n.tr("ox_py_worker_failed")
+    if error.startswith("Isolated plugin worker cleanup failed: "):
+        return oxd_i18n.tr("ox_py_worker_cleanup_failed")
+    return error
+
+
 def _readable_isolation_reasons(reasons):
     if not reasons:
         return []
+    worker_errors = [reason for reason in reasons
+                     if isinstance(reason, str) and reason.startswith("Isolated plugin worker ")]
+    reasons = [reason for reason in reasons if reason not in worker_errors]
     try:
         import isolation_classifier
-        return isolation_classifier.describe(reasons, oxd_i18n.tr)
+        return ([_localized_worker_error(reason) for reason in worker_errors]
+                + isolation_classifier.describe(reasons, oxd_i18n.tr))
     except Exception:
-        return list(reasons)[:12]
+        return ([_localized_worker_error(reason) for reason in worker_errors]
+                + list(reasons))[:12]
 
 
 def _auto_isolation_compatible(record):
@@ -1109,8 +1130,16 @@ def _worker_finished(record, worker, failure, clean_exit, stop):
 _LIBRARIES = {"zwylib": "ZwyLib", "cactuslib": "CactusLib", "plugins_manager": "Plugins Manager"}
 
 
+class _LocalizedText(str):
+    def __new__(cls, key, arguments):
+        value = super().__new__(cls, oxd_i18n.tr(key, **arguments))
+        value.key = key
+        value.arguments = arguments
+        return value
+
+
 def _text(key, **kwargs):
-    return oxd_i18n.tr(key, **kwargs)
+    return _LocalizedText(key, kwargs)
 
 
 def _library_text(name):
@@ -1132,6 +1161,10 @@ def _missing_module_text(name):
 def _set_language(args):
     import oxd_java
     oxd_java.set_language(args.get("lang"))
+    for record in list(_records.values()):
+        if record.worker is not None and record.worker_mode == "compat":
+            record.worker.post_event("app_event", {
+                "event": "oxdesktop_language_changed", "language": oxd_java.language()})
     return True
 
 

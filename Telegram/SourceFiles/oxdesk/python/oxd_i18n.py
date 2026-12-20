@@ -22,6 +22,7 @@ _ALIASES = {
     "russian": "ru", "ukrainian": "uk", "belarusian": "be", "english": "en",
     "spanish": "es", "german": "de", "french": "fr", "italian": "it",
     "portuguese": "pt", "turkish": "tr", "polish": "pl",
+    "\u0440\u0443\u0441\u0441\u043a\u0438\u0439": "ru", "\u0443\u043a\u0440\u0430\u0457\u043d\u0441\u044c\u043a\u0430": "uk", "\u0431\u0435\u043b\u0430\u0440\u0443\u0441\u043a\u0430\u044f": "be",
 }
 _LOCK = threading.Lock()
 _TABLES = {}

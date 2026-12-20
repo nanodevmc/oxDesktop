@@ -26,6 +26,7 @@
 #include <QtGui/QLinearGradient>
 #include <cmath>
 #include <algorithm>
+#include <limits>
 #include <memory>
 #include <vector>
 
@@ -39,11 +40,9 @@ struct RenderedMessage {
 
 class MessageShotDelegate final : public HistoryView::DefaultElementDelegate {
 public:
-	MessageShotDelegate(
-		not_null<Window::SessionController*> controller,
-		not_null<History*> history)
-	: _history(history)
-	, _pathGradient(HistoryView::MakePathShiftGradient(
+	explicit MessageShotDelegate(
+		not_null<Window::SessionController*> controller)
+	: _pathGradient(HistoryView::MakePathShiftGradient(
 		controller->chatStyle(),
 		[] {})) {
 	}
@@ -62,15 +61,16 @@ public:
 
 	bool elementHideReply(
 			not_null<const HistoryView::Element*> view) override {
+		const auto history = view->history();
 		if (const auto reply = view->data()->Get<HistoryMessageReply>()) {
 			const auto peerId = reply->externalPeerId()
 				? reply->externalPeerId()
-				: _history->peer->id;
+				: history->peer->id;
 			if (reply->fields().manualQuote) {
 				return false;
-			} else if (peerId == _history->peer->id) {
-				return _history->asForum()
-					&& _history->asForum()->topicFor(reply->messageId());
+			} else if (peerId == history->peer->id) {
+				return history->asForum()
+					&& history->asForum()->topicFor(reply->messageId());
 			}
 		}
 		return false;
@@ -81,7 +81,6 @@ public:
 	}
 
 private:
-	const not_null<History*> _history;
 	const std::unique_ptr<Ui::PathShiftGradient> _pathGradient;
 };
 
@@ -130,9 +129,7 @@ void TakeMessagesShot(
 	validItems.reserve(items.size());
 	for (const auto item : items) {
 		if (item
-				&& controller->session().data().message(item->fullId()) == item
-				&& (validItems.empty()
-					|| item->history() == validItems.front()->history())) {
+				&& controller->session().data().message(item->fullId()) == item) {
 			validItems.push_back(item);
 		}
 	}
@@ -141,9 +138,7 @@ void TakeMessagesShot(
 	auto delegate = std::unique_ptr<MessageShotDelegate>();
 	auto rendered = std::vector<RenderedMessage>();
 	if (!validItems.empty()) {
-		delegate = std::make_unique<MessageShotDelegate>(
-			controller,
-			validItems.front()->history());
+		delegate = std::make_unique<MessageShotDelegate>(controller);
 		rendered.reserve(validItems.size());
 		for (const auto item : validItems) {
 			rendered.push_back({ item, item->createView(delegate.get()) });
@@ -151,7 +146,7 @@ void TakeMessagesShot(
 	}
 
 	if (rendered.empty()) {
-		controller->showToast(u"Не удалось создать снимок сообщений"_q);
+		controller->showToast(tr::lng_attach_failed(tr::now));
 		return;
 	}
 
@@ -169,9 +164,11 @@ void TakeMessagesShot(
 				next->setDisplayDate(false);
 				continue;
 			}
-			next->setDisplayDate(next->dateTime().date()
+			const auto sameHistory = (next->history() == current->history());
+			next->setDisplayDate(!sameHistory || next->dateTime().date()
 				!= current->dateTime().date());
-			const auto attached = next->computeIsAttachToPrevious(current);
+			const auto attached = sameHistory
+				&& next->computeIsAttachToPrevious(current);
 			next->setAttachToPrevious(attached, current);
 			current->setAttachToNext(attached, next);
 			current = next;
@@ -182,18 +179,23 @@ void TakeMessagesShot(
 		rendered.front().view->setAttachToNext(false);
 	}
 
-	auto totalContentH = 0;
+	auto contentHeight = qint64(0);
 	for (auto &message : rendered) {
-		message.view->itemDataChanged();
-		totalContentH += message.view->resizeGetHeight(width);
+		contentHeight += message.view->resizeGetHeight(width);
 	}
-	if (totalContentH <= 0) {
+	if (contentHeight <= 0 || contentHeight > std::numeric_limits<int>::max() / ratio) {
+		controller->showToast(tr::lng_attach_failed(tr::now));
 		return;
 	}
+	const auto totalContentH = int(contentHeight);
 	auto contentImage = QImage(
 		qRound(static_cast<double>(width) * ratio),
 		qRound(static_cast<double>(totalContentH) * ratio),
 		QImage::Format_ARGB32_Premultiplied);
+	if (contentImage.isNull()) {
+		controller->showToast(tr::lng_attach_failed(tr::now));
+		return;
+	}
 	contentImage.setDevicePixelRatio(ratio);
 	contentImage.fill(Qt::transparent);
 	{
@@ -240,6 +242,7 @@ void TakeMessagesShot(
 	}
 	contentImage = CropTransparentBounds(contentImage, ratio);
 	if (contentImage.isNull()) {
+		controller->showToast(tr::lng_attach_failed(tr::now));
 		return;
 	}
 	const auto contentW = int(std::ceil(contentImage.width() / ratio));
@@ -255,6 +258,10 @@ void TakeMessagesShot(
 		qRound(static_cast<double>(shotW) * ratio),
 		qRound(static_cast<double>(shotH) * ratio),
 		QImage::Format_ARGB32_Premultiplied);
+	if (finalImage.isNull()) {
+		controller->showToast(tr::lng_attach_failed(tr::now));
+		return;
+	}
 	finalImage.setDevicePixelRatio(ratio);
 	finalImage.fill(Qt::transparent);
 

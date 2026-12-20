@@ -701,7 +701,9 @@ def _init_frame(plugin_id, capabilities, mode):
         "capabilities": capabilities,
     }
     if mode != "v1":
+        import oxd_java
         init["mode"] = mode
+        init["language"] = oxd_java.language()
     return protocol.encode_frame(init)
 
 

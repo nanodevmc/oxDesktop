@@ -32,3 +32,6 @@
 "ox_py_worker_exited" = "El proceso aislado del plugin ha terminado.";
 "ox_py_requirements_failed" = "No se pudieron instalar las dependencias del plugin: {problems}";
 "ox_py_worker_still_stopping" = "El proceso anterior del plugin aún se está cerrando. Vuelve a intentar la instalación.";
+"ox_py_worker_timeout" = "El proceso aislado del plugin no estuvo listo a tiempo.";
+"ox_py_worker_failed" = "El proceso aislado del plugin falló. Consulta el registro para más detalles.";
+"ox_py_worker_cleanup_failed" = "No se pudo cerrar el proceso aislado del plugin. Consulta el registro.";
