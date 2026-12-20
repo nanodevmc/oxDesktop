@@ -1357,6 +1357,17 @@ class EditText(TextView):
         self._props["hint"] = ""
         self._watchers = []
         self._editor_action_listener = None
+        self._filters = []
+
+    def setFilters(self, filters):
+        self._filters = list(filters or [])
+        limits = [int(f.getMax()) for f in self._filters
+                  if callable(getattr(type(f), "getMax", None))]
+        limit = min(limits) if limits else 2147483647
+        self._set_prop("max_length", limit, {"op": "max_length", "value": limit})
+
+    def getFilters(self):
+        return list(self._filters)
 
     def setHint(self, hint):
         self._set_prop("hint", str(hint), {"op": "hint", "value": str(hint)})
