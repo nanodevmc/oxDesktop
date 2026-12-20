@@ -51,7 +51,6 @@
 #include "settings/settings_common.h"
 #include "settings/settings_common_session.h"
 #include "ui/basic_click_handlers.h"
-#include "ui/image/image_prepare.h"
 #include "ui/boxes/confirm_box.h"
 #include "ui/boxes/single_choice_box.h"
 #include "ui/layers/generic_box.h"
@@ -61,8 +60,6 @@
 #include "ui/painter.h"
 #include <QtGui/QClipboard>
 #include <QtGui/QGuiApplication>
-#include <QtGui/QLinearGradient>
-#include <QtGui/QPainterPath>
 #include <QtSvg/QSvgRenderer>
 #include "ui/widgets/fields/input_field.h"
 #include "ui/wrap/vertical_layout_reorder.h"
@@ -606,86 +603,6 @@ void PaintTextBars(
 			line / 2.,
 			line / 2.);
 	}
-}
-
-void PaintGlassPreview(QPainter &p, QRect frame) {
-	const auto area = QRect(QPoint(), frame.size());
-	if (area.isEmpty()) {
-		return;
-	}
-	const auto skip = st::exteraPreviewSkip;
-	const auto bar = QRect(0, 0, area.width(), skip * 2 + st::exteraPreviewLine);
-	const auto radius = st::exteraPreviewBubble / 2;
-	auto image = QImage(area.size(), QImage::Format_ARGB32_Premultiplied);
-	if (image.isNull()) {
-		return;
-	}
-	image.fill(st::windowBg->c);
-	{
-		auto q = QPainter(&image);
-		auto hq = PainterHighQualityEnabler(q);
-		q.setPen(Qt::NoPen);
-		for (auto i = 0; i != 2; ++i) {
-			const auto height = st::exteraPreviewLine;
-			const auto first = bar.bottom() + skip / 2;
-			const auto step = area.height() - first - height - skip;
-			const auto bubble = QRect(
-				(i % 2) ? skip : area.width() / 4,
-				first + i * step,
-				area.width() / 2,
-				height);
-			q.setBrush((i % 2) ? st::windowBgOver->c : st::activeButtonBg->c);
-			q.drawRoundedRect(bubble, radius, radius);
-			PaintTextBars(q, bubble.adjusted(skip, 0, -skip, 0),
-				st::windowSubTextFg, 1);
-		}
-	}
-	const auto glass = Extera::Bool(u"material_design"_q)
-		&& Extera::Bool(u"ox_md3_chats"_q, true)
-		&& Extera::Bool(u"ox_md3_glow"_q, true);
-	const auto percent = std::clamp(
-		Extera::HasKey(u"ox_md3_glow_blur_percent"_q)
-			? Extera::Int(u"ox_md3_glow_blur_percent"_q)
-			: 35,
-		0,
-		100);
-	if (glass && percent > 0) {
-		auto blurred = Images::BlurLargeImage(
-			image.copy(),
-			std::max(style::ConvertScale(24) * percent / 100, 1));
-		auto mask = QPainter(&blurred);
-		auto fade = QLinearGradient(bar.bottomLeft(), area.bottomLeft());
-		auto opaque = QColor(Qt::white);
-		opaque.setAlpha(255 * percent / 100);
-		fade.setColorAt(0., opaque);
-		fade.setColorAt(1., QColor(255, 255, 255, 0));
-		mask.setCompositionMode(QPainter::CompositionMode_DestinationIn);
-		mask.fillRect(area, fade);
-		mask.end();
-		auto q = QPainter(&image);
-		q.drawImage(area, blurred);
-	}
-	{
-		auto q = QPainter(&image);
-		auto hq = PainterHighQualityEnabler(q);
-		q.setPen(Qt::NoPen);
-		auto surface = st::windowBgOver->c;
-		if (glass) {
-			surface.setAlpha(215);
-		}
-		q.setBrush(surface);
-		const auto pill = bar.adjusted(skip, skip / 2, -skip, -skip / 2);
-		q.drawRoundedRect(pill, pill.height() / 2., pill.height() / 2.);
-		PaintTextBars(q, pill.adjusted(skip, 0, -skip, 0),
-			st::windowSubTextFg, 2);
-	}
-	p.save();
-	p.setRenderHint(QPainter::Antialiasing);
-	auto clip = QPainterPath();
-	clip.addRoundedRect(QRectF(frame), radius, radius);
-	p.setClipPath(clip, Qt::IntersectClip);
-	p.drawImage(frame.topLeft(), image);
-	p.restore();
 }
 
 void PaintLastSeenPreview(QPainter &p, QRect frame) {
@@ -2277,19 +2194,6 @@ void PartAppearance4(SectionBuilder &builder) {
 			std::move(blurPercentValues),
 			{},
 			[](int value) { return QString::number(value) + u"%"_q; });
-		AddLivePreview(
-			builder,
-			[] {
-				return st::exteraPreviewBubble
-					+ st::exteraPreviewSkip * 4;
-			},
-			PaintGlassPreview,
-			{
-				u"material_design"_q,
-				u"ox_md3_chats"_q,
-				u"ox_md3_glow"_q,
-				u"ox_md3_glow_blur_percent"_q,
-			});
 		AddToggle(
 			builder,
 			u"custom_chat_themes"_q,
