@@ -26,6 +26,12 @@ struct CompanionAppearance {
 	int size = 1;
 };
 
+struct CompanionPose {
+	float phase;
+	float rotation;
+	float reaction;
+};
+
 class CompanionModel final {
 public:
 	CompanionModel();
@@ -33,9 +39,7 @@ public:
 	void paint(
 		QPainter &p,
 		const QRectF &rect,
-		float phase,
-		float rotation,
-		float reaction) const;
+		CompanionPose pose) const;
 
 private:
 	enum class Part { Body, Head, Eyes, LeftArm, RightArm, Tail, Crown };

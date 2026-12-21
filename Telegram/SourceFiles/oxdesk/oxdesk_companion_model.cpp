@@ -215,7 +215,7 @@ void CompanionModel::cone(
 		std::abs(axis.y()) < .9f ? QVector3D(0, 1, 0) : QVector3D(1, 0, 0)
 	).normalized();
 	const auto other = QVector3D::crossProduct(axis, side);
-	const auto point = [=](QVector3D center, float radius, int i) {
+	const auto point = [=](int i, QVector3D center, float radius) {
 		const auto a = 2 * kPi * float(i) / float(kSegments);
 		return center + radius * (side * std::cos(a) + other * std::sin(a));
 	};
@@ -227,10 +227,10 @@ void CompanionModel::cone(
 	};
 	for (auto i = 0; i != kSegments; ++i) {
 		_faces.push_back({{
-			point(bottom, bottomRadius, i),
-			point(bottom, bottomRadius, i + 1),
-			point(top, topRadius, i + 1),
-			point(top, topRadius, i),
+			point(i, bottom, bottomRadius),
+			point(i + 1, bottom, bottomRadius),
+			point(i + 1, top, topRadius),
+			point(i, top, topRadius),
 		}, {
 			normal(i), normal(i + 1), normal(i + 1), normal(i),
 		}, color, part});
@@ -621,9 +621,8 @@ bool CompanionAllowed(BadgeKind kind, CompanionAppearance value) {
 void CompanionModel::paint(
 		QPainter &p,
 		const QRectF &rect,
-		float phase,
-		float rotation,
-		float reaction) const {
+		CompanionPose pose) const {
+	const auto [phase, rotation, reaction] = pose;
 	if (rect.isEmpty()) {
 		return;
 	}
