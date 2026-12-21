@@ -347,10 +347,8 @@ int Arrow3DWidget::supporterNumber() const {
 	return _supporterNumber;
 }
 
-void Arrow3DWidget::setColors(
-		const QColor &gradient1,
-		const QColor &gradient2,
-		const QColor &edgeColor) {
+void Arrow3DWidget::setColors(const Colors &colors) {
+	const auto &[gradient1, gradient2, edgeColor] = colors;
 	_customColors = true;
 	_gradientColor1 = gradient1;
 	_gradientColor2 = gradient2;
@@ -361,14 +359,14 @@ void Arrow3DWidget::setColors(
 	update();
 }
 
-void Arrow3DWidget::setAccentColor(
-		const QColor &accent,
-		const QColor &background) {
+void Arrow3DWidget::setAccentColor(const AccentColors &colors) {
+	const auto &[accent, background] = colors;
 	const auto bg = background.isValid() ? background : st::boxBg->c;
-	setColors(
+	setColors({
 		ShiftColor(accent, { -10.0f, 0.75f, 1.15f }),
 		ShiftColor(accent, { 18.0f, 0.60f, 1.10f }),
-		BlendColors(accent, bg, 0.5f));
+		BlendColors(accent, bg, 0.5f),
+	});
 	setNightMode(bg.lightnessF() < 0.5);
 }
 

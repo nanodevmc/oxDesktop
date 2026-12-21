@@ -43,13 +43,17 @@ public:
 	void setSupporterText(const QString &text);
 	[[nodiscard]] int supporterNumber() const;
 
-	void setColors(
-		const QColor &gradient1,
-		const QColor &gradient2,
-		const QColor &edgeColor = QColor());
-	void setAccentColor(
-		const QColor &accent,
-		const QColor &background = QColor());
+	struct Colors {
+		QColor gradient1;
+		QColor gradient2;
+		QColor edgeColor;
+	};
+	struct AccentColors {
+		QColor accent;
+		QColor background;
+	};
+	void setColors(const Colors &colors);
+	void setAccentColor(const AccentColors &colors);
 
 	void setIdleAnimationEnabled(bool enabled);
 	[[nodiscard]] bool isIdleAnimationEnabled() const;
