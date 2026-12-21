@@ -47,7 +47,7 @@ FilterType FromSharedMedia(Storage::SharedMediaType type) {
 	case Storage::SharedMediaType::File: return FilterType::File;
 	case Storage::SharedMediaType::MusicFile: return FilterType::Music;
 	case Storage::SharedMediaType::Link: return FilterType::Link;
-	case Storage::SharedMediaType::VoiceFile: return FilterType::Voice;
+	case Storage::SharedMediaType::VoiceFile:
 	case Storage::SharedMediaType::RoundVoiceFile: return FilterType::Voice;
 	case Storage::SharedMediaType::RoundFile: return FilterType::RoundVideo;
 	case Storage::SharedMediaType::GIF: return FilterType::GIF;

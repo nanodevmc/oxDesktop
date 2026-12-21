@@ -701,7 +701,7 @@ void CompanionModel::paint(
 	}
 	image.fill(Qt::transparent);
 	auto depth = std::vector<float>(
-		width * height,
+		size_t(width) * size_t(height),
 		-std::numeric_limits<float>::infinity());
 	const auto scale = float(std::min(rect.width() / 3.5, rect.height() / 2.9))
 		* resolution;

@@ -329,7 +329,7 @@ private:
 	}
 
 	const QString _text;
-	int _position = 0;
+	qsizetype _position = 0;
 };
 
 [[nodiscard]] std::optional<QString> EvaluateUnitConversion(const QString &text) {
@@ -1164,7 +1164,7 @@ QString CleanTextUrls(QString text) {
 		u"https?://[^\\s]+"_q,
 		QRegularExpression::CaseInsensitiveOption);
 	auto i = urlRe.globalMatch(text);
-	auto offset = 0;
+	auto offset = qsizetype(0);
 	while (i.hasNext()) {
 		const auto match = i.next();
 		const auto original = match.captured(0);

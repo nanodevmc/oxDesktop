@@ -513,7 +513,7 @@ void View::tryLyrics(
 		const auto failed = (status == 503 || status == 429 || status == 0)
 			&& reply->error() != QNetworkReply::NoError;
 		if (failed && attempt < 4) {
-			base::call_delayed(1500 * (attempt + 1), this, [=] {
+			base::call_delayed(crl::time(1500) * (attempt + 1), this, [=] {
 				if (requestId == _requestId) {
 					tryLyrics(requestId, urls, index, attempt + 1);
 				}
@@ -739,7 +739,7 @@ void View::updateCurrentLine() {
 	const auto rect = lyricsRect();
 	const auto &line = _lines[std::max(current, 0)];
 	const auto target = std::clamp(
-		float64(line.top + line.height / 2 - rect.height() / 3),
+		line.top + line.height / 2. - rect.height() / 3.,
 		0.,
 		float64(std::max(_linesHeight - rect.height() / 2, 0)));
 	_scrollFrom = _scroll;
@@ -1020,7 +1020,7 @@ void View::paintEvent(QPaintEvent *e) {
 	auto hq = PainterHighQualityEnabler(p);
 
 	const auto progress = _colors.value(1.);
-	auto gradient = QLinearGradient(0, 0, width() / 3, height());
+	auto gradient = QLinearGradient(0, 0, width() / 3., height());
 	gradient.setColorAt(0., Mix(_wasTop, _top, progress));
 	gradient.setColorAt(1., Mix(_wasBottom, _bottom, progress));
 	const auto radius = st::boxRadius;

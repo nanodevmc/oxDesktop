@@ -375,8 +375,8 @@ bool SafeSvg(const QByteArray &svg) {
 	return !externalCss.match(text).hasMatch();
 }
 
-QString ZipError(QString message) {
-	return u"Invalid .icons archive: "_q + std::move(message);
+QString ZipError(const QString &message) {
+	return u"Invalid .icons archive: "_q + message;
 }
 
 // Minizip's default Windows fopen path conversion is locale-dependent. These
@@ -440,7 +440,6 @@ int ZCALLBACK ErrorZipFile(voidpf, voidpf stream) {
 }
 
 unzFile OpenZip(const QString &path) {
-	static_assert(sizeof(QFile) > 0);
 	auto functions = zlib_filefunc64_def();
 	functions.zopen64_file = OpenZipFile;
 	functions.zread_file = ReadZipFile;
@@ -480,7 +479,7 @@ bool ReadCurrentEntry(
 	}
 	result->clear();
 	result->reserve(int(info.uncompressed_size));
-	auto buffer = std::array<char, 32 * 1024>();
+	auto buffer = std::array<char, size_t(32) * 1024>();
 	auto ok = true;
 	while (true) {
 		const auto count = unzReadCurrentFile(zip, buffer.data(), unsigned(buffer.size()));

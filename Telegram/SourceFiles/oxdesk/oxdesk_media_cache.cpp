@@ -43,7 +43,7 @@ void Load() {
 	const auto root = doc.object();
 	const auto now = QDateTime::currentSecsSinceEpoch();
 	// Valid for 24 hours
-	constexpr qint64 kMaxAge = 24 * 3600;
+	constexpr qint64 kMaxAge = qint64(24) * 3600;
 
 	for (auto it = root.begin(); it != root.end(); ++it) {
 		if (it.value().isObject()) {
@@ -89,15 +89,15 @@ QString ComputeFileHash(const QString &filePath) {
 	}
 
 	QCryptographicHash hash(QCryptographicHash::Sha256);
-	constexpr qint64 kChunkSize = 512 * 1024;
+	constexpr qint64 kChunkSize = qint64(512) * 1024;
 	// Fast sampling: first 2MB, middle 512KB, last 512KB + file size
 	const auto size = file.size();
-	if (size <= 4 * 1024 * 1024) {
+	if (size <= qint64(4) * 1024 * 1024) {
 		if (hash.addData(&file)) {
 			return QString::fromLatin1(hash.result().toHex()) + '_' + QString::number(size);
 		}
 	} else {
-		QByteArray buf = file.read(2 * 1024 * 1024);
+		QByteArray buf = file.read(qint64(2) * 1024 * 1024);
 		hash.addData(buf);
 		file.seek(size / 2);
 		hash.addData(file.read(kChunkSize));

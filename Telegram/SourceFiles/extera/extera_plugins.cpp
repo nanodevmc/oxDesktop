@@ -1410,7 +1410,7 @@ public:
 	[[nodiscard]] QByteArray bytes() const {
 		return QByteArray(
 			reinterpret_cast<const char*>(_data.constData()),
-			_data.size() * sizeof(mtpPrime));
+			qsizetype(_data.size()) * qsizetype(sizeof(mtpPrime)));
 	}
 
 	using ResponseType = tl::boxed<RawRequestBare>;
@@ -1641,8 +1641,9 @@ bool QtJsonType(QMetaType type) {
 	case QMetaType::QVariantMap:
 	case QMetaType::QVariant:
 		return true;
+	default:
+		return false;
 	}
-	return false;
 }
 
 QVariant QtArgument(const QJsonValue &value, QMetaType type) {

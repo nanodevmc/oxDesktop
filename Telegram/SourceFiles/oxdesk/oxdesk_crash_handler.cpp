@@ -208,7 +208,7 @@ QString TakeLastCrashSummary(const QString &workingDir) {
 	if (!file.open(QIODevice::ReadOnly)) {
 		return QString();
 	}
-	const auto result = QString::fromUtf8(file.read(16 * 1024)).trimmed();
+	const auto result = QString::fromUtf8(file.read(qint64(16) * 1024)).trimmed();
 	file.close();
 	const auto shown = tdata + QStringLiteral("/last_crash_shown.txt");
 	QFile::remove(shown);

@@ -45,7 +45,7 @@ template <typename T>
 	value.write(buffer);
 	return QByteArray(
 		reinterpret_cast<const char*>(buffer.constData()),
-		buffer.size() * sizeof(mtpPrime));
+		qsizetype(buffer.size()) * qsizetype(sizeof(mtpPrime)));
 }
 
 template <typename T>
@@ -528,9 +528,8 @@ Collected Tracker::peersFor(const QVector<MTPMessage> &messages) const {
 Dialogs Tracker::cachedDialogs(const std::vector<PeerId> &only) const {
 	auto result = Dialogs();
 	for (const auto &[peer, entry] : _chats) {
-		if (!only.empty() && (ranges::find(only, peer) == end(only))) {
-			continue;
-		} else if (entry.messages.empty()) {
+		if ((!only.empty() && (ranges::find(only, peer) == end(only)))
+			|| entry.messages.empty()) {
 			continue;
 		}
 		const auto &[id, bytes] = entry.messages.back();

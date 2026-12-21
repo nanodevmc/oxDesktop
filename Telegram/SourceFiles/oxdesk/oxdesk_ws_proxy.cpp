@@ -552,7 +552,7 @@ public:
 	}
 
 private:
-	const QNetworkProxy _proxy;
+	QNetworkProxy _proxy;
 
 };
 
