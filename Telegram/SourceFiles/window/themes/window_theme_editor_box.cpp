@@ -1025,7 +1025,7 @@ ParsedTheme ParseTheme(
 		return raw.background.isEmpty() ? ParsedTheme() : result();
 	}
 	raw.isPng = false;
-	if (!fromFile("background.jpg") || !raw.background.isEmpty()) {
+	if (!fromFile("tiled.jpg") || !raw.background.isEmpty()) {
 		return raw.background.isEmpty() ? ParsedTheme() : result();
 	}
 	return result();
