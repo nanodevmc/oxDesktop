@@ -180,12 +180,98 @@ class TypedValue:
     COMPLEX_UNIT_SP = 2
 
 
+class _ContextFile:
+    def __init__(self, path):
+        if not path:
+            raise OSError("Plugin directory is unavailable")
+        self.path = path
+
+    def getAbsolutePath(self):
+        return self.path
+
+    getPath = getAbsolutePath
+
+    def __str__(self):
+        return self.path
+
+
 class Context:
-    pass
+    _java_name = "android.content.Context"
+
+    def getApplicationContext(self):
+        return self
+
+    def getClassLoader(self):
+        from isolated_dex import ClassLoader
+        return ClassLoader()
+
+    def getFilesDir(self):
+        import file_utils
+        return _ContextFile(file_utils.get_plugin_dir())
+
+    def getCodeCacheDir(self):
+        import file_utils
+        return _ContextFile(file_utils.get_plugin_cache_dir())
+
+    getCacheDir = getCodeCacheDir
+
+    def getPackageName(self):
+        return "org.oxdesktop.messenger"
 
 
 class Activity(Context):
     pass
+
+
+class ApplicationLoader:
+    applicationContext = Context()
+
+
+class LaunchActivity:
+    instance = Activity()
+
+
+class _JavaType:
+    def __init__(self, name):
+        self._java_name = name
+
+    def getName(self):
+        return self._java_name
+
+    def getSimpleName(self):
+        return self._java_name.rsplit(".", 1)[-1]
+
+
+class _JavaClass:
+    @staticmethod
+    def forName(name):
+        return _JavaType(str(name))
+
+
+class _AndroidLog:
+    @staticmethod
+    def _write(level, tag, message):
+        import isolated_compat
+        text = str(message)
+        if level == "E" or (level == "W" and any(
+                word in text.lower() for word in ("failed to init", "no application context", "startup failed"))):
+            _call("host.log", {"message": "OXD_SDK_DIAGNOSTIC:" + text[:1000]})
+        isolated_compat._log("%s/%s: %s" % (level, tag, text))
+        return 0
+
+    @classmethod
+    def w(cls, tag, message):
+        return cls._write("W", tag, message)
+
+    @classmethod
+    def e(cls, tag, message):
+        return cls._write("E", tag, message)
+
+    @classmethod
+    def d(cls, tag, message):
+        return cls._write("D", tag, message)
+
+    i = d
 
 
 class Theme:
@@ -715,6 +801,8 @@ def modules(existing):
                           isolated_dex.PathClassLoader),
         "java.nio": (isolated_dex.ByteBuffer,),
         "org.telegram.tgnet": (isolated_tgnet.TLRPC,),
+        "org.telegram.messenger": (ApplicationLoader,),
+        "org.telegram.ui": (LaunchActivity,),
         "android.content.pm": (ActivityInfo,),
         "android.view.inputmethod": (EditorInfo,),
         "android.app": (AlertDialog, Activity),
@@ -727,6 +815,9 @@ def modules(existing):
         for cls in classes:
             setattr(target, cls.__name__, cls)
     module("dalvik.system").PathClassLoader = isolated_dex.PathClassLoader
+    module("android.util").Log = _AndroidLog
+    module("java.lang").Class = _JavaClass
+    module("java.lang").String = _JavaType("java.lang.String")
     module("org.telegram.tgnet").ConnectionsManager = isolated_tgnet.ConnectionsManager(
         isolated_compat._call)
     java = result["java"]
@@ -734,10 +825,15 @@ def modules(existing):
     classes = {
         **{"android.graphics." + cls.__name__: cls for cls in isolated_graphics.EXPORTS},
         "android.net.Uri": Uri,
+        "android.util.Log": _AndroidLog,
         "dalvik.system.DexClassLoader": isolated_dex.DexClassLoader,
         "dalvik.system.InMemoryDexClassLoader": isolated_dex.InMemoryDexClassLoader,
         "dalvik.system.PathClassLoader": isolated_dex.PathClassLoader,
         "java.nio.ByteBuffer": isolated_dex.ByteBuffer,
+        "java.lang.Class": _JavaClass,
+        "java.lang.String": _JavaType("java.lang.String"),
+        "org.telegram.messenger.ApplicationLoader": ApplicationLoader,
+        "org.telegram.ui.LaunchActivity": LaunchActivity,
         "org.telegram.tgnet.TLRPC": isolated_tgnet.TLRPC,
         "org.telegram.tgnet.ConnectionsManager": module("org.telegram.tgnet").ConnectionsManager,
         "java.lang.Runnable": Runnable,

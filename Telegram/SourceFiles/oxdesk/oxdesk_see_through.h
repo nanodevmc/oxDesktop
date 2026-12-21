@@ -23,7 +23,8 @@ namespace Extera {
 [[nodiscard]] inline bool SeeThroughBars() {
 	return Bool(u"material_design"_q)
 		&& Bool(u"ox_md3_chats"_q, true)
-		&& Bool(u"ox_md3_glow"_q, true);
+		&& Bool(u"ox_md3_glow"_q, true)
+		&& Bool(u"md3_glass_headers"_q, true);
 }
 
 inline constexpr auto kSeeThroughDownsample = 4;
@@ -94,14 +95,15 @@ inline void PaintSeeThroughBand(
 		p.drawImage(target, image);
 		return;
 	}
-	const auto kDown = (percent <= 25) ? 1 : (percent <= 50) ? 2 : 4;
+	constexpr auto kDown = 2;
 	const auto small = QSize(
 		std::max((target.width() + kDown - 1) / kDown, 1),
 		std::max((target.height() + kDown - 1) / kDown, 1));
-	const auto blurRadius = std::max(
-		(style::ConvertScale(24) * percent + 100 * kDown - 1)
-			/ (100 * kDown),
-		1);
+	const auto radius = double(style::ConvertScale(24)) * percent
+		/ (100 * kDown);
+	const auto lowerRadius = int(radius);
+	const auto fraction = radius - lowerRadius;
+	const auto blurRadius = lowerRadius + (fraction > 0. ? 1 : 0);
 	const auto pad = blurRadius * 2 + 2;
 	const auto logicalPad = pad * kDown;
 	const auto expanded = source.adjusted(
@@ -125,9 +127,10 @@ inline void PaintSeeThroughBand(
 	}
 	const auto crop = QRect(QPoint(pad, pad), small);
 	const auto sharp = image.copy(crop);
-	auto blurred = Images::BlurLargeImage(
-		std::move(image),
-		blurRadius);
+	auto blurred = Images::BlurLargeImage(QImage(image), blurRadius);
+	auto lower = (fraction > 0.)
+		? Images::BlurLargeImage(std::move(image), lowerRadius).copy(crop)
+		: QImage();
 	auto original = sharp;
 	blurred = blurred.copy(crop);
 	// Gradually blend the blur out as the band gets farther from its bar.
@@ -142,15 +145,24 @@ inline void PaintSeeThroughBand(
 		const auto progress = strongerAtBottom ? position : 1. - position;
 		const auto strength = (percent / 100.) * progress;
 		const auto sharp = reinterpret_cast<const QRgb*>(original.constScanLine(y));
+		const auto low = lower.isNull()
+			? nullptr
+			: reinterpret_cast<const QRgb*>(lower.constScanLine(y));
 		auto result = reinterpret_cast<QRgb*>(blurred.scanLine(y));
 		for (auto x = 0; x != original.width(); ++x) {
 			const auto a = sharp[x];
 			const auto b = result[x];
+			const auto c = low ? low[x] : b;
+			const auto mix = [&](int source, int smaller, int larger) {
+				return qRound(source * (1. - strength)
+					+ (smaller * (1. - fraction) + larger * fraction)
+						* strength);
+			};
 			result[x] = qRgba(
-				qRound(qRed(a) * (1. - strength) + qRed(b) * strength),
-				qRound(qGreen(a) * (1. - strength) + qGreen(b) * strength),
-				qRound(qBlue(a) * (1. - strength) + qBlue(b) * strength),
-				qRound(qAlpha(a) * (1. - strength) + qAlpha(b) * strength));
+				mix(qRed(a), qRed(c), qRed(b)),
+				mix(qGreen(a), qGreen(c), qGreen(b)),
+				mix(qBlue(a), qBlue(c), qBlue(b)),
+				mix(qAlpha(a), qAlpha(c), qAlpha(b)));
 		}
 	}
 	auto hq = PainterHighQualityEnabler(p);

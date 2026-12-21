@@ -77,6 +77,25 @@ class PluginRefreshTests(unittest.TestCase):
         self.assertEqual(host._refresh({})["errors"], 1)
         self.assertIs(host._records["sample"], first)
 
+    def test_manual_refresh_reloads_only_enabled_plugins(self):
+        self.write_plugin("1.0")
+        host._refresh({})
+        record = host._records["sample"]
+        host._refresh({"reload_enabled": True})
+        self.deactivate.assert_not_called()
+        host._set_enabled_state("sample", True)
+        host._refresh({"reload_enabled": True})
+        self.deactivate.assert_called_once_with(record)
+        self.activate.assert_called_once_with(record)
+
+    def test_reload_waits_for_stopping_worker(self):
+        self.write_plugin("1.0")
+        host._refresh({})
+        host._set_enabled_state("sample", True)
+        self.deactivate.return_value = True
+        host._reload({"id": "sample"})
+        self.activate.assert_not_called()
+
 
 if __name__ == "__main__":
     unittest.main()

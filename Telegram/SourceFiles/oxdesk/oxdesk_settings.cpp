@@ -2165,6 +2165,7 @@ void PartAppearance4(SectionBuilder &builder) {
 		builder.addButton({
 			.id = u"extera/monet_image"_q,
 			.title = tr::lng_oxd_monet_choose_image(),
+			.icon = { &st::menuIconPhoto },
 			.onClick = [=] { ChooseMonetImage(controller); },
 		});
 		AddToggle(builder, u"rounded_menu_panels"_q, tr::lng_oxd_rounded_menu_panels());
@@ -2180,7 +2181,7 @@ void PartAppearance4(SectionBuilder &builder) {
 				{ u"md3_glass_player"_q, &tr::lng_oxd_md3_glass_player },
 			});
 		auto blurPercentValues = std::vector<int>();
-		for (auto value = 0; value <= 100; value += 5) {
+		for (auto value = 0; value <= 100; ++value) {
 			blurPercentValues.push_back(value);
 		}
 		AddSlider(

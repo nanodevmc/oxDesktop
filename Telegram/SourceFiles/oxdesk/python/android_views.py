@@ -1309,8 +1309,12 @@ class ViewGroup(View):
         else:
             self._children.insert(max(0, index), entry)
         if self._live:
-            child._sheet = self._sheet
-            child._live = True
+            _mark_live(child, self._sheet)
+            if (isinstance(self, LinearLayout)
+                    and self._props.get("orientation") == 1
+                    and any(getattr(e["params"], "weight", 0) for e in self._children)):
+                self._apply_children()
+                return
             payload = {
                 "op": "add_view",
                 "parent": self._id,
@@ -1340,7 +1344,7 @@ class ViewGroup(View):
     def _apply_children(self):
         if self._live:
             _send_update({"op": "children", "id": self._id,
-                          "children": [_child(e) for e in self._children]})
+                          "children": _children(self, self.getWidth())})
 
     def getChildAt(self, index):
         if 0 <= index < len(self._children):
@@ -1742,18 +1746,28 @@ def _node(view, params=None, width=None):
                      height_spec)
     data = view._data()
     data["id"] = view._id
+    data["children"] = _children(view, width)
+    return data
+
+
+def _children(view, width):
     horizontal = (isinstance(view, LinearLayout)
                   and view._props.get("orientation") == 1)
-    flexible = [e for e in view._children if horizontal and
-                (getattr(e["params"], "weight", 0) > 0
-                 or (getattr(e["params"], "width", -2) == 0
-                     and getattr(e["params"], "height", -2) != 1))]
-    fixed = sum(max(0, getattr(e["params"], "width", 0))
-                for e in view._children if e not in flexible) if horizontal else 0
-    share = max(1, (width - fixed) // len(flexible)) if flexible else width
-    data["children"] = [_child(e, share if e in flexible else width)
-                        for e in view._children]
-    return data
+    padding = view._props.get("padding") or (0, 0, 0, 0)
+    available = max(1, width - padding[0] - padding[2])
+    margins = lambda e: getattr(e["params"], "margins", (0, 0, 0, 0))
+    weight = lambda e: max(0, getattr(e["params"], "weight", 0))
+    total_weight = sum(weight(e) for e in view._children) if horizontal else 0
+    fixed = sum(
+        max(0, getattr(e["params"], "width", 0)) + margins(e)[0] + margins(e)[2]
+        for e in view._children) if horizontal else 0
+    remaining = max(0, available - fixed)
+    return [
+        _child(e, max(1, int(remaining * weight(e) / total_weight)
+                      if horizontal and weight(e) and total_weight
+                      else available - margins(e)[0] - margins(e)[2]))
+        for e in view._children
+    ]
 
 
 # Sheets
@@ -1792,7 +1806,7 @@ def _show_sheet(root, style):
         _ids[0] += 1
         sheet_id = _ids[0]
     _mark_live(root, sheet_id)
-    tree = _node(root)
+    tree = _node(root, width=displaySize.x)
     payload = {"id": sheet_id, "style": style, "root": tree}
     native = _native("views_show_sheet")
     if native is None:

@@ -7,6 +7,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "history/view/controls/history_view_compose_controls.h"
 #include "oxdesk/oxdesk_see_through.h"
+#include "oxdesk/oxdesk_material_surface.h"
 
 #include "oxdesk/oxdesk_config.h"
 #include "oxdesk/oxdesk_icon_button.h"
@@ -6274,7 +6275,7 @@ void ComposeControls::paintBackground(QPainter &p, QRect full, QRect clip) {
 		// so on) have no HistoryWidget::drawField behind them, so paint the
 		// same translucent MD3 capsule here: blurred wallpaper, tinted fill,
 		// accent wash and outline.
-		const auto glow = Extera::Bool(u"ox_md3_glow"_q, true);
+		const auto glow = Extera::MaterialHeaders();
 		const auto margin = style::ConvertScale(8);
 		const auto vertical = style::ConvertScale(3);
 		const auto surface = QRectF(full).adjusted(

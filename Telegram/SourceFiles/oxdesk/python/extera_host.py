@@ -450,6 +450,7 @@ class Record:
         self.module = None
         self.instance = None
         self.error = None
+        self.diagnostic = None
         self.capabilities = None
         self.library = False
         self.installing = False
@@ -490,7 +491,7 @@ class Record:
                 or worker_running,
             "starting": bool(self.worker_starting or (self.worker is not None and not worker_running)),
             "library": self.library,
-            "error": _localized_worker_error(self.error),
+            "error": _localized_worker_error(self.error or self.diagnostic),
             "installing": self.installing,
             "has_settings": self._has_settings(),
             "path": self.path,
@@ -747,6 +748,7 @@ def _instantiate(record):
 
 def _activate(record):
     record.error = None
+    record.diagnostic = None
     record.isolation_blocked = False
     record.isolation_reasons = None
     blocked = _blocked_reason(record)
@@ -976,6 +978,19 @@ def _activate_isolated_worker(record, mode="v1"):
 
     account_user_id = int(_extera.self_id() or 0)
 
+    def worker_log(plugin_id, message):
+        log("[%s] %s" % (plugin_id, message))
+        prefix = "OXD_SDK_DIAGNOSTIC:"
+        if message.startswith(prefix):
+            diagnostic = message[len(prefix):]
+
+            def show():
+                if _records.get(record.id) is record and record.worker_stop is stop:
+                    record.diagnostic = diagnostic
+                    _extera.plugins_changed()
+
+            _extera.run_on_main(show, 0)
+
     def run():
         worker = None
         failure = None
@@ -1006,8 +1021,7 @@ def _activate_isolated_worker(record, mode="v1"):
                     return_on_timeout=True,
                     plugin_id=record.id,
                     allowed_capabilities=capabilities,
-                    log_callback=lambda plugin_id, message: log(
-                        "[%s] %s" % (plugin_id, message)),
+                    log_callback=worker_log,
                     setting_get_callback=lambda plugin_id, key: get_setting(
                         plugin_id, key),
                     setting_set_callback=_set_worker_setting,
@@ -2439,6 +2453,9 @@ def _refresh(args):
         try:
             digest = file_sha256(path)
             if old and old.digest == digest:
+                if args.get("reload_enabled") and is_enabled(old.id) and not _safe_mode:
+                    _reload({"id": old.id})
+                    changed = True
                 continue
             metadata_parser._metadata_cache.pop(path, None)
             meta = read_metadata(path)
@@ -2487,7 +2504,10 @@ def _reload(args):
     record = _records.get(args["id"])
     if not record:
         return False
-    _deactivate(record)
+    if _deactivate(record):
+        record.error = _text("ox_py_worker_still_stopping")
+        return record.info()
+    record.diagnostic = None
     if is_enabled(record.id) and not _safe_mode:
         _activate(record)
     return record.info()

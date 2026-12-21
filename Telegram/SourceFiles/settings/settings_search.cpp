@@ -156,6 +156,13 @@ base::weak_qptr<Ui::RpWidget> Search::createPinnedToTop(
 	_searchController = std::move(search.controller);
 	const auto row = search.row;
 	_searchField = search.field;
+	const auto field = _searchField;
+	QObject::connect(row.get(), &QObject::destroyed, this, [=] {
+		if (_searchField == field) {
+			_searchField = nullptr;
+			_searchController.reset();
+		}
+	});
 	_searchField->customUpDown(true);
 
 	_searchController->queryChanges() | rpl::on_next([=](QString &&query) {
@@ -185,7 +192,7 @@ base::weak_qptr<Ui::RpWidget> Search::createPinnedToTop(
 			return base::EventFilterResult::Cancel;
 		}
 		return base::EventFilterResult::Continue;
-	}, lifetime());
+	}, row->lifetime());
 
 	if (!_pendingQuery.isEmpty()) {
 		_searchField->setText(base::take(_pendingQuery));

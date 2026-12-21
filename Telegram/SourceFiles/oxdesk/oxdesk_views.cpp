@@ -103,7 +103,7 @@ protected:
 		const auto contentHeight = content->hasHeightForWidth()
 			? content->heightForWidth(width)
 			: content->sizeHint().height();
-		content->resize(width, std::max(contentHeight, 0));
+		content->resize(width, std::max(contentHeight, result));
 		return result;
 	}
 
@@ -318,9 +318,17 @@ public:
 
 	Fn<void()> handler;
 
+	void updateInput() {
+		setAttribute(Qt::WA_TransparentForMouseEvents,
+			!property("plugin_clickable").toBool()
+			&& !property("plugin_long_clickable").toBool()
+			&& !property("plugin_touch_listener").toBool());
+	}
+
 protected:
 	void mouseReleaseEvent(QMouseEvent *event) override {
-		if (rect().contains(event->pos()) && handler) {
+		if (property("plugin_clickable").toBool()
+			&& rect().contains(event->pos()) && handler) {
 			handler();
 		}
 		QLabel::mouseReleaseEvent(event);
@@ -510,8 +518,7 @@ public:
 
 	QSize sizeHint() const override {
 		const auto image = pixmap();
-		return image.isNull() ? QSize(0, 0) : image.size().scaled(
-			QSize(48, 48), Qt::KeepAspectRatio);
+		return image.isNull() ? QSize(0, 0) : image.deviceIndependentSize().toSize();
 	}
 
 	QSize minimumSizeHint() const override {
@@ -720,7 +727,6 @@ void AddBoxChild(
 		&& (margins[0].toInt() || margins[1].toInt()
 			|| margins[2].toInt() || margins[3].toInt())) {
 		auto holder = new QWidget(parent);
-		holder->setAttribute(Qt::WA_TransparentForMouseEvents);
 		auto inner = new QVBoxLayout(holder);
 		inner->setContentsMargins(
 			margins[0].toInt(), margins[1].toInt(),
@@ -728,7 +734,6 @@ void AddBoxChild(
 		inner->setSpacing(0);
 		inner->addWidget(child);
 		child->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
-		ApplySize(holder, params);
 		wrapped = holder;
 	}
 	auto alignment = Qt::Alignment();
@@ -761,6 +766,12 @@ void BuildChildren(
 }
 
 void ApplyCommon(QWidget *widget, const QJsonObject &node) {
+	if (const auto label = dynamic_cast<ClickLabel*>(widget)) {
+		label->setProperty("plugin_clickable", node.value(u"clickable"_q).toBool());
+		label->setProperty("plugin_long_clickable", node.value(u"long_clickable"_q).toBool());
+		label->setProperty("plugin_touch_listener", node.value(u"touch_listener"_q).toBool());
+		label->updateInput();
+	}
 	Widgets[int64(node.value(u"id"_q).toDouble())] = widget;
 	if (node.contains(u"description"_q)) {
 		widget->setAccessibleDescription(node.value(u"description"_q).toString());
@@ -1088,6 +1099,8 @@ void RefreshResource(QLabel *label) {
 
 void RebuildChildren(QWidget *widget, const QJsonObject &payload) {
 	const auto frame = qobject_cast<QGridLayout*>(widget->layout()) != nullptr;
+	const auto box = qobject_cast<QBoxLayout*>(widget->layout());
+	const auto direction = box ? box->direction() : QBoxLayout::TopToBottom;
 	const auto children = payload.value(u"children"_q).toArray();
 	for (const auto &value : children) {
 		const auto view = value.toObject().value(u"view"_q).toObject();
@@ -1114,16 +1127,12 @@ void RebuildChildren(QWidget *widget, const QJsonObject &payload) {
 		}
 		return;
 	}
-	auto layout = new QVBoxLayout(widget);
+	auto layout = new QBoxLayout(direction, widget);
 	layout->setContentsMargins(0, 0, 0, 0);
 	layout->setSpacing(0);
 	for (const auto &value : children) {
-		const auto entry = value.toObject();
-		auto child = BuildNode(entry.value(u"view"_q).toObject(), widget);
-		if (child) {
-			ApplySize(child, entry.value(u"params"_q).toObject());
-			layout->addWidget(child);
-		}
+		AddBoxChild(QJsonObject(), value.toObject(), layout, widget,
+			false, layout->count());
 	}
 }
 
@@ -1192,9 +1201,16 @@ void ApplyUpdate(const QJsonObject &payload) {
 	if (op == u"clickable"_q) {
 		if (const auto clickable = dynamic_cast<ClickWidget*>(widget.data())) {
 			clickable->setClickable(payload.value(u"value"_q).toBool());
+		} else if (const auto label = dynamic_cast<ClickLabel*>(widget.data())) {
+			label->setProperty("plugin_clickable", payload.value(u"value"_q).toBool());
+			label->updateInput();
 		}
 	} else if (op == u"long_clickable"_q) {
 		Interaction(widget, id)->setLongClick(payload.value(u"value"_q).toBool());
+		if (const auto label = dynamic_cast<ClickLabel*>(widget.data())) {
+			label->setProperty("plugin_long_clickable", payload.value(u"value"_q).toBool());
+			label->updateInput();
+		}
 	} else if (op == u"clip_to_outline"_q) {
 		Interaction(widget, id)->setClip(payload.value(u"value"_q).toBool());
 	} else if (op == u"scale_type"_q) {
@@ -1313,6 +1329,10 @@ void ApplyUpdate(const QJsonObject &payload) {
 			widget,
 			id,
 			payload.value(u"enabled"_q).toBool());
+		if (const auto label = dynamic_cast<ClickLabel*>(widget.data())) {
+			label->setProperty("plugin_touch_listener", payload.value(u"enabled"_q).toBool());
+			label->updateInput();
+		}
 	} else if (op == u"seek_progress"_q) {
 		if (auto slider = qobject_cast<QSlider*>(widget)) {
 			const auto blocker = QSignalBlocker(slider);
