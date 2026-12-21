@@ -19,10 +19,13 @@
 #include "core/version.h"
 #include "data/data_channel.h"
 #include "data/data_chat.h"
+#include "data/data_folder.h"
 #include "data/data_peer.h"
 #include "data/data_message_reactions.h"
 #include "data/data_session.h"
 #include "data/data_user.h"
+#include "dialogs/dialogs_main_list.h"
+#include "dialogs/dialogs_indexed_list.h"
 #include "oxdesk/oxdesk_config.h"
 #include "oxdesk/oxdesk_views.h"
 #include "history/history.h"
@@ -1217,11 +1220,61 @@ PyObject *NativePeerInfo(PyObject *self, PyObject *args) {
 		info.insert(u"bare_id"_q, QString::number(peerToChannel(peer->id).bare));
 		info.insert(u"access_hash"_q, QString::number(channel->accessHash()));
 		info.insert(u"megagroup"_q, channel->isMegagroup());
+		info.insert(u"left"_q, !channel->amIn());
+		info.insert(u"kicked"_q, channel->isForbidden());
 	} else if (const auto chat = peer->asChat()) {
 		info.insert(u"bare_id"_q, QString::number(peerToChat(peer->id).bare));
+		info.insert(u"left"_q, !chat->amIn());
+		info.insert(u"kicked"_q, chat->isForbidden());
 	}
 	return Py_BuildValue("s",
 		QJsonDocument(info).toJson(QJsonDocument::Compact).constData());
+}
+
+PyObject *NativeDialogIds(PyObject *self, PyObject *args) {
+	const auto app = QCoreApplication::instance();
+	if (!app) {
+		return Py_BuildValue("s", "[]");
+	}
+	const auto read = [] {
+		auto result = QJsonArray();
+		if (const auto controller = ActiveController()) {
+			const auto owner = &controller->session().data();
+			const auto append = [&](not_null<Dialogs::MainList*> list) {
+				for (const auto &row : list->indexed()->all()) {
+					if (const auto peer = row->key().peer()) {
+						result.append(QJsonObject{
+							{ u"id"_q, QString::number(DialogId(peer)) },
+							{ u"channel"_q, peer->isChannel() },
+						});
+					}
+				}
+			};
+			append(owner->chatsList());
+			if (const auto folder = owner->folderLoaded(Data::Folder::kId)) {
+				append(folder->chatsList());
+			}
+		}
+		return QJsonDocument(result).toJson(QJsonDocument::Compact);
+	};
+	auto json = QByteArray("[]");
+	if (QThread::currentThread() == app->thread()) {
+		json = read();
+	} else {
+		const auto result = std::make_shared<std::promise<QByteArray>>();
+		auto future = result->get_future();
+		if (QMetaObject::invokeMethod(app, [read, result] {
+			result->set_value(read());
+		}, Qt::QueuedConnection)) {
+			Py_BEGIN_ALLOW_THREADS
+			if (future.wait_for(std::chrono::milliseconds(250))
+				== std::future_status::ready) {
+				json = future.get();
+			}
+			Py_END_ALLOW_THREADS
+		}
+	}
+	return Py_BuildValue("s", json.constData());
 }
 
 PyObject *NativeRequestFullUser(PyObject *self, PyObject *args) {
@@ -1899,6 +1952,7 @@ PyMethodDef NativeMethods[] = {
 	{ "get_selected_account", NativeGetSelectedAccount, METH_VARARGS, nullptr },
 	{ "self_id", NativeSelfId, METH_VARARGS, nullptr },
 	{ "peer_info", NativePeerInfo, METH_VARARGS, nullptr },
+	{ "dialog_ids", NativeDialogIds, METH_NOARGS, nullptr },
 	{ "request_full_user", NativeRequestFullUser, METH_VARARGS, nullptr },
 	{ "save_plugin_config", NativeSavePluginConfig, METH_NOARGS, nullptr },
 	{ "saved_tag_name", NativeSavedTagName, METH_VARARGS, nullptr },
