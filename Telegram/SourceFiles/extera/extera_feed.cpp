@@ -292,7 +292,7 @@ void CollectChannels(
 void Request(
 		not_null<Main::Session*> session,
 		const std::vector<not_null<History*>> &channels,
-		Fn<void()> done) {
+		const Fn<void()>& done) {
 	const auto count = std::min(int(channels.size()), kMaxChannels);
 	if (!count) {
 		done();
@@ -358,7 +358,7 @@ class FeedMemento;
 void ShowCategoryBox(
 	not_null<Window::SessionController*> controller,
 	int index,
-	Fn<void()> done);
+	const Fn<void()>& done);
 
 class FeedWidget final
 	: public Window::SectionWidget
@@ -853,7 +853,7 @@ void FeedWidget::showMenu() {
 	_menu->addAction(tr::lng_extera_feed_mark_read(tr::now), [=] {
 		window->show(Ui::MakeConfirmBox({
 			.text = tr::lng_extera_feed_mark_read_sure(),
-			.confirmed = [=](Fn<void()> close) {
+			.confirmed = [=](const Fn<void()>& close) {
 				for (const auto &history : FeedChannels(owner)) {
 					if (history->unreadCount() > 0) {
 						owner->histories().readInbox(history);
@@ -1056,7 +1056,7 @@ void ShowChannelsPicker(
 		not_null<Window::SessionController*> controller,
 		rpl::producer<QString> title,
 		base::flat_set<uint64> selected,
-		Fn<void(base::flat_set<uint64>)> done) {
+		const Fn<void(base::flat_set<uint64>)>& done) {
 	const auto owner = &controller->session().data();
 	auto picker = std::make_unique<ChannelsPicker>(
 		&controller->session(),
@@ -1081,7 +1081,7 @@ void ShowChannelsPicker(
 void ShowCategoryBox(
 		not_null<Window::SessionController*> controller,
 		int index,
-		Fn<void()> done) {
+		const Fn<void()>& done) {
 	controller->show(Box([=](not_null<Ui::GenericBox*> box) {
 		const auto list = Categories();
 		const auto exists = (index >= 0 && index < int(list.size()));

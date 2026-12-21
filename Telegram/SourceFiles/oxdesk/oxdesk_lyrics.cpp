@@ -57,7 +57,7 @@ void Fetch(
 		const QString &artist,
 		const QString &title,
 		int durationSec,
-		Fn<void(Result)> callback) {
+		const Fn<void(Result)>& callback) {
 	if (artist.isEmpty() && title.isEmpty()) {
 		callback(Result{});
 		return;
@@ -122,7 +122,7 @@ void ShowBox(
 		int durationSec) {
 	// The lyrics arrive from the network, maybe after the window is gone.
 	const auto weak = base::make_weak(controller);
-	Fetch(artist, title, durationSec, [=](Result result) {
+	Fetch(artist, title, durationSec, [=](const Result& result) {
 		const auto strong = weak.get();
 		if (!strong) {
 			return;

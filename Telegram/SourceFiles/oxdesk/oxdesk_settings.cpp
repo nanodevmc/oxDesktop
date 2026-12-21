@@ -88,6 +88,7 @@
 #include "styles/style_chat.h"
 
 #include <array>
+#include <utility>
 
 not_null<Ui::RpWidget*> AddInnerToggle(
 	not_null<Ui::VerticalLayout*> container,
@@ -188,7 +189,7 @@ void AddChoice(
 		SectionBuilder &builder,
 		const QString &key,
 		const Phrase &title,
-		std::vector<const Phrase*> options,
+		const std::vector<const Phrase*>& options,
 		QStringList keywords = {}) {
 	const auto controller = builder.controller();
 	const auto optionText = [=](int index) {
@@ -238,8 +239,8 @@ void AddValueChoice(
 		SectionBuilder &builder,
 		const QString &key,
 		const Phrase &title,
-		std::vector<int> values,
-		Fn<QString(int)> text,
+		const std::vector<int>& values,
+		const Fn<QString(int)>& text,
 		QStringList keywords = {}) {
 	const auto controller = builder.controller();
 	builder.addButton({
@@ -302,9 +303,9 @@ void AddSlider(
 		SectionBuilder &builder,
 		const QString &key,
 		const Phrase &title,
-		std::vector<int> values,
-		std::vector<const Phrase*> captions,
-		Fn<QString(int)> text,
+		const std::vector<int>& values,
+		const std::vector<const Phrase*>& captions,
+		const Fn<QString(int)>& text,
 		bool withTitle = true) {
 	if (withTitle) {
 		builder.add([=](const WidgetContext &ctx) {
@@ -418,7 +419,7 @@ void AddSwitchGroup(
 		SectionBuilder &builder,
 		const QString &id,
 		const Phrase &title,
-		std::vector<GroupEntry> entries) {
+		const std::vector<GroupEntry>& entries) {
 	builder.addControl({
 		.factory = [=](not_null<Ui::VerticalLayout*> container) {
 			auto result = object_ptr<Ui::VerticalLayout>(container);
@@ -492,8 +493,8 @@ void AddPreview(
 		SectionBuilder &builder,
 		const QString &key,
 		int height,
-		Fn<void(QPainter&, QRect, int)> paint,
-		Fn<int()> heightValue = nullptr) {
+		const Fn<void(QPainter&, QRect, int)>& paint,
+		const Fn<int()>& heightValue = nullptr) {
 	builder.add([=](const WidgetContext &ctx) {
 		auto result = object_ptr<Ui::FixedHeightWidget>(
 			ctx.container,
@@ -550,9 +551,9 @@ void PaintAvatarPreview(QPainter &p, QRect frame, int corners) {
 
 void AddLivePreview(
 		SectionBuilder &builder,
-		Fn<int()> height,
-		Fn<void(QPainter&, QRect)> paint,
-		std::vector<QString> keys) {
+		const Fn<int()>& height,
+		const Fn<void(QPainter&, QRect)>& paint,
+		const std::vector<QString>& keys) {
 	builder.add([=](const WidgetContext &ctx) {
 		auto result = object_ptr<Ui::FixedHeightWidget>(
 			ctx.container,
@@ -940,7 +941,7 @@ void ShowBadgeInfoBox(
 			nowPlayingLabel->hide();
 			const auto boxWeak = QPointer<Ui::GenericBox>(box.get());
 			const auto labelWeak = QPointer(&*nowPlayingLabel);
-			Extera::RequestNowPlaying(self, [=](Extera::NowPlayingInfo info) {
+			Extera::RequestNowPlaying(self, [=](const Extera::NowPlayingInfo& info) {
 				if (!boxWeak || !labelWeak || !info.playing || info.title.isEmpty()) {
 					return;
 				}
@@ -1378,8 +1379,8 @@ void AddCoreToggle(
 		SectionBuilder &builder,
 		const QString &id,
 		rpl::producer<QString> title,
-		Fn<bool()> get,
-		Fn<void(bool)> set) {
+		const Fn<bool()>& get,
+		const Fn<void(bool)>& set) {
 	const auto button = builder.addButton({
 		.id = u"extera/"_q + id,
 		.title = std::move(title),
@@ -1946,7 +1947,7 @@ void ImportIconPack(not_null<Window::SessionController*> controller) {
 							+ (pack.skipped
 								? u"\n\n"_q + tr::lng_oxd_icon_packs_partial(tr::now)
 								: QString()),
-						.confirmed = [=](Fn<void()> close) {
+						.confirmed = [=](const Fn<void()>& close) {
 							close();
 							crl::async([=] {
 								auto installed = Extera::IconPacks::Install(path);
@@ -2032,7 +2033,7 @@ void ShowIconPacksBox(not_null<Window::SessionController*> controller) {
 					.text = tr::lng_oxd_icon_packs_remove_confirm(
 						lt_name,
 						rpl::single(pack.name)),
-					.confirmed = [=](Fn<void()> close) {
+					.confirmed = [=](const Fn<void()>& close) {
 						close();
 						if (!Extera::IconPacks::Remove(pack.id)) {
 							controller->showToast(tr::lng_oxd_icon_packs_install_failed(
@@ -2937,7 +2938,7 @@ void PartOther3(SectionBuilder &builder) {
 						}
 						weak->show(Ui::MakeConfirmBox({
 							.text = tr::lng_extera_import_confirm(),
-							.confirmed = [=](Fn<void()> close) {
+							.confirmed = [=](const Fn<void()>& close) {
 								close();
 								if (!weak) {
 									return;
@@ -2961,7 +2962,7 @@ void PartOther3(SectionBuilder &builder) {
 			.onClick = [=] {
 				controller->show(Ui::MakeConfirmBox({
 					.text = tr::lng_extera_reset_sure(),
-					.confirmed = [=](Fn<void()> close) {
+					.confirmed = [=](const Fn<void()>& close) {
 						Config().reset();
 						close();
 					},
@@ -3227,7 +3228,7 @@ struct SearchMatch {
 [[nodiscard]] QString EntryPath(Type section) {
 	const auto &registry = Builder::SearchRegistry::Instance();
 	const auto root = tr::lng_extera_title(tr::now);
-	auto parts = registry.sectionPath(section).split(u" > "_q);
+	auto parts = registry.sectionPath(std::move(section)).split(u" > "_q);
 	const auto index = parts.indexOf(root);
 	if (index >= 0) {
 		parts = parts.mid(index + 1);
@@ -3238,7 +3239,7 @@ struct SearchMatch {
 void FillSearchResults(
 		not_null<Ui::VerticalLayout*> container,
 		not_null<Window::SessionController*> controller,
-		Fn<void(Type)> showOther,
+		const Fn<void(Type)>& showOther,
 		const std::vector<Type> &sections,
 		const QString &query) {
 	container->clear();
@@ -3356,7 +3357,7 @@ void FillSearchResults(
 
 void AddCategorySearch(
 		SectionBuilder &builder,
-		std::vector<Type> sections,
+		const std::vector<Type>& sections,
 		FnMut<void()> content) {
 	const auto query = std::make_shared<rpl::variable<QString>>();
 	if (const auto controller = builder.controller()) {

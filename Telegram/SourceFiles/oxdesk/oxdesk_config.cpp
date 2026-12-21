@@ -507,7 +507,7 @@ QJsonValue Config::value(const QString &key) const {
 	return DefaultsIndex().value(key);
 }
 
-void Config::set(const QString &key, QJsonValue value) {
+void Config::set(const QString &key, const QJsonValue& value) {
 	load();
 	if (const auto i = _index.constFind(key)
 		; i != _index.constEnd() && *i == value) {
@@ -523,7 +523,7 @@ void Config::set(const QString &key, QJsonValue value) {
 	_changes.fire_copy(key);
 }
 
-bool Config::setNow(const QString &key, QJsonValue value) {
+bool Config::setNow(const QString &key, const QJsonValue& value) {
 	load();
 	if (const auto i = _index.constFind(key)
 		; i != _index.constEnd() && *i == value) {

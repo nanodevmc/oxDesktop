@@ -20,6 +20,8 @@ extern "C" {
 #include <libavutil/audio_fifo.h>
 #include <libswresample/swresample.h>
 #include <libswscale/swscale.h>
+
+#include <utility>
 } // extern "C"
 
 namespace Extera::RoundVideo {
@@ -463,9 +465,9 @@ Result Transcoder::run(QRectF crop) {
 
 void ShowCropBox(
 		not_null<Window::SessionController*> controller,
-		QString path,
-		QImage frame,
-		Api::SendAction action) {
+		const QString& path,
+		const QImage& frame,
+		const Api::SendAction& action) {
 	controller->show(Box([=](not_null<Ui::GenericBox*> box) {
 		box->setTitle(tr::lng_oxd_round_video());
 		box->setWidth(st::boxWideWidth);
@@ -604,7 +606,7 @@ void ShowCropBox(
 
 void ChooseAndSend(
 		not_null<Window::SessionController*> controller,
-		Api::SendAction action) {
+		const Api::SendAction& action) {
 	const auto weak = base::make_weak(controller);
 	FileDialog::GetOpenPath(
 		QPointer<QWidget>(controller->widget().get()),
@@ -629,7 +631,7 @@ void ShowForPath(
 		controller->showToast(tr::lng_oxd_round_video_failed(tr::now));
 		return;
 	}
-	ShowCropBox(controller, path, frame, action);
+	ShowCropBox(controller, path, frame, std::move(action));
 }
 
 } // namespace Extera::RoundVideo

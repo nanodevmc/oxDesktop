@@ -40,7 +40,7 @@ struct OperationResult {
 
 [[nodiscard]] std::vector<PackInfo> Installed();
 [[nodiscard]] QStringList ActivePacks();
-[[nodiscard]] bool SetActivePacks(QStringList ids);
+[[nodiscard]] bool SetActivePacks(const QStringList& ids);
 [[nodiscard]] bool SetPackActive(const QString &id, bool active);
 [[nodiscard]] bool Remove(const QString &id);
 

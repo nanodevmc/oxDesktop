@@ -92,7 +92,7 @@ std::vector<FilterType> AvailableFilters() {
 void ShowMediaFilterMenu(
 		not_null<QWidget*> parent,
 	FilterType current,
-	Fn<void(FilterType selected)> callback) {
+	const Fn<void(FilterType selected)>& callback) {
 	const auto menu = Ui::CreateChild<Ui::PopupMenu>(
 		parent.get(),
 		st::defaultPopupMenu);

@@ -36,11 +36,11 @@ struct SensitiveAction {
 void ConfirmAction(
 	not_null<Window::SessionController*> controller,
 	const SensitiveAction &action,
-	Fn<void(bool confirmed)> callback);
+	const Fn<void(bool confirmed)>& callback);
 
 void ConfirmAction(
-	std::shared_ptr<Main::SessionShow> show,
+	const std::shared_ptr<Main::SessionShow>& show,
 	const SensitiveAction &action,
-	Fn<void(bool confirmed)> callback);
+	const Fn<void(bool confirmed)>& callback);
 
 } // namespace Extera::Security

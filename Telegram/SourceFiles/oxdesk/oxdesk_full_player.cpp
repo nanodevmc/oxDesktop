@@ -204,7 +204,7 @@ protected:
 private:
 	void loadTrack();
 	void checkCover();
-	void applyCover(QImage image);
+	void applyCover(const QImage& image);
 	void requestLyrics();
 	void tryLyrics(
 		int requestId,
@@ -406,7 +406,7 @@ void View::checkCover() {
 	}
 }
 
-void View::applyCover(QImage image) {
+void View::applyCover(const QImage& image) {
 	_wasTop = _top;
 	_wasBottom = _bottom;
 	if (image.isNull()) {
@@ -459,7 +459,7 @@ void View::requestLyrics() {
 	auto urls = std::vector<std::pair<QUrl, bool>>();
 	const auto add = [&](
 			const QString &path,
-			std::vector<std::pair<QString, QString>> items,
+			const std::vector<std::pair<QString, QString>>& items,
 			bool single) {
 		auto query = QUrlQuery();
 		for (const auto &[key, value] : items) {

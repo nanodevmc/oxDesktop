@@ -508,7 +508,7 @@ void ShowAutoSafeModeBox(bool hang = false) {
 			.text = (hang
 				? tr::lng_oxd_safe_mode_hang()
 				: tr::lng_extera_safe_mode_auto()),
-			.confirmed = [=](Fn<void()> close) {
+			.confirmed = [=](const Fn<void()>& close) {
 				close();
 				UrlClickHandler::Open(u"tg://settings/extera/plugins"_q);
 			},

@@ -383,7 +383,7 @@ struct State {
 
 void ExtractViaOcrSpace(
 		const QByteArray &pngBytes,
-		Fn<void(QString text, QString error)> done) {
+		const Fn<void(QString text, QString error)>& done) {
 	const auto manager = NetworkManager();
 	const auto boundary = QByteArray("----OxDesktopOcrBoundary")
 		+ QByteArray::number(QRandomGenerator::global()->generate64(), 16);
@@ -490,10 +490,10 @@ void RunProcessOcr(
 		const QString &workingDir,
 		const QStringList &args,
 		const QImage &originalImage,
-		std::shared_ptr<QTemporaryFile> tempFile,
-		Fn<QString(const QString &)> parseOutput,
-		Fn<void(QString text, QString error, bool isLocal)> done,
-		Fn<void()> onFallback) {
+		const std::shared_ptr<QTemporaryFile>& tempFile,
+		const Fn<QString(const QString &)>& parseOutput,
+		const Fn<void(QString text, QString error, bool isLocal)>& done,
+		const Fn<void()>& onFallback) {
 	const auto process = new QProcess(qApp);
 	if (!workingDir.isEmpty()) {
 		process->setWorkingDirectory(workingDir);
@@ -637,7 +637,7 @@ void ExtractTextInternal(
 void TranslateText(
 		const QString &text,
 		const QString &targetLang,
-		Fn<void(QString translated, QString detectedLang, QString error)> done) {
+		const Fn<void(QString translated, QString detectedLang, QString error)>& done) {
 	const auto manager = NetworkManager();
 	auto url = QUrl(u"https://translate.googleapis.com/translate_a/single"_q);
 	auto query = QUrlQuery();
@@ -926,7 +926,7 @@ void ExtractAndShowBox(
 			ExtractTextInternal(
 				image,
 				profile,
-				[=](QString text, QString error, bool isLocal) {
+				[=](const QString& text, const QString& error, bool isLocal) {
 					if (!boxWeak || myGen != *requestGen) {
 						return;
 					}
@@ -976,7 +976,7 @@ void ExtractAndShowBox(
 			TranslateText(
 				sourceText,
 				targetLang,
-				[=](QString translated, QString detectedLang, QString error) {
+				[=](const QString& translated, const QString& detectedLang, const QString& error) {
 					*translating = false;
 					if (!boxWeak) {
 						return;

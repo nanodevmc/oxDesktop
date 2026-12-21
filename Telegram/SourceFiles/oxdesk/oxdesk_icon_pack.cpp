@@ -1004,7 +1004,7 @@ QStringList ActivePacks() {
 	return legacy;
 }
 
-bool SetActivePacks(QStringList ids) {
+bool SetActivePacks(const QStringList& ids) {
 	const auto active = NormalizeActive(ids);
 	if (active.size() != ids.size()) {
 		return false;

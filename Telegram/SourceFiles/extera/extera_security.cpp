@@ -17,7 +17,7 @@ namespace {
 void SetupConfirmActionBox(
 		not_null<Ui::GenericBox*> box,
 		const SensitiveAction &action,
-		Fn<void(bool confirmed)> callback) {
+		const Fn<void(bool confirmed)>& callback) {
 	auto handled = std::make_shared<bool>(false);
 
 	box->setWidth(st::boxWideWidth);
@@ -144,16 +144,16 @@ void SetupConfirmActionBox(
 void ConfirmAction(
 		not_null<Window::SessionController*> controller,
 		const SensitiveAction &action,
-		Fn<void(bool confirmed)> callback) {
+		const Fn<void(bool confirmed)>& callback) {
 	controller->show(Box([=](not_null<Ui::GenericBox*> box) {
 		SetupConfirmActionBox(box, action, callback);
 	}));
 }
 
 void ConfirmAction(
-		std::shared_ptr<Main::SessionShow> show,
+		const std::shared_ptr<Main::SessionShow>& show,
 		const SensitiveAction &action,
-		Fn<void(bool confirmed)> callback) {
+		const Fn<void(bool confirmed)>& callback) {
 	show->show(Box([=](not_null<Ui::GenericBox*> box) {
 		SetupConfirmActionBox(box, action, callback);
 	}));

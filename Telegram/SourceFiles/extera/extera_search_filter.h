@@ -31,6 +31,6 @@ enum class FilterType {
 void ShowMediaFilterMenu(
 	not_null<QWidget*> parent,
 	FilterType current,
-	Fn<void(FilterType selected)> callback);
+	const Fn<void(FilterType selected)>& callback);
 
 } // namespace Extera::SearchFilter

@@ -269,7 +269,7 @@ void PaintPreview(QPainter &p, QRect rect) {
 	const auto drawRow = [&](
 			int y,
 			ChatHide hide,
-			Fn<void()> avatar,
+			const Fn<void()>& avatar,
 			const QString &name,
 			const QString &text) {
 		if (Active() && hide.avatar) {
@@ -313,7 +313,7 @@ void AddToggleRow(
 		not_null<Ui::VerticalLayout*> container,
 		const QString &key,
 		rpl::producer<QString> title,
-		Fn<void()> changed) {
+		const Fn<void()>& changed) {
 	const auto button = container->add(
 		object_ptr<Ui::SettingsButton>(
 			container,
@@ -333,7 +333,7 @@ void AddChoiceRow(
 		const QString &key,
 		rpl::producer<QString> title,
 		std::vector<QString> options,
-		Fn<void()> changed) {
+		const Fn<void()>& changed) {
 	const auto value = container->lifetime().make_state<
 		rpl::variable<int>>(Int(key));
 	const auto button = container->add(
@@ -372,7 +372,7 @@ void AddTypeSection(
 		not_null<Ui::VerticalLayout*> container,
 		ChatType type,
 		rpl::producer<QString> title,
-		Fn<void()> changed) {
+		const Fn<void()>& changed) {
 	Ui::AddDivider(container);
 	Ui::AddSkip(container);
 	Ui::AddSubsectionTitle(container, std::move(title));
@@ -397,8 +397,8 @@ void AddTypeSection(
 void ShowExceptionsBox(
 		not_null<Window::SessionController*> controller,
 		const QString &key,
-		std::shared_ptr<rpl::producer<QString>> title,
-		Fn<void()> changed) {
+		const std::shared_ptr<rpl::producer<QString>>& title,
+		const Fn<void()>& changed) {
 	const auto session = &controller->session();
 	controller->show(Box([=](not_null<Ui::GenericBox*> box) {
 		box->setTitle(rpl::duplicate(*title));

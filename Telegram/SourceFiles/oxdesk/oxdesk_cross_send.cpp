@@ -102,7 +102,7 @@ void SendParts(
 }
 
 void ChooseAndSend(
-		std::shared_ptr<State> state,
+		const std::shared_ptr<State>& state,
 		not_null<Main::Account*> to,
 		int attempt) {
 	const auto window = Core::App().activePrimaryWindow();
@@ -124,7 +124,7 @@ void ChooseAndSend(
 	});
 }
 
-void Proceed(std::shared_ptr<State> state, not_null<Main::Account*> to) {
+void Proceed(const std::shared_ptr<State>& state, not_null<Main::Account*> to) {
 	if (state->finished) {
 		return;
 	}
@@ -175,8 +175,8 @@ bool HasOtherAccounts(not_null<Main::Session*> from) {
 void AddSendFromAccountActions(
 		not_null<Ui::PopupMenu*> menu,
 		not_null<Main::Session*> from,
-		MessageIdsList ids,
-		Fn<void()> closeBox) {
+		const MessageIdsList& ids,
+		const Fn<void()>& closeBox) {
 	auto added = false;
 	for (const auto &account : Core::App().domain().orderedAccounts()) {
 		if (account == &from->account() || !account->sessionExists()) {
@@ -201,7 +201,7 @@ void AddSendFromAccountActions(
 
 void SendFromAccount(
 		not_null<Main::Session*> from,
-		MessageIdsList ids,
+		const MessageIdsList& ids,
 		not_null<Main::Account*> to) {
 	const auto state = std::make_shared<State>();
 	const auto owner = &from->data();

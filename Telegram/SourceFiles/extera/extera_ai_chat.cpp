@@ -22,6 +22,7 @@
 #include <QtNetwork/QNetworkAccessManager>
 #include <QtNetwork/QNetworkReply>
 #include <QtNetwork/QNetworkRequest>
+#include <utility>
 
 namespace Extera {
 namespace {
@@ -201,7 +202,7 @@ State &Chat() {
 void ConnectStandardReply(
 		QNetworkReply *reply,
 		bool openAi,
-		Fn<void(QString answer, bool ok)> done) {
+		const Fn<void(QString answer, bool ok)>& done) {
 	QObject::connect(reply, &QNetworkReply::finished, [=] {
 		reply->deleteLater();
 		const auto obj = QJsonDocument::fromJson(reply->readAll()).object();
@@ -234,7 +235,7 @@ void CollectRecentMessages(int limit, FnBuild &&append) {
 
 void Request(
 		Fn<void(QString answer, bool ok)> done,
-		Fn<void(QString partial)> progress) {
+		const Fn<void(QString partial)>& progress) {
 	const auto manager = EnsureManager();
 	const auto provider = Int(u"ai_chat_provider"_q);
 	const auto key = String(u"ai_chat_key"_q).trimmed();
@@ -651,7 +652,7 @@ void ShowAiChat(not_null<Window::SessionController*> controller) {
 			const auto weak = base::make_weak(box.get());
 			const auto weakController = base::make_weak(controller);
 			Chat().partial = QString();
-			Request([=](QString answer, bool ok) {
+			Request([=](const QString& answer, bool ok) {
 				Chat().waiting = false;
 				Chat().partial = QString();
 				if (ok) {
@@ -668,7 +669,7 @@ void ShowAiChat(not_null<Window::SessionController*> controller) {
 					refresh();
 				}
 			}, [=](QString partial) {
-				Chat().partial = partial;
+				Chat().partial = std::move(partial);
 				if (weak) {
 					refresh();
 				}
@@ -695,7 +696,7 @@ void SendPrompt(
 	const auto manager = EnsureManager();
 	const auto provider = Int(u"ai_chat_provider"_q);
 	const auto hasImage = !pngBytes.isEmpty();
-	const auto adapt = [done = std::move(done)](QString answer, bool ok) {
+	const auto adapt = [done = std::move(done)](const QString& answer, bool ok) {
 		if (ok) {
 			done(answer, QString());
 		} else {

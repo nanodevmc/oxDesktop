@@ -750,8 +750,8 @@ void ApplyDialogs(not_null<Main::Session*> session, const Dialogs &dialogs);
 mtpRequestId ScanCommonBox(
 		not_null<Main::Session*> session,
 		int windows,
-		Fn<bool()> enough,
-		Fn<void()> done) {
+		const Fn<bool()>& enough,
+		const Fn<void()>& done) {
 	const auto tracker = Find(session);
 	if (!tracker) {
 		done();
@@ -768,7 +768,7 @@ mtpRequestId ScanCommonBox(
 		ids.push_back(id);
 	}
 	return FetchIds(session, nullptr, std::move(ids), crl::guard(session, [=](
-			Collected collected) {
+			const Collected& collected) {
 		if (const auto tracker = Find(session)) {
 			tracker->setScanCursor(till);
 			auto peers = std::vector<PeerId>();
@@ -842,7 +842,7 @@ void RefreshDialogs(not_null<Main::Session*> session, Fn<void()> done) {
 					use->setAccessHash(entry.accessHash);
 				}
 				++state->pending;
-				FetchIds(session, use, { entry.lastId }, [=](Collected) {
+				FetchIds(session, use, { entry.lastId }, [=](const Collected&) {
 					finishOne();
 				});
 			}
@@ -851,7 +851,7 @@ void RefreshDialogs(not_null<Main::Session*> session, Fn<void()> done) {
 		}
 	}
 	++state->pending;
-	FetchIds(session, nullptr, std::move(common), [=](Collected) {
+	FetchIds(session, nullptr, std::move(common), [=](const Collected&) {
 		finishOne();
 	});
 	++state->pending;
@@ -891,7 +891,7 @@ void Track(not_null<Main::Session*> session) {
 
 void LoadDialogs(
 		not_null<Main::Session*> session,
-		Fn<void(Dialogs)> done) {
+		const Fn<void(Dialogs)>& done) {
 	Track(session);
 	const auto tracker = Find(session);
 	if (!tracker) {
@@ -904,8 +904,8 @@ void LoadDialogs(
 
 void LoadDialogEntries(
 		not_null<Main::Session*> session,
-		std::vector<PeerId> peers,
-		Fn<void(const MTPmessages_PeerDialogs &)> done) {
+		const std::vector<PeerId>& peers,
+		const Fn<void(const MTPmessages_PeerDialogs &)>& done) {
 	Track(session);
 	const auto deliver = [=] {
 		const auto tracker = Find(session);
@@ -957,11 +957,11 @@ void LoadDialogEntries(
 			deliver();
 		}
 	});
-	FetchIds(session, nullptr, std::move(common), [=](Collected) {
+	FetchIds(session, nullptr, std::move(common), [=](const Collected&) {
 		finishOne();
 	});
 	for (const auto &[channel, id] : channels) {
-		FetchIds(session, channel, { id }, [=](Collected) {
+		FetchIds(session, channel, { id }, [=](const Collected&) {
 			finishOne();
 		});
 	}
@@ -971,7 +971,7 @@ void RequestCachedHistory(
 		not_null<PeerData*> peer,
 		MsgId before,
 		MsgId after,
-		Fn<void(const MTPmessages_Messages &)> done) {
+		const Fn<void(const MTPmessages_Messages &)>& done) {
 	const auto session = &peer->session();
 	Track(session);
 	const auto peerId = peer->id;
@@ -995,8 +995,8 @@ void RequestCachedHistory(
 
 mtpRequestId RequestHistory(
 		not_null<PeerData*> peer,
-		Fn<void(const MTPmessages_Messages &)> done,
-		Fn<void(const MTP::Error &)> fail) {
+		const Fn<void(const MTPmessages_Messages &)>& done,
+		const Fn<void(const MTP::Error &)>& fail) {
 	const auto session = &peer->session();
 	Track(session);
 	const auto tracker = Find(session);
@@ -1041,14 +1041,14 @@ mtpRequestId RequestHistory(
 			bottom = bottom - 1;
 			ids.insert(begin(ids), bottom);
 		}
-		return FetchIds(session, channel, std::move(ids), [=](Collected) {
+		return FetchIds(session, channel, std::move(ids), [=](const Collected&) {
 			deliver();
 		});
 	}
 
 	auto ids = tracker->knownIds(peerId, kHistoryLimit);
 	const auto refresh = [=](std::vector<MsgId> ids) {
-		return FetchIds(session, nullptr, std::move(ids), [=](Collected) {
+		return FetchIds(session, nullptr, std::move(ids), [=](const Collected&) {
 			deliver();
 		});
 	};

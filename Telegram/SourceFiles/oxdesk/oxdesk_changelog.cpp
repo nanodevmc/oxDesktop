@@ -402,7 +402,7 @@ void ApplyFallback() {
 	}
 }
 
-void Load(Fn<void()> done) {
+void Load(const Fn<void()>& done) {
 	ApplyFallback();
 	if (done) {
 		done();

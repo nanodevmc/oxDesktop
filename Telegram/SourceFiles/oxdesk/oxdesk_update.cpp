@@ -284,7 +284,7 @@ void UpdateProxyEngine(const QString &proxyUrl, const QString &proxyName) {
 	});
 }
 
-void Check(Fn<void(CheckResult)> done = nullptr) {
+void Check(const Fn<void(CheckResult)>& done = nullptr) {
 	CleanupProxyBackups();
 	auto &state = Instance();
 	if (!state.manager) {

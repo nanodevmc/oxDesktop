@@ -858,6 +858,11 @@ class Locale(JavaObject):
     __str__ = toString
 
     @staticmethod
+    def getISOLanguages():
+        from isolated_input_hooks import iso_languages
+        return iso_languages()
+
+    @staticmethod
     def getDefault():
         return Locale(language())
 

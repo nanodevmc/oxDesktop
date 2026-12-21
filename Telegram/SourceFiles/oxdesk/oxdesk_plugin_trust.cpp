@@ -60,7 +60,7 @@ void Download(
 		const std::shared_ptr<Verification> &state,
 		int64 offset,
 		QByteArray collected,
-		Fn<void(QByteArray)> done) {
+		const Fn<void(QByteArray)>& done) {
 	if (state->finished) {
 		done(QByteArray());
 		return;

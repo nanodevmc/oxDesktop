@@ -6,7 +6,7 @@
 
 namespace Extera {
 
-void ApplyRussian(Fn<void(const QByteArray&, const QByteArray&)> apply);
+void ApplyRussian(const Fn<void(const QByteArray&, const QByteArray&)>& apply);
 [[nodiscard]] QString LookupRussian(std::string_view key);
 [[nodiscard]] QString LookupCustom(const QString &twoLetterCode, std::string_view key);
 

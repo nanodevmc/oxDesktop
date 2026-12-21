@@ -16,12 +16,12 @@ namespace Extera {
 void AddSendFromAccountActions(
 	not_null<Ui::PopupMenu*> menu,
 	not_null<Main::Session*> from,
-	MessageIdsList ids,
-	Fn<void()> closeBox);
+	const MessageIdsList& ids,
+	const Fn<void()>& closeBox);
 
 void SendFromAccount(
 	not_null<Main::Session*> from,
-	MessageIdsList ids,
+	const MessageIdsList& ids,
 	not_null<Main::Account*> to);
 
 } // namespace Extera
