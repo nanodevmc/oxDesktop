@@ -1513,6 +1513,7 @@ void PaintOps(QPainter &p, const QJsonArray &ops) {
 		}
 		if (name == u"rrect"_q) {
 			const auto rect = op.value(u"rect"_q).toArray();
+			if (rect.size() < 4) continue;
 			p.drawRoundedRect(
 				QRectF(
 					rect[0].toDouble(), rect[1].toDouble(),
@@ -1522,6 +1523,7 @@ void PaintOps(QPainter &p, const QJsonArray &ops) {
 				op.value(u"ry"_q).toDouble());
 		} else if (name == u"rect"_q) {
 			const auto rect = op.value(u"rect"_q).toArray();
+			if (rect.size() < 4) continue;
 			p.drawRect(QRectF(
 				rect[0].toDouble(), rect[1].toDouble(),
 				rect[2].toDouble() - rect[0].toDouble(),
@@ -1539,11 +1541,13 @@ void PaintOps(QPainter &p, const QJsonArray &ops) {
 			if (style != 1) p.setPen(pen);
 			const auto from = op.value(u"from"_q).toArray();
 			const auto to = op.value(u"to"_q).toArray();
+			if (from.size() < 2 || to.size() < 2) continue;
 			p.drawLine(
 				QPointF(from[0].toDouble(), from[1].toDouble()),
 				QPointF(to[0].toDouble(), to[1].toDouble()));
 		} else if (name == u"arc"_q) {
 			const auto rect = op.value(u"rect"_q).toArray();
+			if (rect.size() < 4) continue;
 			p.drawArc(
 				QRectF(
 					rect[0].toDouble(), rect[1].toDouble(),
