@@ -539,7 +539,17 @@ void TopBar::paintEvent(QPaintEvent *e) {
 	if (_opaque) {
 		auto color = _st.bg->c;
 		color.setAlpha(255);
-		p.fillRect(e->rect(), color);
+		if (_st.radius) {
+			p.setRenderHint(QPainter::Antialiasing);
+			p.setPen(Qt::NoPen);
+			p.setBrush(color);
+			p.drawRoundedRect(
+				rect() + QMargins(0, 0, 0, _st.radius),
+				_st.radius,
+				_st.radius);
+		} else {
+			p.fillRect(e->rect(), color);
+		}
 		return;
 	}
 
