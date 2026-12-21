@@ -496,13 +496,17 @@ void ShowPluginRepository(
 	}));
 }
 
+struct PortPrompt {
+	QString text;
+	QString copiedMessage;
+};
+
 void AskForPortAnswer(
 		not_null<Window::SessionController*> controller,
 		QJsonObject prepared,
-		const QString& prompt,
-		const QString& copiedMessage) {
-	QGuiApplication::clipboard()->setText(prompt);
-	controller->showToast(copiedMessage);
+		PortPrompt prompt) {
+	QGuiApplication::clipboard()->setText(prompt.text);
+	controller->showToast(prompt.copiedMessage);
 	ShowInput(
 		controller,
 		tr::lng_oxd_plugin_port_answer(tr::now),
@@ -527,8 +531,7 @@ void AskForPortAnswer(
 						AskForPortAnswer(
 							strong,
 							prepared,
-							fix,
-							tr::lng_oxd_plugin_port_fix_copied(tr::now));
+							{ fix, tr::lng_oxd_plugin_port_fix_copied(tr::now) });
 					}
 				});
 				return;
@@ -567,8 +570,8 @@ void StartPluginPort(
 	AskForPortAnswer(
 		controller,
 		prepared,
-		system + u"\n\n"_q + user,
-		tr::lng_oxd_plugin_port_prompt_copied(tr::now));
+		{ system + u"\n\n"_q + user,
+			tr::lng_oxd_plugin_port_prompt_copied(tr::now) });
 }
 
 // page is empty for the plugin's own settings, or a path such as "/3/1"
@@ -3276,11 +3279,15 @@ void ShowSourceBox(
 	}));
 }
 
+struct ForceConfirmText {
+	QString title;
+	QString warning;
+};
+
 void ShowForceConfirmBox(
 		not_null<Window::SessionController*> controller,
 		const QString &path,
-		const QString& title,
-		const QString& warning) {
+		ForceConfirmText text) {
 	const auto meta = Call(u"metadata"_q, QJsonObject{
 		{ u"path"_q, path },
 	}).toObject();
@@ -3292,7 +3299,7 @@ void ShowForceConfirmBox(
 		box->addRow(
 			object_ptr<Ui::FlatLabel>(
 				box,
-				title,
+				text.title,
 				st::exteraInstallName),
 			st::exteraInstallNamePadding,
 			style::al_top);
@@ -3301,7 +3308,7 @@ void ShowForceConfirmBox(
 		card->add(
 			object_ptr<Ui::FlatLabel>(
 				card,
-				warning,
+				text.warning,
 				st::exteraInstallDescription),
 			st::exteraInstallCardPadding);
 		AddCooldownButton(
@@ -3390,8 +3397,8 @@ void ShowDangerBox(
 				ShowForceConfirmBox(
 					controller,
 					path,
-					tr::lng_oxd_force_confirm_title(tr::now),
-					tr::lng_oxd_force_danger_text(tr::now));
+					{ tr::lng_oxd_force_confirm_title(tr::now),
+						tr::lng_oxd_force_danger_text(tr::now) });
 			});
 		box->widthValue() | rpl::on_next([=](int width) {
 			const auto margin = st::exteraInstallButtonMargin;
@@ -3465,8 +3472,8 @@ void ShowUnknownBlockedBox(
 				ShowForceConfirmBox(
 					controller,
 					path,
-					tr::lng_oxd_force_confirm_title(tr::now),
-					tr::lng_oxd_force_unknown_text(tr::now));
+					{ tr::lng_oxd_force_confirm_title(tr::now),
+						tr::lng_oxd_force_unknown_text(tr::now) });
 			});
 		box->widthValue() | rpl::on_next([=](int width) {
 			const auto buttonMargin = st::exteraInstallButtonMargin;

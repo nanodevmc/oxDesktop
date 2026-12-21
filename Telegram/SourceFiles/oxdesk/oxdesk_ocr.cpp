@@ -634,10 +634,16 @@ void ExtractTextInternal(
 	ExtractWithTesseractOrCloud(image, profile, std::move(done));
 }
 
+struct TranslationResult {
+	QString translated;
+	QString detectedLang;
+	QString error;
+};
+
 void TranslateText(
 		const QString &text,
 		const QString &targetLang,
-		const Fn<void(QString translated, QString detectedLang, QString error)>& done) {
+		const Fn<void(TranslationResult)>& done) {
 	const auto manager = NetworkManager();
 	auto url = QUrl(u"https://translate.googleapis.com/translate_a/single"_q);
 	auto query = QUrlQuery();
@@ -654,12 +660,12 @@ void TranslateText(
 	QObject::connect(reply, &QNetworkReply::finished, [=] {
 		reply->deleteLater();
 		if (reply->error() != QNetworkReply::NoError) {
-			done(QString(), QString(), reply->errorString());
+			done({ QString(), QString(), reply->errorString() });
 			return;
 		}
 		const auto doc = QJsonDocument::fromJson(reply->readAll());
 		if (!doc.isArray() || doc.array().isEmpty()) {
-			done(QString(), QString(), Strings().badTranslatorReply);
+			done({ QString(), QString(), Strings().badTranslatorReply });
 			return;
 		}
 		const auto root = doc.array();
@@ -676,10 +682,10 @@ void TranslateText(
 			: QString();
 		translated = translated.trimmed();
 		if (translated.isEmpty()) {
-			done(QString(), detected, Strings().translateFailed);
+			done({ QString(), detected, Strings().translateFailed });
 			return;
 		}
-		done(translated, detected, QString());
+		done({ translated, detected, QString() });
 	});
 }
 
@@ -976,7 +982,8 @@ void ExtractAndShowBox(
 			TranslateText(
 				sourceText,
 				targetLang,
-				[=](const QString& translated, const QString& detectedLang, const QString& error) {
+				[=](TranslationResult result) {
+					const auto &[translated, detectedLang, error] = result;
 					*translating = false;
 					if (!boxWeak) {
 						return;

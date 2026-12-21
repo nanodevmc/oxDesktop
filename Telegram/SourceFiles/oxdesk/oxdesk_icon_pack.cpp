@@ -1028,7 +1028,7 @@ bool SetPackActive(const QString &id, bool active) {
 	if (active) {
 		ids.prepend(id);
 	}
-	return SetActivePacks(std::move(ids));
+	return SetActivePacks(ids);
 }
 
 bool Remove(const QString &id) {
@@ -1050,7 +1050,7 @@ bool Remove(const QString &id) {
 	}
 	auto ids = ActivePacks();
 	ids.removeAll(id);
-	const auto saved = SetActivePacks(std::move(ids));
+	const auto saved = SetActivePacks(ids);
 	if (!saved) {
 		RenameSibling(backup, target);
 		return false;

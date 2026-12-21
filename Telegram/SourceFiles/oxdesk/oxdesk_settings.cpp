@@ -1747,7 +1747,7 @@ void PartAppearance0(SectionBuilder &builder) {
 			builder,
 			u"main_menu_width"_q,
 			tr::lng_oxd_main_menu_width,
-			std::move(widths),
+			widths,
 			{},
 			[](int value) { return QString::number(value); });
 	});
@@ -1764,7 +1764,7 @@ void PartAppearance0(SectionBuilder &builder) {
 			builder,
 			u"avatar_corners"_q,
 			tr::lng_extera_avatar_corners,
-			std::move(corners),
+			corners,
 			{ &tr::lng_extera_corners_square, &tr::lng_extera_corners_circle },
 			[](int value) { return QString::number(value); });
 		AddPreview(
@@ -2189,7 +2189,7 @@ void PartAppearance4(SectionBuilder &builder) {
 			builder,
 			u"ox_md3_glow_blur_percent"_q,
 			tr::lng_oxd_md3_glow_blur_percent,
-			std::move(blurPercentValues),
+			blurPercentValues,
 			{},
 			[](int value) { return QString::number(value) + u"%"_q; });
 		AddToggle(
@@ -2220,7 +2220,7 @@ void PartChats0(SectionBuilder &builder) {
 			builder,
 			u"sticker_size"_q,
 			tr::lng_extera_sticker_size,
-			std::move(sizes),
+			sizes,
 			{ &tr::lng_extera_sticker_small, &tr::lng_extera_sticker_large },
 			[](int value) { return QString::number(value); });
 		AddLivePreview(
@@ -3956,7 +3956,7 @@ void BuildAiChat(SectionBuilder &builder) {
 			builder,
 			u"ai_chat_temperature"_q,
 			tr::lng_extera_ai_temperature,
-			std::move(values),
+			values,
 			{ &tr::lng_extera_ai_temperature_min, &tr::lng_extera_ai_temperature_max },
 			[](int value) {
 				return QString::number(value / 10.0, 'f', 1);

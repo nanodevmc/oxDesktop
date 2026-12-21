@@ -413,7 +413,7 @@ void Start() {
 }
 
 void CheckNow(Fn<void(CheckResult)> done) {
-	Check(std::move(done));
+	Check(done);
 }
 
 int Build() {
