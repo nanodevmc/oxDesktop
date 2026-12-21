@@ -38,12 +38,12 @@ namespace Extera::Demo {
 namespace {
 
 bool gEnabled = false;
-QString &View() {
+QString &DemoViewValue() {
 	static auto result = u"settings"_q;
 	return result;
 }
 
-QString &ScreenshotPath() {
+QString &DemoScreenshotPathValue() {
 	static auto result = QString();
 	return result;
 }
@@ -379,11 +379,11 @@ bool IsActive() {
 }
 
 QString View() {
-	return View();
+	return DemoViewValue();
 }
 
 QString ScreenshotPath() {
-	return ScreenshotPath();
+	return DemoScreenshotPathValue();
 }
 
 int DelayMs() {
@@ -399,12 +399,12 @@ void SetEnabled(bool enabled) {
 }
 
 void SetView(const QString &view) {
-	View() = view;
+	DemoViewValue() = view;
 	gEnabled = true;
 }
 
 void SetScreenshot(const QString &path) {
-	ScreenshotPath() = path;
+	DemoScreenshotPathValue() = path;
 	gEnabled = true;
 }
 
