@@ -812,6 +812,11 @@ jobs:
             }
             New-Item -ItemType Directory -Path (Join-Path $release 'python') -Force | Out-Null
             Copy-Item (Join-Path $pythonEmbed '*') (Join-Path $release 'python') -Recurse -Force
+            $pythonManifest = Join-Path $env:GITHUB_WORKSPACE 'tdesktop\out\Telegram\python.manifest'
+            if (-not (Test-Path -LiteralPath $pythonManifest -PathType Leaf)) {
+              throw "Generated Python manifest is missing: $pythonManifest"
+            }
+            Copy-Item -LiteralPath $pythonManifest -Destination (Join-Path $release 'python\python.manifest') -Force
           }
           # The EXE's embedded manifest redirects its Python imports to this
           # private assembly before main(). No per-user PATH change is needed.

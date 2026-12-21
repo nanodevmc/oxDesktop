@@ -49,7 +49,6 @@ constexpr auto kMaxCompressionRatio = 250ULL;
 constexpr auto kMaxImagePixels = 16LL * 1024 * 1024;
 constexpr auto kMaxRenderedSide = 1024;
 constexpr auto kMaxImageCacheBytes = 64LL * 1024 * 1024;
-const auto kActivePacksKey = u"extera/icons/activePacks"_q;
 
 struct ZipEntry {
 	unz64_file_pos position = {};
@@ -986,7 +985,7 @@ QStringList ActivePacks() {
 	// Migrate the old QSettings value once. A version prefix distinguishes an
 	// intentionally empty active list from a profile that has not migrated yet.
 	QSettings settings;
-	auto legacy = NormalizeActive(settings.value(kActivePacksKey).toStringList());
+	auto legacy = NormalizeActive(settings.value(u"extera/icons/activePacks"_q).toStringList());
 #ifdef Q_OS_WIN
 	if (legacy.isEmpty()) {
 		const auto previous = QSettings(
@@ -994,7 +993,7 @@ QStringList ActivePacks() {
 			QSettings::UserScope,
 			QCoreApplication::organizationName(),
 			u"TelegramDesktop"_q);
-		legacy = NormalizeActive(previous.value(kActivePacksKey).toStringList());
+		legacy = NormalizeActive(previous.value(u"extera/icons/activePacks"_q).toStringList());
 	}
 #endif // Q_OS_WIN
 	if (!config.setNow(

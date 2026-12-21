@@ -42,7 +42,7 @@ namespace {
 	const auto value = settings.value(u"AccentColor"_q);
 	if (value.isValid()) {
 		const auto abgr = value.toUInt();
-		return QColor(abgr & 0xFF, (abgr >> 8) & 0xFF, (abgr >> 16) & 0xFF);
+		return QColor(int(abgr & 0xFF), int((abgr >> 8) & 0xFF), int((abgr >> 16) & 0xFF));
 	}
 #endif
 	return QColor(218, 48, 24);
