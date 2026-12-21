@@ -1652,11 +1652,11 @@ void ShowSheet(const QString &payload) {
 					style::ConvertScale(36), size.height());
 			}, gripParent->lifetime());
 			box->addRow(std::move(gripRow), QMargins());
-			Config().intChanges(u"plugins_window_width_percent"_q)
+			Extera::Config::Instance().intChanges(u"plugins_window_width_percent"_q)
 			| rpl::on_next([=](int) {
 				box->setWidth(SheetWidth());
 			}, holderRaw->lifetime());
-			Config().intChanges(u"plugins_window_height_percent"_q)
+			Extera::Config::Instance().intChanges(u"plugins_window_height_percent"_q)
 			| rpl::on_next([=](int value) {
 				holderRaw->setViewportHeight(std::max(120,
 					box->window()->height() * std::clamp(value, 40, 100) / 100));
