@@ -117,8 +117,7 @@ std::shared_ptr<FrameCache> PrepareFrames(
 		auto model = CompanionModel();
 		model.setAppearance(appearance);
 		auto p = QPainter(&first);
-		model.paint(p, QRectF(first.rect()), moving ? 0.f : -1.f,
-			rotation, 0.f);
+		model.paint(p, QRectF(first.rect()), { moving ? 0.f : -1.f, rotation, 0.f });
 	}
 	frames->images.push_back(std::move(first));
 	if (!moving) {
@@ -139,8 +138,7 @@ std::shared_ptr<FrameCache> PrepareFrames(
 			image.fill(Qt::transparent);
 			{
 				auto p = QPainter(&image);
-				model.paint(p, QRectF(image.rect()), moving ? float(i) / 30.f : -1.f,
-					rotation, 0.f);
+				model.paint(p, QRectF(image.rect()), { moving ? float(i) / 30.f : -1.f, rotation, 0.f });
 			}
 			crl::on_main([=, image = std::move(image)]() mutable {
 				if (!target || frames->cancelled.load()) {
@@ -503,7 +501,7 @@ QImage TileImage(CompanionModel &model, const TileSpec &tile) {
 	image.fill(Qt::transparent);
 	model.setAppearance({ .model = index, .outfit = 0 });
 	auto painter = QPainter(&image);
-	model.paint(painter, QRectF(0, 0, size, size), -1, 0, 0);
+	model.paint(painter, QRectF(0, 0, size, size), { -1.f, 0.f, 0.f });
 	painter.end();
 	return image;
 }
@@ -589,7 +587,7 @@ void AddPreview(Ui::GenericBox *box, Preview *preview) {
 			-rect.width() * (1 - factor) / 2,
 			-rect.height() * (1 - factor) / 2);
 		if (preview->dragging) {
-			preview->model.paint(p, bounds, -1.f, preview->rotation, 0.f);
+			preview->model.paint(p, bounds, { -1.f, preview->rotation, 0.f });
 		} else if (preview->frames) {
 			p.save();
 			p.translate(bounds.center());
