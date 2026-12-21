@@ -1,5 +1,7 @@
 #pragma once
 
+#include <QtCore/QString>
+
 namespace Window {
 class SessionController;
 } // namespace Window
@@ -7,9 +9,13 @@ class SessionController;
 namespace Extera::PdfViewer {
 
 [[nodiscard]] bool Supported();
+struct Document {
+	QString path;
+	QString title;
+};
+
 void Show(
 	not_null<Window::SessionController*> controller,
-	const QString &path,
-	const QString &title);
+	Document document);
 
 } // namespace Extera::PdfViewer

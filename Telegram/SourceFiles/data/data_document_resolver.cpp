@@ -345,8 +345,7 @@ void ResolveDocument(
 				&& Extera::PdfViewer::Supported()) {
 				Extera::PdfViewer::Show(
 					controller,
-					path,
-					document->filename());
+					{ path, document->filename() });
 				return;
 			}
 			if (!Core::App().iv().showMarkdown(path, context)) {
