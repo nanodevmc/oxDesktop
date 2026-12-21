@@ -487,17 +487,6 @@ jobs:
             windows-sccache-v2-${{ runner.os }}-
             windows-sccache-${{ runner.os }}-
 
-      - name: Keep unchanged sources older than the restored build tree
-        id: source_mtimes
-        background: true
-        # Checkout stamps every file with the current time, which makes
-        # Ninja rebuild the whole restored tree. Files whose content matches
-        # the last successful build get an old time, so only real changes
-        # (and their dependants) are compiled.
-        if: steps.diff_check.outputs.skip_cpp_build != 'true' && steps.build_tree.outputs.cache-matched-key != ''
-        shell: cmd
-        run: python tdesktop\tools\ci_source_mtimes.py apply tdesktop tdesktop\out\ox_src_manifest.json
-
       - name: Restore Cargo cache from Release
         id: cargo_release
         background: true
@@ -573,6 +562,9 @@ jobs:
         shell: cmd
         run: cd /d %GITHUB_WORKSPACE%\tdesktop && python tools\sync_version.py
 
+      - name: Wait for restored build tree and version
+        wait: [build_tree, sync_version, restore_sccache]
+
       - name: Check restored sccache size
         id: check_restored_sccache
         background: true
@@ -589,11 +581,15 @@ jobs:
           Write-Host "Restored sccache size: $sizeMb MB"
           sccache --version
 
-      - name: Wait for restored build tree and version
-        wait: [build_tree, sync_version]
+      - name: Keep unchanged sources older than the restored build tree
+        id: source_mtimes
+        background: true
+        if: steps.diff_check.outputs.skip_cpp_build != 'true' && steps.build_tree.outputs.cache-matched-key != ''
+        shell: cmd
+        run: python tdesktop\tools\ci_source_mtimes.py apply tdesktop tdesktop\out\ox_src_manifest.json
 
       - name: Wait for restore all caches
-        wait: [cargo_release, source_mtimes, restore_sccache]
+        wait: [cargo_release, source_mtimes, check_restored_sccache]
 
       - name: Configure and build
         id: build
