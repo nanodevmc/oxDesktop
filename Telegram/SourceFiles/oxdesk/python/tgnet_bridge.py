@@ -7,6 +7,7 @@ import json
 import os
 import tempfile
 import time
+from types import SimpleNamespace
 
 import _compat
 import _extera
@@ -22,6 +23,15 @@ def peer_info(dialog_id):
         return json.loads(_extera.peer_info(int(dialog_id or 0)) or "{}")
     except Exception:
         return {}
+
+
+def dialog_rows(channels_only=False):
+    try:
+        rows = json.loads(_extera.dialog_ids() or "[]")
+    except (AttributeError, ValueError, TypeError):
+        return []
+    return [SimpleNamespace(id=int(row["id"])) for row in rows
+            if not channels_only or row.get("channel")]
 
 
 def get_input_peer(dialog_id):
@@ -114,11 +124,15 @@ def get_chat(chat_id):
             title=info.get("name") or "",
             username=info.get("username") or None,
             megagroup=bool(info.get("megagroup")),
+            left=bool(info.get("left")),
+            kicked=bool(info.get("kicked")),
             broadcast=not info.get("megagroup"))
     if kind == "chat":
         return TLRPC.TL_chat(
             id=int(info.get("bare_id") or abs(dialog)),
-            title=info.get("name") or "")
+            title=info.get("name") or "",
+            left=bool(info.get("left")),
+            kicked=bool(info.get("kicked")))
     return None
 
 
@@ -218,6 +232,16 @@ class MessagesController(_Instance):
     def getUserOrChat(self, dialog_id):
         dialog_id = int(dialog_id or 0)
         return get_user(dialog_id) if dialog_id > 0 else get_chat(dialog_id) if dialog_id else None
+
+    @property
+    def allDialogs(self):
+        import oxd_java
+        return oxd_java.ArrayList(dialog_rows())
+
+    @property
+    def dialogsChannelsOnly(self):
+        import oxd_java
+        return oxd_java.ArrayList(dialog_rows(channels_only=True))
 
     def getUser(self, user_id):
         return get_user(user_id)
@@ -714,6 +738,9 @@ class MessagesStorage(_Instance):
 
     def getChatSync(self, chat_id):
         return get_chat(chat_id) if chat_id else None
+
+    def containsLocalDialog(self, dialog_id):
+        return any(row.id == int(dialog_id) for row in dialog_rows())
 
     def getDatabase(self):
         return _compat.Stub("SQLiteDatabase")

@@ -1,5 +1,6 @@
 import ast
 import base64
+import binascii
 import importlib.util
 import json
 import re
@@ -209,15 +210,32 @@ def _normalize_descriptor(descriptor: str) -> str:
 
 
 def _decode_dex_comment_block(raw_text: str) -> Optional[bytes]:
-    cleaned = "".join(line.strip().lstrip("#").strip() for line in raw_text.splitlines())
-    try:
-        data = base64.b64decode(cleaned)
-    except Exception:
+    if raw_text.lstrip().startswith("#"):
+        cleaned = "".join(line.strip().lstrip("#").strip() for line in raw_text.splitlines())
+    else:
+        try:
+            body = ast.parse(raw_text.strip()).body
+        except (SyntaxError, ValueError, RecursionError):
+            return None
+        if (len(body) != 1 or not isinstance(body[0], (ast.Assign, ast.AnnAssign))
+                or not isinstance(body[0].value, ast.Constant)
+                or not isinstance(body[0].value.value, str)):
+            return None
+        cleaned = "".join(body[0].value.value.split())
+    if len(cleaned) > _MAX_DEX_SIZE * 2:
         return None
     try:
-        data = zlib.decompress(data)
-    except zlib.error:
-        pass
+        data = base64.b64decode(cleaned, validate=True)
+    except (ValueError, binascii.Error):
+        return None
+    if not data.startswith(b"dex\n"):
+        try:
+            decoder = zlib.decompressobj()
+            data = decoder.decompress(data, _MAX_DEX_SIZE + 1)
+            if not decoder.eof or decoder.unused_data:
+                return None
+        except zlib.error:
+            return None
     if not data.startswith(b"dex\n") or len(data) > _MAX_DEX_SIZE:
         return None
     return data
@@ -256,6 +274,8 @@ def _scan_embedded_dex(source_code: str) -> Dict[str, List[str]]:
         intervals.append(blk.span())
 
     for lit in _DEX_LITERAL_REGEX.finditer(source_code):
+        if any(start <= lit.start() < end for start, end in intervals):
+            continue
         raw = _decode_dex_string_literal(lit.group(2))
         if raw is not None:
             payloads.append(raw)
