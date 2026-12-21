@@ -27,6 +27,16 @@ def select_commands(entries, root):
     return selected
 
 
+def windows_analysis_args():
+    if sys.platform != "win32":
+        return []
+    return [
+        "--extra-arg=-Wno-unused-command-line-argument",
+        "--extra-arg=-Wno-c++11-narrowing",
+        "--extra-arg=-DRANGES_EXPECT_UNREACHABLE_RETURN(RETURN_VALUE)=return RETURN_VALUE",
+    ]
+
+
 def analyze(database, tool):
     entries = json.loads(database.read_text(encoding="utf-8-sig"))
     selected = select_commands(entries, ROOT)
@@ -41,6 +51,7 @@ def analyze(database, tool):
                 tool, "-p", directory, str(path),
                 "--checks=" + CHECKS, "--warnings-as-errors=*",
                 "--extra-arg=-Wno-unknown-warning-option",
+                *windows_analysis_args(),
             ], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
                 errors="replace", check=False)
             return path, result.returncode, result.stdout

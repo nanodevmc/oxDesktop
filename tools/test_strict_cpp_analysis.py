@@ -2,8 +2,9 @@ import json
 from pathlib import Path
 import tempfile
 import unittest
+from unittest.mock import patch
 
-from strict_cpp_analysis import analyze, select_commands
+from strict_cpp_analysis import analyze, select_commands, windows_analysis_args
 
 
 class StrictCppAnalysisTests(unittest.TestCase):
@@ -26,6 +27,14 @@ class StrictCppAnalysisTests(unittest.TestCase):
             self.assertEqual(len(selected), 3)
             self.assertEqual(selected[(root / entries[0]["file"]).resolve()]["command"],
                              "clang Release")
+
+    def test_windows_compiler_compatibility_arguments(self):
+        with patch("strict_cpp_analysis.sys.platform", "win32"):
+            args = windows_analysis_args()
+        self.assertIn("--extra-arg=-Wno-c++11-narrowing", args)
+        self.assertIn("--extra-arg=-DRANGES_EXPECT_UNREACHABLE_RETURN(RETURN_VALUE)=return RETURN_VALUE", args)
+        with patch("strict_cpp_analysis.sys.platform", "linux"):
+            self.assertEqual(windows_analysis_args(), [])
 
     def test_empty_database_fails(self):
         with tempfile.TemporaryDirectory() as directory:
