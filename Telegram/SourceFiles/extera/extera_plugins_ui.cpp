@@ -216,22 +216,26 @@ void ShowPluginError(
 	return (documentId > 0) ? QString::number(documentId) : QString();
 }
 
+struct InputDetails {
+	QString title;
+	QString value;
+	bool multiline = false;
+};
+
 void ShowInput(
 		not_null<Window::SessionController*> controller,
-		const QString &title,
-		bool multiline,
-		const QString &value,
+		const InputDetails &input,
 		const Fn<void(QString)>& done) {
 	controller->show(Box([=](not_null<Ui::GenericBox*> box) {
-		box->setTitle(rpl::single(title));
+		box->setTitle(rpl::single(input.title));
 		const auto field = box->addRow(object_ptr<Ui::InputField>(
 			box,
 			st::defaultInputField,
-			multiline
+			input.multiline
 				? Ui::InputField::Mode::MultiLine
 				: Ui::InputField::Mode::SingleLine,
 			rpl::single(QString()),
-			value));
+			input.value));
 		box->setFocusCallback([=] { field->setFocusFast(); });
 		const auto submit = [=] {
 			done(field->getLastText().trimmed());
@@ -517,9 +521,11 @@ void AskForPortAnswer(
 	controller->showToast(prompt.copiedMessage);
 	ShowInput(
 		controller,
-		tr::lng_oxd_plugin_port_answer(tr::now),
-		true,
-		QString(),
+		{
+			.title = tr::lng_oxd_plugin_port_answer(tr::now),
+			.value = {},
+			.multiline = true,
+		},
 		[=](QString answer) {
 			const auto result = Call(u"port_check"_q, QJsonObject{
 				{ u"prepared"_q, prepared },
@@ -741,7 +747,11 @@ void FillSettings(
 				st::settingsButtonNoIcon);
 			const auto multiline = item.value(u"multiline"_q).toBool();
 			button->setClickedCallback([=] {
-				ShowInput(controller, title, multiline, current->current(), [=](
+				ShowInput(controller, {
+					.title = title,
+					.value = current->current(),
+					.multiline = multiline,
+				}, [=](
 						const QString& value) {
 					*current = value;
 					changed(index, value);
