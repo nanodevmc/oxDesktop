@@ -10,6 +10,8 @@ SOURCES = (
     ROOT / "Telegram/SourceFiles/oxdesk/oxdesk_update_version.cpp",
     ROOT / "Telegram/SourceFiles/oxdesk/oxdesk_plugin_qt_types.cpp",
     ROOT / "Telegram/SourceFiles/oxdesk/oxdesk_plugin_hash.cpp",
+    ROOT / "Telegram/SourceFiles/oxdesk/oxdesk_lyrics_parser.cpp",
+    ROOT / "Telegram/SourceFiles/oxdesk/oxdesk_media_hash.cpp",
 )
 
 

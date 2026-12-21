@@ -20,4 +20,4 @@ Clang supports separate OX_SANITIZER=address, undefined and thread builds on Lin
 
 The quality workflow runs independently of release packaging. On main and pull requests the CI caller waits for the Windows workflow, including its background C++ analysis. The quality workflow runs its scoped analysis before starting the test, sanitizer, fuzz, coverage and CodeQL jobs. Other branches run the quality workflow directly. Scheduled runs extend the fuzz duration.
 
-Coverage is limited to the four instrumented production files. Qt, GoogleTest, upstream Telegram and uninstrumented oxDesktop modules are excluded. CodeQL builds the same production sources. Full-client analysis remains in the Windows build workflow.
+Coverage is limited to the six instrumented production files. Qt, GoogleTest, upstream Telegram and uninstrumented oxDesktop modules are excluded. CodeQL builds the same production sources. Full-client analysis remains in the Windows build workflow.

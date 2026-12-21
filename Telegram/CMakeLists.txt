@@ -2286,6 +2286,8 @@ PRIVATE
     extera/extera_regdate.h
     extera/extera_ip_info.cpp
     extera/extera_ip_info.h
+    oxdesk/oxdesk_lyrics_parser.cpp
+    oxdesk/oxdesk_lyrics_parser.h
     oxdesk/oxdesk_lyrics.cpp
     oxdesk/oxdesk_lyrics.h
     extera/extera_security.cpp
@@ -2294,6 +2296,8 @@ PRIVATE
     extera/extera_platform.h
     extera/extera_search_filter.cpp
     extera/extera_search_filter.h
+    oxdesk/oxdesk_media_hash.cpp
+    oxdesk/oxdesk_media_hash.h
     oxdesk/oxdesk_media_cache.cpp
     oxdesk/oxdesk_media_cache.h
     oxdesk/oxdesk_demo.cpp

@@ -23,6 +23,8 @@ add_library(oxdesktop_testable STATIC
     "${ox_source}/oxdesk/oxdesk_update_version.cpp"
     "${ox_source}/oxdesk/oxdesk_plugin_qt_types.cpp"
     "${ox_source}/oxdesk/oxdesk_plugin_hash.cpp"
+    "${ox_source}/oxdesk/oxdesk_lyrics_parser.cpp"
+    "${ox_source}/oxdesk/oxdesk_media_hash.cpp"
 )
 target_include_directories(oxdesktop_testable PUBLIC "${ox_source}")
 target_link_libraries(oxdesktop_testable PUBLIC Qt6::Core)
@@ -58,7 +60,7 @@ if (OX_COVERAGE)
     target_link_options(oxdesktop_testable PUBLIC -fprofile-instr-generate -fcoverage-mapping)
 endif()
 
-add_executable(oxdesktop_cpp_tests validation_test.cpp version_test.cpp plugin_types_test.cpp hash_test.cpp)
+add_executable(oxdesktop_cpp_tests validation_test.cpp version_test.cpp plugin_types_test.cpp hash_test.cpp lyrics_test.cpp media_hash_test.cpp)
 target_link_libraries(oxdesktop_cpp_tests PRIVATE oxdesktop_testable GTest::gtest_main)
 find_package(Threads REQUIRED)
 target_link_libraries(oxdesktop_cpp_tests PRIVATE Threads::Threads)
