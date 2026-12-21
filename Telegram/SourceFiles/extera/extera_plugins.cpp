@@ -1896,7 +1896,7 @@ PyObject *NativeClearUiOverride(PyObject *, PyObject *args) {
 	if (!PyArg_ParseTuple(args, "s|s", &pluginId, &target)) {
 		return nullptr;
 	}
-	ClearUiOverrides(QString::fromUtf8(pluginId), QString::fromUtf8(target));
+	ClearUiOverrides({ QString::fromUtf8(pluginId), QString::fromUtf8(target) });
 	Py_RETURN_NONE;
 }
 
@@ -2942,7 +2942,9 @@ void SetUiOverride(
 	gHasUiOverrides = true;
 }
 
-void ClearUiOverrides(const QString &pluginId, const QString &target) {
+void ClearUiOverrides(const UiOverrideSelector &selector) {
+	const auto &pluginId = selector.pluginId;
+	const auto &target = selector.target;
 	QMutexLocker lock(&gUiOverridesMutex);
 	if (target.isEmpty()) {
 		gUiOverrides.remove(pluginId);

@@ -108,9 +108,12 @@ void SetUiOverride(
 	const QString &pluginId,
 	const QString &target,
 	const UiOverride &props);
-void ClearUiOverrides(
-	const QString &pluginId,
-	const QString &target = QString());
+struct UiOverrideSelector {
+	QString pluginId;
+	QString target;
+};
+
+void ClearUiOverrides(const UiOverrideSelector &selector);
 [[nodiscard]] std::optional<UiOverride> GetUiOverride(const QString &target);
 
 } // namespace Extera::Plugins
