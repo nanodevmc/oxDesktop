@@ -361,7 +361,7 @@ void ShowWelcomeBox(not_null<Window::SessionController*> controller) {
 					const QString &key,
 					rpl::producer<QString> title,
 					const style::icon *icon,
-					Fn<void(bool)> apply) {
+					const Fn<void(bool)>& apply) {
 				const auto button = card->add(
 					object_ptr<Ui::SettingsButton>(
 						card,

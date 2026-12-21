@@ -39,28 +39,28 @@ struct Dialogs {
 // fresh copy is then applied in the background), otherwise from the server.
 void LoadDialogs(
 	not_null<Main::Session*> session,
-	Fn<void(Dialogs)> done);
+	const Fn<void(Dialogs)>& done);
 
 // Dialog entries for chats that showed up while the client runs
 // (messages.getPeerDialogs is not available to bots). `done` always fires.
 void LoadDialogEntries(
 	not_null<Main::Session*> session,
-	std::vector<PeerId> peers,
-	Fn<void(const MTPmessages_PeerDialogs &)> done);
+	const std::vector<PeerId>& peers,
+	const Fn<void(const MTPmessages_PeerDialogs &)>& done);
 
 void RequestCachedHistory(
 	not_null<PeerData*> peer,
 	MsgId before,
 	MsgId after,
-	Fn<void(const MTPmessages_Messages &)> done);
+	const Fn<void(const MTPmessages_Messages &)>& done);
 
 // Bots get BOT_METHOD_INVALID from messages.getHistory, so a chat shows
 // the newest messages known for it, fetched by id and scanned for when
 // only a few are known. Returns 0 when nothing can be requested.
 [[nodiscard]] mtpRequestId RequestHistory(
 	not_null<PeerData*> peer,
-	Fn<void(const MTPmessages_Messages &)> done,
-	Fn<void(const MTP::Error &)> fail);
+	const Fn<void(const MTPmessages_Messages &)>& done,
+	const Fn<void(const MTP::Error &)>& fail);
 
 // Text search over the cached messages, newest first. `inPeer` limits it
 // to one chat. Found messages are added to the session as existing ones.

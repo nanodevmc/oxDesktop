@@ -103,6 +103,9 @@ def get_user(user_id):
 def get_chat(chat_id):
     dialog = -abs(int(chat_id or 0))
     info = peer_info(dialog)
+    if not info and abs(dialog) < 1000000000000:
+        dialog = -1000000000000 - abs(dialog)
+        info = peer_info(dialog)
     kind = info.get("type")
     if kind == "channel":
         return TLRPC.TL_channel(
@@ -211,6 +214,10 @@ class MessagesController(_Instance):
 
     def getPeer(self, dialog_id):
         return get_peer(dialog_id)
+
+    def getUserOrChat(self, dialog_id):
+        dialog_id = int(dialog_id or 0)
+        return get_user(dialog_id) if dialog_id > 0 else get_chat(dialog_id) if dialog_id else None
 
     def getUser(self, user_id):
         return get_user(user_id)
@@ -704,6 +711,9 @@ class MessagesStorage(_Instance):
         if account not in cls._instances:
             cls._instances[account] = cls(account)
         return cls._instances[account]
+
+    def getChatSync(self, chat_id):
+        return get_chat(chat_id) if chat_id else None
 
     def getDatabase(self):
         return _compat.Stub("SQLiteDatabase")

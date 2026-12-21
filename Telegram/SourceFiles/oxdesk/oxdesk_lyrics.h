@@ -24,7 +24,7 @@ void Fetch(
 	const QString &artist,
 	const QString &title,
 	int durationSec,
-	Fn<void(Result)> callback);
+	const Fn<void(Result)>& callback);
 
 void ShowBox(
 	not_null<Window::SessionController*> controller,

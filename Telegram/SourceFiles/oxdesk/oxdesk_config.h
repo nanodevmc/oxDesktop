@@ -21,8 +21,8 @@ public:
 	void setBool(const QString &key, bool value);
 	void setInt(const QString &key, int value);
 	void setString(const QString &key, const QString &value);
-	void set(const QString &key, QJsonValue value);
-	[[nodiscard]] bool setNow(const QString &key, QJsonValue value);
+	void set(const QString &key, const QJsonValue& value);
+	[[nodiscard]] bool setNow(const QString &key, const QJsonValue& value);
 	[[nodiscard]] bool hasKey(const QString &key) const;
 
 	[[nodiscard]] rpl::producer<bool> boolChanges(const QString &key) const;

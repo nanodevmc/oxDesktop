@@ -34,9 +34,9 @@ struct Page {
 void Render(
 		const QString &path,
 		int width,
-		std::shared_ptr<std::atomic<bool>> cancelled,
-		Fn<void(int count)> counted,
-		Fn<void(Page page)> rendered) {
+		const std::shared_ptr<std::atomic<bool>>& cancelled,
+		const Fn<void(int count)>& counted,
+		const Fn<void(Page page)>& rendered) {
 	crl::async([=] {
 		auto uninit = false;
 		base::WinRT::Try([&] {

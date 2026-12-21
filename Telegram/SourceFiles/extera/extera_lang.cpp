@@ -1081,7 +1081,7 @@ QString LookupCustom(const QString &twoLetterCode, std::string_view key) {
 	return QString();
 }
 
-void ApplyRussian(Fn<void(const QByteArray&, const QByteArray&)> apply) {
+void ApplyRussian(const Fn<void(const QByteArray&, const QByteArray&)>& apply) {
 	const auto &pairs = GetCustomEntries(RussianCode());
 	if (!pairs.empty()) {
 		for (const auto &pair : pairs) {

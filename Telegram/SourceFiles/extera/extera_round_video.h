@@ -12,7 +12,7 @@ namespace Extera::RoundVideo {
 
 void ChooseAndSend(
 	not_null<Window::SessionController*> controller,
-	Api::SendAction action);
+	const Api::SendAction& action);
 void ShowForPath(
 	not_null<Window::SessionController*> controller,
 	const QString &path,

@@ -173,7 +173,7 @@ struct Threat {
 void ShowThreatsBox(
 	not_null<Window::SessionController*> controller,
 	const QString &path,
-	std::vector<Threat> threats);
+	const std::vector<Threat>& threats);
 
 void StartPluginPort(
 	not_null<Window::SessionController*> controller,
@@ -213,7 +213,7 @@ void ShowInput(
 		const QString &title,
 		const QString &value,
 		bool multiline,
-		Fn<void(QString)> done) {
+		const Fn<void(QString)>& done) {
 	controller->show(Box([=](not_null<Ui::GenericBox*> box) {
 		box->setTitle(rpl::single(title));
 		const auto field = box->addRow(object_ptr<Ui::InputField>(
@@ -499,8 +499,8 @@ void ShowPluginRepository(
 void AskForPortAnswer(
 		not_null<Window::SessionController*> controller,
 		QJsonObject prepared,
-		QString prompt,
-		QString copiedMessage) {
+		const QString& prompt,
+		const QString& copiedMessage) {
 	QGuiApplication::clipboard()->setText(prompt);
 	controller->showToast(copiedMessage);
 	ShowInput(
@@ -732,7 +732,7 @@ void FillSettings(
 			const auto multiline = item.value(u"multiline"_q).toBool();
 			button->setClickedCallback([=] {
 				ShowInput(controller, title, current->current(), multiline, [=](
-						QString value) {
+						const QString& value) {
 					*current = value;
 					changed(index, value);
 				});
@@ -1829,49 +1829,41 @@ void FillPluginsList(
 			}
 			const auto unsupported = info.value(u"unsupported"_q).toArray();
 			const auto preflight = info.value(u"api_preflight"_q).toArray();
-			if (!preflight.isEmpty()) {
-				auto details = QStringList();
-				for (const auto &entry : preflight) {
-					const auto method = entry.toString().trimmed();
-					if (!method.isEmpty() && !unsupported.contains(entry)) {
-						details.push_back(method);
-					}
-				}
-				if (!details.isEmpty()) {
-					const auto methods = details.join(u"\n"_q);
-					const auto text = tr::lng_oxd_plugin_preflight(tr::now)
-						+ u"\n\n• "_q + details.join(u"\n• "_q);
-					const auto warning = card->add(
-						object_ptr<Ui::LinkButton>(
-							card,
-							tr::lng_oxd_plugin_preflight_title(tr::now)),
-						st::exteraPluginDescriptionPadding);
-					warning->setClickedCallback([=] {
-						ShowPluginError(controller, name, text, methods);
-					});
+			auto confirmed = QStringList();
+			auto possible = QStringList();
+			for (const auto &entry : unsupported) {
+				const auto method = entry.toString().trimmed();
+				if (!method.isEmpty() && !confirmed.contains(method)) {
+					confirmed.push_back(method);
 				}
 			}
-			if (!unsupported.isEmpty()) {
-				auto details = QStringList();
-				for (const auto &entry : unsupported) {
-					const auto method = entry.toString().trimmed();
-					if (!method.isEmpty()) {
-						details.push_back(method);
+			for (const auto &entry : preflight) {
+				const auto method = entry.toString().trimmed();
+				if (!method.isEmpty() && !confirmed.contains(method)
+					&& !possible.contains(method)) {
+					possible.push_back(method);
+				}
+			}
+			if (!confirmed.isEmpty() || !possible.isEmpty()) {
+				const auto title = confirmed.isEmpty()
+					? tr::lng_oxd_plugin_preflight_title(tr::now)
+					: tr::lng_oxd_plugin_unsupported_title(tr::now);
+				const auto text = confirmed.isEmpty()
+					? tr::lng_oxd_plugin_preflight(tr::now)
+					: tr::lng_oxd_plugin_unsupported(tr::now);
+				auto methods = confirmed.join(u"\n"_q);
+				if (!possible.isEmpty()) {
+					if (!methods.isEmpty()) {
+						methods += u"\n\n"_q + tr::lng_oxd_plugin_preflight_title(tr::now) + u"\n"_q;
 					}
+					methods += possible.join(u"\n"_q);
 				}
-				if (!details.isEmpty()) {
-					const auto methods = details.join(u"\n"_q);
-					const auto text = tr::lng_oxd_plugin_unsupported(
-						tr::now) + u"\n\n• "_q + details.join(u"\n• "_q);
-					const auto warning = card->add(
-						object_ptr<Ui::LinkButton>(
-							card,
-							tr::lng_oxd_plugin_unsupported_title(tr::now)),
-						st::exteraPluginDescriptionPadding);
-					warning->setClickedCallback([=] {
-						ShowPluginError(controller, name, text, methods);
-					});
-				}
+				const auto warning = card->add(
+					object_ptr<Ui::LinkButton>(card, title),
+					st::exteraPluginDescriptionPadding);
+				warning->setClickedCallback([=] {
+					ShowPluginError(controller, name, text, methods);
+				});
 			}
 			{
 				// Whether the plugin actually runs in the OS sandbox. Ordinary
@@ -2051,7 +2043,7 @@ void FillPluginsList(
 			remove->setClickedCallback([=] {
 				controller->show(Ui::MakeConfirmBox({
 					.text = tr::lng_extera_plugins_delete_sure(),
-					.confirmed = [=](Fn<void()> close) {
+					.confirmed = [=](const Fn<void()>& close) {
 						Call(u"delete"_q, QJsonObject{ { u"id"_q, id } });
 						SetPluginPinned(id, false);
 						notifyListChanged();
@@ -2618,7 +2610,7 @@ private:
 void ShowThreatsBox(
 		not_null<Window::SessionController*> controller,
 		const QString &path,
-		std::vector<Threat> threats) {
+		const std::vector<Threat>& threats) {
 	const auto locations = Call(u"capability_lines"_q, QJsonObject{
 		{ u"path"_q, path },
 	}).toObject();
@@ -2717,7 +2709,7 @@ void AddThreatsSummary(
 		not_null<Ui::GenericBox*> box,
 		not_null<Window::SessionController*> controller,
 		const QString &path,
-		std::vector<Threat> threats) {
+		const std::vector<Threat>& threats) {
 	auto danger = 0;
 	auto attention = 0;
 	for (const auto &threat : threats) {
@@ -2868,8 +2860,8 @@ not_null<Ui::RoundButton*> AddCooldownButton(
 		const style::RoundButton &st,
 		const style::margins &margin,
 		int seconds,
-		Fn<QString(int)> textFor,
-		Fn<void()> onReady) {
+		const Fn<QString(int)>& textFor,
+		const Fn<void()>& onReady) {
 	struct State {
 		rpl::variable<int> left;
 		base::Timer timer;
@@ -3287,8 +3279,8 @@ void ShowSourceBox(
 void ShowForceConfirmBox(
 		not_null<Window::SessionController*> controller,
 		const QString &path,
-		QString title,
-		QString warning) {
+		const QString& title,
+		const QString& warning) {
 	const auto meta = Call(u"metadata"_q, QJsonObject{
 		{ u"path"_q, path },
 	}).toObject();
@@ -3492,7 +3484,7 @@ void ShowUnknownBlockedBox(
 
 void ShowUnknownSourcesWarning(
 		not_null<Window::SessionController*> controller,
-		Fn<void(bool)> done) {
+		const Fn<void(bool)>& done) {
 	controller->show(Box([=](not_null<Ui::GenericBox*> box) {
 		struct State {
 			rpl::variable<int> left = 30;

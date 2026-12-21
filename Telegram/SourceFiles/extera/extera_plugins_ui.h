@@ -28,7 +28,7 @@ void ShowSourceBox(
 	const QString &path);
 void ShowUnknownSourcesWarning(
 	not_null<Window::SessionController*> controller,
-	Fn<void(bool)> done);
+	const Fn<void(bool)>& done);
 void ShowInstallBox(
 	not_null<Window::SessionController*> controller,
 	const QString &path,
