@@ -654,7 +654,7 @@ TopBar::TopBar(
 						model->setModel(Extera::Arrow3DWidget::Model::OxDelta);
 					}
 					model->setSupporterNumber(number);
-					model->setAccentColor(roleColor, st::boxBg->c);
+					model->setAccentColor({ roleColor, st::boxBg->c });
 					hero->widthValue() | rpl::on_next([=](int width) {
 						model->setGeometry((width - 176) / 2, 8, 176, 176);
 					}, hero->lifetime());
