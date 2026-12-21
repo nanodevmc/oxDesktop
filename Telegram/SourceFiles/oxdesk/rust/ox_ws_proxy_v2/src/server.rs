@@ -83,11 +83,11 @@ async fn handle_client(
             return;
         }
     };
-    let dc_abs = handshake.dc_index.unsigned_abs();
-    let dc = if (1..=5).contains(&dc_abs) {
-        dc_abs as u8
-    } else {
-        2
+    let Some(dc) = standard_dc(handshake.dc_index) else {
+        logger
+            .warn(format!("[{peer}] unsupported MTProto DC index {}", handshake.dc_index))
+            .await;
+        return;
     };
     let hosts = candidate_hosts(dc, handshake.is_media);
     let backend = race_backend_connection(
@@ -127,6 +127,11 @@ async fn handle_client(
     }
 }
 
+fn standard_dc(index: i16) -> Option<u8> {
+    let dc = index.unsigned_abs();
+    (1..=5).contains(&dc).then_some(dc as u8)
+}
+
 fn http_prefix(bytes: &[u8]) -> bool {
     [
         b"GET ".as_slice(),
@@ -145,6 +150,15 @@ fn http_prefix(bytes: &[u8]) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn routes_only_supported_dc_indices() {
+        assert_eq!(standard_dc(2), Some(2));
+        assert_eq!(standard_dc(-4), Some(4));
+        assert_eq!(standard_dc(201), None);
+        assert_eq!(standard_dc(0), None);
+        assert_eq!(standard_dc(i16::MIN), None);
+    }
+
     #[test]
     fn recognizes_supported_http_methods_only() {
         assert!(http_prefix(b"CONNECT "));

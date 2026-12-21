@@ -9,6 +9,7 @@
 #include "logs.h"
 
 #include <atomic>
+#include <mutex>
 #include <algorithm>
 #include <QtCore/QDir>
 #include <QtCore/QFileInfo>
@@ -37,6 +38,8 @@ constexpr auto kMaximumAutoRetryDelay = 60000;
 
 std::atomic<bool> gProxyActive{ false };
 std::atomic<int> gProxyPort{ kDefaultPort };
+std::mutex gProxyPasswordMutex;
+QString gProxyPassword;
 
 struct State {
 	QPointer<QProcess> process;
@@ -206,13 +209,17 @@ void Launch() {
 	CleanOurProxies();
 	const auto port = ChoosePort();
 	gProxyPort.store(port, std::memory_order_relaxed);
-	gProxyActive.store(true, std::memory_order_release);
 	const auto secret = Secret();
 	state.proxy = MTP::ProxyData();
 	state.proxy.type = MTP::ProxyData::Type::Mtproto;
 	state.proxy.host = u"127.0.0.1"_q;
 	state.proxy.port = uint32(port);
 	state.proxy.password = u"dd"_q + secret;
+	{
+		const std::lock_guard lock(gProxyPasswordMutex);
+		gProxyPassword = state.proxy.password;
+	}
+	gProxyActive.store(true, std::memory_order_release);
 
 	auto &settings = Core::App().settings().proxy();
 	if (settings.indexInList(state.proxy) < 0) {
@@ -327,6 +334,17 @@ bool IsOurs(const MTP::ProxyData &proxy) {
 	return proxy.type == MTP::ProxyData::Type::Mtproto
 		&& (proxy.host == u"127.0.0.1"_q || proxy.host == u"localhost"_q)
 		&& proxy.password.endsWith(Secret());
+}
+
+bool IsRunningProxy(const MTP::ProxyData &proxy) {
+	if (!gProxyActive.load(std::memory_order_acquire)
+		|| proxy.type != MTP::ProxyData::Type::Mtproto
+		|| proxy.host != u"127.0.0.1"_q
+		|| proxy.port != uint32(gProxyPort.load(std::memory_order_relaxed))) {
+		return false;
+	}
+	const std::lock_guard lock(gProxyPasswordMutex);
+	return proxy.password == gProxyPassword;
 }
 
 void CleanOurProxies() {
