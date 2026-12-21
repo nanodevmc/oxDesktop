@@ -798,10 +798,25 @@ def register_network(registry, module):
     def stream(args, heap, trace):
         state = heap.get_value(args[0])
         try:
-            request = Request(state["url"], headers=state["headers"])
             with module._lock.suspended():
-                with urlopen(request, timeout=state["timeout"]) as response:
-                    data = response.read(8 * 1024 * 1024 + 1)
+                if module.isolated:
+                    from isolated_requests import Session
+
+                    with Session().request("GET", state["url"], headers=state["headers"],
+                                           timeout=state["timeout"], stream=True) as response:
+                        response.raise_for_status()
+                        chunks = []
+                        size = 0
+                        for chunk in response.iter_content():
+                            size += len(chunk)
+                            if size > 8 * 1024 * 1024:
+                                raise ValueError("DEX network response exceeds limit")
+                            chunks.append(chunk)
+                        data = b"".join(chunks)
+                else:
+                    request = Request(state["url"], headers=state["headers"])
+                    with urlopen(request, timeout=state["timeout"]) as response:
+                        data = response.read(8 * 1024 * 1024 + 1)
             if len(data) > 8 * 1024 * 1024:
                 raise ValueError("DEX network response exceeds limit")
         except (OSError, ValueError) as error:

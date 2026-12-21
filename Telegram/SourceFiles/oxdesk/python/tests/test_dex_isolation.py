@@ -8,7 +8,7 @@ import isolation_classifier
 
 
 class DexIsolationTests(unittest.TestCase):
-    def test_dynamic_dex_loader_requires_in_process_runtime(self):
+    def test_dex_loader_uses_worker_runtime(self):
         source = '''
 from base_plugin import BasePlugin
 from java import jclass as java_class
@@ -17,8 +17,17 @@ class Plugin(BasePlugin):
         return java_class("dalvik.system.InMemoryDexClassLoader")
 '''
         compatible, reasons = isolation_classifier.check(source)
-        self.assertFalse(compatible)
-        self.assertIn("import dalvik.system.InMemoryDexClassLoader", reasons)
+        self.assertTrue(compatible, reasons)
+
+    def test_dynamic_class_name_requires_in_process_runtime(self):
+        source = '''
+from base_plugin import BasePlugin
+from java import jclass
+class Plugin(BasePlugin):
+    def load(self, name):
+        return jclass(name)
+'''
+        self.assertFalse(isolation_classifier.check(source)[0])
 
     def test_ordinary_java_lookup_remains_compatible(self):
         source = '''

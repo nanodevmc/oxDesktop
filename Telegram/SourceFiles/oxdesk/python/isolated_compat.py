@@ -546,6 +546,7 @@ def load(path, plugin_id, transport):
     _transport = transport
     _plugin_id = plugin_id
     import os
+    import isolated_http_server
     import isolated_requests
 
     wheels = os.path.join(os.path.dirname(__file__), "vendor_wheels")
@@ -554,6 +555,7 @@ def load(path, plugin_id, transport):
             if name.endswith(".whl"):
                 sys.path.insert(0, os.path.join(wheels, name))
     isolated_requests.install(_call)
+    isolated_http_server.install(_call)
     isolated_ui.configure(_call)
     for name, module in _make_modules().items():
         sys.modules[name] = module

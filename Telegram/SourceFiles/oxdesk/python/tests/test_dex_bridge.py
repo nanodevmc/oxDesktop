@@ -43,6 +43,85 @@ def fixture(answer=True):
 
 
 class DexBridgeTests(unittest.TestCase):
+    def test_isolated_graphics_and_java_bindings(self):
+        from types import SimpleNamespace
+        import dex_isolated_graphics
+
+        module = dex_bridge.DexModule(fixture(), isolated=True)
+        signatures = [
+            "Landroid/graphics/Paint;-><init>()V",
+            "Landroid/graphics/Paint;->setColor(I)V",
+            "Landroid/graphics/Paint;->getColor()I",
+            "Landroid/graphics/Color;->rgb(III)I",
+        ]
+        resolver = SimpleNamespace(
+            _hdr=SimpleNamespace(method_ids_size=len(signatures), field_ids_size=0),
+            get_method_sig=signatures.__getitem__)
+        registry = module._vm._stub_registry
+        dex_isolated_graphics.register(registry, module, resolver)
+        heap = module._vm._heap
+        paint = heap.allocate("Landroid/graphics/Paint;")
+        registry[signatures[0]]([paint], heap, [])
+        registry[signatures[1]]([paint, 123], heap, [])
+        self.assertEqual(registry[signatures[2]]([paint], heap, []).value, 123)
+        self.assertEqual(registry[signatures[3]]([1, 2, 3], heap, []).value, 0xff010203)
+        self.assertIn("Ljava/lang/String;->substring(I)Ljava/lang/String;", registry)
+
+    def test_isolated_buffers_and_parent_first_loading(self):
+        from isolated_dex import ByteBuffer, InMemoryDexClassLoader
+
+        buffer = ByteBuffer.allocate(4).put([1, -1, 3]).flip()
+        self.assertEqual(buffer.remaining(), 3)
+        self.assertEqual(buffer.get(), 1)
+        self.assertEqual(buffer.get(), -1)
+        self.assertEqual(buffer.rewind().get(2), 3)
+        parent = InMemoryDexClassLoader(ByteBuffer.wrap(fixture()))
+        child = InMemoryDexClassLoader([ByteBuffer.wrap(fixture())], parent)
+        self.assertIs(child.loadClass("Test").module, parent.module)
+
+    def test_isolated_network_uses_broker(self):
+        from unittest.mock import patch
+        import isolated_requests
+
+        module = dex_bridge.DexModule(fixture(), isolated=True)
+        heap, registry = module._vm._heap, module._vm._stub_registry
+        connection = heap.allocate("Ljava/net/URLConnection;", {
+            "url": "https://example.org", "headers": {}, "timeout": 1})
+        calls = []
+
+        def call(capability, args):
+            calls.append(capability)
+            if capability == "http.open":
+                return {"id": "a" * 32, "status": 200, "headers": []}
+            if capability == "http.read":
+                return "aGVsbG8=" if calls.count(capability) == 1 else ""
+            return True
+
+        with patch.object(isolated_requests, "_call", call), patch(
+                "urllib.request.urlopen", side_effect=AssertionError("direct network")):
+            result = registry["Ljava/net/URLConnection;->getInputStream()Ljava/io/InputStream;"](
+                [connection], heap, [])
+        self.assertEqual(heap.get_value(result.handle).read(), b"hello")
+        self.assertIn("http.open", calls)
+
+    def test_isolated_dex_has_no_client_registry(self):
+        from isolated_dex import ByteBuffer, InMemoryDexClassLoader
+
+        loader = InMemoryDexClassLoader(ByteBuffer.wrap(fixture()))
+        self.assertTrue(loader.module.isolated)
+        self.assertEqual(loader.loadClass("Test").getMethod("answer").invoke(None), 42)
+        self.assertFalse(any("org/telegram/" in signature
+                             for signature in loader.module._vm._stub_registry))
+
+    def test_android_subclasses_and_interfaces_are_assignable(self):
+        module = dex_bridge.DexModule(fixture())
+        hierarchy = module._vm._hierarchy
+        self.assertTrue(hierarchy.is_subtype("Landroid/widget/FrameLayout;", "Landroid/view/View;"))
+        self.assertTrue(hierarchy.is_subtype("Landroid/app/Activity;", "Landroid/content/Context;"))
+        self.assertTrue(hierarchy.is_subtype("Landroid/view/animation/BaseInterpolator;",
+                                             "Landroid/animation/TimeInterpolator;"))
+        self.assertFalse(hierarchy.is_subtype("Landroid/widget/FrameLayout;", "Ljava/lang/String;"))
+
     def test_high16_constants_are_shifted_once(self):
         from dextrace.vm.register_file import RegisterFile
         from dextrace.vm.state import VMState

@@ -52,6 +52,16 @@ class IsolatedFileTests(unittest.TestCase):
             isolated_file_host.request("test", "files.replace", {
                 "path": os.path.join(root, "a"), "target": os.path.join(self.temp.name, "other")})
 
+    def test_large_plugin_file_is_read_in_chunks(self):
+        target = Path(self.files.get_plugin_dir()) / "classes.dex"
+        data = bytes(range(256)) * 300
+        target.write_bytes(data)
+        self.assertEqual(self.files.read_file_bytes(target), data)
+        self.assertEqual(self.path(target).read_bytes(), data)
+        with self.assertRaises(isolation_protocol.ProtocolError):
+            isolation_protocol._validate_request_args(
+                "files.read", {"path": str(target), "offset": -1})
+
     def test_file_utils_import_is_compatible(self):
         source = "from file_utils import get_plugin_dir\nclass Plugin(BasePlugin):\n pass\n"
         self.assertTrue(isolation_classifier.check(source)[0])

@@ -119,7 +119,8 @@ def _registry(module, resolver):
 
 
 class DexModule:
-    def __init__(self, data):
+    def __init__(self, data, *, isolated=False):
+        self.isolated = isolated
         data = bytes(data)
         if (len(data) < 112 or len(data) > _MAX_DEX or data[:4] != b"dex\n"
                 or data[4:8] not in (b"035\0", b"037\0", b"038\0", b"039\0", b"040\0")
@@ -145,14 +146,38 @@ class DexModule:
         registry = {}
         self._vm = DalvikVM(data, resolver, self.methods, stub_registry=registry,
                             strict_stubs=True, memory_limit_mb=32)
-        registry.update(_registry(self, resolver))
-        from dex_framework import initialize_fields
-        initialize_fields(self, resolver)
+        import dex_types
+        if isolated:
+            framework = {}
+        else:
+            import android_api
+            framework = android_api._FRAMEWORK
+        dex_types.install(self._vm._hierarchy, data, resolver, framework)
+        if isolated:
+            from dextrace.vm.android_stubs import REGISTRY, VOID
+            from dex_java import register_collections, register_java, register_json, register_network
+            allowed = ("Ljava/lang/String;->", "Ljava/lang/StringBuilder;->", "Ljava/lang/Boolean;->")
+            registry.update({sig: fn for sig, fn in REGISTRY.items() if sig.startswith(allowed)})
+            registry["Ljava/lang/Object;-><init>()V"] = lambda args, heap, trace: VOID
+            register_collections(registry)
+            register_json(registry)
+            java = {}
+            register_java(java, self)
+            registry.update({sig: fn for sig, fn in java.items() if sig.startswith((
+                "Ljava/lang/", "Ljava/util/Locale;->", "Ljava/util/concurrent/atomic/",
+                "Ljava/security/MessageDigest;->"))})
+            register_network(registry, self)
+            import dex_isolated_graphics
+            dex_isolated_graphics.register(registry, self, resolver)
+        else:
+            registry.update(_registry(self, resolver))
+            from dex_framework import initialize_fields
+            initialize_fields(self, resolver)
         self._classes = {_signature(sig)[0] for sig in self.methods}
         self._initialized = set()
         self._install_initialization()
         import sys
-        host = sys.modules.get("extera_host")
+        host = None if isolated else sys.modules.get("extera_host")
         self._plugin_id = host.current_plugin_id() if host else None
         self._hooks = {}
         self._lock = _ExecutionLock()
@@ -296,6 +321,11 @@ class DexModule:
             fmt, integer = ("<f", "<I") if desc == "F" else ("<d", "<Q")
             return struct.unpack(integer, struct.pack(fmt, float(value)))[0]
         if desc.startswith("L"):
+            name = getattr(type(value), "_java_name", None)
+            if isinstance(name, str):
+                actual = _descriptor(name)
+                if self._vm._hierarchy.is_subtype(actual, desc):
+                    return heap.allocate(actual, _External(value))
             return heap.allocate(desc, _External(value))
         raise TypeError("Unsupported DEX argument for " + desc)
 
@@ -328,6 +358,8 @@ class DexModule:
                 return self._vm._heap.get_value(value)
             if desc == "Ljava/lang/Class;":
                 value = self._vm._heap.get_value(value)
+                if self.isolated:
+                    return self.load_class(_name(value)) or _IsolatedClass(_name(value))
                 from android_api import ClassRef
                 return self.load_class(_name(value)) or ClassRef(_name(value))
             return DexObject(self, value)
@@ -453,6 +485,17 @@ class DexModule:
                     self._vm._stub_registry.pop(sig, None)
 
 
+class _IsolatedClass:
+    def __init__(self, name):
+        self.name = name
+
+    def getName(self):
+        return self.name
+
+    def getSimpleName(self):
+        return self.name.rsplit(".", 1)[-1].rsplit("$", 1)[-1]
+
+
 class DexClass:
     def __init__(self, module, desc):
         self.module, self.desc = module, desc
@@ -467,6 +510,8 @@ class DexClass:
         desc = self.module._vm._hierarchy._superclass.get(self.desc)
         if not desc:
             return None
+        if self.module.isolated:
+            return self.module.load_class(_name(desc)) or _IsolatedClass(_name(desc))
         from android_api import ClassRef
         return self.module.load_class(_name(desc)) or ClassRef(_name(desc))
 
@@ -475,6 +520,8 @@ class DexClass:
         matches = [sig for sig in self.module.methods
                    if _signature(sig)[:3] == (self.desc, name, params)]
         if len(matches) != 1:
+            if self.module.isolated:
+                raise LookupError(self.getName() + "." + name)
             raise _missing(self.getName() + "." + name)
         return DexMethod(self.module, matches[0])
 

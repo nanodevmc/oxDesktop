@@ -991,6 +991,7 @@ def _activate_isolated_worker(record, mode="v1"):
                 archive_layout=archive_layout,
             )
             import isolated_http_host
+            import isolated_http_server_host
             from isolated_ui_host import UiSession
             ui_session = UiSession(worker.post_event)
             record.worker = worker
@@ -1014,6 +1015,7 @@ def _activate_isolated_worker(record, mode="v1"):
                     tags_callback=_worker_tags,
                     files_callback=isolated_file_host.request,
                     http_callback=isolated_http_host.request,
+                    server_callback=isolated_http_server_host.request,
                 )
                 if frame is None:
                     continue
@@ -1031,6 +1033,8 @@ def _activate_isolated_worker(record, mode="v1"):
         finally:
             if "isolated_http_host" in locals():
                 isolated_http_host.close_plugin(record.id)
+            if "isolated_http_server_host" in locals():
+                isolated_http_server_host.close_plugin(record.id)
             if "ui_session" in locals():
                 ui_session.close()
             if worker is not None:
