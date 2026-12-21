@@ -133,7 +133,13 @@ bool ValidPackId(const QString &id) {
 }
 
 #ifdef Q_OS_WIN
-bool CopyPackContents(const QString &source, const QString &destination) {
+struct PackCopyPaths {
+	QString source;
+	QString destination;
+};
+
+bool CopyPackContents(const PackCopyPaths &paths) {
+	const auto &[source, destination] = paths;
 	const auto info = QFileInfo(source);
 	if (!info.isDir() || info.isSymLink() || info.isJunction()) {
 		return false;
@@ -147,7 +153,7 @@ bool CopyPackContents(const QString &source, const QString &destination) {
 		const auto target = QDir(destination).filePath(entry.fileName());
 		if (entry.isDir()) {
 			if (!QDir().mkdir(target)
-				|| !CopyPackContents(entry.absoluteFilePath(), target)) {
+				|| !CopyPackContents({ entry.absoluteFilePath(), target })) {
 				return false;
 			}
 		} else if (!entry.isFile() || !QFile::copy(entry.absoluteFilePath(), target)) {
@@ -179,7 +185,7 @@ void MigrateLegacyPacks(const QString &path) {
 		}
 		auto staging = QTemporaryDir(QDir(path).filePath(u".import-XXXXXX"_q));
 		if (!staging.isValid()
-			|| !CopyPackContents(entry.absoluteFilePath(), staging.path())
+			|| !CopyPackContents({ entry.absoluteFilePath(), staging.path() })
 			|| !QDir().rename(staging.path(), target)) {
 			return;
 		}

@@ -281,8 +281,8 @@ struct LinkDetails {
 void AddLink(
 		SectionBuilder &builder,
 		const QString &id,
-		rpl::producer<QString> title,
 		const LinkDetails &link,
+		rpl::producer<QString> title,
 		IconDescriptor icon) {
 	builder.addButton({
 		.id = u"extera/"_q + id,
@@ -296,10 +296,10 @@ void AddLink(
 void AddLink(
 		SectionBuilder &builder,
 		const QString &id,
-		const QString &title,
 		const LinkDetails &link,
+		const QString &title,
 		IconDescriptor icon) {
-	AddLink(builder, id, rpl::single(title), link, std::move(icon));
+	AddLink(builder, id, link, rpl::single(title), std::move(icon));
 }
 
 void AddSlider(
@@ -2987,32 +2987,32 @@ void PartMain2(SectionBuilder &builder) {
 		AddLink(
 			builder,
 			u"developer"_q,
-			tr::lng_extera_port_developer(),
 			{ u"@radoqi"_q, u"https://t.me/radoqi"_q },
+			tr::lng_extera_port_developer(),
 			{ &st::exteraIconDeveloper });
 		AddLink(
 			builder,
 			u"channel"_q,
-			tr::lng_extera_channel(),
 			{ u"@oxDesktop"_q, u"https://t.me/oxDesktop"_q },
+			tr::lng_extera_channel(),
 			{ &st::exteraIconChannel });
 		AddLink(
 			builder,
 			u"changelog"_q,
-			u"Changelog"_q,
 			{ u"@oxDesktop_Cl"_q, u"https://t.me/oxDesktop_Cl"_q },
+			u"Changelog"_q,
 			{ &st::exteraIconForum });
 		AddLink(
 			builder,
 			u"tiktok"_q,
-			u"TikTok"_q,
 			{ u"@oxDesktop"_q, u"https://tiktok.com/@oxDesktop"_q },
+			u"TikTok"_q,
 			{ &st::exteraIconWebsite });
 		AddLink(
 			builder,
 			u"github"_q,
-			u"GitHub"_q,
 			{ u"nanodevmc/oxDesktop"_q, u"https://github.com/nanodevmc/oxDesktop"_q },
+			u"GitHub"_q,
 			{ &st::exteraIconWebsite });
 	});
 }
@@ -3742,14 +3742,14 @@ void BuildPluginsEngine(SectionBuilder &builder) {
 		AddLink(
 			builder,
 			u"oxdesktop_plugins_docs"_q,
-			u"oxDesktop SDK"_q,
 			{ QString(), u"https://nanodevmc.github.io/oxDesktop/"_q },
+			u"oxDesktop SDK"_q,
 			{ &st::menuIconFaq });
 		AddLink(
 			builder,
 			u"plugins_docs"_q,
-			u"exteraGram SDK"_q,
 			{ QString(), u"https://plugins.exteragram.app/docs"_q },
+			u"exteraGram SDK"_q,
 			{ &st::menuIconFaq });
 	});
 	builder.addSkip();
