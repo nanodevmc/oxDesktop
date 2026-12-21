@@ -2736,6 +2736,20 @@ std::vector<TableRow> CollectTableRows(
 	return result;
 }
 
+QJsonObject ProfileRowStyle(int64 dialog, int position) {
+	auto &state = Instance();
+	if (!state.started || state.eventInFlight || !AnyPluginActive()) {
+		return {};
+	}
+	state.eventInFlight = true;
+	const auto value = Call(u"profile_row_style"_q, QJsonObject{
+		{ u"dialog"_q, QString::number(dialog) },
+		{ u"position"_q, position },
+	});
+	state.eventInFlight = false;
+	return value.toObject();
+}
+
 void ClickTableRow(const QString &token) {
 	if (token.isEmpty() || !Instance().started) {
 		return;

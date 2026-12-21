@@ -974,6 +974,8 @@ def _activate_isolated_worker(record, mode="v1"):
             capabilities = tuple(c for c in capabilities if not c.startswith("http."))
 
 
+    account_user_id = int(_extera.self_id() or 0)
+
     def run():
         worker = None
         failure = None
@@ -1016,6 +1018,7 @@ def _activate_isolated_worker(record, mode="v1"):
                     files_callback=isolated_file_host.request,
                     http_callback=isolated_http_host.request,
                     server_callback=isolated_http_server_host.request,
+                    client_callback=lambda plugin_id: {"account": 0, "user_id": account_user_id},
                 )
                 if frame is None:
                     continue
@@ -1600,6 +1603,18 @@ def _virtual_screen(kind, fragment, name, args=()):
             except Exception:
                 _disable_after_crash(record, name + " hook")
                 break
+
+
+def _profile_row_style(args):
+    import oxd_java
+    import profile_compat
+
+    if not any(oxd_java.has_shim_hooks(cls, method) for cls, method in (
+            (profile_compat.ListAdapter, "getItemViewType"),
+            (profile_compat.ListAdapter, "onBindViewHolder"),
+            (profile_compat.TextDetailCell, "updateColors"))):
+        return {}
+    return profile_compat.row_style(int(args["dialog"]), int(args["position"]))
 
 
 def _table_rows(args):
@@ -2506,6 +2521,7 @@ _METHODS = {
     "list": lambda args: [r.info() for r in _records.values()],
     "active_count": lambda args: sum(1 for r in tuple(_records.values()) if r.instance or r.worker),
     "table_rows": _table_rows,
+    "profile_row_style": _profile_row_style,
     "table_row_click": _table_row_click,
     "send_hook": _send_hook,
     "settings": lambda args: _settings_items(args["id"], args.get("page")),
