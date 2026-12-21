@@ -8,6 +8,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "base/options.h"
 #include "mtproto/session_private.h"
 #include "oxdesk/oxdesk_update.h"
+#include "oxdesk/oxdesk_ws_proxy.h"
 
 #include "core/version.h"
 #include "mtproto/details/mtproto_bound_key_creator.h"
@@ -207,13 +208,23 @@ void SessionPrivate::appendTestConnection(
 	const auto priority = (qthelp::is_ipv6(ip) ? (OptionPreferIPv6.value() ? 2 : 0) : 1)
 		+ (protocol == DcOptions::Variants::Tcp ? 1 : 0)
 		+ (protocolSecret.empty() ? 0 : 1);
+	const auto proxy = [&] {
+		auto result = _options->proxy;
+		if (_currentDcType == DcType::Cdn
+			&& Extera::WsProxy::IsRunningProxy(result)) {
+			result.type = ProxyData::Type::Http;
+			result.user.clear();
+			result.password.clear();
+		}
+		return result;
+	}();
 	_testConnections.push_back({
 		AbstractConnection::Create(
 			_instance,
 			protocol,
 			thread(),
 			protocolSecret,
-			_options->proxy),
+			proxy),
 		priority
 	});
 	const auto weak = _testConnections.back().data.get();
@@ -1058,8 +1069,11 @@ void SessionPrivate::connectToServer(bool afterConfig) {
 			return;
 		}
 	}
-	if (_options->proxy.type == ProxyData::Type::Mtproto
-		|| _options->proxy.type == ProxyData::Type::Web) {
+	const auto cdnThroughLocalProxy = (_currentDcType == DcType::Cdn)
+		&& Extera::WsProxy::IsRunningProxy(_options->proxy);
+	if (!cdnThroughLocalProxy
+		&& (_options->proxy.type == ProxyData::Type::Mtproto
+			|| _options->proxy.type == ProxyData::Type::Web)) {
 		// host, port, secret for mtproto proxy are taken from proxy.
 		appendTestConnection(DcOptions::Variants::Tcp, {}, 0, {});
 	} else {
@@ -1068,11 +1082,11 @@ void SessionPrivate::connectToServer(bool afterConfig) {
 		const auto variants = _instance->dcOptions().lookup(
 			bareDc,
 			_currentDcType,
-			_options->proxy.type != ProxyData::Type::None);
+			!cdnThroughLocalProxy && _options->proxy.type != ProxyData::Type::None);
 		const auto useIPv4 = special ? true : _options->useIPv4;
 		const auto useIPv6 = special ? false : _options->useIPv6;
-		const auto useTcp = special ? true : _options->useTcp;
-		const auto useHttp = special ? false : _options->useHttp;
+		const auto useTcp = special || cdnThroughLocalProxy || _options->useTcp;
+		const auto useHttp = !special && !cdnThroughLocalProxy && _options->useHttp;
 		const auto skipAddress = !useIPv4
 			? Variants::IPv4
 			: !useIPv6

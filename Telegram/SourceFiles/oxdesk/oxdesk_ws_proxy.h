@@ -20,6 +20,7 @@ namespace Extera::WsProxy {
 [[nodiscard]] QString CurrentEndpoint();
 [[nodiscard]] rpl::producer<QString> statusTextValue();
 [[nodiscard]] bool IsOurs(const MTP::ProxyData &proxy);
+[[nodiscard]] bool IsRunningProxy(const MTP::ProxyData &proxy);
 void CleanOurProxies();
 void Start();
 void Stop();
