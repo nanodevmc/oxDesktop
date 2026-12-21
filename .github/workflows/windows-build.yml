@@ -468,7 +468,7 @@ jobs:
           Expand-Archive python.nupkg.zip nuget -Force
           Copy-Item nuget\tools\include "$dest\include" -Recurse -Force
           Copy-Item nuget\tools\libs "$dest\libs" -Recurse -Force
-      
+
       - name: Enable sccache
         if: steps.diff_check.outputs.skip_cpp_build != 'true'
         id: sccache
@@ -497,7 +497,7 @@ jobs:
         if: steps.diff_check.outputs.skip_cpp_build != 'true' && steps.build_tree.outputs.cache-matched-key != ''
         shell: cmd
         run: python tdesktop\tools\ci_source_mtimes.py apply tdesktop tdesktop\out\ox_src_manifest.json
-      
+
       - name: Restore Cargo cache from Release
         id: cargo_release
         background: true
