@@ -80,6 +80,31 @@ class CustomSettingsTests(unittest.TestCase):
             self.assertEqual(entry["params"]["h"], 30)
         self.assertEqual(root.getChildAt(0).getWidth(), root.getWidth() // 2)
 
+    def test_drawn_columns_respect_window_padding_and_margins(self):
+        root = views.LinearLayout()
+        root.setOrientation(views.LinearLayout.HORIZONTAL)
+        root.setPadding(10, 0, 10, 0)
+        for weight, margin in ((1.0, 4), (2.0, 6)):
+            child = views.View()
+            params = views.LinearLayout.LayoutParams(0, -2, weight)
+            params.setMargins(margin, 0, margin, 0)
+            root.addView(child, params)
+        views._node(root, width=130)
+        self.assertEqual(root.getChildAt(0).getWidth(), 30)
+        self.assertEqual(root.getChildAt(1).getWidth(), 60)
+
+    def test_dynamic_children_keep_parent_width(self):
+        root = views.LinearLayout()
+        root.setOrientation(views.LinearLayout.HORIZONTAL)
+        views._node(root, width=320)
+        views._mark_live(root, 1)
+        with patch.object(views, "_send_update") as send:
+            for _ in range(2):
+                root.addView(views.View(), views.LinearLayout.LayoutParams(0, -2, 1.0))
+        self.assertEqual(root.getChildAt(0).getWidth(), 160)
+        self.assertEqual(root.getChildAt(1).getWidth(), 160)
+        self.assertEqual(len(send.call_args.args[0]["children"]), 2)
+
     def test_custom_view_preserves_children_and_clicks(self):
         root = views.LinearLayout()
         child = views.TextView(text="Choose")

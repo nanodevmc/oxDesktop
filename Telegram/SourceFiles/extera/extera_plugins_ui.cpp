@@ -1564,7 +1564,9 @@ void FillPluginsList(
 				st::settingsButtonNoIcon));
 		refresh->setClickedCallback([=] {
 			crl::on_main(controller, [=] {
-				const auto result = Call(u"refresh"_q).toObject();
+				const auto result = Call(u"refresh"_q, {
+					{ u"reload_enabled"_q, true },
+				}).toObject();
 				controller->showToast(result.isEmpty()
 					|| result.value(u"errors"_q).toInt()
 					? tr::lng_oxd_plugins_refresh_failed(tr::now)

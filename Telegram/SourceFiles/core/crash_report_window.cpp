@@ -512,9 +512,26 @@ LastCrashedWindow::LastCrashedWindow(
 	connect(&_saveReport, &QPushButton::clicked, [=] { saveReport(); });
 	// log.txt, tdata/last_crash_shown.txt and tdata/dumps live here; the
 	// old button sent oxDesktop users to the official Telegram site.
-	_getApp.setText(text("OPEN LOGS FOLDER", "ОТКРЫТЬ ПАПКУ С ЛОГАМИ"));
+	_getApp.setText(ru ? u"Отчёт и восстановление"_q : u"Report and recovery"_q);
 	connect(&_getApp, &QPushButton::clicked, [=] {
-		QDesktopServices::openUrl(QUrl::fromLocalFile(cWorkingDir()));
+		auto menu = QMenu(this);
+		const auto logs = menu.addAction(
+			ru ? u"Открыть папку с логами"_q : u"Open logs folder"_q);
+		const auto report = menu.addAction(
+			ru ? u"Создать обращение на GitHub"_q : u"Create a GitHub issue"_q);
+		const auto stable = menu.addAction(
+			ru ? u"Скачать стабильную версию"_q : u"Download stable release"_q);
+		const auto chosen = menu.exec(_getApp.mapToGlobal(
+			QPoint(0, _getApp.height())));
+		if (chosen == logs) {
+			QDesktopServices::openUrl(QUrl::fromLocalFile(cWorkingDir()));
+		} else if (chosen == report) {
+			QDesktopServices::openUrl(QUrl(
+				u"https://github.com/nanodevmc/oxDesktop/issues/new?title=Crash"_q));
+		} else if (chosen == stable) {
+			QDesktopServices::openUrl(QUrl(
+				u"https://github.com/nanodevmc/oxDesktop/releases/latest"_q));
+		}
 	});
 
 	_send.setText(u"SEND CRASH REPORT"_q);
@@ -763,7 +780,8 @@ void LastCrashedWindow::updateControls() {
 					_pleaseSendReport.hide();
 					_yourReportName.hide();
 					_includeUsername.hide();
-					_getApp.hide();
+					h += _getApp.height() + padding;
+					_getApp.show();
 					_showReport.hide();
 					_report.hide();
 					_minidump.hide();

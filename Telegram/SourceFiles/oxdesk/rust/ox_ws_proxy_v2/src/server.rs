@@ -8,9 +8,11 @@ use crate::tls::create_verified_connector;
 use crate::watchdog;
 use std::net::SocketAddr;
 use std::sync::atomic::{AtomicU32, Ordering};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
 use tokio::io::AsyncReadExt;
 use tokio::net::{TcpListener, TcpStream};
+use tokio::sync::Semaphore;
 use tokio_rustls::TlsConnector;
 
 /// Connections in a row for which every route failed. Reset by any success.
@@ -19,6 +21,35 @@ static FAILED_IN_ROW: AtomicU32 = AtomicU32::new(0);
 /// After this many total failures in a row the log gets a plain hint.
 const FAILURE_HINT_AFTER: u32 = 3;
 const FAILURE_HINT_EVERY: u32 = 50;
+
+struct RouteGate {
+    attempts: Semaphore,
+    state: Mutex<(u32, Option<Instant>)>,
+}
+
+impl RouteGate {
+    fn new() -> Self {
+        Self {
+            attempts: Semaphore::new(2),
+            state: Mutex::new((0, None)),
+        }
+    }
+
+    fn ready(&self, now: Instant) -> bool {
+        let state = self.state.lock().unwrap_or_else(|e| e.into_inner());
+        state.1.map_or(true, |until| now >= until)
+    }
+
+    fn record(&self, success: bool, now: Instant) {
+        let mut state = self.state.lock().unwrap_or_else(|e| e.into_inner());
+        if success {
+            *state = (0, None);
+        } else {
+            state.0 = state.0.saturating_add(1).min(4);
+            state.1 = Some(now + Duration::from_secs(1 << state.0));
+        }
+    }
+}
 
 pub async fn run() -> Result<(), Box<dyn std::error::Error>> {
     let config = Config::parse(std::env::args().skip(1))
@@ -29,6 +60,7 @@ pub async fn run() -> Result<(), Box<dyn std::error::Error>> {
     let logger = Logger::new(config.log_file.clone());
     let connector = Arc::new(create_verified_connector());
     let cf_domains = Arc::new(decode_cf_domains());
+    let gates = Arc::new((0..5).map(|_| RouteGate::new()).collect::<Vec<_>>());
     let listener = TcpListener::bind(SocketAddr::from(([127, 0, 0, 1], config.port))).await?;
     logger
         .info(format!("listening on 127.0.0.1:{}", config.port))
@@ -40,9 +72,13 @@ pub async fn run() -> Result<(), Box<dyn std::error::Error>> {
         let connector = connector.clone();
         let cf_domains = cf_domains.clone();
         let logger = logger.clone();
+        let gates = gates.clone();
         let port = config.port;
         tokio::spawn(async move {
-            handle_client(socket, peer, port, secret, connector, cf_domains, logger).await;
+            handle_client(
+                socket, peer, port, secret, connector, cf_domains, gates, logger,
+            )
+            .await;
         });
     }
 }
@@ -54,6 +90,7 @@ async fn handle_client(
     secret: Arc<Vec<u8>>,
     connector: Arc<TlsConnector>,
     cf_domains: Arc<Vec<String>>,
+    gates: Arc<Vec<RouteGate>>,
     logger: Logger,
 ) {
     let mut peek = [0u8; 16];
@@ -85,11 +122,23 @@ async fn handle_client(
     };
     let Some(dc) = standard_dc(handshake.dc_index) else {
         logger
-            .warn(format!("[{peer}] unsupported MTProto DC index {}", handshake.dc_index))
+            .warn(format!(
+                "[{peer}] unsupported MTProto DC index {}",
+                handshake.dc_index
+            ))
             .await;
         return;
     };
     let hosts = candidate_hosts(dc, handshake.is_media);
+    let gate = &gates[usize::from(dc - 1)];
+    let permit = match tokio::time::timeout(Duration::from_secs(12), gate.attempts.acquire()).await
+    {
+        Ok(Ok(permit)) => permit,
+        _ => return,
+    };
+    if !gate.ready(Instant::now()) {
+        return;
+    }
     let backend = race_backend_connection(
         dc,
         get_dc_ips(dc),
@@ -100,6 +149,8 @@ async fn handle_client(
         peer,
     )
     .await;
+    gate.record(backend.is_some(), Instant::now());
+    drop(permit);
     match backend {
         Some(backend) => {
             FAILED_IN_ROW.store(0, Ordering::Relaxed);
@@ -116,10 +167,9 @@ async fn handle_client(
                 logger
                     .warn(format!(
                         "{failed} connections in a row failed on every route, \
-                         including direct TCP to Telegram. The network blocks \
-                         this process: check the firewall / antivirus rules for \
-                         ox_ws_proxy.exe or a VPN that only covers some apps, \
-                         or turn the built-in proxy off."
+                         including direct TCP to Telegram. Check DNS, network, \
+                         firewall / antivirus rules for oxWsProxy.exe and VPN \
+                         routing, or turn the built-in proxy off."
                     ))
                     .await;
             }
@@ -157,6 +207,18 @@ mod tests {
         assert_eq!(standard_dc(201), None);
         assert_eq!(standard_dc(0), None);
         assert_eq!(standard_dc(i16::MIN), None);
+    }
+
+    #[test]
+    fn failed_routes_back_off_and_recover() {
+        let gate = RouteGate::new();
+        let now = Instant::now();
+        assert!(gate.ready(now));
+        gate.record(false, now);
+        assert!(!gate.ready(now + Duration::from_secs(1)));
+        assert!(gate.ready(now + Duration::from_secs(2)));
+        gate.record(true, now);
+        assert!(gate.ready(now));
     }
 
     #[test]
