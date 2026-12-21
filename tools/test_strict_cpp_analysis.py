@@ -1,10 +1,13 @@
+from collections import Counter
 import json
 from pathlib import Path
 import tempfile
 import unittest
 from unittest.mock import patch
 
-from strict_cpp_analysis import analyze, select_commands, windows_analysis_args
+from strict_cpp_analysis import (
+    analyze, check_output, diagnostic_key, load_baseline, select_commands, windows_analysis_args,
+)
 
 
 class StrictCppAnalysisTests(unittest.TestCase):
@@ -27,6 +30,23 @@ class StrictCppAnalysisTests(unittest.TestCase):
             self.assertEqual(len(selected), 3)
             self.assertEqual(selected[(root / entries[0]["file"]).resolve()]["command"],
                              "clang Release")
+
+    def test_existing_findings_are_bounded_and_new_findings_fail(self):
+        line = r"C:\work\Telegram\SourceFiles\oxdesk\a.cpp:12:3: error: issue [bugprone-test,-warnings-as-errors]"
+        key = diagnostic_key(line)
+        baseline = Counter({key: 1})
+        known, external, new, compiler_error = check_output(line + "\n" + line, baseline)
+        self.assertEqual((known, external, len(new), compiler_error), (1, 0, 1, False))
+        self.assertEqual(baseline[key], 0)
+
+    def test_compiler_errors_cannot_be_baselined(self):
+        line = r"C:\work\Telegram\SourceFiles\oxdesk\a.cpp:1:2: error: invalid code [clang-diagnostic-error]"
+        self.assertTrue(check_output(line, Counter())[3])
+
+    def test_external_findings_and_baseline_are_readable(self):
+        line = r"C:\work\Telegram\lib_base\a.h:1:2: error: issue [bugprone-test,-warnings-as-errors]"
+        self.assertEqual(check_output(line, Counter()), (0, 1, [], False))
+        self.assertTrue(load_baseline())
 
     def test_windows_compiler_compatibility_arguments(self):
         with patch("strict_cpp_analysis.sys.platform", "win32"):

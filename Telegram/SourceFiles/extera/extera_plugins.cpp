@@ -1486,7 +1486,7 @@ PyObject *NativeSendRequest(PyObject *self, PyObject *args) {
 			return PyLong_FromLongLong(0);
 		}
 		const auto id = session->api().request(MTPmessages_SetTyping(
-			MTP_flags(MTPmessages_SetTyping::Flag(0)),
+			MTP_flags(MTPmessages_SetTyping::Flag{}),
 			peer->input(),
 			MTP_int(0),
 			MTP_sendMessageTypingAction()

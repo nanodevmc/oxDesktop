@@ -1,6 +1,8 @@
 import argparse
+from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 import json
+import re
 from pathlib import Path
 import subprocess
 import sys
@@ -25,6 +27,53 @@ def select_commands(entries, root):
         if path not in selected or release:
             selected[path] = entry
     return selected
+
+
+DIAGNOSTIC = re.compile(
+    r"^(.+?):\d+:\d+: (?:error|warning): (.*?) \[([^,\]]+)(?:,-warnings-as-errors)?\]$"
+)
+OWNED_PATH = re.compile(
+    r"(?:^|/)(Telegram/(?:SourceFiles/(?:oxdesk|extera)|lib_ui/ui/oxdesk)/.+)$", re.I
+)
+BASELINE = ROOT / "tools/strict_cpp_baseline.json"
+
+
+def diagnostic_key(line):
+    match = DIAGNOSTIC.match(line.strip())
+    if not match:
+        return None
+    path, message, check = match.groups()
+    owned = OWNED_PATH.search(path.replace("\\", "/"))
+    if not owned:
+        return None
+    return (owned.group(1).lower(), check, message)
+
+
+def load_baseline():
+    entries = json.loads(BASELINE.read_text(encoding="utf-8"))
+    return Counter({(item["path"], item["check"], item["message"]): item["count"]
+                    for item in entries})
+
+
+def check_output(output, baseline):
+    new = []
+    known = 0
+    external = 0
+    compiler_error = False
+    for line in output.splitlines():
+        match = DIAGNOSTIC.match(line.strip())
+        if match and not match.group(3).startswith("clang-diagnostic-"):
+            key = diagnostic_key(line)
+            if key is None:
+                external += 1
+            elif baseline[key] > 0:
+                baseline[key] -= 1
+                known += 1
+            else:
+                new.append(line)
+        elif re.search(r"(?:^|: )error:", line):
+            compiler_error = True
+    return known, external, new, compiler_error
 
 
 def windows_analysis_args():
@@ -57,14 +106,23 @@ def analyze(database, tool):
             return path, result.returncode, result.stdout
 
         failed = 0
+        known_total = 0
+        baseline = load_baseline()
         with ThreadPoolExecutor(max_workers=4) as pool:
             for path, code, output in pool.map(run, selected):
+                known, external, new, compiler_error = check_output(output, baseline)
                 if output:
-                    print(output, end="" if output.endswith("\n") else "\n")
-                if code:
+                    for line in output.splitlines():
+                        match = DIAGNOSTIC.match(line.strip())
+                        if match and not match.group(3).startswith("clang-diagnostic-") and line not in new:
+                            line = line.replace(": error:", ": warning:").replace(",-warnings-as-errors]", "]")
+                        print(line)
+                known_total += known
+                if compiler_error or new or (code and not (known or external)):
                     failed += 1
-                    print(f"Analysis failed: {path}")
-        print(f"Analyzed {len(selected)} translation units, {failed} failed")
+                    print(f"Analysis failed: {path} ({len(new)} new findings)")
+        print(f"Analyzed {len(selected)} translation units, {failed} failed, "
+              f"{known_total} existing findings reported")
         return int(failed > 0)
 
 

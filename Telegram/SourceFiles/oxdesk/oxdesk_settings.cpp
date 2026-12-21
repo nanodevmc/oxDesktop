@@ -131,20 +131,10 @@ void AddToggle(
 		.toggled = Config().boolChanges(key),
 		.keywords = std::move(keywords),
 	});
-	if (button) {
-		const auto tag = Ui::NewBadge::FeatureTag(key);
-		if (tag != Ui::NewBadge::Tag::None) {
-			Ui::NewBadge::AddTagBadgeAfterButtonText(
-				button,
-				tag,
-				std::move(titleCopy),
-				withSubtitle ? subtitleSt : st::settingsButtonNoIcon);
-		}
-	}
 	if (button && withSubtitle) {
 		button->setColorOverride(QColor(Qt::transparent));
 		const auto heading = Ui::CreateChild<Ui::FlatLabel>(
-			button, rpl::duplicate(titleCopy), st::exteraToggleTitle);
+			button, std::move(layoutTitle), st::exteraToggleTitle);
 		const auto label = Ui::CreateChild<Ui::FlatLabel>(
 			button, std::move(subtitle), st::exteraSubtitle);
 		heading->setAttribute(Qt::WA_TransparentForMouseEvents);
