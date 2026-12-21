@@ -6,7 +6,7 @@ import unittest
 from unittest.mock import patch
 
 from strict_cpp_analysis import (
-    analyze, check_output, diagnostic_key, load_baseline, select_commands, windows_analysis_args,
+    analyze, check_output, diagnostic_key, load_baseline, normalize_message, select_commands, windows_analysis_args,
 )
 
 
@@ -38,6 +38,10 @@ class StrictCppAnalysisTests(unittest.TestCase):
         known, external, new, compiler_error = check_output(line + "\n" + line, baseline)
         self.assertEqual((known, external, len(new), compiler_error), (1, 0, 1, False))
         self.assertEqual(baseline[key], 0)
+
+    def test_lambda_locations_do_not_change_diagnostic_identity(self):
+        self.assertEqual(normalize_message(r"issue (lambda at C:\repo\a.cpp:12:3)"),
+                         normalize_message(r"issue (lambda at D:\other\a.cpp:99:2)"))
 
     def test_compiler_errors_cannot_be_baselined(self):
         line = r"C:\work\Telegram\SourceFiles\oxdesk\a.cpp:1:2: error: invalid code [clang-diagnostic-error]"
