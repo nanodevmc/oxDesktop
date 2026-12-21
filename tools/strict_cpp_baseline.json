@@ -1,0 +1,1682 @@
+[
+  {
+    "path": "telegram/lib_ui/ui/oxdesk/material_motion.cpp",
+    "check": "cert-err58-cpp",
+    "message": "initialization of 'materialSpatial' with static storage duration may throw an exception that cannot be caught",
+    "count": 1
+  },
+  {
+    "path": "telegram/lib_ui/ui/oxdesk/material_paint.cpp",
+    "check": "bugprone-easily-swappable-parameters",
+    "message": "2 adjacent parameters of 'PaintMaterialMenuBackground' of similar type ('const QColor &') are easily swapped by mistake",
+    "count": 1
+  },
+  {
+    "path": "telegram/lib_ui/ui/oxdesk/material_paint.cpp",
+    "check": "bugprone-easily-swappable-parameters",
+    "message": "2 adjacent parameters of 'PaintMaterialSettingsBackground' of convertible types are easily swapped by mistake",
+    "count": 1
+  },
+  {
+    "path": "telegram/lib_ui/ui/oxdesk/material_paint.cpp",
+    "check": "bugprone-easily-swappable-parameters",
+    "message": "2 adjacent parameters of 'PaintMaterialSidebarBackground' of similar type ('const QColor &') are easily swapped by mistake",
+    "count": 1
+  },
+  {
+    "path": "telegram/lib_ui/ui/oxdesk/material_paint.cpp",
+    "check": "bugprone-easily-swappable-parameters",
+    "message": "2 adjacent parameters of 'PaintMaterialSidebarBackground' of similar type ('const QRect &') are easily swapped by mistake",
+    "count": 1
+  },
+  {
+    "path": "telegram/lib_ui/ui/oxdesk/material_paint.cpp",
+    "check": "bugprone-narrowing-conversions",
+    "message": "narrowing conversion from 'double' to 'float'",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/extera/extera_ai_chat.cpp",
+    "check": "bugprone-switch-missing-default-case",
+    "message": "switching on non-enum value without default case may not cover all cases",
+    "count": 2
+  },
+  {
+    "path": "telegram/sourcefiles/extera/extera_ai_chat.cpp",
+    "check": "cert-err58-cpp",
+    "message": "initialization of 'kModels' with static storage duration may throw an exception that cannot be caught",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/extera/extera_ai_chat.cpp",
+    "check": "performance-no-automatic-move",
+    "message": "constness of 'configured' prevents automatic move",
+    "count": 2
+  },
+  {
+    "path": "telegram/sourcefiles/extera/extera_ai_chat.cpp",
+    "check": "performance-unnecessary-value-param",
+    "message": "parameter 'partial' is passed by value and only copied once; consider moving it to avoid unnecessary copies",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/extera/extera_ai_chat.cpp",
+    "check": "performance-unnecessary-value-param",
+    "message": "the parameter 'answer' is copied for each invocation but only used as a const reference; consider making it a const reference",
+    "count": 2
+  },
+  {
+    "path": "telegram/sourcefiles/extera/extera_ai_chat.cpp",
+    "check": "performance-unnecessary-value-param",
+    "message": "the parameter 'done' is copied for each invocation but only used as a const reference; consider making it a const reference",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/extera/extera_ai_chat.cpp",
+    "check": "performance-unnecessary-value-param",
+    "message": "the parameter 'progress' is copied for each invocation but only used as a const reference; consider making it a const reference",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/extera/extera_feed.cpp",
+    "check": "bugprone-easily-swappable-parameters",
+    "message": "2 adjacent parameters of 'listSource' of similar type ('int') are easily swapped by mistake",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/extera/extera_feed.cpp",
+    "check": "bugprone-implicit-widening-of-multiplication-result",
+    "message": "performing an implicit widening conversion to type 'size_type' (aka 'unsigned long long') of a multiplication performed in type 'int'",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/extera/extera_feed.cpp",
+    "check": "clang-analyzer-cplusplus.NewDeleteLeaks",
+    "message": "Potential memory leak",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/extera/extera_feed.cpp",
+    "check": "performance-unnecessary-value-param",
+    "message": "the parameter 'close' is copied for each invocation but only used as a const reference; consider making it a const reference",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/extera/extera_feed.cpp",
+    "check": "performance-unnecessary-value-param",
+    "message": "the parameter 'data' is copied for each invocation but only used as a const reference; consider making it a const reference",
+    "count": 2
+  },
+  {
+    "path": "telegram/sourcefiles/extera/extera_feed.cpp",
+    "check": "performance-unnecessary-value-param",
+    "message": "the parameter 'done' is copied for each invocation but only used as a const reference; consider making it a const reference",
+    "count": 3
+  },
+  {
+    "path": "telegram/sourcefiles/extera/extera_feed.cpp",
+    "check": "performance-unnecessary-value-param",
+    "message": "the parameter 'result' is copied for each invocation but only used as a const reference; consider making it a const reference",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/extera/extera_lang.cpp",
+    "check": "performance-no-automatic-move",
+    "message": "constness of 'custom' prevents automatic move",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/extera/extera_lang.cpp",
+    "check": "performance-unnecessary-value-param",
+    "message": "the parameter 'apply' is copied for each invocation but only used as a const reference; consider making it a const reference",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/extera/extera_menu.cpp",
+    "check": "bugprone-easily-swappable-parameters",
+    "message": "2 adjacent parameters of 'DetailAction' of similar type ('const QString &') are easily swapped by mistake",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/extera/extera_navigation.cpp",
+    "check": "cert-err58-cpp",
+    "message": "initialization of 'kDivider' with static storage duration may throw an exception that cannot be caught",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/extera/extera_navigation.cpp",
+    "check": "cert-err58-cpp",
+    "message": "initialization of 'kSettings' with static storage duration may throw an exception that cannot be caught",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/extera/extera_plugins.cpp",
+    "check": "bugprone-easily-swappable-parameters",
+    "message": "2 adjacent parameters of 'ClearUiOverrides' of similar type ('const QString &') are easily swapped by mistake",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/extera/extera_plugins.cpp",
+    "check": "bugprone-easily-swappable-parameters",
+    "message": "2 adjacent parameters of 'NativeAppVersion' of similar type ('PyObject *') are easily swapped by mistake",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/extera/extera_plugins.cpp",
+    "check": "bugprone-easily-swappable-parameters",
+    "message": "2 adjacent parameters of 'NativeAppVersionFull' of similar type ('PyObject *') are easily swapped by mistake",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/extera/extera_plugins.cpp",
+    "check": "bugprone-easily-swappable-parameters",
+    "message": "2 adjacent parameters of 'NativeCapabilities' of similar type ('PyObject *') are easily swapped by mistake",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/extera/extera_plugins.cpp",
+    "check": "bugprone-easily-swappable-parameters",
+    "message": "2 adjacent parameters of 'NativeChatInput' of similar type ('PyObject *') are easily swapped by mistake",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/extera/extera_plugins.cpp",
+    "check": "bugprone-easily-swappable-parameters",
+    "message": "2 adjacent parameters of 'NativeChatInputEvents' of similar type ('PyObject *') are easily swapped by mistake",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/extera/extera_plugins.cpp",
+    "check": "bugprone-easily-swappable-parameters",
+    "message": "2 adjacent parameters of 'NativeClearUiOverride' of similar type ('PyObject *') are easily swapped by mistake",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/extera/extera_plugins.cpp",
+    "check": "bugprone-easily-swappable-parameters",
+    "message": "2 adjacent parameters of 'NativeCopy' of similar type ('PyObject *') are easily swapped by mistake",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/extera/extera_plugins.cpp",
+    "check": "bugprone-easily-swappable-parameters",
+    "message": "2 adjacent parameters of 'NativeCurrentPeer' of similar type ('PyObject *') are easily swapped by mistake",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/extera/extera_plugins.cpp",
+    "check": "bugprone-easily-swappable-parameters",
+    "message": "2 adjacent parameters of 'NativeEditMessage' of similar type ('PyObject *') are easily swapped by mistake",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/extera/extera_plugins.cpp",
+    "check": "bugprone-easily-swappable-parameters",
+    "message": "2 adjacent parameters of 'NativeGetCacheDir' of similar type ('PyObject *') are easily swapped by mistake",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/extera/extera_plugins.cpp",
+    "check": "bugprone-easily-swappable-parameters",
+    "message": "2 adjacent parameters of 'NativeGetHistory' of similar type ('PyObject *') are easily swapped by mistake",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/extera/extera_plugins.cpp",
+    "check": "bugprone-easily-swappable-parameters",
+    "message": "2 adjacent parameters of 'NativeGetSelectedAccount' of similar type ('PyObject *') are easily swapped by mistake",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/extera/extera_plugins.cpp",
+    "check": "bugprone-easily-swappable-parameters",
+    "message": "2 adjacent parameters of 'NativeLog' of similar type ('PyObject *') are easily swapped by mistake",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/extera/extera_plugins.cpp",
+    "check": "bugprone-easily-swappable-parameters",
+    "message": "2 adjacent parameters of 'NativeMeasureText' of similar type ('PyObject *') are easily swapped by mistake",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/extera/extera_plugins.cpp",
+    "check": "bugprone-easily-swappable-parameters",
+    "message": "2 adjacent parameters of 'NativeOpenPluginSettings' of similar type ('PyObject *') are easily swapped by mistake",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/extera/extera_plugins.cpp",
+    "check": "bugprone-easily-swappable-parameters",
+    "message": "2 adjacent parameters of 'NativeOpenUrl' of similar type ('PyObject *') are easily swapped by mistake",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/extera/extera_plugins.cpp",
+    "check": "bugprone-easily-swappable-parameters",
+    "message": "2 adjacent parameters of 'NativePeerInfo' of similar type ('PyObject *') are easily swapped by mistake",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/extera/extera_plugins.cpp",
+    "check": "bugprone-easily-swappable-parameters",
+    "message": "2 adjacent parameters of 'NativePickFile' of similar type ('PyObject *') are easily swapped by mistake",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/extera/extera_plugins.cpp",
+    "check": "bugprone-easily-swappable-parameters",
+    "message": "2 adjacent parameters of 'NativePluginsChanged' of similar type ('PyObject *') are easily swapped by mistake",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/extera/extera_plugins.cpp",
+    "check": "bugprone-easily-swappable-parameters",
+    "message": "2 adjacent parameters of 'NativeQtBridge' of similar type ('PyObject *') are easily swapped by mistake",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/extera/extera_plugins.cpp",
+    "check": "bugprone-easily-swappable-parameters",
+    "message": "2 adjacent parameters of 'NativeRenameSavedTag' of similar type ('PyObject *') are easily swapped by mistake",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/extera/extera_plugins.cpp",
+    "check": "bugprone-easily-swappable-parameters",
+    "message": "2 adjacent parameters of 'NativeRequestFullUser' of similar type ('PyObject *') are easily swapped by mistake",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/extera/extera_plugins.cpp",
+    "check": "bugprone-easily-swappable-parameters",
+    "message": "2 adjacent parameters of 'NativeRunOnMain' of similar type ('PyObject *') are easily swapped by mistake",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/extera/extera_plugins.cpp",
+    "check": "bugprone-easily-swappable-parameters",
+    "message": "2 adjacent parameters of 'NativeSavePluginConfig' of similar type ('PyObject *') are easily swapped by mistake",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/extera/extera_plugins.cpp",
+    "check": "bugprone-easily-swappable-parameters",
+    "message": "2 adjacent parameters of 'NativeSavedTagName' of similar type ('PyObject *') are easily swapped by mistake",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/extera/extera_plugins.cpp",
+    "check": "bugprone-easily-swappable-parameters",
+    "message": "2 adjacent parameters of 'NativeSdkUpdateChanged' of similar type ('PyObject *') are easily swapped by mistake",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/extera/extera_plugins.cpp",
+    "check": "bugprone-easily-swappable-parameters",
+    "message": "2 adjacent parameters of 'NativeSelfId' of similar type ('PyObject *') are easily swapped by mistake",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/extera/extera_plugins.cpp",
+    "check": "bugprone-easily-swappable-parameters",
+    "message": "2 adjacent parameters of 'NativeSendMedia' of similar type ('PyObject *') are easily swapped by mistake",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/extera/extera_plugins.cpp",
+    "check": "bugprone-easily-swappable-parameters",
+    "message": "2 adjacent parameters of 'NativeSendMessage' of similar type ('PyObject *') are easily swapped by mistake",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/extera/extera_plugins.cpp",
+    "check": "bugprone-easily-swappable-parameters",
+    "message": "2 adjacent parameters of 'NativeSendRawRequest' of similar type ('PyObject *') are easily swapped by mistake",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/extera/extera_plugins.cpp",
+    "check": "bugprone-easily-swappable-parameters",
+    "message": "2 adjacent parameters of 'NativeSendRequest' of similar type ('PyObject *') are easily swapped by mistake",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/extera/extera_plugins.cpp",
+    "check": "bugprone-easily-swappable-parameters",
+    "message": "2 adjacent parameters of 'NativeSetUiOverride' of similar type ('PyObject *') are easily swapped by mistake",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/extera/extera_plugins.cpp",
+    "check": "bugprone-easily-swappable-parameters",
+    "message": "2 adjacent parameters of 'NativeSettingsChanged' of similar type ('PyObject *') are easily swapped by mistake",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/extera/extera_plugins.cpp",
+    "check": "bugprone-easily-swappable-parameters",
+    "message": "2 adjacent parameters of 'NativeShowAlert' of similar type ('PyObject *') are easily swapped by mistake",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/extera/extera_plugins.cpp",
+    "check": "bugprone-easily-swappable-parameters",
+    "message": "2 adjacent parameters of 'NativeThemeColor' of similar type ('PyObject *') are easily swapped by mistake",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/extera/extera_plugins.cpp",
+    "check": "bugprone-easily-swappable-parameters",
+    "message": "2 adjacent parameters of 'NativeToast' of similar type ('PyObject *') are easily swapped by mistake",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/extera/extera_plugins.cpp",
+    "check": "bugprone-easily-swappable-parameters",
+    "message": "2 adjacent parameters of 'NativeUiMetrics' of similar type ('PyObject *') are easily swapped by mistake",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/extera/extera_plugins.cpp",
+    "check": "bugprone-easily-swappable-parameters",
+    "message": "2 adjacent parameters of 'NativeViewsDecodeBitmap' of similar type ('PyObject *') are easily swapped by mistake",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/extera/extera_plugins.cpp",
+    "check": "bugprone-easily-swappable-parameters",
+    "message": "2 adjacent parameters of 'NativeViewsDismissSheet' of similar type ('PyObject *') are easily swapped by mistake",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/extera/extera_plugins.cpp",
+    "check": "bugprone-easily-swappable-parameters",
+    "message": "2 adjacent parameters of 'NativeViewsRenderCanvas' of similar type ('PyObject *') are easily swapped by mistake",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/extera/extera_plugins.cpp",
+    "check": "bugprone-easily-swappable-parameters",
+    "message": "2 adjacent parameters of 'NativeViewsShowSheet' of similar type ('PyObject *') are easily swapped by mistake",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/extera/extera_plugins.cpp",
+    "check": "bugprone-easily-swappable-parameters",
+    "message": "2 adjacent parameters of 'NativeViewsUpdate' of similar type ('PyObject *') are easily swapped by mistake",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/extera/extera_plugins.cpp",
+    "check": "bugprone-narrowing-conversions",
+    "message": "narrowing conversion from 'unsigned long long' to signed type 'qsizetype' (aka 'long long') is implementation-defined",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/extera/extera_plugins.cpp",
+    "check": "bugprone-switch-missing-default-case",
+    "message": "switching on non-enum value without default case may not cover all cases",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/extera/extera_plugins.cpp",
+    "check": "cert-err33-c",
+    "message": "the value returned by this function should not be disregarded; neglecting it may lead to errors",
+    "count": 2
+  },
+  {
+    "path": "telegram/sourcefiles/extera/extera_plugins.cpp",
+    "check": "performance-unnecessary-copy-initialization",
+    "message": "local copy 'home' of the variable 'runtime' is never modified; consider avoiding the copy",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/extera/extera_plugins.cpp",
+    "check": "performance-unnecessary-value-param",
+    "message": "the parameter 'close' is copied for each invocation but only used as a const reference; consider making it a const reference",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/extera/extera_plugins_ui.cpp",
+    "check": "bugprone-branch-clone",
+    "message": "conditional operator with identical true and false expressions",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/extera/extera_plugins_ui.cpp",
+    "check": "bugprone-easily-swappable-parameters",
+    "message": "2 adjacent parameters of 'AddFoldedDescription' of similar type ('const QString &') are easily swapped by mistake",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/extera/extera_plugins_ui.cpp",
+    "check": "bugprone-easily-swappable-parameters",
+    "message": "2 adjacent parameters of 'AddTopActions' of similar type ('const QString &') are easily swapped by mistake",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/extera/extera_plugins_ui.cpp",
+    "check": "bugprone-easily-swappable-parameters",
+    "message": "2 adjacent parameters of 'AskForPortAnswer' of similar type ('QString') are easily swapped by mistake",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/extera/extera_plugins_ui.cpp",
+    "check": "bugprone-easily-swappable-parameters",
+    "message": "2 adjacent parameters of 'FillSettings' of similar type ('const QString &') are easily swapped by mistake",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/extera/extera_plugins_ui.cpp",
+    "check": "bugprone-easily-swappable-parameters",
+    "message": "2 adjacent parameters of 'SendPluginApiRequest' of similar type ('const QString &') are easily swapped by mistake",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/extera/extera_plugins_ui.cpp",
+    "check": "bugprone-easily-swappable-parameters",
+    "message": "2 adjacent parameters of 'ShowInput' of similar type ('const QString &') are easily swapped by mistake",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/extera/extera_plugins_ui.cpp",
+    "check": "bugprone-easily-swappable-parameters",
+    "message": "2 adjacent parameters of 'ShowPluginError' of similar type ('const QString &') are easily swapped by mistake",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/extera/extera_plugins_ui.cpp",
+    "check": "bugprone-easily-swappable-parameters",
+    "message": "2 adjacent parameters of 'ShowPluginSettingsPage' of similar type ('const QString &') are easily swapped by mistake",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/extera/extera_plugins_ui.cpp",
+    "check": "bugprone-easily-swappable-parameters",
+    "message": "2 adjacent parameters of 'ThreatRow' of similar type ('const QString &') are easily swapped by mistake",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/extera/extera_plugins_ui.cpp",
+    "check": "bugprone-easily-swappable-parameters",
+    "message": "3 adjacent parameters of 'ShowForceConfirmBox' of similar type are easily swapped by mistake",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/extera/extera_plugins_ui.cpp",
+    "check": "bugprone-exception-escape",
+    "message": "an exception may be thrown in function '(lambda at D:\\a\\oxDesktop\\oxDesktop\\tdesktop\\Telegram\\SourceFiles\\extera\\extera_plugins_ui.cpp:1595:17)' which should not throw exceptions",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/extera/extera_plugins_ui.cpp",
+    "check": "bugprone-exception-escape",
+    "message": "an exception may be thrown in function '(lambda at D:\\a\\oxDesktop\\oxDesktop\\tdesktop\\Telegram\\SourceFiles\\extera\\extera_plugins_ui.cpp:1603:35)' which should not throw exceptions",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/extera/extera_plugins_ui.cpp",
+    "check": "bugprone-exception-escape",
+    "message": "an exception may be thrown in function '(lambda at D:\\a\\oxDesktop\\oxDesktop\\tdesktop\\Telegram\\SourceFiles\\extera\\extera_plugins_ui.cpp:1604:26)' which should not throw exceptions",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/extera/extera_plugins_ui.cpp",
+    "check": "bugprone-implicit-widening-of-multiplication-result",
+    "message": "performing an implicit widening conversion to type 'qsizetype' (aka 'long long') of a multiplication performed in type 'int'",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/extera/extera_plugins_ui.cpp",
+    "check": "bugprone-narrowing-conversions",
+    "message": "narrowing conversion from 'int' to 'float'",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/extera/extera_plugins_ui.cpp",
+    "check": "bugprone-narrowing-conversions",
+    "message": "narrowing conversion from 'qsizetype' (aka 'long long') to signed type 'int' is implementation-defined",
+    "count": 4
+  },
+  {
+    "path": "telegram/sourcefiles/extera/extera_plugins_ui.cpp",
+    "check": "performance-enum-size",
+    "message": "enum 'Chevron' uses a larger base type ('int', size: 4 bytes) than necessary for its value set, consider using 'std::uint8_t' (1 byte) as the base type to reduce its size",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/extera/extera_plugins_ui.cpp",
+    "check": "performance-enum-size",
+    "message": "enum 'ThreatLevel' uses a larger base type ('int', size: 4 bytes) than necessary for its value set, consider using 'std::uint8_t' (1 byte) as the base type to reduce its size",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/extera/extera_plugins_ui.cpp",
+    "check": "performance-unnecessary-value-param",
+    "message": "the parameter 'close' is copied for each invocation but only used as a const reference; consider making it a const reference",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/extera/extera_plugins_ui.cpp",
+    "check": "performance-unnecessary-value-param",
+    "message": "the parameter 'copiedMessage' is copied for each invocation but only used as a const reference; consider making it a const reference",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/extera/extera_plugins_ui.cpp",
+    "check": "performance-unnecessary-value-param",
+    "message": "the parameter 'done' is copied for each invocation but only used as a const reference; consider making it a const reference",
+    "count": 2
+  },
+  {
+    "path": "telegram/sourcefiles/extera/extera_plugins_ui.cpp",
+    "check": "performance-unnecessary-value-param",
+    "message": "the parameter 'onReady' is copied for each invocation but only used as a const reference; consider making it a const reference",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/extera/extera_plugins_ui.cpp",
+    "check": "performance-unnecessary-value-param",
+    "message": "the parameter 'prompt' is copied for each invocation but only used as a const reference; consider making it a const reference",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/extera/extera_plugins_ui.cpp",
+    "check": "performance-unnecessary-value-param",
+    "message": "the parameter 'textFor' is copied for each invocation but only used as a const reference; consider making it a const reference",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/extera/extera_plugins_ui.cpp",
+    "check": "performance-unnecessary-value-param",
+    "message": "the parameter 'threats' is copied for each invocation but only used as a const reference; consider making it a const reference",
+    "count": 2
+  },
+  {
+    "path": "telegram/sourcefiles/extera/extera_plugins_ui.cpp",
+    "check": "performance-unnecessary-value-param",
+    "message": "the parameter 'title' is copied for each invocation but only used as a const reference; consider making it a const reference",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/extera/extera_plugins_ui.cpp",
+    "check": "performance-unnecessary-value-param",
+    "message": "the parameter 'value' is copied for each invocation but only used as a const reference; consider making it a const reference",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/extera/extera_plugins_ui.cpp",
+    "check": "performance-unnecessary-value-param",
+    "message": "the parameter 'warning' is copied for each invocation but only used as a const reference; consider making it a const reference",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/extera/extera_round_video.cpp",
+    "check": "performance-unnecessary-value-param",
+    "message": "parameter 'action' is passed by value and only copied once; consider moving it to avoid unnecessary copies",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/extera/extera_round_video.cpp",
+    "check": "performance-unnecessary-value-param",
+    "message": "the parameter 'action' is copied for each invocation but only used as a const reference; consider making it a const reference",
+    "count": 2
+  },
+  {
+    "path": "telegram/sourcefiles/extera/extera_round_video.cpp",
+    "check": "performance-unnecessary-value-param",
+    "message": "the parameter 'frame' is copied for each invocation but only used as a const reference; consider making it a const reference",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/extera/extera_round_video.cpp",
+    "check": "performance-unnecessary-value-param",
+    "message": "the parameter 'path' is copied for each invocation but only used as a const reference; consider making it a const reference",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/extera/extera_search_filter.cpp",
+    "check": "bugprone-branch-clone",
+    "message": "switch has 2 consecutive identical branches",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/extera/extera_search_filter.cpp",
+    "check": "performance-unnecessary-value-param",
+    "message": "the parameter 'callback' is copied for each invocation but only used as a const reference; consider making it a const reference",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/extera/extera_security.cpp",
+    "check": "performance-unnecessary-value-param",
+    "message": "the parameter 'callback' is copied for each invocation but only used as a const reference; consider making it a const reference",
+    "count": 3
+  },
+  {
+    "path": "telegram/sourcefiles/extera/extera_security.cpp",
+    "check": "performance-unnecessary-value-param",
+    "message": "the parameter 'show' is copied for each invocation but only used as a const reference; consider making it a const reference",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/extera/extera_streamer.cpp",
+    "check": "performance-no-int-to-ptr",
+    "message": "integer to pointer cast pessimizes optimization opportunities",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/extera/extera_streamer.cpp",
+    "check": "performance-unnecessary-value-param",
+    "message": "the parameter 'avatar' is copied for each invocation but only used as a const reference; consider making it a const reference",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/extera/extera_streamer.cpp",
+    "check": "performance-unnecessary-value-param",
+    "message": "the parameter 'changed' is copied for each invocation but only used as a const reference; consider making it a const reference",
+    "count": 4
+  },
+  {
+    "path": "telegram/sourcefiles/extera/extera_streamer.cpp",
+    "check": "performance-unnecessary-value-param",
+    "message": "the parameter 'letter' is copied for each invocation but only used as a const reference; consider making it a const reference",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/extera/extera_streamer.cpp",
+    "check": "performance-unnecessary-value-param",
+    "message": "the parameter 'title' is copied for each invocation but only used as a const reference; consider making it a const reference",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/extera/extera_utils.cpp",
+    "check": "bugprone-easily-swappable-parameters",
+    "message": "2 adjacent parameters of 'FormatCurrencyAmount' of convertible types are easily swapped by mistake",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/extera/extera_utils.cpp",
+    "check": "bugprone-easily-swappable-parameters",
+    "message": "2 adjacent parameters of 'operator()' of similar type ('const QString &') are easily swapped by mistake",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/extera/extera_utils.cpp",
+    "check": "bugprone-exception-escape",
+    "message": "an exception may be thrown in function 'CurrencyDb' which should not throw exceptions",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/extera/extera_utils.cpp",
+    "check": "bugprone-narrowing-conversions",
+    "message": "narrowing conversion from 'qsizetype' (aka 'long long') to signed type 'int' is implementation-defined",
+    "count": 2
+  },
+  {
+    "path": "telegram/sourcefiles/extera/extera_utils.cpp",
+    "check": "performance-no-automatic-move",
+    "message": "constness of 'abbr' prevents automatic move",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/oxdesk/oxdesk_arrow_3d.cpp",
+    "check": "bugprone-branch-clone",
+    "message": "repeated branch body in conditional chain",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/oxdesk/oxdesk_arrow_3d.cpp",
+    "check": "bugprone-easily-swappable-parameters",
+    "message": "2 adjacent parameters of 'Overshoot' of similar type ('float') are easily swapped by mistake",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/oxdesk/oxdesk_arrow_3d.cpp",
+    "check": "bugprone-easily-swappable-parameters",
+    "message": "2 adjacent parameters of 'operator()' of similar type ('QVector3D') are easily swapped by mistake",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/oxdesk/oxdesk_arrow_3d.cpp",
+    "check": "bugprone-easily-swappable-parameters",
+    "message": "2 adjacent parameters of 'setAccentColor' of similar type ('const QColor &') are easily swapped by mistake",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/oxdesk/oxdesk_arrow_3d.cpp",
+    "check": "bugprone-easily-swappable-parameters",
+    "message": "2 adjacent parameters of 'setColors' of similar type ('const QColor &') are easily swapped by mistake",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/oxdesk/oxdesk_arrow_3d.cpp",
+    "check": "bugprone-easily-swappable-parameters",
+    "message": "3 adjacent parameters of 'ShiftColor' of similar type ('float') are easily swapped by mistake",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/oxdesk/oxdesk_arrow_3d.cpp",
+    "check": "bugprone-misplaced-widening-cast",
+    "message": "either cast from 'int' to 'size_t' (aka 'unsigned long long') is ineffective, or there is loss of precision before the conversion",
+    "count": 5
+  },
+  {
+    "path": "telegram/sourcefiles/oxdesk/oxdesk_arrow_3d.cpp",
+    "check": "bugprone-unsafe-functions",
+    "message": "function 'qRound' is marked as unsafe; 'int(base::SafeRound(...))' should be used instead",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/oxdesk/oxdesk_arrow_3d.cpp",
+    "check": "bugprone-unused-return-value",
+    "message": "the value returned by this function should not be disregarded; neglecting it may lead to errors",
+    "count": 6
+  },
+  {
+    "path": "telegram/sourcefiles/oxdesk/oxdesk_badges.cpp",
+    "check": "bugprone-branch-clone",
+    "message": "repeated branch body in conditional chain",
+    "count": 2
+  },
+  {
+    "path": "telegram/sourcefiles/oxdesk/oxdesk_badges.cpp",
+    "check": "performance-enum-size",
+    "message": "enum 'ProfileSource' uses a larger base type ('int', size: 4 bytes) than necessary for its value set, consider using 'std::uint8_t' (1 byte) as the base type to reduce its size",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/oxdesk/oxdesk_bot_account.cpp",
+    "check": "bugprone-branch-clone",
+    "message": "repeated branch body in conditional chain",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/oxdesk/oxdesk_bot_account.cpp",
+    "check": "bugprone-exception-escape",
+    "message": "an exception may be thrown in function '(lambda at D:\\a\\oxDesktop\\oxDesktop\\tdesktop\\Telegram\\SourceFiles\\oxdesk\\oxdesk_bot_account.cpp:956:45)' which should not throw exceptions",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/oxdesk/oxdesk_bot_account.cpp",
+    "check": "bugprone-exception-escape",
+    "message": "an exception may be thrown in function '(lambda at D:\\a\\oxDesktop\\oxDesktop\\tdesktop\\Telegram\\SourceFiles\\oxdesk\\oxdesk_bot_account.cpp:961:48)' which should not throw exceptions",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/oxdesk/oxdesk_bot_account.cpp",
+    "check": "bugprone-exception-escape",
+    "message": "an exception may be thrown in function '(lambda at D:\\a\\oxDesktop\\oxDesktop\\tdesktop\\Telegram\\SourceFiles\\oxdesk\\oxdesk_bot_account.cpp:965:38)' which should not throw exceptions",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/oxdesk/oxdesk_bot_account.cpp",
+    "check": "bugprone-narrowing-conversions",
+    "message": "narrowing conversion from 'unsigned long long' to signed type 'qsizetype' (aka 'long long') is implementation-defined",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/oxdesk/oxdesk_bot_account.cpp",
+    "check": "performance-unnecessary-value-param",
+    "message": "the parameter #1 is copied for each invocation but only used as a const reference; consider making it a const reference",
+    "count": 6
+  },
+  {
+    "path": "telegram/sourcefiles/oxdesk/oxdesk_bot_account.cpp",
+    "check": "performance-unnecessary-value-param",
+    "message": "the parameter 'collected' is copied for each invocation but only used as a const reference; consider making it a const reference",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/oxdesk/oxdesk_bot_account.cpp",
+    "check": "performance-unnecessary-value-param",
+    "message": "the parameter 'done' is copied for each invocation but only used as a const reference; consider making it a const reference",
+    "count": 5
+  },
+  {
+    "path": "telegram/sourcefiles/oxdesk/oxdesk_bot_account.cpp",
+    "check": "performance-unnecessary-value-param",
+    "message": "the parameter 'enough' is copied for each invocation but only used as a const reference; consider making it a const reference",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/oxdesk/oxdesk_bot_account.cpp",
+    "check": "performance-unnecessary-value-param",
+    "message": "the parameter 'fail' is copied for each invocation but only used as a const reference; consider making it a const reference",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/oxdesk/oxdesk_bot_account.cpp",
+    "check": "performance-unnecessary-value-param",
+    "message": "the parameter 'peers' is copied for each invocation but only used as a const reference; consider making it a const reference",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/oxdesk/oxdesk_changelog.cpp",
+    "check": "bugprone-narrowing-conversions",
+    "message": "narrowing conversion from 'qsizetype' (aka 'long long') to signed type 'int' is implementation-defined",
+    "count": 2
+  },
+  {
+    "path": "telegram/sourcefiles/oxdesk/oxdesk_changelog.cpp",
+    "check": "performance-unnecessary-value-param",
+    "message": "the parameter 'done' is copied for each invocation but only used as a const reference; consider making it a const reference",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/oxdesk/oxdesk_companion.cpp",
+    "check": "bugprone-easily-swappable-parameters",
+    "message": "2 adjacent parameters of 'TileImage' of similar type ('int') are easily swapped by mistake",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/oxdesk/oxdesk_companion.cpp",
+    "check": "bugprone-exception-escape",
+    "message": "an exception may be thrown in function '(lambda at D:\\a\\oxDesktop\\oxDesktop\\tdesktop\\Telegram\\SourceFiles\\oxdesk\\oxdesk_companion.cpp:581:38)' which should not throw exceptions",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/oxdesk/oxdesk_companion.cpp",
+    "check": "bugprone-narrowing-conversions",
+    "message": "narrowing conversion from 'int' to 'float'",
+    "count": 3
+  },
+  {
+    "path": "telegram/sourcefiles/oxdesk/oxdesk_companion.cpp",
+    "check": "bugprone-narrowing-conversions",
+    "message": "narrowing conversion from 'qint64' (aka 'long long') to 'float'",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/oxdesk/oxdesk_companion.cpp",
+    "check": "bugprone-narrowing-conversions",
+    "message": "narrowing conversion from 'qreal' (aka 'double') to 'float'",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/oxdesk/oxdesk_companion.cpp",
+    "check": "performance-unnecessary-copy-initialization",
+    "message": "the const qualified variable 'name' is copy-constructed from a const reference; consider making it a const reference",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/oxdesk/oxdesk_companion_model.cpp",
+    "check": "bugprone-easily-swappable-parameters",
+    "message": "2 adjacent parameters of 'ellipsoid' of similar type ('QVector3D') are easily swapped by mistake",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/oxdesk/oxdesk_companion_model.cpp",
+    "check": "bugprone-easily-swappable-parameters",
+    "message": "2 adjacent parameters of 'ellipsoid' of similar type ('float') are easily swapped by mistake",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/oxdesk/oxdesk_companion_model.cpp",
+    "check": "bugprone-easily-swappable-parameters",
+    "message": "2 adjacent parameters of 'operator()' of convertible types are easily swapped by mistake",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/oxdesk/oxdesk_companion_model.cpp",
+    "check": "bugprone-easily-swappable-parameters",
+    "message": "2 adjacent parameters of 'paint' of similar type ('float') are easily swapped by mistake",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/oxdesk/oxdesk_companion_model.cpp",
+    "check": "bugprone-implicit-widening-of-multiplication-result",
+    "message": "performing an implicit widening conversion to type 'size_type' (aka 'unsigned long long') of a multiplication performed in type 'int'",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/oxdesk/oxdesk_companion_model.cpp",
+    "check": "bugprone-narrowing-conversions",
+    "message": "narrowing conversion from 'int' to 'float'",
+    "count": 38
+  },
+  {
+    "path": "telegram/sourcefiles/oxdesk/oxdesk_config.cpp",
+    "check": "cert-err58-cpp",
+    "message": "initialization of 'kPortableOptions' with static storage duration may throw an exception that cannot be caught",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/oxdesk/oxdesk_config.cpp",
+    "check": "performance-unnecessary-value-param",
+    "message": "the parameter 'value' is copied for each invocation but only used as a const reference; consider making it a const reference",
+    "count": 2
+  },
+  {
+    "path": "telegram/sourcefiles/oxdesk/oxdesk_crash_handler.cpp",
+    "check": "bugprone-implicit-widening-of-multiplication-result",
+    "message": "performing an implicit widening conversion to type 'qint64' (aka 'long long') of a multiplication performed in type 'int'",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/oxdesk/oxdesk_crash_handler.cpp",
+    "check": "cert-dcl50-cpp",
+    "message": "do not define a C-style variadic function; consider using a function parameter pack or currying instead",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/oxdesk/oxdesk_cross_send.cpp",
+    "check": "bugprone-exception-escape",
+    "message": "an exception may be thrown in function '(lambda at D:\\a\\oxDesktop\\oxDesktop\\tdesktop\\Telegram\\SourceFiles\\oxdesk\\oxdesk_cross_send.cpp:119:45)' which should not throw exceptions",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/oxdesk/oxdesk_cross_send.cpp",
+    "check": "performance-unnecessary-value-param",
+    "message": "the parameter 'closeBox' is copied for each invocation but only used as a const reference; consider making it a const reference",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/oxdesk/oxdesk_cross_send.cpp",
+    "check": "performance-unnecessary-value-param",
+    "message": "the parameter 'ids' is copied for each invocation but only used as a const reference; consider making it a const reference",
+    "count": 2
+  },
+  {
+    "path": "telegram/sourcefiles/oxdesk/oxdesk_cross_send.cpp",
+    "check": "performance-unnecessary-value-param",
+    "message": "the parameter 'state' is copied for each invocation but only used as a const reference; consider making it a const reference",
+    "count": 2
+  },
+  {
+    "path": "telegram/sourcefiles/oxdesk/oxdesk_demo.cpp",
+    "check": "cert-err58-cpp",
+    "message": "initialization of 'gView' with static storage duration may throw an exception that cannot be caught",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/oxdesk/oxdesk_demo.cpp",
+    "check": "performance-avoid-endl",
+    "message": "do not use 'std::endl' with streams; use '\\n' instead",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/oxdesk/oxdesk_demo.cpp",
+    "check": "performance-enum-size",
+    "message": "enum 'SectionType' uses a larger base type ('int', size: 4 bytes) than necessary for its value set, consider using 'std::uint8_t' (1 byte) as the base type to reduce its size",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/oxdesk/oxdesk_full_player.cpp",
+    "check": "bugprone-easily-swappable-parameters",
+    "message": "2 adjacent parameters of 'loadNetEaseLyric' of convertible types are easily swapped by mistake",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/oxdesk/oxdesk_full_player.cpp",
+    "check": "bugprone-implicit-widening-of-multiplication-result",
+    "message": "performing an implicit widening conversion to type 'crl::time' (aka 'long long') of a multiplication performed in type 'int'",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/oxdesk/oxdesk_full_player.cpp",
+    "check": "bugprone-integer-division",
+    "message": "result of integer division used in a floating point context; possible loss of precision",
+    "count": 3
+  },
+  {
+    "path": "telegram/sourcefiles/oxdesk/oxdesk_full_player.cpp",
+    "check": "bugprone-narrowing-conversions",
+    "message": "narrowing conversion from 'crl::time' (aka 'long long') to 'double'",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/oxdesk/oxdesk_full_player.cpp",
+    "check": "bugprone-narrowing-conversions",
+    "message": "narrowing conversion from 'crl::time' (aka 'long long') to 'float64' (aka 'double')",
+    "count": 3
+  },
+  {
+    "path": "telegram/sourcefiles/oxdesk/oxdesk_full_player.cpp",
+    "check": "bugprone-narrowing-conversions",
+    "message": "narrowing conversion from 'time' (aka 'long long') to 'double'",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/oxdesk/oxdesk_full_player.cpp",
+    "check": "performance-enum-size",
+    "message": "enum 'Button' uses a larger base type ('int', size: 4 bytes) than necessary for its value set, consider using 'std::uint8_t' (1 byte) as the base type to reduce its size",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/oxdesk/oxdesk_full_player.cpp",
+    "check": "performance-enum-size",
+    "message": "enum 'Lyrics' uses a larger base type ('int', size: 4 bytes) than necessary for its value set, consider using 'std::uint8_t' (1 byte) as the base type to reduce its size",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/oxdesk/oxdesk_full_player.cpp",
+    "check": "performance-unnecessary-value-param",
+    "message": "the parameter 'image' is copied for each invocation but only used as a const reference; consider making it a const reference",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/oxdesk/oxdesk_full_player.cpp",
+    "check": "performance-unnecessary-value-param",
+    "message": "the parameter 'items' is copied for each invocation but only used as a const reference; consider making it a const reference",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/oxdesk/oxdesk_icon_pack.cpp",
+    "check": "bugprone-easily-swappable-parameters",
+    "message": "2 adjacent parameters of 'CopyPackContents' of similar type ('const QString &') are easily swapped by mistake",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/oxdesk/oxdesk_icon_pack.cpp",
+    "check": "bugprone-easily-swappable-parameters",
+    "message": "2 adjacent parameters of 'ReadZipFile' of similar type are easily swapped by mistake",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/oxdesk/oxdesk_icon_pack.cpp",
+    "check": "bugprone-easily-swappable-parameters",
+    "message": "2 adjacent parameters of 'SeekZipFile' of convertible types are easily swapped by mistake",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/oxdesk/oxdesk_icon_pack.cpp",
+    "check": "bugprone-implicit-widening-of-multiplication-result",
+    "message": "performing an implicit widening conversion to type 'size_t' (aka 'unsigned long long') of a multiplication performed in type 'int'",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/oxdesk/oxdesk_icon_pack.cpp",
+    "check": "bugprone-sizeof-expression",
+    "message": "suspicious comparison of 'sizeof(expr)' to a constant",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/oxdesk/oxdesk_icon_pack.cpp",
+    "check": "bugprone-unsafe-functions",
+    "message": "function 'qBound<int>' orders arguments as (low, value, high); 'std::clamp' should be used instead",
+    "count": 2
+  },
+  {
+    "path": "telegram/sourcefiles/oxdesk/oxdesk_icon_pack.cpp",
+    "check": "bugprone-unsafe-functions",
+    "message": "function 'qCeil<double>' is marked as unsafe; 'int(std::ceil(...))' should be used instead",
+    "count": 2
+  },
+  {
+    "path": "telegram/sourcefiles/oxdesk/oxdesk_icon_pack.cpp",
+    "check": "performance-move-const-arg",
+    "message": "passing result of std::move() as a const reference argument; no move will actually happen",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/oxdesk/oxdesk_icon_pack.cpp",
+    "check": "performance-unnecessary-value-param",
+    "message": "the parameter 'ids' is copied for each invocation but only used as a const reference; consider making it a const reference",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/oxdesk/oxdesk_icon_pack.cpp",
+    "check": "performance-unnecessary-value-param",
+    "message": "the parameter 'message' is copied for each invocation but only used as a const reference; consider making it a const reference",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/oxdesk/oxdesk_lyrics.cpp",
+    "check": "performance-unnecessary-value-param",
+    "message": "the parameter 'callback' is copied for each invocation but only used as a const reference; consider making it a const reference",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/oxdesk/oxdesk_lyrics.cpp",
+    "check": "performance-unnecessary-value-param",
+    "message": "the parameter 'result' is copied for each invocation but only used as a const reference; consider making it a const reference",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/oxdesk/oxdesk_media_cache.cpp",
+    "check": "bugprone-implicit-widening-of-multiplication-result",
+    "message": "performing an implicit widening conversion to type 'const qint64' (aka 'const long long') of a multiplication performed in type 'int'",
+    "count": 2
+  },
+  {
+    "path": "telegram/sourcefiles/oxdesk/oxdesk_media_cache.cpp",
+    "check": "bugprone-implicit-widening-of-multiplication-result",
+    "message": "performing an implicit widening conversion to type 'qint64' (aka 'long long') of a multiplication performed in type 'int'",
+    "count": 2
+  },
+  {
+    "path": "telegram/sourcefiles/oxdesk/oxdesk_media_cache.cpp",
+    "check": "cert-err58-cpp",
+    "message": "initialization of 'gCache' with static storage duration may throw an exception that cannot be caught",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/oxdesk/oxdesk_ocr.cpp",
+    "check": "bugprone-easily-swappable-parameters",
+    "message": "2 adjacent parameters of 'RunProcessOcr' of similar type ('const QString &') are easily swapped by mistake",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/oxdesk/oxdesk_ocr.cpp",
+    "check": "bugprone-easily-swappable-parameters",
+    "message": "2 adjacent parameters of 'operator()' of similar type ('QString') are easily swapped by mistake",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/oxdesk/oxdesk_ocr.cpp",
+    "check": "performance-enum-size",
+    "message": "enum 'OcrProfile' uses a larger base type ('int', size: 4 bytes) than necessary for its value set, consider using 'std::uint8_t' (1 byte) as the base type to reduce its size",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/oxdesk/oxdesk_ocr.cpp",
+    "check": "performance-enum-size",
+    "message": "enum 'OcrStatus' uses a larger base type ('int', size: 4 bytes) than necessary for its value set, consider using 'std::uint8_t' (1 byte) as the base type to reduce its size",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/oxdesk/oxdesk_ocr.cpp",
+    "check": "performance-no-automatic-move",
+    "message": "constness of 'native' prevents automatic move",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/oxdesk/oxdesk_ocr.cpp",
+    "check": "performance-no-automatic-move",
+    "message": "constness of 'res' prevents automatic move",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/oxdesk/oxdesk_ocr.cpp",
+    "check": "performance-no-automatic-move",
+    "message": "constness of 'ru' prevents automatic move",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/oxdesk/oxdesk_ocr.cpp",
+    "check": "performance-unnecessary-value-param",
+    "message": "the parameter 'detectedLang' is copied for each invocation but only used as a const reference; consider making it a const reference",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/oxdesk/oxdesk_ocr.cpp",
+    "check": "performance-unnecessary-value-param",
+    "message": "the parameter 'done' is copied for each invocation but only used as a const reference; consider making it a const reference",
+    "count": 3
+  },
+  {
+    "path": "telegram/sourcefiles/oxdesk/oxdesk_ocr.cpp",
+    "check": "performance-unnecessary-value-param",
+    "message": "the parameter 'error' is copied for each invocation but only used as a const reference; consider making it a const reference",
+    "count": 2
+  },
+  {
+    "path": "telegram/sourcefiles/oxdesk/oxdesk_ocr.cpp",
+    "check": "performance-unnecessary-value-param",
+    "message": "the parameter 'onFallback' is copied for each invocation but only used as a const reference; consider making it a const reference",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/oxdesk/oxdesk_ocr.cpp",
+    "check": "performance-unnecessary-value-param",
+    "message": "the parameter 'parseOutput' is copied for each invocation but only used as a const reference; consider making it a const reference",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/oxdesk/oxdesk_ocr.cpp",
+    "check": "performance-unnecessary-value-param",
+    "message": "the parameter 'tempFile' is copied for each invocation but only used as a const reference; consider making it a const reference",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/oxdesk/oxdesk_ocr.cpp",
+    "check": "performance-unnecessary-value-param",
+    "message": "the parameter 'text' is copied for each invocation but only used as a const reference; consider making it a const reference",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/oxdesk/oxdesk_ocr.cpp",
+    "check": "performance-unnecessary-value-param",
+    "message": "the parameter 'translated' is copied for each invocation but only used as a const reference; consider making it a const reference",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/oxdesk/oxdesk_pdf_viewer.cpp",
+    "check": "bugprone-easily-swappable-parameters",
+    "message": "2 adjacent parameters of 'Show' of similar type ('const QString &') are easily swapped by mistake",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/oxdesk/oxdesk_pdf_viewer.cpp",
+    "check": "performance-unnecessary-value-param",
+    "message": "the parameter 'cancelled' is copied for each invocation but only used as a const reference; consider making it a const reference",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/oxdesk/oxdesk_pdf_viewer.cpp",
+    "check": "performance-unnecessary-value-param",
+    "message": "the parameter 'counted' is copied for each invocation but only used as a const reference; consider making it a const reference",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/oxdesk/oxdesk_pdf_viewer.cpp",
+    "check": "performance-unnecessary-value-param",
+    "message": "the parameter 'rendered' is copied for each invocation but only used as a const reference; consider making it a const reference",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/oxdesk/oxdesk_plugin_trust.cpp",
+    "check": "performance-unnecessary-value-param",
+    "message": "the parameter 'bytes' is copied for each invocation but only used as a const reference; consider making it a const reference",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/oxdesk/oxdesk_plugin_trust.cpp",
+    "check": "performance-unnecessary-value-param",
+    "message": "the parameter 'done' is copied for each invocation but only used as a const reference; consider making it a const reference",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/oxdesk/oxdesk_settings.cpp",
+    "check": "bugprone-easily-swappable-parameters",
+    "message": "2 adjacent parameters of 'AddLink' of similar type ('const QString &') are easily swapped by mistake",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/oxdesk/oxdesk_settings.cpp",
+    "check": "bugprone-easily-swappable-parameters",
+    "message": "2 adjacent parameters of 'operator()' of similar type ('int') are easily swapped by mistake",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/oxdesk/oxdesk_settings.cpp",
+    "check": "bugprone-exception-escape",
+    "message": "an exception may be thrown in function '(lambda at D:\\a\\oxDesktop\\oxDesktop\\tdesktop\\Telegram\\SourceFiles\\oxdesk\\oxdesk_settings.cpp:1044:39)' which should not throw exceptions",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/oxdesk/oxdesk_settings.cpp",
+    "check": "bugprone-exception-escape",
+    "message": "an exception may be thrown in function '(lambda at D:\\a\\oxDesktop\\oxDesktop\\tdesktop\\Telegram\\SourceFiles\\oxdesk\\oxdesk_settings.cpp:1104:35)' which should not throw exceptions",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/oxdesk/oxdesk_settings.cpp",
+    "check": "bugprone-exception-escape",
+    "message": "an exception may be thrown in function '(lambda at D:\\a\\oxDesktop\\oxDesktop\\tdesktop\\Telegram\\SourceFiles\\oxdesk\\oxdesk_settings.cpp:1117:35)' which should not throw exceptions",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/oxdesk/oxdesk_settings.cpp",
+    "check": "bugprone-exception-escape",
+    "message": "an exception may be thrown in function '(lambda at D:\\a\\oxDesktop\\oxDesktop\\tdesktop\\Telegram\\SourceFiles\\oxdesk\\oxdesk_settings.cpp:1119:25)' which should not throw exceptions",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/oxdesk/oxdesk_settings.cpp",
+    "check": "bugprone-exception-escape",
+    "message": "an exception may be thrown in function '(lambda at D:\\a\\oxDesktop\\oxDesktop\\tdesktop\\Telegram\\SourceFiles\\oxdesk\\oxdesk_settings.cpp:1125:23)' which should not throw exceptions",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/oxdesk/oxdesk_settings.cpp",
+    "check": "bugprone-exception-escape",
+    "message": "an exception may be thrown in function '(lambda at D:\\a\\oxDesktop\\oxDesktop\\tdesktop\\Telegram\\SourceFiles\\oxdesk\\oxdesk_settings.cpp:1149:43)' which should not throw exceptions",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/oxdesk/oxdesk_settings.cpp",
+    "check": "bugprone-exception-escape",
+    "message": "an exception may be thrown in function '(lambda at D:\\a\\oxDesktop\\oxDesktop\\tdesktop\\Telegram\\SourceFiles\\oxdesk\\oxdesk_settings.cpp:1176:4)' which should not throw exceptions",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/oxdesk/oxdesk_settings.cpp",
+    "check": "bugprone-exception-escape",
+    "message": "an exception may be thrown in function '(lambda at D:\\a\\oxDesktop\\oxDesktop\\tdesktop\\Telegram\\SourceFiles\\oxdesk\\oxdesk_settings.cpp:1189:51)' which should not throw exceptions",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/oxdesk/oxdesk_settings.cpp",
+    "check": "bugprone-exception-escape",
+    "message": "an exception may be thrown in function '(lambda at D:\\a\\oxDesktop\\oxDesktop\\tdesktop\\Telegram\\SourceFiles\\oxdesk\\oxdesk_settings.cpp:1652:4)' which should not throw exceptions",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/oxdesk/oxdesk_settings.cpp",
+    "check": "bugprone-exception-escape",
+    "message": "an exception may be thrown in function '(lambda at D:\\a\\oxDesktop\\oxDesktop\\tdesktop\\Telegram\\SourceFiles\\oxdesk\\oxdesk_settings.cpp:214:14)' which should not throw exceptions",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/oxdesk/oxdesk_settings.cpp",
+    "check": "bugprone-exception-escape",
+    "message": "an exception may be thrown in function '(lambda at D:\\a\\oxDesktop\\oxDesktop\\tdesktop\\Telegram\\SourceFiles\\oxdesk\\oxdesk_settings.cpp:2351:4)' which should not throw exceptions",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/oxdesk/oxdesk_settings.cpp",
+    "check": "bugprone-integer-division",
+    "message": "result of integer division used in a floating point context; possible loss of precision",
+    "count": 3
+  },
+  {
+    "path": "telegram/sourcefiles/oxdesk/oxdesk_settings.cpp",
+    "check": "bugprone-narrowing-conversions",
+    "message": "narrowing conversion from 'QRgb' (aka 'unsigned int') to signed type 'int' is implementation-defined",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/oxdesk/oxdesk_settings.cpp",
+    "check": "bugprone-narrowing-conversions",
+    "message": "narrowing conversion from 'qsizetype' (aka 'long long') to signed type 'int' is implementation-defined",
+    "count": 2
+  },
+  {
+    "path": "telegram/sourcefiles/oxdesk/oxdesk_settings.cpp",
+    "check": "bugprone-switch-missing-default-case",
+    "message": "switching on non-enum value without default case may not cover all cases",
+    "count": 2
+  },
+  {
+    "path": "telegram/sourcefiles/oxdesk/oxdesk_settings.cpp",
+    "check": "cert-err58-cpp",
+    "message": "initialization of 'kAiChatMeta' with static storage duration may throw an exception that cannot be caught",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/oxdesk/oxdesk_settings.cpp",
+    "check": "cert-err58-cpp",
+    "message": "initialization of 'kAppearanceMeta' with static storage duration may throw an exception that cannot be caught",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/oxdesk/oxdesk_settings.cpp",
+    "check": "cert-err58-cpp",
+    "message": "initialization of 'kChatsMeta' with static storage duration may throw an exception that cannot be caught",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/oxdesk/oxdesk_settings.cpp",
+    "check": "cert-err58-cpp",
+    "message": "initialization of 'kGeneralMeta' with static storage duration may throw an exception that cannot be caught",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/oxdesk/oxdesk_settings.cpp",
+    "check": "cert-err58-cpp",
+    "message": "initialization of 'kMainMeta' with static storage duration may throw an exception that cannot be caught",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/oxdesk/oxdesk_settings.cpp",
+    "check": "cert-err58-cpp",
+    "message": "initialization of 'kNavigationMeta' with static storage duration may throw an exception that cannot be caught",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/oxdesk/oxdesk_settings.cpp",
+    "check": "cert-err58-cpp",
+    "message": "initialization of 'kNetworkMeta' with static storage duration may throw an exception that cannot be caught",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/oxdesk/oxdesk_settings.cpp",
+    "check": "cert-err58-cpp",
+    "message": "initialization of 'kOtherMeta' with static storage duration may throw an exception that cannot be caught",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/oxdesk/oxdesk_settings.cpp",
+    "check": "cert-err58-cpp",
+    "message": "initialization of 'kPluginsEngineMeta' with static storage duration may throw an exception that cannot be caught",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/oxdesk/oxdesk_settings.cpp",
+    "check": "cert-err58-cpp",
+    "message": "initialization of 'kPluginsMeta' with static storage duration may throw an exception that cannot be caught",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/oxdesk/oxdesk_settings.cpp",
+    "check": "cert-err58-cpp",
+    "message": "initialization of 'kPrivacyMeta' with static storage duration may throw an exception that cannot be caught",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/oxdesk/oxdesk_settings.cpp",
+    "check": "cert-err58-cpp",
+    "message": "initialization of 'kSupportMeta' with static storage duration may throw an exception that cannot be caught",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/oxdesk/oxdesk_settings.cpp",
+    "check": "cert-err58-cpp",
+    "message": "initialization of 'kUpdatesMeta' with static storage duration may throw an exception that cannot be caught",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/oxdesk/oxdesk_settings.cpp",
+    "check": "clang-analyzer-cplusplus.NewDeleteLeaks",
+    "message": "Potential leak of memory pointed to by field '_alive'",
+    "count": 2
+  },
+  {
+    "path": "telegram/sourcefiles/oxdesk/oxdesk_settings.cpp",
+    "check": "clang-analyzer-cplusplus.NewDeleteLeaks",
+    "message": "Potential memory leak",
+    "count": 25
+  },
+  {
+    "path": "telegram/sourcefiles/oxdesk/oxdesk_settings.cpp",
+    "check": "performance-unnecessary-copy-initialization",
+    "message": "the const qualified variable 'family' is copy-constructed from a const reference; consider making it a const reference",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/oxdesk/oxdesk_settings.cpp",
+    "check": "performance-unnecessary-value-param",
+    "message": "parameter 'section' is passed by value and only copied once; consider moving it to avoid unnecessary copies",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/oxdesk/oxdesk_settings.cpp",
+    "check": "performance-unnecessary-value-param",
+    "message": "the parameter 'captions' is copied for each invocation but only used as a const reference; consider making it a const reference",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/oxdesk/oxdesk_settings.cpp",
+    "check": "performance-unnecessary-value-param",
+    "message": "the parameter 'close' is copied for each invocation but only used as a const reference; consider making it a const reference",
+    "count": 4
+  },
+  {
+    "path": "telegram/sourcefiles/oxdesk/oxdesk_settings.cpp",
+    "check": "performance-unnecessary-value-param",
+    "message": "the parameter 'entries' is copied for each invocation but only used as a const reference; consider making it a const reference",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/oxdesk/oxdesk_settings.cpp",
+    "check": "performance-unnecessary-value-param",
+    "message": "the parameter 'get' is copied for each invocation but only used as a const reference; consider making it a const reference",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/oxdesk/oxdesk_settings.cpp",
+    "check": "performance-unnecessary-value-param",
+    "message": "the parameter 'height' is copied for each invocation but only used as a const reference; consider making it a const reference",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/oxdesk/oxdesk_settings.cpp",
+    "check": "performance-unnecessary-value-param",
+    "message": "the parameter 'heightValue' is copied for each invocation but only used as a const reference; consider making it a const reference",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/oxdesk/oxdesk_settings.cpp",
+    "check": "performance-unnecessary-value-param",
+    "message": "the parameter 'info' is copied for each invocation but only used as a const reference; consider making it a const reference",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/oxdesk/oxdesk_settings.cpp",
+    "check": "performance-unnecessary-value-param",
+    "message": "the parameter 'keys' is copied for each invocation but only used as a const reference; consider making it a const reference",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/oxdesk/oxdesk_settings.cpp",
+    "check": "performance-unnecessary-value-param",
+    "message": "the parameter 'options' is copied for each invocation but only used as a const reference; consider making it a const reference",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/oxdesk/oxdesk_settings.cpp",
+    "check": "performance-unnecessary-value-param",
+    "message": "the parameter 'paint' is copied for each invocation but only used as a const reference; consider making it a const reference",
+    "count": 2
+  },
+  {
+    "path": "telegram/sourcefiles/oxdesk/oxdesk_settings.cpp",
+    "check": "performance-unnecessary-value-param",
+    "message": "the parameter 'sections' is copied for each invocation but only used as a const reference; consider making it a const reference",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/oxdesk/oxdesk_settings.cpp",
+    "check": "performance-unnecessary-value-param",
+    "message": "the parameter 'set' is copied for each invocation but only used as a const reference; consider making it a const reference",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/oxdesk/oxdesk_settings.cpp",
+    "check": "performance-unnecessary-value-param",
+    "message": "the parameter 'showOther' is copied for each invocation but only used as a const reference; consider making it a const reference",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/oxdesk/oxdesk_settings.cpp",
+    "check": "performance-unnecessary-value-param",
+    "message": "the parameter 'text' is copied for each invocation but only used as a const reference; consider making it a const reference",
+    "count": 2
+  },
+  {
+    "path": "telegram/sourcefiles/oxdesk/oxdesk_settings.cpp",
+    "check": "performance-unnecessary-value-param",
+    "message": "the parameter 'values' is copied for each invocation but only used as a const reference; consider making it a const reference",
+    "count": 2
+  },
+  {
+    "path": "telegram/sourcefiles/oxdesk/oxdesk_shot.cpp",
+    "check": "bugprone-unsafe-functions",
+    "message": "function 'qRound' is marked as unsafe; 'int(base::SafeRound(...))' should be used instead",
+    "count": 8
+  },
+  {
+    "path": "telegram/sourcefiles/oxdesk/oxdesk_update.cpp",
+    "check": "bugprone-easily-swappable-parameters",
+    "message": "2 adjacent parameters of 'UpdateProxyEngine' of similar type ('const QString &') are easily swapped by mistake",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/oxdesk/oxdesk_update.cpp",
+    "check": "bugprone-implicit-widening-of-multiplication-result",
+    "message": "performing an implicit widening conversion to type 'crl::time' (aka 'long long') of a multiplication performed in type 'int'",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/oxdesk/oxdesk_update.cpp",
+    "check": "performance-unnecessary-value-param",
+    "message": "the parameter 'done' is copied for each invocation but only used as a const reference; consider making it a const reference",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/oxdesk/oxdesk_views.cpp",
+    "check": "bugprone-easily-swappable-parameters",
+    "message": "2 adjacent parameters of 'RenderCanvas' of convertible types are easily swapped by mistake",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/oxdesk/oxdesk_views.cpp",
+    "check": "bugprone-implicit-widening-of-multiplication-result",
+    "message": "performing an implicit widening conversion to type 'qint64' (aka 'long long') of a multiplication performed in type 'int'",
+    "count": 3
+  },
+  {
+    "path": "telegram/sourcefiles/oxdesk/oxdesk_views.cpp",
+    "check": "bugprone-implicit-widening-of-multiplication-result",
+    "message": "performing an implicit widening conversion to type 'qsizetype' (aka 'long long') of a multiplication performed in type 'int'",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/oxdesk/oxdesk_views.cpp",
+    "check": "bugprone-narrowing-conversions",
+    "message": "narrowing conversion from 'qsizetype' (aka 'long long') to 'double'",
+    "count": 2
+  },
+  {
+    "path": "telegram/sourcefiles/oxdesk/oxdesk_views.cpp",
+    "check": "cert-err58-cpp",
+    "message": "initialization of 'Canvases' with static storage duration may throw an exception that cannot be caught",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/oxdesk/oxdesk_views.cpp",
+    "check": "cert-err58-cpp",
+    "message": "initialization of 'DecodedBitmaps' with static storage duration may throw an exception that cannot be caught",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/oxdesk/oxdesk_views.cpp",
+    "check": "cert-err58-cpp",
+    "message": "initialization of 'Sheets' with static storage duration may throw an exception that cannot be caught",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/oxdesk/oxdesk_views.cpp",
+    "check": "cert-err58-cpp",
+    "message": "initialization of 'TouchBridges' with static storage duration may throw an exception that cannot be caught",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/oxdesk/oxdesk_views.cpp",
+    "check": "cert-err58-cpp",
+    "message": "initialization of 'Widgets' with static storage duration may throw an exception that cannot be caught",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/oxdesk/oxdesk_welcome.cpp",
+    "check": "bugprone-easily-swappable-parameters",
+    "message": "2 adjacent parameters of 'AddLinkButton' of similar type ('const QString &') are easily swapped by mistake",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/oxdesk/oxdesk_welcome.cpp",
+    "check": "performance-unnecessary-value-param",
+    "message": "the parameter 'apply' is copied for each invocation but only used as a const reference; consider making it a const reference",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/oxdesk/oxdesk_ws_proxy.cpp",
+    "check": "performance-move-const-arg",
+    "message": "passing result of std::move() as a const reference argument; no move will actually happen",
+    "count": 2
+  },
+  {
+    "path": "telegram/sourcefiles/oxdesk/oxdesk_ws_proxy.cpp",
+    "check": "performance-unnecessary-copy-initialization",
+    "message": "the const qualified variable 'logDir' is copy-constructed from a const reference; consider making it a const reference",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/oxdesk/oxdesk_ws_proxy.cpp",
+    "check": "performance-unnecessary-value-param",
+    "message": "the parameter 'proxy' is copied for each invocation but only used as a const reference; consider making it a const reference",
+    "count": 1
+  }
+]

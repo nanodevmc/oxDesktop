@@ -139,7 +139,7 @@ void Search(
 	using Flag = MTPmessages_Search::Flag;
 	++state->pending;
 	session->api().request(MTPmessages_Search(
-		MTP_flags(Flag(0)),
+		MTP_flags(Flag{}),
 		channel->input(),
 		MTP_string(query),
 		MTP_inputPeerEmpty(),

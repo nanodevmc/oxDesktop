@@ -356,7 +356,7 @@ void UpdatePreview(Preview *preview) {
 	}
 	if (preview->timer) {
 		if (preview->appearance.motion && !anim::Disabled()
-			&& preview->widget->isVisible()) {
+			&& preview->widget && preview->widget->isVisible()) {
 			preview->timer->start(kFrameInterval);
 		} else {
 			preview->timer->stop();

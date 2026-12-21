@@ -434,7 +434,8 @@ void Config::load() {
 		for (const auto index : { 1, 2, 3 }) {
 			const auto backup = dir
 				+ u"/extera_config.backup.%1.json"_q.arg(index);
-			if ((loaded = read(backup))) {
+			loaded = read(backup);
+			if (loaded) {
 				LOG(("Extera Config: restored settings from %1.").arg(backup));
 				_saveTimer.callOnce(kSaveDelay);
 				break;
