@@ -212,7 +212,9 @@ QString TakeLastCrashSummary(const QString &workingDir) {
 	file.close();
 	const auto shown = tdata + QStringLiteral("/last_crash_shown.txt");
 	QFile::remove(shown);
-	QFile::rename(path, shown);
+	if (!QFile::rename(path, shown)) {
+		QFile::remove(path);
+	}
 	return result;
 }
 
