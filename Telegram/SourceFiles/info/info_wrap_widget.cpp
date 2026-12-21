@@ -460,11 +460,13 @@ void WrapWidget::createTopBar() {
 	auto selectedItems = _topBar
 		? _topBar->takeSelectedItems()
 		: SelectedItems(Section::MediaType::kCount);
+	const auto section = _controller->section().type();
 	_topBar.create(
 		this,
 		_controller.get(),
 		TopBarStyle(wrapValue),
-		_controller->section().type() == Section::Type::Settings,
+		section == Section::Type::Settings
+			|| section == Section::Type::PeerGifts,
 		std::move(selectedItems));
 	_topBar->selectionActionRequests(
 	) | rpl::on_next([=](SelectionAction action) {
