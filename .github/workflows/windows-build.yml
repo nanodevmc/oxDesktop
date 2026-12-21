@@ -646,7 +646,7 @@ jobs:
           cmake --build . --config Release --target Telegram --parallel -- -k 0 || exit /b 1
 
       - name: Analyze oxDesktop C++ modules
-        if: always() && steps.build.outcome != 'skipped'
+        if: always() && !cancelled() && steps.build.outcome == 'success'
         id: cpp_analysis
         background: true
         shell: cmd
