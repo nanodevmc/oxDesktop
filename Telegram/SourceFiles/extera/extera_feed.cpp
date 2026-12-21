@@ -1133,12 +1133,12 @@ void ShowCategoryBox(
 		panel->setDropDown(true);
 		panel->hide();
 		panel->selector()->emojiChosen(
-		) | rpl::on_next([=](ChatHelpers::EmojiChosen data) {
+		) | rpl::on_next([=](const ChatHelpers::EmojiChosen &data) {
 			*emoji = data.emoji->text();
 			panel->hideAnimated();
 		}, emojiButton->lifetime());
 		panel->selector()->customEmojiChosen(
-		) | rpl::on_next([=](ChatHelpers::FileChosen data) {
+		) | rpl::on_next([=](const ChatHelpers::FileChosen &data) {
 			*emoji = u"custom:"_q + QString::number(data.document->id);
 			panel->hideAnimated();
 		}, emojiButton->lifetime());
@@ -1350,7 +1350,7 @@ void ShowFeedSettings(not_null<Window::SessionController*> controller) {
 				controller,
 				tr::lng_extera_feed_shown(),
 				std::move(selected),
-				[=](base::flat_set<uint64> result) {
+				[=](const base::flat_set<uint64> &result) {
 					for (const auto &history : AllChannels(owner)) {
 						SetChannelHidden(
 							history->peer,

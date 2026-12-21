@@ -38,7 +38,7 @@ constexpr auto kTrustedEmoji = DocumentId(5364174510708764528ULL);
 constexpr auto kCustomEmoji = DocumentId(5181822667610655083ULL);
 constexpr auto kRefreshInterval = 60 * 60 * 1000;
 
-enum class ProfileSource {
+enum class ProfileSource : unsigned char {
 	Unknown,
 	OxDesktop,
 	ExteraGram,

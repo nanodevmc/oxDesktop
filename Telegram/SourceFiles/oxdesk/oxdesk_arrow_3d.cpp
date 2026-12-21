@@ -1236,7 +1236,7 @@ QImage Arrow3DWidget::createEngravingMask(const QString &text) {
 
 	QFont font = painter.font();
 	font.setBold(true);
-	const auto pixelSize = qRound(kEngravingSize * kEngravingTextSize);
+	const auto pixelSize = int(std::lround(kEngravingSize * kEngravingTextSize));
 	font.setPixelSize(pixelSize);
 	font.setLetterSpacing(
 		QFont::AbsoluteSpacing,

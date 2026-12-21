@@ -2106,7 +2106,7 @@ void PartAppearance4(SectionBuilder &builder) {
 						if (fontId < 0) return;
 						const auto families = QFontDatabase::applicationFontFamilies(fontId);
 						if (families.isEmpty()) return;
-						const auto family = families.front();
+						const auto &family = families.front();
 						Config().setString(u"custom_font_family"_q, family);
 						Config().setString(u"custom_font_path"_q, path);
 						Config().setBool(u"custom_font_enabled"_q, true);
@@ -2165,7 +2165,7 @@ void PartAppearance4(SectionBuilder &builder) {
 		builder.addButton({
 			.id = u"extera/monet_image"_q,
 			.title = tr::lng_oxd_monet_choose_image(),
-			.icon = { &st::menuIconPhoto },
+			.icon = { &st::menuIconPhotoSet, IconType::Simple },
 			.onClick = [=] { ChooseMonetImage(controller); },
 		});
 		AddToggle(builder, u"rounded_menu_panels"_q, tr::lng_oxd_rounded_menu_panels());

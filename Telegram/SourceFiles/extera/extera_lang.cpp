@@ -1104,7 +1104,7 @@ void ApplyRussian(Fn<void(const QByteArray&, const QByteArray&)> apply) {
 }
 
 QString LookupRussian(std::string_view key) {
-	const auto custom = LookupCustom(QString::fromLatin1("ru"), key);
+	auto custom = LookupCustom(QString::fromLatin1("ru"), key);
 	if (!custom.isEmpty()) {
 		return custom;
 	}

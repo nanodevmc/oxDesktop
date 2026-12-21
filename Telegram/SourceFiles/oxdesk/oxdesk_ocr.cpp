@@ -64,14 +64,14 @@ constexpr auto kPromptOcr = "Extract all text from this image accurately, "
 	"preserving line breaks and structure. Reply with the extracted text "
 	"only, without explanations or markdown formatting.";
 
-enum class OcrStatus {
+enum class OcrStatus : unsigned char {
 	Recognizing,
 	Done,
 	Empty,
 	Error,
 };
 
-enum class OcrProfile {
+enum class OcrProfile : unsigned char {
 	Cyrillic,
 	Latin,
 };

@@ -6,8 +6,15 @@ For license and copyright information please follow this link:
 https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "core/application.h"
+#include "window/window_controller.h"
+#include "window/main_window.h"
+#include "api/api_common.h"
 #include <QtGui/QFontDatabase>
 #include <QtWidgets/QApplication>
+#include <QtWidgets/QMessageBox>
+#include <QtCore/QLocale>
+#include <QtCore/QPointer>
+#include <functional>
 #include "oxdesk/oxdesk_demo.h"
 #include "oxdesk/oxdesk_memory_trim.h"
 #include "oxdesk/oxdesk_update.h"
@@ -32,6 +39,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "data/data_forum.h"
 #include "data/data_message_reactions.h"
 #include "data/data_session.h"
+#include "data/data_user.h"
 #include "data/data_download_manager.h"
 #include "base/battery_saving.h"
 #include "base/event_filter.h"
@@ -40,6 +48,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "base/options.h"
 #include "base/qt_signal_producer.h"
 #include "base/timer.h"
+#include "base/random.h"
 #include "base/unixtime.h"
 #include "core/core_screenshot_protection.h"
 #include "core/core_settings.h"
@@ -122,7 +131,6 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "window/window_saved_windows.h"
 #include "window/window_separate_id.h"
 #include "window/window_session_controller.h"
-#include "window/window_controller.h"
 #include "boxes/abstract_box.h"
 #include "boxes/keys_legend.h"
 #include "base/qthelp_regex.h"
@@ -148,6 +156,114 @@ constexpr auto kQuitPreventTimeoutMs = crl::time(1500);
 constexpr auto kAutoLockTimeoutLateMs = crl::time(3000);
 constexpr auto kClearEmojiImageSourceTimeout = 10 * crl::time(1000);
 constexpr auto kAppearanceRefreshDelay = 16;
+
+QString CrashText(const QString &english, const QString &russian) {
+	return (QLocale::system().language() == QLocale::Russian)
+		? russian
+		: english;
+}
+
+void DeliverCrashReport(
+		const QString &report,
+		QPointer<QWidget> window,
+		std::function<void()> resume) {
+	const auto finish = [window, resume](const QString &result) {
+		if (!window) {
+			return;
+		}
+		const auto launch = QMessageBox::question(
+			nullptr,
+			u"oxDesktop"_q,
+			result + u"\n\n"_q + CrashText(
+				u"Launch oxDesktop?"_q,
+				u"Запустить oxDesktop?"_q));
+		if (launch == QMessageBox::Yes) {
+			resume();
+		} else {
+			Quit();
+		}
+	};
+	const auto current = []() -> Main::Session* {
+		auto &domain = App().domain();
+		return (domain.started() && !App().passcodeLocked())
+			? domain.active().maybeSession()
+			: nullptr;
+	};
+	const auto session = current();
+	if (!session) {
+		finish(CrashText(
+			u"No signed-in account is available. The report was not sent."_q,
+			u"Нет авторизованного аккаунта. Отчёт не отправлен."_q));
+		return;
+	}
+	const auto finished = std::make_shared<bool>(false);
+	const auto complete = [finished, finish](const QString &result) {
+		if (std::exchange(*finished, true)) {
+			return;
+		}
+		finish(result);
+	};
+	const auto failed = [complete] {
+		complete(CrashText(
+			u"Could not send the report."_q,
+			u"Не удалось отправить отчёт."_q));
+	};
+	const auto send = [=] {
+		if (*finished || current() != session) {
+			failed();
+			return;
+		}
+		const auto bot = session->data().peerByUsername(u"oxsup_bot"_q);
+		if (!bot || !bot->asUser() || !bot->asUser()->isBot()) {
+			failed();
+			return;
+		}
+		session->api().request(MTPmessages_SendMessage(
+			MTP_flags(0),
+			bot->input(),
+			MTPInputReplyTo(),
+			MTP_string(report),
+			MTP_long(base::RandomValue<uint64>()),
+			MTPReplyMarkup(),
+			MTPVector<MTPMessageEntity>(),
+			MTP_int(0),
+			MTP_int(0),
+			MTP_inputPeerEmpty(),
+			MTPInputQuickReplyShortcut(),
+			MTP_long(0),
+			MTP_long(0),
+			Api::SuggestToMTP({}),
+			MTPInputRichMessage()
+		)).done([=](const MTPUpdates &updates) {
+			if (!*finished && current() == session) {
+				session->api().applyUpdates(updates);
+				complete(CrashText(
+					u"Report sent to @oxsup_bot."_q,
+					u"Отчёт отправлен боту @oxsup_bot."_q));
+			}
+		}).fail([=] { failed(); }).send();
+	};
+	if (session->data().peerByUsername(u"oxsup_bot"_q)) {
+		send();
+	} else {
+		session->api().request(MTPcontacts_ResolveUsername(
+			MTP_flags(0),
+			MTP_string("oxsup_bot"),
+			MTP_string()
+		)).done([=](const MTPcontacts_ResolvedPeer &result) {
+			if (!*finished && current() == session) {
+				session->data().processUsers(result.data().vusers());
+				session->data().processChats(result.data().vchats());
+				send();
+			}
+		}).fail([=] { failed(); }).send();
+	}
+	QTimer::singleShot(20000, qApp, [=] {
+		complete(CrashText(
+			u"Delivery could not be confirmed. Check your connection."_q,
+			u"Не удалось подтвердить доставку. Проверьте соединение."_q));
+	});
+}
 
 void ScheduleAppearanceUpdate() {
 	static auto pending = false;
@@ -657,6 +773,12 @@ void Application::run() {
 	Extera::WsProxy::Start();
 	Extera::WsProxy::StartAutoTimer();
 	startDomain();
+	const auto crashReport = Sandbox::Instance().takePendingCrashReport();
+	const auto recoveryWindow = QPointer<QWidget>(
+		_lastActivePrimaryWindow->widget().get());
+	if (!crashReport.isEmpty()) {
+		recoveryWindow->setAttribute(Qt::WA_DontShowOnScreen);
+	}
 	startTray();
 
 	_lastActivePrimaryWindow->firstShow();
@@ -699,19 +821,31 @@ void Application::run() {
 
 	processCreatedWindow(_lastActivePrimaryWindow);
 
-	_savedWindows->startRestore();
-
-	Extera::StartBadges();
-	Extera::StartCompanionCache();
-	Extera::Plugins::Start();
-	Extera::MemoryTrim::Start();
-	Extera::Update::Start();
-	Extera::StartWelcome();
-	Extera::Changelog::Start();
-	Extera::Streamer::Start();
-
-	Test::Fire(u"launch_finished"_q);
-	Test::Start();
+	const auto finishStartup = [=] {
+		if (recoveryWindow && !crashReport.isEmpty()) {
+			recoveryWindow->hide();
+			recoveryWindow->setAttribute(Qt::WA_DontShowOnScreen, false);
+			recoveryWindow->show();
+		}
+		_savedWindows->startRestore();
+		Extera::StartBadges();
+		Extera::StartCompanionCache();
+		Extera::Plugins::Start();
+		Extera::MemoryTrim::Start();
+		Extera::Update::Start();
+		Extera::StartWelcome();
+		Extera::Changelog::Start();
+		Extera::Streamer::Start();
+		Test::Fire(u"launch_finished"_q);
+		Test::Start();
+	};
+	if (crashReport.isEmpty()) {
+		finishStartup();
+	} else {
+		QTimer::singleShot(0, this, [=] {
+			DeliverCrashReport(crashReport, recoveryWindow, finishStartup);
+		});
+	}
 }
 
 void Application::autoRegisterUrlScheme() {

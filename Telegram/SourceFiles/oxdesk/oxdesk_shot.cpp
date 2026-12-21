@@ -106,10 +106,10 @@ QImage CropTransparentBounds(const QImage &image, float64 ratio) {
 	if (maxX < minX || maxY < minY) {
 		return {};
 	}
-	const auto left = std::max(0, minX - qRound(4. * ratio));
-	const auto top = std::max(0, minY - qRound(4. * ratio));
-	const auto right = std::min(image.width() - 1, maxX + qRound(4. * ratio));
-	const auto bottom = std::min(image.height() - 1, maxY + qRound(4. * ratio));
+	const auto left = std::max(0, minX - int(std::lround(4. * ratio)));
+	const auto top = std::max(0, minY - int(std::lround(4. * ratio)));
+	const auto right = std::min(image.width() - 1, maxX + int(std::lround(4. * ratio)));
+	const auto bottom = std::min(image.height() - 1, maxY + int(std::lround(4. * ratio)));
 	auto result = image.copy(left, top, right - left + 1, bottom - top + 1);
 	result.setDevicePixelRatio(ratio);
 	return result;
@@ -189,8 +189,8 @@ void TakeMessagesShot(
 	}
 	const auto totalContentH = int(contentHeight);
 	auto contentImage = QImage(
-		qRound(static_cast<double>(width) * ratio),
-		qRound(static_cast<double>(totalContentH) * ratio),
+		int(std::lround(static_cast<double>(width) * ratio)),
+		int(std::lround(static_cast<double>(totalContentH) * ratio)),
 		QImage::Format_ARGB32_Premultiplied);
 	if (contentImage.isNull()) {
 		controller->showToast(tr::lng_attach_failed(tr::now));
@@ -255,8 +255,8 @@ void TakeMessagesShot(
 	const auto shotH = contentH + padY * 2 + bottomBarH;
 
 	auto finalImage = QImage(
-		qRound(static_cast<double>(shotW) * ratio),
-		qRound(static_cast<double>(shotH) * ratio),
+		int(std::lround(static_cast<double>(shotW) * ratio)),
+		int(std::lround(static_cast<double>(shotH) * ratio)),
 		QImage::Format_ARGB32_Premultiplied);
 	if (finalImage.isNull()) {
 		controller->showToast(tr::lng_attach_failed(tr::now));

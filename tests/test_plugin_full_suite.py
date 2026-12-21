@@ -1196,7 +1196,11 @@ def test_android_views_linearlayout():
     from android_views import LinearLayout, TextView
     layout = LinearLayout()
     layout.setOrientation(LinearLayout.VERTICAL)
-    assert layout._props.get("orientation") == LinearLayout.VERTICAL
+    assert layout._props.get("orientation") == 0
+    layout.setOrientation(LinearLayout.HORIZONTAL)
+    assert layout._props.get("orientation") == 1
+    layout.setOrientation(LinearLayout.VERTICAL)
+    assert layout._props.get("orientation") == 0
 
     child1 = TextView()
     child1.setText("Line 1")

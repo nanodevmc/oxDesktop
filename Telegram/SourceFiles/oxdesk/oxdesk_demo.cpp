@@ -38,8 +38,15 @@ namespace Extera::Demo {
 namespace {
 
 bool gEnabled = false;
-QString gView = u"settings"_q;
-QString gScreenshotPath;
+QString &View() {
+	static auto result = u"settings"_q;
+	return result;
+}
+
+QString &ScreenshotPath() {
+	static auto result = QString();
+	return result;
+}
 int gDelayMs = 1000;
 bool gAutoExit = false;
 
@@ -289,7 +296,7 @@ void ShowDemoChats(not_null<Window::Controller*> window) {
 	}));
 }
 
-enum class SectionType {
+enum class SectionType : unsigned char {
 	Appearance,
 	Chats,
 	Plugins,
@@ -368,15 +375,15 @@ void DispatchSection(
 } // namespace
 
 bool IsActive() {
-	return gEnabled || !gScreenshotPath.isEmpty();
+	return gEnabled || !ScreenshotPath().isEmpty();
 }
 
 QString View() {
-	return gView;
+	return View();
 }
 
 QString ScreenshotPath() {
-	return gScreenshotPath;
+	return ScreenshotPath();
 }
 
 int DelayMs() {
@@ -392,12 +399,12 @@ void SetEnabled(bool enabled) {
 }
 
 void SetView(const QString &view) {
-	gView = view;
+	View() = view;
 	gEnabled = true;
 }
 
 void SetScreenshot(const QString &path) {
-	gScreenshotPath = path;
+	ScreenshotPath() = path;
 	gEnabled = true;
 }
 
@@ -455,7 +462,7 @@ void Start(not_null<Window::Controller*> window) {
 			const auto ok = pixmap.save(path, "PNG");
 			std::cout << "[Demo] Saving screenshot to " << path.toStdString()
 				<< " (" << pixmap.width() << "x" << pixmap.height()
-				<< ") result=" << (ok ? "SUCCESS" : "FAILED") << std::endl;
+				<< ") result=" << (ok ? "SUCCESS" : "FAILED") << '\n';
 		}
 		if (exit) {
 			QGuiApplication::quit();

@@ -178,8 +178,14 @@ struct SheetEntry {
 	Fn<void()> close;
 };
 
-std::map<int64, SheetEntry> Sheets;
-std::map<int64, QPointer<QWidget>> Widgets;
+auto &Sheets() {
+	static auto result = std::map<int64, SheetEntry>();
+	return result;
+}
+auto &Widgets() {
+	static auto result = std::map<int64, QPointer<QWidget>>();
+	return result;
+}
 
 constexpr auto kPressScaleDuration = crl::time(120);
 
@@ -278,10 +284,19 @@ private:
 	const int64 _id = 0;
 	bool _enabled = true;
 };
-std::map<int64, QPointer<TouchBridge>> TouchBridges;
+auto &TouchBridges() {
+	static auto result = std::map<int64, QPointer<TouchBridge>>();
+	return result;
+}
 QMutex CanvasMutex;
-std::map<int64, QImage> Canvases;
-std::map<int64, QImage> DecodedBitmaps;
+auto &Canvases() {
+	static auto result = std::map<int64, QImage>();
+	return result;
+}
+auto &DecodedBitmaps() {
+	static auto result = std::map<int64, QImage>();
+	return result;
+}
 qint64 DecodedBitmapBytes = 0;
 QMutex MetricsMutex;
 double DpScale = 0.;
@@ -289,18 +304,18 @@ int WidthPx = 0;
 int HeightPx = 0;
 
 void SetTouchListenerEnabled(QWidget *widget, int64 id, bool enabled) {
-	auto i = TouchBridges.find(id);
-	if (i == TouchBridges.end() || !i->second) {
+	auto i = TouchBridges().find(id);
+	if (i == TouchBridges().end() || !i->second) {
 		if (!enabled) {
 			return;
 		}
 		auto bridge = new TouchBridge(widget, id);
 		bridge->installTree(widget);
-		TouchBridges[id] = bridge;
+		TouchBridges()[id] = bridge;
 		QObject::connect(widget, &QObject::destroyed, [=] {
-			TouchBridges.erase(id);
+			TouchBridges().erase(id);
 		});
-		i = TouchBridges.find(id);
+		i = TouchBridges().find(id);
 	}
 	i->second->setEnabled(enabled);
 }
@@ -772,7 +787,7 @@ void ApplyCommon(QWidget *widget, const QJsonObject &node) {
 		label->setProperty("plugin_touch_listener", node.value(u"touch_listener"_q).toBool());
 		label->updateInput();
 	}
-	Widgets[int64(node.value(u"id"_q).toDouble())] = widget;
+	Widgets()[int64(node.value(u"id"_q).toDouble())] = widget;
 	if (node.contains(u"description"_q)) {
 		widget->setAccessibleDescription(node.value(u"description"_q).toString());
 	}
@@ -829,12 +844,12 @@ void ApplyCommon(QWidget *widget, const QJsonObject &node) {
 [[nodiscard]] QPixmap CanvasPixmap(int64 id) {
 	{
 		QMutexLocker lock(&CanvasMutex);
-		const auto decoded = DecodedBitmaps.find(id);
-		if (decoded != DecodedBitmaps.end()) {
+		const auto decoded = DecodedBitmaps().find(id);
+		if (decoded != DecodedBitmaps().end()) {
 			return QPixmap::fromImage(decoded->second);
 		}
-		const auto it = Canvases.find(id);
-		if (it != Canvases.end()) {
+		const auto it = Canvases().find(id);
+		if (it != Canvases().end()) {
 			return QPixmap::fromImage(it->second);
 		}
 	}
@@ -962,7 +977,7 @@ void RefreshResource(QLabel *label) {
 			}
 		}
 		ApplyCommon(area, node);
-		Widgets[id] = area;
+		Widgets()[id] = area;
 		return area;
 	}
 	if (type == u"textview"_q || type == u"edittext"_q) {
@@ -1093,7 +1108,7 @@ void RefreshResource(QLabel *label) {
 	BuildChildren(node, layout, widget, frame);
 	widget->setLayout(layout);
 	ApplyCommon(widget, node);
-	Widgets[id] = widget;
+	Widgets()[id] = widget;
 	return widget;
 }
 
@@ -1105,10 +1120,10 @@ void RebuildChildren(QWidget *widget, const QJsonObject &payload) {
 	for (const auto &value : children) {
 		const auto view = value.toObject().value(u"view"_q).toObject();
 		const auto id = int64(view.value(u"id"_q).toDouble());
-		const auto it = Widgets.find(id);
-		if (it != Widgets.end() && it->second) {
+		const auto it = Widgets().find(id);
+		if (it != Widgets().end() && it->second) {
 			it->second->deleteLater();
-			Widgets.erase(it);
+			Widgets().erase(it);
 		}
 	}
 	delete widget->layout();
@@ -1178,9 +1193,9 @@ void ApplyUpdate(const QJsonObject &payload) {
 		payload.value(u"op"_q).toString()).arg(id));
 	const auto op = payload.value(u"op"_q).toString();
 	if (op == u"add_view"_q) {
-		const auto parentIt = Widgets.find(
+		const auto parentIt = Widgets().find(
 			int64(payload.value(u"parent"_q).toDouble()));
-		if (parentIt == Widgets.end() || !parentIt->second) {
+		if (parentIt == Widgets().end() || !parentIt->second) {
 			return;
 		}
 		const auto parentWidget = parentIt->second;
@@ -1193,8 +1208,8 @@ void ApplyUpdate(const QJsonObject &payload) {
 		}
 		return;
 	}
-	auto it = Widgets.find(id);
-	if (it == Widgets.end() || !it->second) {
+	auto it = Widgets().find(id);
+	if (it == Widgets().end() || !it->second) {
 		return;
 	}
 	auto widget = it->second;
@@ -1598,11 +1613,11 @@ void PaintOps(QPainter &p, const QJsonArray &ops) {
 		} else if (name == u"bitmap"_q) {
 			QMutexLocker lock(&CanvasMutex);
 			const auto id = op.value(u"bitmap"_q).toInteger();
-			const auto decoded = DecodedBitmaps.find(id);
-			const auto it = Canvases.find(id);
-			const auto image = (decoded != DecodedBitmaps.end())
+			const auto decoded = DecodedBitmaps().find(id);
+			const auto it = Canvases().find(id);
+			const auto image = (decoded != DecodedBitmaps().end())
 				? &decoded->second
-				: (it != Canvases.end() ? &it->second : nullptr);
+				: (it != Canvases().end() ? &it->second : nullptr);
 			if (image) {
 				const auto rect = op.value(u"rect"_q).toArray();
 				if (rect.size() == 4) {
@@ -1656,7 +1671,7 @@ void ShowSheet(const QString &payload) {
 		if (!root) {
 			return;
 		}
-		Sheets[id].root = root;
+		Sheets()[id].root = root;
 		const auto width = SheetWidth();
 		controller->show(Box([=](not_null<Ui::GenericBox*> box) {
 			box->setNoContentMargin(true);
@@ -1685,8 +1700,8 @@ void ShowSheet(const QString &payload) {
 				holderRaw->setViewportHeight(std::max(120,
 					box->window()->height() * std::clamp(value, 40, 100) / 100));
 			}, holderRaw->lifetime());
-			Sheets[id].holder = holderRaw;
-			Sheets[id].close = crl::guard(holderRaw, [=] {
+			Sheets()[id].holder = holderRaw;
+			Sheets()[id].close = crl::guard(holderRaw, [=] {
 				box->closeBox();
 			});
 			QObject::connect(holderRaw, &QObject::destroyed, [=] {
@@ -1695,7 +1710,7 @@ void ShowSheet(const QString &payload) {
 					{ u"type"_q, u"sheet_closed"_q },
 					{ u"id"_q, double(id) },
 				});
-				Sheets.erase(id);
+				Sheets().erase(id);
 			});
 			for (const auto delay : { 100, 1000, 4000 }) {
 				QTimer::singleShot(delay, crl::guard(holderRaw, [=] {
@@ -1723,7 +1738,7 @@ void Update(const QString &payload) {
 	const auto data = QJsonDocument::fromJson(payload.toUtf8()).object();
 	crl::on_main([=] {
 		ApplyUpdate(data);
-		for (auto &pair : Sheets) {
+		for (auto &pair : Sheets()) {
 			if (pair.second.holder && pair.second.root) {
 				pair.second.holder->remeasure();
 			}
@@ -1733,14 +1748,14 @@ void Update(const QString &payload) {
 
 void DismissSheet(int64 id) {
 	crl::on_main([=] {
-		const auto it = Sheets.find(id);
-		if (it != Sheets.end() && it->second.close) {
+		const auto it = Sheets().find(id);
+		if (it != Sheets().end() && it->second.close) {
 			it->second.close();
 		}
-		Sheets.erase(id);
-		for (auto wit = Widgets.begin(); wit != Widgets.end(); ) {
+		Sheets().erase(id);
+		for (auto wit = Widgets().begin(); wit != Widgets().end(); ) {
 			if (!wit->second) {
-				wit = Widgets.erase(wit);
+				wit = Widgets().erase(wit);
 			} else {
 				++wit;
 			}
@@ -1770,9 +1785,9 @@ void RenderCanvas(int64 id, int width, int height, const QString &ops) {
 		PaintOps(p, QJsonDocument::fromJson(ops.toUtf8()).array());
 	}
 	QMutexLocker lock(&CanvasMutex);
-	Canvases[id] = std::move(image);
-	if (Canvases.size() > 128) {
-		Canvases.erase(Canvases.begin());
+	Canvases()[id] = std::move(image);
+	if (Canvases().size() > 128) {
+		Canvases().erase(Canvases().begin());
 	}
 }
 
@@ -1799,15 +1814,15 @@ QSize DecodeBitmap(int64 id, const QByteArray &data, int sample) {
 	}
 	const auto result = image.size();
 	QMutexLocker lock(&CanvasMutex);
-	const auto previous = DecodedBitmaps.find(id);
-	if (previous != DecodedBitmaps.end()) {
+	const auto previous = DecodedBitmaps().find(id);
+	if (previous != DecodedBitmaps().end()) {
 		DecodedBitmapBytes -= previous->second.sizeInBytes();
 	}
 	DecodedBitmapBytes += image.sizeInBytes();
-	DecodedBitmaps[id] = std::move(image);
-	while (DecodedBitmapBytes > qint64(128) * 1024 * 1024 && DecodedBitmaps.size() > 1) {
-		DecodedBitmapBytes -= DecodedBitmaps.begin()->second.sizeInBytes();
-		DecodedBitmaps.erase(DecodedBitmaps.begin());
+	DecodedBitmaps()[id] = std::move(image);
+	while (DecodedBitmapBytes > qint64(128) * 1024 * 1024 && DecodedBitmaps().size() > 1) {
+		DecodedBitmapBytes -= DecodedBitmaps().begin()->second.sizeInBytes();
+		DecodedBitmaps().erase(DecodedBitmaps().begin());
 	}
 	return result;
 }

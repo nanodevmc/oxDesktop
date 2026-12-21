@@ -19,6 +19,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "base/zlib_help.h"
 
 #include <QtWidgets/QFileDialog>
+#include <QtWidgets/QMessageBox>
 #include <QtWidgets/QMenu>
 #include <QtGui/QClipboard>
 #include <QtGui/QContextMenuEvent>
@@ -519,6 +520,8 @@ LastCrashedWindow::LastCrashedWindow(
 			ru ? u"Открыть папку с логами"_q : u"Open logs folder"_q);
 		const auto report = menu.addAction(
 			ru ? u"Создать обращение на GitHub"_q : u"Create a GitHub issue"_q);
+		const auto telegram = menu.addAction(
+			ru ? u"Отправить через Telegram"_q : u"Send via Telegram"_q);
 		const auto stable = menu.addAction(
 			ru ? u"Скачать стабильную версию"_q : u"Download stable release"_q);
 		const auto chosen = menu.exec(_getApp.mapToGlobal(
@@ -528,6 +531,23 @@ LastCrashedWindow::LastCrashedWindow(
 		} else if (chosen == report) {
 			QDesktopServices::openUrl(QUrl(
 				u"https://github.com/nanodevmc/oxDesktop/issues/new?title=Crash"_q));
+		} else if (chosen == telegram) {
+			const auto report = _crashSummary.isEmpty()
+				? u"oxDesktop: previous process did not exit cleanly."_q
+				: _crashSummary;
+			auto lines = report.split('\n');
+			lines.removeIf([](const QString &line) {
+				return line.trimmed().startsWith(u"minidump:"_q);
+			});
+			const auto clean = lines.join('\n').left(3500);
+			const auto prompt = ru
+				? u"Отчёт будет отправлен боту @oxsup_bot от текущего аккаунта.\n\n"_q
+				: u"A short report will be sent to @oxsup_bot from the current account.\n\n"_q;
+			if (QMessageBox::question(this, u"Telegram"_q, prompt + clean)
+				== QMessageBox::Yes) {
+				Core::Sandbox::Instance().setPendingCrashReport(clean);
+				processContinue();
+			}
 		} else if (chosen == stable) {
 			QDesktopServices::openUrl(QUrl(
 				u"https://github.com/nanodevmc/oxDesktop/releases/latest"_q));

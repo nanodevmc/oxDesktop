@@ -1987,10 +1987,13 @@ using WorkerPath = std::string;
 	PyConfig_InitIsolatedConfig(&config);
 	const auto fail = [&](PyStatus status) {
 		if (PyStatus_Exception(status)) {
-			std::fprintf(
-				stderr,
-				"oxd worker: Python init failed: %s\n",
-				status.err_msg ? status.err_msg : "unknown error");
+			if (std::fprintf(
+					stderr,
+					"oxd worker: Python init failed: %s\n",
+					status.err_msg ? status.err_msg : "unknown error") < 0) {
+				PyConfig_Clear(&config);
+				return true;
+			}
 			PyConfig_Clear(&config);
 			return true;
 		}
@@ -2010,7 +2013,7 @@ using WorkerPath = std::string;
 	};
 #ifdef Q_OS_WIN
 	const auto runtime = exeDir + L"python\\";
-	const auto home = runtime;
+	const auto &home = runtime;
 	const auto paths = std::vector<WorkerPath>{
 		runtime + L"python311.zip",
 		runtime + L"Lib",
@@ -2166,7 +2169,9 @@ int RunIsolatedWorker() {
 #endif // Q_OS_LINUX
         const auto exeDir = WorkerExeDir();
         if (exeDir.empty()) {
-                std::fprintf(stderr, "oxd worker: executable path is unknown\n");
+                if (std::fprintf(stderr, "oxd worker: executable path is unknown\n") < 0) {
+				return 74;
+		}
                 return 70;
         }
         if (!InitWorkerInterpreter(exeDir)) {

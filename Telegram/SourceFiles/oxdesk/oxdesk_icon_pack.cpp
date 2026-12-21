@@ -31,6 +31,7 @@
 #include <minizip/unzip.h>
 
 #include <algorithm>
+#include <cmath>
 #include <array>
 #include <limits>
 #include <memory>
@@ -1118,8 +1119,8 @@ bool Paint(QPainter &painter, const QString &resourceName, const QRectF &target)
 	}
 	const auto dpr = painter.device() ? painter.device()->devicePixelRatioF() : 1.0;
 	const auto size = QSize(
-		qBound(1, qCeil(target.width() * dpr), kMaxRenderedSide),
-		qBound(1, qCeil(target.height() * dpr), kMaxRenderedSide));
+		std::clamp(int(std::ceil(target.width() * dpr)), 1, kMaxRenderedSide),
+		std::clamp(int(std::ceil(target.height() * dpr)), 1, kMaxRenderedSide));
 	const auto image = Resolve(resourceName, size);
 	if (image.isNull()) {
 		return false;

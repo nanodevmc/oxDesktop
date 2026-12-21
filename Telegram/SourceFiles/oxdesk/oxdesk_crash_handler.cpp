@@ -7,7 +7,6 @@
 #ifdef Q_OS_WIN
 #include <windows.h>
 #include <dbghelp.h>
-#include <cstdarg>
 #include <cstdio>
 #include <cwchar>
 
@@ -30,19 +29,17 @@ struct Buffer {
 	char data[16 * 1024] = { 0 };
 	int size = 0;
 
-	void append(const char *format, ...) {
+	template <typename ...Args>
+	void append(const char *format, Args... args) {
 		if (size >= int(sizeof(data)) - 1) {
 			return;
 		}
-		va_list args;
-		va_start(args, format);
-		const auto written = _vsnprintf_s(
+		const auto written = _snprintf_s(
 			data + size,
 			sizeof(data) - size,
 			_TRUNCATE,
 			format,
-			args);
-		va_end(args);
+			args...);
 		size = (written < 0) ? int(sizeof(data)) - 1 : (size + written);
 	}
 };

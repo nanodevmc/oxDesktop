@@ -193,7 +193,7 @@ void Launch() {
 	if (nativeBin.isEmpty()) {
 		return;
 	}
-	const auto logDir = cWorkingDir();
+	const auto &logDir = cWorkingDir();
 	QDir().mkpath(logDir);
 	const auto logFile = logDir + u"ox_ws_proxy.log"_q;
 	if (!Logs::PreservePreviousLog(logFile)) {
