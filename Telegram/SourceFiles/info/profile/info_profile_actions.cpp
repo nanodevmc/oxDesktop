@@ -10,6 +10,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "oxdesk/oxdesk_config.h"
 #include "oxdesk/oxdesk_icon_button.h"
 #include "oxdesk/oxdesk_icon_pack.h"
+#include "extera/extera_plugins.h"
 #include "extera/extera_regdate.h"
 #include "extera/extera_streamer.h"
 
@@ -1622,6 +1623,7 @@ BlockPart DetailsFiller::makeInfo() {
 		});
 	};
 
+	auto rowPosition = 0;
 	const auto addInfoLineGeneric = [&](
 			v::text::data &&label,
 			rpl::producer<TextWithEntities> &&text,
@@ -1638,6 +1640,16 @@ BlockPart DetailsFiller::makeInfo() {
 			stMenu);
 		tracker.track(result->add(std::move(line.wrap)));
 
+		const auto colors = Extera::Plugins::ProfileRowStyle(
+			Extera::Plugins::DialogId(_peer), rowPosition++);
+		const auto textColor = QColor(colors.value(u"value"_q).toString());
+		const auto labelColor = QColor(colors.value(u"text"_q).toString());
+		if (textColor.isValid()) {
+			line.text->setTextColorOverride(textColor);
+		}
+		if (labelColor.isValid()) {
+			line.subtext->setTextColorOverride(labelColor);
+		}
 		line.text->setClickHandlerFilter(infoClickFilter);
 		return line;
 	};

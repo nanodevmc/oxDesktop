@@ -68,6 +68,7 @@ struct TableRow {
 	const QString &screen,
 	const QJsonObject &args);
 void ClickTableRow(const QString &token);
+[[nodiscard]] QJsonObject ProfileRowStyle(int64 dialog, int position);
 
 void NotifyNewMessage(not_null<HistoryItem*> item);
 void NotifyAppEvent(const QString &name);

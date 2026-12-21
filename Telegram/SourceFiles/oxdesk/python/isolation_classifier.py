@@ -33,7 +33,7 @@ _STDLIB = frozenset((
 ))
 
 _SDK = frozenset(("base_plugin", "ui", "ui.settings", "ui.bulletin", "ui.alert",
-                  "saved_tags", "file_utils"))
+                  "saved_tags", "file_utils", "sdk_capabilities"))
 
 _MODULE_ATTRS = {
     "http": frozenset(("server",)),
@@ -77,7 +77,7 @@ _MODULE_ATTRS = {
     )),
     "android_utils": frozenset(("log", "run_on_ui_thread", "safe_call", "R", "dp", "get_context")),
     "client_utils": frozenset((
-        "send_message", "send_text", "run_on_queue", "get_selected_account",
+        "send_message", "send_text", "run_on_queue", "get_selected_account", "get_user_config",
         "get_last_fragment", "get_current_fragment",
         "show_info_bulletin", "show_error_bulletin",
     )),

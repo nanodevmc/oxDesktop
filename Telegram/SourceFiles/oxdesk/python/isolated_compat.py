@@ -416,6 +416,22 @@ def _send_text(peer, text, *args, **kwargs):
     _send(peer, text)
 
 
+def _isolated_sdk_capabilities():
+    import sdk_capabilities
+    module = types.ModuleType("sdk_capabilities")
+    capabilities = {"messages.send": 1}
+    module.available = lambda: dict(capabilities)
+    module.supports = lambda name, version=1, capabilities=None: sdk_capabilities.supports(
+        name, version, module.available() if capabilities is None else capabilities)
+    module.missing = lambda requirements, capabilities=None: sdk_capabilities.missing(
+        requirements, module.available() if capabilities is None else capabilities)
+    def require(name, version=1):
+        if not module.supports(name, version):
+            raise RuntimeError("Isolated SDK capability %s v%s is unavailable" % (name, version))
+    module.require = require
+    return module
+
+
 def _make_modules():
     import isolated_files
     base = types.ModuleType("base_plugin")
@@ -457,6 +473,19 @@ def _make_modules():
     client.get_last_fragment = FragmentContext
     client.get_current_fragment = FragmentContext
     client.get_selected_account = lambda: 0
+    class UserConfig:
+        def __init__(self):
+            data = _call("client.account", {})
+            self.currentAccount = int(data["account"])
+            self.clientUserId = int(data["user_id"])
+
+        def getClientUserId(self):
+            return self.clientUserId
+
+        def isClientActivated(self):
+            return bool(self.clientUserId)
+
+    client.get_user_config = lambda account=None: UserConfig()
     client.show_info_bulletin = lambda message, *a, **k: _toast(message)
     client.show_error_bulletin = lambda message, *a, **k: _toast(message)
     client.__getattr__ = lambda name: _Unsupported("client_utils").__getattr__(name)
@@ -469,6 +498,7 @@ def _make_modules():
         "ui.alert": alert,
         "android_utils": android,
         "client_utils": client,
+        "sdk_capabilities": _isolated_sdk_capabilities(),
     }
 
 

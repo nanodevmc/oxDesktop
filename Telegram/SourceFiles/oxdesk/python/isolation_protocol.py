@@ -32,7 +32,7 @@ COMPAT_CAPABILITIES = BASE_CAPABILITIES + (
     "files.path", "files.read", "files.write", "files.delete", "files.list", "files.mkdir",
     "http.open", "http.read", "http.close",
     "server.open", "server.poll", "server.reply", "server.close",
-    "files.exists", "files.replace",
+    "files.exists", "files.replace", "client.account",
 )
 CAPABILITIES = frozenset(COMPAT_CAPABILITIES)
 
@@ -112,7 +112,10 @@ def decode_frame(data: bytes) -> Dict[str, Any]:
 def _validate_request_args(capability: str, args: Any) -> None:
     if not isinstance(args, dict):
         raise ProtocolError("capability args must be an object")
-    if capability == "host.log":
+    if capability == "client.account":
+        if args:
+            raise ProtocolError("client.account expects no arguments")
+    elif capability == "host.log":
         if set(args) != {"message"} or not isinstance(args["message"], str):
             raise ProtocolError("host.log expects only a string message")
         if len(args["message"]) > MAX_LOG_CHARS:
@@ -364,7 +367,7 @@ def dispatch_capability(
     send_callback=None,
     ui_callback=None,
     tags_callback=None,
-    files_callback=None, http_callback=None, server_callback=None,
+    files_callback=None, http_callback=None, server_callback=None, client_callback=None,
 ) -> bytes:
     """Validate and dispatch one request through explicit broker callbacks.
 
@@ -421,6 +424,10 @@ def dispatch_capability(
             if files_callback is None:
                 raise ProtocolError("capability is not brokered")
             result = files_callback(plugin_id, capability, args)
+        elif capability == "client.account":
+            if client_callback is None:
+                raise ProtocolError("capability is not brokered")
+            result = client_callback(plugin_id)
         elif capability == "messages.send":
             if send_callback is None:
                 raise ProtocolError("capability is not brokered")

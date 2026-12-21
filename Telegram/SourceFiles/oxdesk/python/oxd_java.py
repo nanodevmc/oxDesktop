@@ -2243,6 +2243,10 @@ def _register(*classes):
             _CLASSES[name] = cls
 
 
+import profile_compat
+
+_register(profile_compat.ListAdapter, profile_compat.TextDetailCell)
+
 _register(Object, Runnable, Integer, Long, Short, Byte, Float, Double, Boolean, Character, String,
           StringBuilder, System, Thread, Math, Class, ArrayList, HashMap, HashSet, Locale, Date,
           Random, UUID, Collections, Arrays, File, Calendar, ByteOrder, ByteBuffer, Color, ClassLoader,
