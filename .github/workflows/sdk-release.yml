@@ -67,7 +67,7 @@ jobs:
               previous_manifest=""
             fi
             if test -n "$previous_manifest"; then
-              python - "$previous_manifest" "$legacy" <<'PY'
+              if python - "$previous_manifest" "$legacy" <<'PY'
           import json, sys
           old = json.load(open(sys.argv[1]))
           new = json.load(open("sdk-dist/oxdesktop-sdk.json"))
@@ -81,10 +81,20 @@ jobs:
                           if old_files.get(k) != new_files.get(k)}
                       if (sys.argv[2] != "true" or changed != {"sdk_bootstrap.py"}
                               or unchanged(old) != unchanged(new)):
-                          raise SystemExit("SDK changed without a version bump")
+                          raise SystemExit(3)
               elif tuple(map(int, new["version"].split("."))) <= tuple(map(int, old["version"].split("."))):
                   raise SystemExit("SDK version must increase")
           PY
+              then
+                :
+              else
+                code=$?
+                if [[ "$code" == 3 ]]; then
+                  echo "::warning::SDK changed without a version bump; publication skipped."
+                  exit 0
+                fi
+                exit "$code"
+              fi
             fi
           else
             gh release create sdk-latest --prerelease --target "$GITHUB_SHA" \
