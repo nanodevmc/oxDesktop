@@ -151,8 +151,10 @@ void Proceed(const std::shared_ptr<State>& state, not_null<Main::Account*> to) {
 				const auto path = TempFolder() + u"/photo.jpg"_q;
 				if (image->original().save(path, "JPG", 95)) {
 					part.path = path;
+					part.photoMedia = nullptr;
+				} else {
+					ready = false;
 				}
-				part.photoMedia = nullptr;
 			} else {
 				ready = false;
 			}
