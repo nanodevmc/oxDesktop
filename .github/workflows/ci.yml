@@ -43,8 +43,7 @@ jobs:
     secrets: inherit
 
   cpp-quality:
-    if: always() && github.event_name != 'release' && (needs.windows.result == 'success' || needs.windows.result == 'skipped')
-    needs: windows
+    if: github.event_name != 'release'
     permissions:
       contents: read
       actions: read
