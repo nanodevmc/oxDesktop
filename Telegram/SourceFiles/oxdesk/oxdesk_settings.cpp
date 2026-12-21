@@ -777,9 +777,9 @@ void PaintGesturesPreview(
 		const auto labelHeight = font->height + 6;
 		const auto labelRect = QRect(
 			out
-				? int(bubble.x() - labelWidth - skip / 2)
-				: int(bubble.right() + skip / 2),
-			int(bubble.y() + (height - labelHeight) / 2),
+				? int(bubble.x() - labelWidth - skip / 2.)
+				: int(bubble.right() + skip / 2.),
+			int(bubble.y() + (height - labelHeight) / 2.),
 			labelWidth,
 			labelHeight);
 		p.setBrush(st::activeButtonBg);
@@ -1855,7 +1855,7 @@ void ChooseMonetImage(not_null<Window::SessionController*> controller) {
 						controller->showToast(tr::lng_oxd_monet_image_error(tr::now));
 						return;
 					}
-					Config().setInt(u"monet_image_seed"_q, seed->rgb() & 0xFFFFFF);
+					Config().setInt(u"monet_image_seed"_q, int(seed->rgb() & 0xFFFFFF));
 					Config().setBool(u"monet_theme_accent"_q, false);
 					Config().setBool(u"monet_image_enabled"_q, true);
 					Config().setBool(u"monet_colors"_q, true);
