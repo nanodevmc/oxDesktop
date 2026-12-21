@@ -36,6 +36,9 @@ _SDK = frozenset(("base_plugin", "ui", "ui.settings", "ui.bulletin", "ui.alert",
                   "saved_tags", "file_utils"))
 
 _MODULE_ATTRS = {
+    "http": frozenset(("server",)),
+    "http.server": frozenset(("HTTPServer", "ThreadingHTTPServer", "BaseHTTPRequestHandler",
+                               "SimpleHTTPRequestHandler", "CGIHTTPRequestHandler", "HTTPStatus")),
     "file_utils": frozenset((
         "get_plugins_dir", "get_plugin_dir", "get_plugin_cache_dir", "get_cache_dir",
         "get_files_dir", "get_images_dir", "get_videos_dir", "get_audios_dir",
@@ -50,18 +53,24 @@ _MODULE_ATTRS = {
     "android.view": frozenset(("View", "ViewGroup", "Gravity")),
     "android.widget": frozenset(("TextView", "EditText", "LinearLayout", "FrameLayout", "ScrollView")),
     "android.graphics.drawable": frozenset(("ColorDrawable", "GradientDrawable")),
-    "android.graphics": frozenset(("Typeface",)),
+    "android.graphics": frozenset(("Typeface", "Color", "RectF", "Path", "Paint",
+                                   "PorterDuff", "PorterDuffColorFilter", "Shader",
+                                   "LinearGradient", "RadialGradient")),
     "android.util": frozenset(("TypedValue",)),
     "android.text": frozenset(("TextWatcher", "InputFilter", "TextUtils")),
     "android.content.pm": frozenset(("ActivityInfo",)),
     "android.view.inputmethod": frozenset(("EditorInfo",)),
     "android.content": frozenset(("DialogInterface", "Context")),
+    "android.net": frozenset(("Uri",)),
+    "dalvik.system": frozenset(("DexClassLoader", "InMemoryDexClassLoader", "PathClassLoader")),
+    "java.nio": frozenset(("ByteBuffer",)),
     "android.app": frozenset(("AlertDialog", "Activity")),
     "android.webkit": frozenset(("CookieManager",)),
     "org.telegram.ui.ActionBar": frozenset(("AlertDialog", "Theme", "BottomSheet")),
     "hook_utils": frozenset(("find_class",)),
     "org.telegram.ui": frozenset(("ChatActivity",)),
     "org.telegram.messenger": frozenset(("SendMessagesHelper", "MessagesController", "UserObject")),
+    "org.telegram.tgnet": frozenset(("TLRPC", "ConnectionsManager")),
     "org.telegram.ui.Components": frozenset((
         "ChatActivityEnterView", "EditTextBoldCursor", "EditTextEmoji",
         "PhotoViewerCaptionEnterView", "BottomSheet", "LayoutHelper", "ScaleStateListAnimator",
@@ -164,11 +173,8 @@ def check(source, meta=None):
             name = getattr(func, "attr", getattr(func, "id", ""))
             if (name in class_loaders or name == "jclass") and node.args:
                 value = node.args[0]
-                if (isinstance(value, ast.Constant) and isinstance(value.value, str)
-                        and value.value in ("dalvik.system.DexClassLoader",
-                                            "dalvik.system.InMemoryDexClassLoader",
-                                            "dalvik.system.PathClassLoader")):
-                    reasons.append("import " + value.value)
+                if (not isinstance(value, ast.Constant) or not isinstance(value.value, str)):
+                    reasons.append("dynamic Java class lookup")
             if name == "add_hook":
                 literal = (node.args and isinstance(node.args[0], ast.Constant)
                            and isinstance(node.args[0].value, str))

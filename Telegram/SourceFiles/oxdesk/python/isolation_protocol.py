@@ -31,6 +31,7 @@ COMPAT_CAPABILITIES = BASE_CAPABILITIES + (
     "tags.get", "tags.rename",
     "files.path", "files.read", "files.write", "files.delete", "files.list", "files.mkdir",
     "http.open", "http.read", "http.close",
+    "server.open", "server.poll", "server.reply", "server.close",
     "files.exists", "files.replace",
 )
 CAPABILITIES = frozenset(COMPAT_CAPABILITIES)
@@ -147,6 +148,25 @@ def _validate_request_args(capability: str, args: Any) -> None:
             if (not isinstance(title, str) or len(title) > 12
                     or any(ord(char) < 32 or ord(char) == 127 for char in title)):
                 raise ProtocolError("Invalid saved tag title")
+    elif capability.startswith("server."):
+        def valid_id(value):
+            return (isinstance(value, str) and len(value) == 32
+                    and all(c in "0123456789abcdef" for c in value))
+
+        if capability == "server.open":
+            if (set(args) != {"host", "port"} or args["host"] not in ("", "localhost", "127.0.0.1")
+                    or type(args["port"]) is not int or not 0 <= args["port"] <= 65535):
+                raise ProtocolError("Invalid loopback server address")
+        elif capability in ("server.poll", "server.close", "server.reply"):
+            expected = {"id", "request", "data"} if capability == "server.reply" else {"id"}
+            if set(args) != expected or not valid_id(args["id"]):
+                raise ProtocolError("Invalid loopback server id")
+            if capability == "server.reply" and (
+                    not valid_id(args["request"]) or not isinstance(args["data"], str)
+                    or len(args["data"]) > 32000):
+                raise ProtocolError("Invalid loopback server response")
+        else:
+            raise ProtocolError("Invalid loopback server operation")
     elif capability.startswith("http."):
         if capability == "http.open":
             if (set(args) != {"url", "method", "headers"}
@@ -172,6 +192,10 @@ def _validate_request_args(capability: str, args: Any) -> None:
                 raise ProtocolError("invalid plugin directory")
         else:
             keys = {"path"}
+            if capability == "files.read" and "offset" in args:
+                keys.add("offset")
+                if type(args["offset"]) is not int or not 0 <= args["offset"] <= 8 * 1024 * 1024:
+                    raise ProtocolError("Invalid plugin file offset")
             if capability == "files.write":
                 keys.add("content")
             if capability == "files.replace":
@@ -340,7 +364,7 @@ def dispatch_capability(
     send_callback=None,
     ui_callback=None,
     tags_callback=None,
-    files_callback=None, http_callback=None,
+    files_callback=None, http_callback=None, server_callback=None,
 ) -> bytes:
     """Validate and dispatch one request through explicit broker callbacks.
 
@@ -385,6 +409,10 @@ def dispatch_capability(
             if tags_callback is None:
                 raise ProtocolError("capability is not brokered")
             result = tags_callback(plugin_id, capability, args)
+        elif capability.startswith("server."):
+            if server_callback is None:
+                raise ProtocolError("capability is not brokered")
+            result = server_callback(plugin_id, capability, args)
         elif capability.startswith("http."):
             if http_callback is None:
                 raise ProtocolError("capability is not brokered")

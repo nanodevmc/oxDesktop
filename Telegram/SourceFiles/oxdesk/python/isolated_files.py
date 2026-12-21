@@ -4,6 +4,19 @@ import pathlib
 import types
 
 
+def _read_bytes(call, path):
+    parts = []
+    offset = 0
+    while offset <= 8 * 1024 * 1024:
+        data = call("files.read", {"path": os.fspath(path), "offset": offset})
+        chunk = base64.b64decode(data)
+        parts.append(chunk)
+        offset += len(chunk)
+        if len(chunk) < 30000 and offset <= 8 * 1024 * 1024:
+            return b"".join(parts)
+    raise ValueError("Plugin file exceeds transfer limit")
+
+
 def module(plugin_id, call):
     result = types.ModuleType("file_utils")
 
@@ -38,8 +51,10 @@ def module(plugin_id, call):
     result.ensure_dir_exists = mkdir
 
     def read_bytes(path):
-        data = invoke("files.read", path=os.fspath(path))
-        return base64.b64decode(data) if data is not None else None
+        try:
+            return _read_bytes(call, path)
+        except Exception:
+            return None
 
     def write_bytes(path, content):
         data = base64.b64encode(bytes(content)).decode("ascii")
@@ -84,8 +99,7 @@ def pathlib_module(call):
             call("files.mkdir", {"path": str(self)})
 
         def read_bytes(self):
-            data = call("files.read", {"path": str(self)})
-            return base64.b64decode(data)
+            return _read_bytes(call, self)
 
         def read_text(self, encoding=None, errors=None):
             return self.read_bytes().decode(encoding or "utf-8", errors or "strict")

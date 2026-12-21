@@ -42,8 +42,10 @@ def request(plugin_id, capability, args):
         return True
     if capability == "files.read":
         with regular_file(path, False) as handle:
-            data = handle.read(30001)
-        if len(data) > 30000:
+            if "offset" in args:
+                handle.seek(args["offset"])
+            data = handle.read(30000 if "offset" in args else 30001)
+        if "offset" not in args and len(data) > 30000:
             raise ValueError("Plugin file exceeds transfer limit")
         return base64.b64encode(data).decode("ascii")
     if capability == "files.write":

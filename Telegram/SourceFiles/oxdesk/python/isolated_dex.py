@@ -1,0 +1,157 @@
+"""DEX loading within the isolated worker, without client bindings."""
+
+import io
+import re
+import zipfile
+
+
+class ByteBuffer:
+    def __init__(self, data):
+        self._data = bytearray(data if isinstance(data, (bytes, bytearray, memoryview))
+                               else (value & 255 for value in data))
+        self._position = 0
+        self._limit = len(self._data)
+
+    @staticmethod
+    def wrap(data, offset=0, length=None):
+        result = ByteBuffer(data)
+        length = len(result._data) - offset if length is None else length
+        if offset < 0 or length < 0 or offset + length > len(result._data):
+            raise ValueError("Invalid buffer range")
+        return result.position(offset).limit(offset + length)
+
+    @staticmethod
+    def allocate(capacity):
+        return ByteBuffer(bytes(capacity))
+
+    allocateDirect = allocate
+
+    def array(self):
+        return self._data
+
+    def capacity(self):
+        return len(self._data)
+
+    def remaining(self):
+        return self._limit - self._position
+
+    def hasRemaining(self):
+        return self.remaining() > 0
+
+    def get(self, index=None):
+        position = self._position if index is None else int(index)
+        if not 0 <= position < self._limit:
+            raise IndexError("Buffer underflow")
+        value = self._data[position]
+        if index is None:
+            self._position += 1
+        return value if value < 128 else value - 256
+
+    def put(self, value):
+        data = bytes((value & 255,)) if isinstance(value, int) else bytes(x & 255 for x in value)
+        if len(data) > self.remaining():
+            raise IndexError("Buffer overflow")
+        self._data[self._position:self._position + len(data)] = data
+        self._position += len(data)
+        return self
+
+    def flip(self):
+        self._limit, self._position = self._position, 0
+        return self
+
+    def rewind(self):
+        self._position = 0
+        return self
+
+    def clear(self):
+        self._position, self._limit = 0, len(self._data)
+        return self
+
+    def position(self, value=None):
+        if value is None:
+            return self._position
+        if not 0 <= int(value) <= self._limit:
+            raise ValueError("Invalid buffer position")
+        self._position = int(value)
+        return self
+
+    def limit(self, value=None):
+        if value is None:
+            return self._limit
+        if not 0 <= int(value) <= len(self._data):
+            raise ValueError("Invalid buffer limit")
+        self._limit = int(value)
+        self._position = min(self._position, self._limit)
+        return self
+
+
+class ClassLoader:
+    def __init__(self, parent=None):
+        self.parent = parent
+
+    def getParent(self):
+        return self.parent
+
+    def loadClass(self, name, resolve=False):
+        if self.parent is not None:
+            return self.parent.loadClass(name, resolve)
+        raise LookupError(str(name))
+
+
+class InMemoryDexClassLoader(ClassLoader):
+    def __init__(self, buffer, parent=None):
+        from dex_bridge import DexModule
+
+        super().__init__(parent)
+        buffers = buffer if isinstance(buffer, (list, tuple)) else (buffer,)
+        if not 0 < len(buffers) <= 32:
+            raise ValueError("Invalid DEX buffer count")
+        from dex_bridge import _MAX_DEX
+        if sum(item.remaining() if isinstance(item, ByteBuffer) else len(item)
+               for item in buffers) > _MAX_DEX:
+            raise ValueError("Oversized DEX buffer")
+        self.modules = []
+        for item in buffers:
+            data = (item.array()[item.position():item.limit()]
+                    if isinstance(item, ByteBuffer) else bytes(item))
+            self.modules.append(DexModule(data, isolated=True))
+        self.module = self.modules[0]
+
+    def loadClass(self, name, resolve=False):
+        if self.parent is not None:
+            try:
+                return self.parent.loadClass(name, resolve)
+            except LookupError:
+                pass
+        for module in self.modules:
+            found = module.load_class(str(name))
+            if found is not None:
+                return found
+        raise LookupError(str(name))
+
+
+class DexClassLoader(InMemoryDexClassLoader):
+    def __init__(self, dexPath, optimizedDirectory=None, librarySearchPath=None, parent=None):
+        import file_utils
+        from dex_bridge import _MAX_DEX
+
+        data = file_utils.read_file_bytes(dexPath)
+        if data is None:
+            raise PermissionError("DEX file is outside the plugin's permitted files")
+        if len(data) > _MAX_DEX:
+            raise ValueError("Oversized DEX file")
+        stream = io.BytesIO(data)
+        if zipfile.is_zipfile(stream):
+            with zipfile.ZipFile(stream) as archive:
+                entries = sorted((entry for entry in archive.infolist()
+                                  if re.fullmatch(r"classes(?:[2-9]|[1-9][0-9]+)?\.dex", entry.filename)),
+                                 key=lambda entry: (len(entry.filename), entry.filename))
+                if (not entries or entries[0].filename != "classes.dex" or len(entries) > 32
+                        or len({entry.filename for entry in entries}) != len(entries)
+                        or sum(e.file_size for e in entries) > _MAX_DEX):
+                    raise ValueError("Oversized DEX file")
+                data = [archive.read(entry) for entry in entries]
+        super().__init__(data, parent)
+
+
+PathClassLoader = DexClassLoader

@@ -685,6 +685,11 @@ def dynamic_proxy(*interfaces):
 def modules(existing):
     import types
     from android_webkit import CookieManager, ScaleStateListAnimator
+    import isolated_graphics
+    import isolated_dex
+    import isolated_tgnet
+    import isolated_compat
+    from isolated_uri import Uri
     result = dict(existing)
 
     def module(name):
@@ -701,10 +706,15 @@ def modules(existing):
         "android.view": (View, ViewGroup, Gravity),
         "android.widget": (TextView, EditText, LinearLayout, FrameLayout, ScrollView),
         "android.graphics.drawable": (ColorDrawable, GradientDrawable),
-        "android.graphics": (Typeface,),
+        "android.graphics": (Typeface, *isolated_graphics.EXPORTS),
         "android.util": (TypedValue,),
         "android.text": (TextWatcher, InputFilter, TextUtils),
         "android.content": (DialogInterface, Context),
+        "android.net": (Uri,),
+        "dalvik.system": (isolated_dex.DexClassLoader, isolated_dex.InMemoryDexClassLoader,
+                          isolated_dex.PathClassLoader),
+        "java.nio": (isolated_dex.ByteBuffer,),
+        "org.telegram.tgnet": (isolated_tgnet.TLRPC,),
         "android.content.pm": (ActivityInfo,),
         "android.view.inputmethod": (EditorInfo,),
         "android.app": (AlertDialog, Activity),
@@ -716,9 +726,20 @@ def modules(existing):
         target = module(name)
         for cls in classes:
             setattr(target, cls.__name__, cls)
+    module("dalvik.system").PathClassLoader = isolated_dex.PathClassLoader
+    module("org.telegram.tgnet").ConnectionsManager = isolated_tgnet.ConnectionsManager(
+        isolated_compat._call)
     java = result["java"]
     original = java.jclass
     classes = {
+        **{"android.graphics." + cls.__name__: cls for cls in isolated_graphics.EXPORTS},
+        "android.net.Uri": Uri,
+        "dalvik.system.DexClassLoader": isolated_dex.DexClassLoader,
+        "dalvik.system.InMemoryDexClassLoader": isolated_dex.InMemoryDexClassLoader,
+        "dalvik.system.PathClassLoader": isolated_dex.PathClassLoader,
+        "java.nio.ByteBuffer": isolated_dex.ByteBuffer,
+        "org.telegram.tgnet.TLRPC": isolated_tgnet.TLRPC,
+        "org.telegram.tgnet.ConnectionsManager": module("org.telegram.tgnet").ConnectionsManager,
         "java.lang.Runnable": Runnable,
         "android.view.View$OnClickListener": View.OnClickListener,
         "android.content.DialogInterface$OnClickListener": DialogInterface.OnClickListener,
