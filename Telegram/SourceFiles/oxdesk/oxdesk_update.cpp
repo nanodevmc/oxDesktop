@@ -1,4 +1,5 @@
 #include "oxdesk/oxdesk_update.h"
+#include "oxdesk/oxdesk_update_version.h"
 
 #include "oxdesk/oxdesk_changelog.h"
 #include "extera/extera_plugins.h"
@@ -81,40 +82,8 @@ State &Instance() {
 	return result;
 }
 
-[[nodiscard]] std::vector<int> Parse(QString version) {
-	if (version.startsWith('v') || version.startsWith('V')) {
-		version = version.mid(1);
-	}
-	const auto paren = version.indexOf('(');
-	if (paren >= 0) {
-		version = version.left(paren);
-	}
-	const auto dash = version.indexOf('-');
-	if (dash >= 0) {
-		version = version.left(dash);
-	}
-	version = version.trimmed();
-	auto result = std::vector<int>();
-	for (const auto &part : version.split('.')) {
-		auto digits = QString();
-		for (const auto ch : part) {
-			if (!ch.isDigit()) {
-				break;
-			}
-			digits += ch;
-		}
-		if (!digits.isEmpty()) {
-			result.push_back(digits.toInt());
-		}
-	}
-	while (result.size() < 4) {
-		result.push_back(0);
-	}
-	return result;
-}
-
 [[nodiscard]] std::vector<int> Current() {
-	return Parse(QString::fromLatin1(AppVersionStr));
+	return ParseVersion(QString::fromLatin1(AppVersionStr));
 }
 
 [[nodiscard]] bool Installed() {
@@ -368,9 +337,9 @@ void Check(const Fn<void(CheckResult)>& done = nullptr) {
 			state.downloaded.clear();
 			state.installAfterDownload = false;
 		}
-		const auto remoteVer = Parse(tag);
+		const auto remoteVer = ParseVersion(tag);
 		const auto currentVer = Current();
-		const auto appVer = Parse(QString::fromLatin1(APP_VERSION));
+		const auto appVer = ParseVersion(QString::fromLatin1(APP_VERSION));
 		if (!proxyAssetUrl.isEmpty()
 			&& ((remoteVer > currentVer && remoteVer > appVer)
 				|| !QFile::exists(LocalProxyPath()))) {
@@ -560,7 +529,7 @@ void ShowUpdateBox(not_null<Window::SessionController*> controller) {
 					tr::now, lt_version, VersionText());
 			}
 			const auto current = Current();
-			const auto latest = Parse(Instance().version);
+			const auto latest = ParseVersion(Instance().version);
 			if (current > latest) {
 				return tr::lng_oxd_update_latest_release(
 					tr::now, lt_version, Instance().version);

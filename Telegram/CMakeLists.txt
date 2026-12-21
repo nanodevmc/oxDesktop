@@ -2208,6 +2208,8 @@ PRIVATE
     settings/sections/settings_active_sessions.h
     oxdesk/oxdesk_app_icon.cpp
     oxdesk/oxdesk_app_icon.h
+    oxdesk/oxdesk_icon_pack_validation.cpp
+    oxdesk/oxdesk_icon_pack_validation.h
     oxdesk/oxdesk_icon_pack.cpp
     oxdesk/oxdesk_icon_pack.h
     oxdesk/oxdesk_config.h
@@ -2223,6 +2225,10 @@ PRIVATE
     extera/extera_lang.h
     oxdesk/oxdesk_pdf_viewer.cpp
     oxdesk/oxdesk_pdf_viewer.h
+    oxdesk/oxdesk_plugin_qt_types.cpp
+    oxdesk/oxdesk_plugin_qt_types.h
+    oxdesk/oxdesk_plugin_hash.cpp
+    oxdesk/oxdesk_plugin_hash.h
     oxdesk/oxdesk_plugin_trust.cpp
     oxdesk/oxdesk_plugin_trust.h
     extera/extera_round_video.cpp
@@ -2249,6 +2255,8 @@ PRIVATE
     extera/extera_navigation.h
     extera/extera_streamer.cpp
     extera/extera_streamer.h
+    oxdesk/oxdesk_update_version.cpp
+    oxdesk/oxdesk_update_version.h
     oxdesk/oxdesk_update.cpp
     oxdesk/oxdesk_update.h
     extera/extera_utils.h

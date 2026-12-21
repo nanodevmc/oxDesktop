@@ -1,4 +1,5 @@
 #include "oxdesk/oxdesk_plugin_trust.h"
+#include "oxdesk/oxdesk_plugin_hash.h"
 
 #include "apiwrap.h"
 #include "base/flat_set.h"
@@ -271,16 +272,6 @@ bool IsTrustedChannel(not_null<PeerData*> peer) {
 	}
 	const auto bare = uint64(peerToChannel(peer->id).bare);
 	return ranges::contains(TrustedChannels(), bare);
-}
-
-QString Sha256(const QString &path) {
-	auto file = QFile(path);
-	if (!file.open(QIODevice::ReadOnly)) {
-		return QString();
-	}
-	auto hash = QCryptographicHash(QCryptographicHash::Sha256);
-	hash.addData(&file);
-	return QString::fromLatin1(hash.result().toHex());
 }
 
 void Verify(
