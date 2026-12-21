@@ -50,13 +50,13 @@ private:
 		Part part = Part::Body;
 	};
 
-	void ellipsoid(
-		QVector3D center,
-		QVector3D radius,
-		QColor color,
-		Part part,
-		float tilt = 0,
-		float taper = 0);
+	struct EllipsoidShape {
+		QVector3D center;
+		QVector3D radius;
+		float tilt = 0;
+		float taper = 0;
+	};
+	void ellipsoid(EllipsoidShape shape, QColor color, Part part);
 	void cone(
 		QVector3D bottom,
 		QVector3D top,
