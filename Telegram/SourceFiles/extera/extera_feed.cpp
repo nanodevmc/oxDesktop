@@ -880,9 +880,9 @@ void FeedWidget::refresh() {
 }
 
 rpl::producer<Data::MessagesSlice> FeedWidget::listSource(
-		Data::MessagePosition aroundId,
-		int limitBefore,
-		int limitAfter) {
+		Data::MessagePosition,
+		int,
+		int) {
 	return rpl::single(
 		rpl::empty
 	) | rpl::then(

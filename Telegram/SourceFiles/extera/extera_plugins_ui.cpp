@@ -211,8 +211,8 @@ void ShowPluginError(
 void ShowInput(
 		not_null<Window::SessionController*> controller,
 		const QString &title,
-		const QString &value,
 		bool multiline,
+		const QString &value,
 		const Fn<void(QString)>& done) {
 	controller->show(Box([=](not_null<Ui::GenericBox*> box) {
 		box->setTitle(rpl::single(title));
@@ -504,14 +504,14 @@ struct PortPrompt {
 void AskForPortAnswer(
 		not_null<Window::SessionController*> controller,
 		QJsonObject prepared,
-		PortPrompt prompt) {
+		const PortPrompt &prompt) {
 	QGuiApplication::clipboard()->setText(prompt.text);
 	controller->showToast(prompt.copiedMessage);
 	ShowInput(
 		controller,
 		tr::lng_oxd_plugin_port_answer(tr::now),
-		QString(),
 		true,
+		QString(),
 		[=](QString answer) {
 			const auto result = Call(u"port_check"_q, QJsonObject{
 				{ u"prepared"_q, prepared },
@@ -734,7 +734,7 @@ void FillSettings(
 				st::settingsButtonNoIcon);
 			const auto multiline = item.value(u"multiline"_q).toBool();
 			button->setClickedCallback([=] {
-				ShowInput(controller, title, current->current(), multiline, [=](
+				ShowInput(controller, title, multiline, current->current(), [=](
 						const QString& value) {
 					*current = value;
 					changed(index, value);
@@ -778,7 +778,7 @@ void FillSettings(
 				}
 				const auto format = [=](float value) {
 					const auto rounded = int(std::round(value));
-					return (std::abs(value - rounded) < 0.001f)
+					return (std::abs(value - float(rounded)) < 0.001f)
 						? QString::number(rounded)
 						: QString::number(value, 'f', 1);
 				};
@@ -2300,8 +2300,8 @@ public:
 		QColor color,
 		const style::icon &icon,
 		const QString &title,
-		const QString &about,
-		Chevron chevron)
+		Chevron chevron,
+		const QString &about)
 	: AbstractButton(parent)
 	, _color(color)
 	, _icon(icon)
@@ -2660,8 +2660,8 @@ void ShowThreatsBox(
 					ThreatColor(threat.level),
 					*threat.icon,
 					threat.title,
-					threat.about,
-					expandable ? Chevron::Down : Chevron::None));
+					expandable ? Chevron::Down : Chevron::None,
+					threat.about));
 				if (!expandable) {
 					row->setAttribute(Qt::WA_TransparentForMouseEvents);
 					continue;
@@ -2754,8 +2754,8 @@ void AddThreatsSummary(
 		color,
 		(danger || attention) ? st::exteraThreatAlert : st::exteraThreatOk,
 		title,
-		about,
-		threats.empty() ? Chevron::None : Chevron::Right));
+		threats.empty() ? Chevron::None : Chevron::Right,
+		about));
 	if (threats.empty()) {
 		row->setAttribute(Qt::WA_TransparentForMouseEvents);
 		return;

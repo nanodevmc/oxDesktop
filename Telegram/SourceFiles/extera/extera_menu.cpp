@@ -48,14 +48,18 @@ namespace {
 
 constexpr auto kMaxQuickActions = 5;
 
+struct DetailText {
+	QString title;
+	QString value;
+};
+
 class DetailAction final : public Ui::Menu::ItemBase {
 public:
 	DetailAction(
 		not_null<Ui::Menu::Menu*> parent,
 		const style::Menu &st,
 		const style::icon *icon,
-		const QString &title,
-		const QString &value);
+		const DetailText &text);
 
 	bool isEnabled() const override;
 
@@ -76,13 +80,12 @@ DetailAction::DetailAction(
 	not_null<Ui::Menu::Menu*> parent,
 	const style::Menu &st,
 	const style::icon *icon,
-	const QString &title,
-	const QString &value)
+	const DetailText &text)
 : ItemBase(parent, st)
 , _st(st)
 , _icon(icon)
-, _title(title)
-, _value(value) {
+, _title(text.title)
+, _value(text.value) {
 	_height = _st.itemPadding.top()
 		+ _st.itemStyle.font->height
 		+ st::normalFont->height
@@ -384,8 +387,7 @@ void FillDetails(
 			menu->menu(),
 			st,
 			icon,
-			title,
-			value));
+			DetailText{ title, value }));
 	};
 
 	add(

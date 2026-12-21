@@ -234,7 +234,7 @@ void CollectRecentMessages(int limit, FnBuild &&append) {
 }
 
 void Request(
-		Fn<void(QString answer, bool ok)> done,
+		const Fn<void(QString answer, bool ok)>& done,
 		const Fn<void(QString partial)>& progress) {
 	const auto manager = EnsureManager();
 	const auto provider = Int(u"ai_chat_provider"_q);

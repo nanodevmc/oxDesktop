@@ -1530,7 +1530,7 @@ void PaintOps(QPainter &p, const QJsonArray &ops) {
 			const auto positions = gradient.value(u"positions"_q).toArray();
 			for (auto i = 0; i != colors.size(); ++i) {
 				brush.setColorAt(positions.size() == colors.size()
-					? positions[i].toDouble() : double(i) / (colors.size() - 1),
+					? positions[i].toDouble() : double(i) / double(colors.size() - 1),
 					FromArgb(colors[i].toInteger()));
 			}
 			p.setBrush(brush);
@@ -1541,7 +1541,7 @@ void PaintOps(QPainter &p, const QJsonArray &ops) {
 			const auto positions = gradient.value(u"positions"_q).toArray();
 			for (auto i = 0; i != colors.size(); ++i) {
 				brush.setColorAt(positions.size() == colors.size()
-					? positions[i].toDouble() : double(i) / (colors.size() - 1),
+					? positions[i].toDouble() : double(i) / double(colors.size() - 1),
 					FromArgb(colors[i].toInteger()));
 			}
 			p.setBrush(brush);
@@ -1763,7 +1763,9 @@ void DismissSheet(int64 id) {
 	});
 }
 
-void RenderCanvas(int64 id, int width, int height, const QString &ops) {
+void RenderCanvas(int64 id, QSize size, const QString &ops) {
+	const auto width = size.width();
+	const auto height = size.height();
 	if (width <= 0 || height <= 0) {
 		return;
 	}

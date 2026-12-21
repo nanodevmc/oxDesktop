@@ -74,8 +74,8 @@ void AddLinkButton(
 		not_null<Ui::VerticalLayout*> container,
 		rpl::producer<QString> title,
 		const QString &label,
-		const QString &url,
-		const style::icon *icon) {
+		const style::icon *icon,
+		const QString &url) {
 	const auto button = container->add(object_ptr<Ui::SettingsButton>(
 		container,
 		std::move(title),
@@ -101,20 +101,20 @@ void FillUnofficialInfo(not_null<Ui::VerticalLayout*> container) {
 		container,
 		tr::lng_extera_welcome_site(),
 		u"https://nanodevmc.github.io/oxDesktop/"_q,
-		u"https://nanodevmc.github.io/oxDesktop/"_q,
-		&st::exteraIconWebsite);
+		u"https://nanodevmc.github.io/oxDesktop/"_q);
+		&st::exteraIconWebsite,
 	AddLinkButton(
 		container,
 		tr::lng_extera_welcome_dev(),
 		u"@radoqi"_q,
-		u"https://t.me/radoqi"_q,
-		&st::exteraIconDeveloper);
+		u"https://t.me/radoqi"_q);
+		&st::exteraIconDeveloper,
 	AddLinkButton(
 		container,
 		tr::lng_extera_welcome_channel(),
 		u"@oxDesktop"_q,
-		u"https://t.me/oxDesktop"_q,
-		&st::exteraIconChannel);
+		u"https://t.me/oxDesktop"_q);
+		&st::exteraIconChannel,
 }
 
 void ShowWelcomeBox(not_null<Window::SessionController*> controller) {
@@ -190,33 +190,33 @@ void ShowWelcomeBox(not_null<Window::SessionController*> controller) {
 				content,
 				tr::lng_extera_port_developer(),
 				u"@radoqi"_q,
-				u"https://t.me/radoqi"_q,
-				&st::exteraIconDeveloper);
+				u"https://t.me/radoqi"_q);
+				&st::exteraIconDeveloper,
 			AddLinkButton(
 				content,
 				tr::lng_extera_channel(),
 				u"@oxDesktop"_q,
-				u"https://t.me/oxDesktop"_q,
-				&st::exteraIconChannel);
+				u"https://t.me/oxDesktop"_q);
+				&st::exteraIconChannel,
 			AddLinkButton(
 				content,
 				tr::lng_extera_forum(),
 				u"@oxDesktopChat"_q,
-				u"https://t.me/oxDesktopChat"_q,
-				&st::exteraIconForum);
+				u"https://t.me/oxDesktopChat"_q);
+				&st::exteraIconForum,
 			AddLinkButton(
 				content,
 				tr::lng_extera_website(),
 				u"GitHub Pages"_q,
-				u"https://nanodevmc.github.io/oxDesktop/"_q,
-				&st::exteraIconWebsite);
+				u"https://nanodevmc.github.io/oxDesktop/"_q);
+				&st::exteraIconWebsite,
 			addText(tr::lng_oxd_badge_text());
 			AddLinkButton(
 				content,
 				tr::lng_oxd_badge_get(),
 				u"@oxsup_bot"_q,
-				u"https://t.me/oxsup_bot?start=buy"_q,
-				&st::menuIconPremium);
+				u"https://t.me/oxsup_bot?start=buy"_q);
+				&st::menuIconPremium,
 			box->addButton(tr::lng_oxd_wizard_setup(), [=] {
 				base::call_delayed(0, box, [=] {
 					state->step = Step::Icon;

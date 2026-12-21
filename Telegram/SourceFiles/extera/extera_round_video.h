@@ -16,6 +16,6 @@ void ChooseAndSend(
 void ShowForPath(
 	not_null<Window::SessionController*> controller,
 	const QString &path,
-	Api::SendAction action);
+	const Api::SendAction &action);
 
 } // namespace Extera::RoundVideo

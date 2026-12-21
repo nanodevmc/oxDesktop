@@ -139,7 +139,7 @@ std::shared_ptr<FrameCache> PrepareFrames(
 			image.fill(Qt::transparent);
 			{
 				auto p = QPainter(&image);
-				model.paint(p, QRectF(image.rect()), moving ? i / 30.f : -1.f,
+				model.paint(p, QRectF(image.rect()), moving ? float(i) / 30.f : -1.f,
 					rotation, 0.f);
 			}
 			crl::on_main([=, image = std::move(image)]() mutable {
@@ -488,9 +488,16 @@ private:
 	rpl::lifetime _lifetime;
 };
 
-QImage TileImage(CompanionModel &model, int index, int size, float ratio) {
+struct TileSpec {
+	int index;
+	int size;
+	float ratio;
+};
+
+QImage TileImage(CompanionModel &model, const TileSpec &tile) {
+	const auto [index, size, ratio] = tile;
 	auto image = QImage(
-		QSize(std::ceil(size * ratio), std::ceil(size * ratio)),
+		QSize(int(std::ceil(size * ratio)), int(std::ceil(size * ratio))),
 		QImage::Format_ARGB32_Premultiplied);
 	image.setDevicePixelRatio(ratio);
 	image.fill(Qt::transparent);
@@ -571,7 +578,7 @@ void AddPreview(Ui::GenericBox *box, Preview *preview) {
 			rect.width() * .46,
 			rect.height() * .09));
 		const auto elapsed = preview->clock.elapsed();
-		const auto since = (elapsed - preview->poke) / 1000.f;
+		const auto since = float(elapsed - preview->poke) / 1000.f;
 		const auto reaction = (preview->appearance.motion && since >= 0 && since < 1.4f)
 			? std::sin(since * 3.14159265f / 1.4f)
 			: 0.f;
@@ -777,7 +784,7 @@ void AddModelGrid(Ui::GenericBox *box, Editor *editor, int count) {
 				if (!model) {
 					model = std::make_unique<CompanionModel>();
 				}
-				editor->images[i] = TileImage(*model, i, size, ratio);
+				editor->images[i] = TileImage(*model, { i, size, float(ratio) });
 			}
 			p.drawImage(QRect(
 				cell.center().x() - size / 2,

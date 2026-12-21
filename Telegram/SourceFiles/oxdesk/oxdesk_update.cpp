@@ -230,7 +230,7 @@ void CleanupProxyBackups() {
 	QFile::remove(dir + u"/oxWsProxy.bak"_q);
 }
 
-void UpdateProxyEngine(const QString &proxyUrl, const QString &proxyName) {
+void UpdateProxyEngine(const QUrl &proxyUrl, const QString &proxyName) {
 	if (proxyUrl.isEmpty()) {
 		return;
 	}
@@ -247,7 +247,7 @@ void UpdateProxyEngine(const QString &proxyUrl, const QString &proxyName) {
 		localFile.close();
 	}
 
-	auto request = QNetworkRequest(QUrl(proxyUrl));
+	auto request = QNetworkRequest(proxyUrl);
 	request.setRawHeader("User-Agent", "oxDesktop/" APP_VERSION);
 	request.setAttribute(
 		QNetworkRequest::RedirectPolicyAttribute,
@@ -374,7 +374,7 @@ void Check(const Fn<void(CheckResult)>& done = nullptr) {
 		if (!proxyAssetUrl.isEmpty()
 			&& ((remoteVer > currentVer && remoteVer > appVer)
 				|| !QFile::exists(LocalProxyPath()))) {
-			UpdateProxyEngine(proxyAssetUrl, proxyAssetName);
+			UpdateProxyEngine(QUrl(proxyAssetUrl), proxyAssetName);
 		}
 		state.available = (remoteVer > currentVer);
 		if (state.available.current()) {
@@ -412,7 +412,7 @@ void Start() {
 	state.timer->callOnce(kFirstCheckDelay);
 }
 
-void CheckNow(Fn<void(CheckResult)> done) {
+void CheckNow(const Fn<void(CheckResult)>& done) {
 	Check(done);
 }
 
