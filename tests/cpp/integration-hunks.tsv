@@ -1,0 +1,568 @@
+path	context	risk / suggested verification
+Telegram/SourceFiles/api/api_news_feed.cpp	https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL	Request and response integration / controlled API tests
+Telegram/SourceFiles/api/api_news_feed.cpp	void NewsReadMark::requestRefresh(const base::flat_set<PeerId> &channels) {	Request and response integration / controlled API tests
+Telegram/SourceFiles/api/api_send_progress.cpp	https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL	Request and response integration / controlled API tests
+Telegram/SourceFiles/api/api_send_progress.cpp	bool SendProgressManager::skipRequest(const Key &key) const {	Request and response integration / controlled API tests
+Telegram/SourceFiles/api/api_updates.cpp	https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL	Request and response integration / controlled API tests
+Telegram/SourceFiles/api/api_updates.cpp	Updates::Updates(not_null<Main::Session*> session)	Request and response integration / controlled API tests
+Telegram/SourceFiles/api/api_updates.cpp	void Updates::updateOnline(crl::time lastNonIdleTime, bool gotOtherOffline) {	Request and response integration / controlled API tests
+Telegram/SourceFiles/api/api_views.cpp	https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL	Request and response integration / controlled API tests
+Telegram/SourceFiles/api/api_views.cpp	void ViewsManager::viewsIncrement() {	Request and response integration / controlled API tests
+Telegram/SourceFiles/apiwrap.cpp	https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL	Integration regression / targeted upstream tests
+Telegram/SourceFiles/apiwrap.cpp	namespace {	Integration regression / targeted upstream tests
+Telegram/SourceFiles/apiwrap.cpp	void ApiWrap::requestTermsUpdate() {	Integration regression / targeted upstream tests
+Telegram/SourceFiles/apiwrap.cpp	void ApiWrap::requestMoreDialogs(Data::Folder *folder) {	Integration regression / targeted upstream tests
+Telegram/SourceFiles/apiwrap.cpp	void ApiWrap::requestMoreDialogs(Data::Folder *folder) {	Integration regression / targeted upstream tests
+Telegram/SourceFiles/apiwrap.cpp	mtpRequestId ApiWrap::sendPinnedDialogsRequest(	Integration regression / targeted upstream tests
+Telegram/SourceFiles/apiwrap.cpp	void ApiWrap::requestPeerSettings(not_null<PeerData*> peer) {	Integration regression / targeted upstream tests
+Telegram/SourceFiles/apiwrap.cpp	void ApiWrap::markContentsRead(	Integration regression / targeted upstream tests
+Telegram/SourceFiles/apiwrap.cpp	void ApiWrap::markContentsRead(not_null<HistoryItem*> item) {	Integration regression / targeted upstream tests
+Telegram/SourceFiles/apiwrap.cpp	void ApiWrap::refreshFileReference(	Integration regression / targeted upstream tests
+Telegram/SourceFiles/apiwrap.cpp	void ApiWrap::requestMessageAfterTime(	Integration regression / targeted upstream tests
+Telegram/SourceFiles/apiwrap.cpp	void ApiWrap::requestHistory(	Integration regression / targeted upstream tests
+Telegram/SourceFiles/apiwrap.cpp	void ApiWrap::sendMessage(	Integration regression / targeted upstream tests
+Telegram/SourceFiles/apiwrap.cpp	void ApiWrap::sendMessage(	Integration regression / targeted upstream tests
+Telegram/SourceFiles/boxes/about_box.cpp	https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL	Integration regression / targeted upstream tests
+Telegram/SourceFiles/boxes/about_box.cpp	namespace {	Integration regression / targeted upstream tests
+Telegram/SourceFiles/boxes/connection_box.cpp	https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL	Integration regression / targeted upstream tests
+Telegram/SourceFiles/boxes/connection_box.cpp	void ProxiesBox::setupContent() {	Integration regression / targeted upstream tests
+Telegram/SourceFiles/boxes/connection_box.cpp	void ProxiesBox::setupContent() {	Integration regression / targeted upstream tests
+Telegram/SourceFiles/boxes/connection_box.cpp	void ProxiesBoxController::applyItem(int id) {	Integration regression / targeted upstream tests
+Telegram/SourceFiles/boxes/connection_box.cpp	void ProxiesBoxController::setDeleted(int id, bool deleted) {	Integration regression / targeted upstream tests
+Telegram/SourceFiles/boxes/edit_caption_box.cpp	https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL	Integration regression / targeted upstream tests
+Telegram/SourceFiles/boxes/edit_caption_box.cpp	EditCaptionBox::EditCaptionBox(	Integration regression / targeted upstream tests
+Telegram/SourceFiles/boxes/edit_caption_box.cpp	void EditCaptionBox::showFinished() {	Integration regression / targeted upstream tests
+Telegram/SourceFiles/boxes/edit_caption_box.cpp	void EditCaptionBox::prepare() {	Integration regression / targeted upstream tests
+Telegram/SourceFiles/boxes/edit_caption_box.cpp	void EditCaptionBox::setInitialText() {	Integration regression / targeted upstream tests
+Telegram/SourceFiles/boxes/edit_caption_box.cpp	void EditCaptionBox::setInnerFocus() {	Integration regression / targeted upstream tests
+Telegram/SourceFiles/boxes/gift_premium_box.cpp	https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL	Integration regression / targeted upstream tests
+Telegram/SourceFiles/boxes/gift_premium_box.cpp	using SpinnerState = Data::GiftUpgradeSpinner::State;	Integration regression / targeted upstream tests
+Telegram/SourceFiles/boxes/peers/edit_participants_box.cpp	https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL	Integration regression / targeted upstream tests
+Telegram/SourceFiles/boxes/peers/edit_participants_box.cpp	void ParticipantsBoxController::loadMoreRows() {	Integration regression / targeted upstream tests
+Telegram/SourceFiles/boxes/peers/edit_participants_box.cpp	void ParticipantsBoxController::loadMoreRows() {	Integration regression / targeted upstream tests
+Telegram/SourceFiles/boxes/peers/edit_participants_box.cpp	void ParticipantsBoxController::refreshDescription() {	Integration regression / targeted upstream tests
+Telegram/SourceFiles/boxes/peers/edit_participants_box.cpp	bool ParticipantsBoxController::feedMegagroupLastParticipants() {	Integration regression / targeted upstream tests
+Telegram/SourceFiles/boxes/peers/edit_participants_box.cpp	base::unique_qptr<Ui::PopupMenu> ParticipantsBoxController::rowContextMenu(	Integration regression / targeted upstream tests
+Telegram/SourceFiles/boxes/peers/prepare_short_info_box.cpp	https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL	Integration regression / targeted upstream tests
+Telegram/SourceFiles/boxes/peers/prepare_short_info_box.cpp	void ProcessFullPhoto(	Integration regression / targeted upstream tests
+Telegram/SourceFiles/boxes/send_files_box.cpp	https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL	Integration regression / targeted upstream tests
+Telegram/SourceFiles/boxes/send_files_box.cpp	void SendFilesBox::addMenuButton() {	Integration regression / targeted upstream tests
+Telegram/SourceFiles/boxes/send_files_box.cpp	void SendFilesBox::initSendWay() {	Integration regression / targeted upstream tests
+Telegram/SourceFiles/boxes/star_gift_box.cpp	https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL	Integration regression / targeted upstream tests
+Telegram/SourceFiles/boxes/star_gift_box.cpp	void SendStarsFormRequest(	Integration regression / targeted upstream tests
+Telegram/SourceFiles/calls/calls_top_bar.cpp	https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL	Integration regression / targeted upstream tests
+Telegram/SourceFiles/calls/calls_top_bar.cpp	void TopBar::paintEvent(QPaintEvent *e) {	Integration regression / targeted upstream tests
+Telegram/SourceFiles/chat_helpers/bot_keyboard.cpp	https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL	Integration regression / targeted upstream tests
+Telegram/SourceFiles/chat_helpers/bot_keyboard.cpp	void Style::paintButtonBg(	Integration regression / targeted upstream tests
+Telegram/SourceFiles/chat_helpers/bot_keyboard.cpp	void Style::paintButtonBg(	Integration regression / targeted upstream tests
+Telegram/SourceFiles/chat_helpers/emoji_list_widget.cpp	https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL	Integration regression / targeted upstream tests
+Telegram/SourceFiles/chat_helpers/emoji_list_widget.cpp	void EmojiListWidget::ensureLoaded(int section) {	Integration regression / targeted upstream tests
+Telegram/SourceFiles/chat_helpers/emoji_list_widget.cpp	void EmojiListWidget::fillRecentMenu(	Integration regression / targeted upstream tests
+Telegram/SourceFiles/chat_helpers/field_autocomplete.cpp	https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL	Integration regression / targeted upstream tests
+Telegram/SourceFiles/chat_helpers/field_autocomplete.cpp	void InitFieldAutocomplete(	Integration regression / targeted upstream tests
+Telegram/SourceFiles/chat_helpers/gifs_list_widget.cpp	https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL	Integration regression / targeted upstream tests
+Telegram/SourceFiles/chat_helpers/gifs_list_widget.cpp	void GifsListWidget::searchForGifs(const QString &query) {	Integration regression / targeted upstream tests
+Telegram/SourceFiles/chat_helpers/message_field.cpp	https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL	Integration regression / targeted upstream tests
+Telegram/SourceFiles/chat_helpers/message_field.cpp	auto InitMessageFieldHandlers(MessageFieldHandlersArgs &&args)	Integration regression / targeted upstream tests
+Telegram/SourceFiles/core/application.cpp	https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL	Application lifecycle / isolated integration tests
+Telegram/SourceFiles/core/application.cpp	Application::Application()	Application lifecycle / isolated integration tests
+Telegram/SourceFiles/core/application.cpp	Application::~Application() {	Application lifecycle / isolated integration tests
+Telegram/SourceFiles/core/application.cpp	void Application::run() {	Application lifecycle / isolated integration tests
+Telegram/SourceFiles/core/application.cpp	void Application::run() {	Application lifecycle / isolated integration tests
+Telegram/SourceFiles/core/application.cpp	void Application::run() {	Application lifecycle / isolated integration tests
+Telegram/SourceFiles/core/application.cpp	void Application::run() {	Application lifecycle / isolated integration tests
+Telegram/SourceFiles/core/application.cpp	void Application::checkProxyRotation(	Application lifecycle / isolated integration tests
+Telegram/SourceFiles/core/application.cpp	void Application::badMtprotoConfigurationError(const MTP::ProxyData &proxy) {	Application lifecycle / isolated integration tests
+Telegram/SourceFiles/core/application.cpp	bool Application::openLocalUrl(const QString &url, QVariant context) {	Application lifecycle / isolated integration tests
+Telegram/SourceFiles/core/click_handler_types.cpp	https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL	Application lifecycle / isolated integration tests
+Telegram/SourceFiles/core/click_handler_types.cpp	void MonospaceClickHandler::onClick(ClickContext context) const {	Application lifecycle / isolated integration tests
+Telegram/SourceFiles/core/core_settings.cpp	https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL	Application lifecycle / isolated integration tests
+Telegram/SourceFiles/core/core_settings.cpp	QString Settings::getSoundPath(const QString &key) const {	Application lifecycle / isolated integration tests
+Telegram/SourceFiles/core/core_settings.cpp	Media::VideoQuality Settings::videoQuality() const {	Application lifecycle / isolated integration tests
+Telegram/SourceFiles/core/crash_report_window.cpp	https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL	Application lifecycle / isolated integration tests
+Telegram/SourceFiles/core/crash_report_window.cpp	LastCrashedWindow::LastCrashedWindow(	Application lifecycle / isolated integration tests
+Telegram/SourceFiles/core/current_geo_location.cpp	https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL	Application lifecycle / isolated integration tests
+Telegram/SourceFiles/core/current_geo_location.cpp	void ResolveLocationAddressGeneric(	Application lifecycle / isolated integration tests
+Telegram/SourceFiles/core/deep_links/deep_links_settings.cpp	https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL	Application lifecycle / isolated integration tests
+Telegram/SourceFiles/core/deep_links/deep_links_settings.cpp	void RegisterSettingsHandlers(Router &router) {	Application lifecycle / isolated integration tests
+Telegram/SourceFiles/core/deep_links/deep_links_settings.cpp	void RegisterSettingsHandlers(Router &router) {	Application lifecycle / isolated integration tests
+Telegram/SourceFiles/core/deep_links/deep_links_settings.cpp	QString SettingsDeepLink(	Application lifecycle / isolated integration tests
+Telegram/SourceFiles/core/deep_links/deep_links_settings.cpp	QString SettingsDeepLink(	Application lifecycle / isolated integration tests
+Telegram/SourceFiles/core/deep_links/deep_links_settings.cpp	QString SettingsDeepLink(	Application lifecycle / isolated integration tests
+Telegram/SourceFiles/core/launcher.cpp	https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL	Application lifecycle / isolated integration tests
+Telegram/SourceFiles/core/launcher.cpp	void Launcher::processArguments() {	Application lifecycle / isolated integration tests
+Telegram/SourceFiles/core/local_url_handlers.cpp	https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL	Application lifecycle / isolated integration tests
+Telegram/SourceFiles/core/local_url_handlers.cpp	bool TryRouterForLocalUrl(	Application lifecycle / isolated integration tests
+Telegram/SourceFiles/core/sandbox.cpp	https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL	Application lifecycle / isolated integration tests
+Telegram/SourceFiles/core/sandbox.cpp	constexpr auto kCleanupQuitTimeout = 30 * crl::time(1000);	Application lifecycle / isolated integration tests
+Telegram/SourceFiles/core/sandbox.cpp	void Sandbox::singleInstanceChecked() {	Application lifecycle / isolated integration tests
+Telegram/SourceFiles/core/update_checker.cpp	https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL	Application lifecycle / isolated integration tests
+Telegram/SourceFiles/core/update_checker.cpp	void Updater::start(bool forceWait) {	Application lifecycle / isolated integration tests
+Telegram/SourceFiles/data/components/recent_shared_media_gifts.cpp	https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL	Model state and lifetime / model tests
+Telegram/SourceFiles/data/components/recent_shared_media_gifts.cpp	constexpr auto kMaxPinnedGifts = 6;	Model state and lifetime / model tests
+Telegram/SourceFiles/data/data_chat_filters.cpp	https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL	Model state and lifetime / model tests
+Telegram/SourceFiles/data/data_chat_filters.cpp	bool ChatFilters::loadNextExceptions(bool chatsListLoaded) {	Model state and lifetime / model tests
+Telegram/SourceFiles/data/data_chat_filters.cpp	void ChatFilters::requestSuggested() {	Model state and lifetime / model tests
+Telegram/SourceFiles/data/data_document_resolver.cpp	https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL	Model state and lifetime / model tests
+Telegram/SourceFiles/data/data_document_resolver.cpp	void ResolveDocument(	Model state and lifetime / model tests
+Telegram/SourceFiles/data/data_histories.cpp	https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL	Model state and lifetime / model tests
+Telegram/SourceFiles/data/data_histories.cpp	void Histories::readInboxTill(	Model state and lifetime / model tests
+Telegram/SourceFiles/data/data_histories.cpp	void Histories::requestDialogEntry(not_null<Data::Folder*> folder) {	Model state and lifetime / model tests
+Telegram/SourceFiles/data/data_histories.cpp	void Histories::sendDialogRequests() {	Model state and lifetime / model tests
+Telegram/SourceFiles/data/data_histories.cpp	void Histories::requestFakeChatListMessage(	Model state and lifetime / model tests
+Telegram/SourceFiles/data/data_histories.cpp	void Histories::requestGroupAround(not_null<HistoryItem*> item) {	Model state and lifetime / model tests
+Telegram/SourceFiles/data/data_histories.cpp	int Histories::sendPreparedMessage(	Model state and lifetime / model tests
+Telegram/SourceFiles/data/data_message_reactions.cpp	https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL	Model state and lifetime / model tests
+Telegram/SourceFiles/data/data_message_reactions.cpp	PossibleItemReactionsRef LookupPossibleReactions(	Model state and lifetime / model tests
+Telegram/SourceFiles/data/data_peer.cpp	https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL	Model state and lifetime / model tests
+Telegram/SourceFiles/data/data_peer.cpp	void PeerData::updateNameDelayed(	Model state and lifetime / model tests
+Telegram/SourceFiles/data/data_peer.cpp	void PeerData::paintUserpic(	Model state and lifetime / model tests
+Telegram/SourceFiles/data/data_peer.cpp	QImage PeerData::GenerateUserpicImage(	Model state and lifetime / model tests
+Telegram/SourceFiles/data/data_peer.cpp	const QString &PeerData::name() const {	Model state and lifetime / model tests
+Telegram/SourceFiles/data/data_peer.cpp	const QString &PeerData::shortName() const {	Model state and lifetime / model tests
+Telegram/SourceFiles/data/data_peer.cpp	EmojiStatusId PeerData::emojiStatusId() const {	Model state and lifetime / model tests
+Telegram/SourceFiles/data/data_peer_values.cpp	https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL	Model state and lifetime / model tests
+Telegram/SourceFiles/data/data_peer_values.cpp	QString OnlineText(Data::LastseenStatus status, TimeId now) {	Model state and lifetime / model tests
+Telegram/SourceFiles/data/data_peer_values.cpp	QString OnlineTextFull(not_null<UserData*> user, TimeId now) {	Model state and lifetime / model tests
+Telegram/SourceFiles/data/data_peer_values.cpp	QString OnlineTextFull(not_null<UserData*> user, TimeId now) {	Model state and lifetime / model tests
+Telegram/SourceFiles/data/data_peer_values.cpp	QString OnlineTextFull(not_null<UserData*> user, TimeId now) {	Model state and lifetime / model tests
+Telegram/SourceFiles/data/data_saved_messages.cpp	https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL	Model state and lifetime / model tests
+Telegram/SourceFiles/data/data_saved_messages.cpp	void SavedMessages::sendLoadMore() {	Model state and lifetime / model tests
+Telegram/SourceFiles/data/data_saved_messages.cpp	void SavedMessages::loadPinned() {	Model state and lifetime / model tests
+Telegram/SourceFiles/data/data_session.cpp	https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL	Model state and lifetime / model tests
+Telegram/SourceFiles/data/data_session.cpp	https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL	Model state and lifetime / model tests
+Telegram/SourceFiles/data/data_session.cpp	not_null<UserData*> Session::processUser(const MTPUser &data) {	Model state and lifetime / model tests
+Telegram/SourceFiles/data/data_session.cpp	not_null<PeerData*> Session::processChat(const MTPChat &data) {	Model state and lifetime / model tests
+Telegram/SourceFiles/data/data_session.cpp	void Session::requestItemViewRefresh(not_null<const HistoryItem*> item) {	Model state and lifetime / model tests
+Telegram/SourceFiles/data/data_session.cpp	void Session::updateEditedMessage(const MTPMessage &data) {	Model state and lifetime / model tests
+Telegram/SourceFiles/data/data_session.cpp	void Session::checkFormattedDateUpdates() {	Model state and lifetime / model tests
+Telegram/SourceFiles/data/data_session.cpp	HistoryItem *Session::addNewMessage(	Model state and lifetime / model tests
+Telegram/SourceFiles/data/data_session.cpp	HistoryItem *Session::addNewMessage(	Model state and lifetime / model tests
+Telegram/SourceFiles/data/data_user.cpp	https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL	Model state and lifetime / model tests
+Telegram/SourceFiles/data/data_user.cpp	Data::LastseenStatus UserData::lastseen() const {	Model state and lifetime / model tests
+Telegram/SourceFiles/data/stickers/data_custom_emoji.cpp	https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL	Model state and lifetime / model tests
+Telegram/SourceFiles/data/stickers/data_custom_emoji.cpp	bool AllowEmojiWithoutPremium(	Model state and lifetime / model tests
+Telegram/SourceFiles/data/stickers/data_stickers.cpp	https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL	Model state and lifetime / model tests
+Telegram/SourceFiles/data/stickers/data_stickers.cpp	void Stickers::incrementSticker(not_null<DocumentData*> document) {	Model state and lifetime / model tests
+Telegram/SourceFiles/dialogs/dialogs_row.cpp	https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL	Integration regression / targeted upstream tests
+Telegram/SourceFiles/dialogs/dialogs_widget.cpp	https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL	Integration regression / targeted upstream tests
+Telegram/SourceFiles/dialogs/dialogs_widget.cpp	constexpr auto kSearchRequestDelay = crl::time(900);	Integration regression / targeted upstream tests
+Telegram/SourceFiles/dialogs/dialogs_widget.cpp	Widget::Widget(	Integration regression / targeted upstream tests
+Telegram/SourceFiles/dialogs/dialogs_widget.cpp	Widget::Widget(	Integration regression / targeted upstream tests
+Telegram/SourceFiles/dialogs/dialogs_widget.cpp	Widget::Widget(	Integration regression / targeted upstream tests
+Telegram/SourceFiles/dialogs/dialogs_widget.cpp	Widget::Widget(	Integration regression / targeted upstream tests
+Telegram/SourceFiles/dialogs/dialogs_widget.cpp	void Widget::updateStoriesVisibility(anim::type animated) {	Integration regression / targeted upstream tests
+Telegram/SourceFiles/dialogs/dialogs_widget.cpp	void Widget::escape(CancelSearchOptions options) {	Integration regression / targeted upstream tests
+Telegram/SourceFiles/dialogs/dialogs_widget.cpp	bool Widget::search(bool inCache, SearchRequestDelay delay) {	Integration regression / targeted upstream tests
+Telegram/SourceFiles/dialogs/dialogs_widget.cpp	void Widget::updateTopBarActionsVisibility(anim::type animated) {	Integration regression / targeted upstream tests
+Telegram/SourceFiles/dialogs/dialogs_widget.h	https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL	Integration regression / targeted upstream tests
+Telegram/SourceFiles/dialogs/dialogs_widget.h	private:	Integration regression / targeted upstream tests
+Telegram/SourceFiles/dialogs/ui/dialogs_layout.cpp	https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL	Integration regression / targeted upstream tests
+Telegram/SourceFiles/dialogs/ui/dialogs_layout.cpp	int PaintRightButtonImpl(QPainter &p, const PaintContext &context) {	Integration regression / targeted upstream tests
+Telegram/SourceFiles/dialogs/ui/dialogs_layout.cpp	int PaintBadges(	Integration regression / targeted upstream tests
+Telegram/SourceFiles/dialogs/ui/dialogs_layout.cpp	void RowPainter::Paint(	Integration regression / targeted upstream tests
+Telegram/SourceFiles/dialogs/ui/dialogs_layout.cpp	void RowPainter::Paint(	Integration regression / targeted upstream tests
+Telegram/SourceFiles/dialogs/ui/dialogs_layout.cpp	void PaintCollapsedRow(	Integration regression / targeted upstream tests
+Telegram/SourceFiles/dialogs/ui/dialogs_message_view.cpp	https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL	Integration regression / targeted upstream tests
+Telegram/SourceFiles/dialogs/ui/dialogs_message_view.cpp	void MessageView::prepare(	Integration regression / targeted upstream tests
+Telegram/SourceFiles/extera/extera_ai_chat.cpp	inline integration	Fork integration / review plugin or fork behavior
+Telegram/SourceFiles/extera/extera_ai_chat.h	inline integration	Fork integration / review plugin or fork behavior
+Telegram/SourceFiles/extera/extera_emoji.cpp	inline integration	Fork integration / review plugin or fork behavior
+Telegram/SourceFiles/extera/extera_emoji.h	inline integration	Fork integration / review plugin or fork behavior
+Telegram/SourceFiles/extera/extera_feed.cpp	inline integration	Fork integration / review plugin or fork behavior
+Telegram/SourceFiles/extera/extera_feed.h	inline integration	Fork integration / review plugin or fork behavior
+Telegram/SourceFiles/extera/extera_ghost.h	inline integration	Fork integration / review plugin or fork behavior
+Telegram/SourceFiles/extera/extera_ip_info.cpp	inline integration	Fork integration / review plugin or fork behavior
+Telegram/SourceFiles/extera/extera_ip_info.h	inline integration	Fork integration / review plugin or fork behavior
+Telegram/SourceFiles/extera/extera_lang.cpp	inline integration	Fork integration / review plugin or fork behavior
+Telegram/SourceFiles/extera/extera_lang.h	inline integration	Fork integration / review plugin or fork behavior
+Telegram/SourceFiles/extera/extera_lastseen.cpp	inline integration	Fork integration / review plugin or fork behavior
+Telegram/SourceFiles/extera/extera_lastseen.h	inline integration	Fork integration / review plugin or fork behavior
+Telegram/SourceFiles/extera/extera_menu.cpp	inline integration	Fork integration / review plugin or fork behavior
+Telegram/SourceFiles/extera/extera_menu.h	inline integration	Fork integration / review plugin or fork behavior
+Telegram/SourceFiles/extera/extera_navigation.cpp	inline integration	Fork integration / review plugin or fork behavior
+Telegram/SourceFiles/extera/extera_navigation.h	inline integration	Fork integration / review plugin or fork behavior
+Telegram/SourceFiles/extera/extera_platform.cpp	inline integration	Fork integration / review plugin or fork behavior
+Telegram/SourceFiles/extera/extera_platform.h	inline integration	Fork integration / review plugin or fork behavior
+Telegram/SourceFiles/extera/extera_plugins.cpp	inline integration	Fork integration / review plugin or fork behavior
+Telegram/SourceFiles/extera/extera_plugins.h	inline integration	Fork integration / review plugin or fork behavior
+Telegram/SourceFiles/extera/extera_plugins_ui.cpp	inline integration	Fork integration / review plugin or fork behavior
+Telegram/SourceFiles/extera/extera_plugins_ui.h	inline integration	Fork integration / review plugin or fork behavior
+Telegram/SourceFiles/extera/extera_regdate.cpp	inline integration	Fork integration / review plugin or fork behavior
+Telegram/SourceFiles/extera/extera_regdate.h	inline integration	Fork integration / review plugin or fork behavior
+Telegram/SourceFiles/extera/extera_round_video.cpp	inline integration	Fork integration / review plugin or fork behavior
+Telegram/SourceFiles/extera/extera_round_video.h	inline integration	Fork integration / review plugin or fork behavior
+Telegram/SourceFiles/extera/extera_search_filter.cpp	inline integration	Fork integration / review plugin or fork behavior
+Telegram/SourceFiles/extera/extera_search_filter.h	inline integration	Fork integration / review plugin or fork behavior
+Telegram/SourceFiles/extera/extera_security.cpp	inline integration	Fork integration / review plugin or fork behavior
+Telegram/SourceFiles/extera/extera_security.h	inline integration	Fork integration / review plugin or fork behavior
+Telegram/SourceFiles/extera/extera_streamer.cpp	inline integration	Fork integration / review plugin or fork behavior
+Telegram/SourceFiles/extera/extera_streamer.h	inline integration	Fork integration / review plugin or fork behavior
+Telegram/SourceFiles/extera/extera_utils.cpp	inline integration	Fork integration / review plugin or fork behavior
+Telegram/SourceFiles/extera/extera_utils.h	inline integration	Fork integration / review plugin or fork behavior
+Telegram/SourceFiles/history/history_inner_widget.cpp	https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL	Message rendering and actions / UI tests
+Telegram/SourceFiles/history/history_inner_widget.cpp	void HistoryInner::paintEvent(QPaintEvent *e) {	Message rendering and actions / UI tests
+Telegram/SourceFiles/history/history_inner_widget.cpp	void HistoryInner::mouseDoubleClickEvent(QMouseEvent *e) {	Message rendering and actions / UI tests
+Telegram/SourceFiles/history/history_inner_widget.cpp	void HistoryInner::showContextMenu(QContextMenuEvent *e, bool showFromTouch) {	Message rendering and actions / UI tests
+Telegram/SourceFiles/history/history_inner_widget.cpp	void HistoryInner::showContextMenu(QContextMenuEvent *e, bool showFromTouch) {	Message rendering and actions / UI tests
+Telegram/SourceFiles/history/history_inner_widget.cpp	void HistoryInner::showContextMenu(QContextMenuEvent *e, bool showFromTouch) {	Message rendering and actions / UI tests
+Telegram/SourceFiles/history/history_inner_widget.cpp	void HistoryInner::showContextMenu(QContextMenuEvent *e, bool showFromTouch) {	Message rendering and actions / UI tests
+Telegram/SourceFiles/history/history_inner_widget.cpp	void HistoryInner::showContextMenu(QContextMenuEvent *e, bool showFromTouch) {	Message rendering and actions / UI tests
+Telegram/SourceFiles/history/history_inner_widget.cpp	void HistoryInner::showContextMenu(QContextMenuEvent *e, bool showFromTouch) {	Message rendering and actions / UI tests
+Telegram/SourceFiles/history/history_inner_widget.cpp	MessageIdsList HistoryInner::getSelectedItems() const {	Message rendering and actions / UI tests
+Telegram/SourceFiles/history/history_item.cpp	https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL	Message rendering and actions / UI tests
+Telegram/SourceFiles/history/history_item.cpp	HistoryItem::~HistoryItem() {	Message rendering and actions / UI tests
+Telegram/SourceFiles/history/history_item.cpp	bool HistoryItem::canBeSelected() const {	Message rendering and actions / UI tests
+Telegram/SourceFiles/history/history_item.cpp	void HistoryItem::setText(TextWithEntities textWithEntities) {	Message rendering and actions / UI tests
+Telegram/SourceFiles/history/history_widget.cpp	https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL	Message rendering and actions / UI tests
+Telegram/SourceFiles/history/history_widget.cpp	HistoryWidget::HistoryWidget(	Message rendering and actions / UI tests
+Telegram/SourceFiles/history/history_widget.cpp	bool HistoryWidget::suppressSendAction() const {	Message rendering and actions / UI tests
+Telegram/SourceFiles/history/history_widget.cpp	void HistoryWidget::fieldChanged() {	Message rendering and actions / UI tests
+Telegram/SourceFiles/history/history_widget.cpp	void HistoryWidget::updateNotifyControls() {	Message rendering and actions / UI tests
+Telegram/SourceFiles/history/history_widget.cpp	void HistoryWidget::refreshSendAsToggle() {	Message rendering and actions / UI tests
+Telegram/SourceFiles/history/history_widget.cpp	void HistoryWidget::updateControlsVisibility() {	Message rendering and actions / UI tests
+Telegram/SourceFiles/history/history_widget.cpp	void HistoryWidget::messagesFailed(const MTP::Error &error, int requestId) {	Message rendering and actions / UI tests
+Telegram/SourceFiles/history/history_widget.cpp	void HistoryWidget::firstLoadMessages() {	Message rendering and actions / UI tests
+Telegram/SourceFiles/history/history_widget.cpp	void HistoryWidget::loadMessages() {	Message rendering and actions / UI tests
+Telegram/SourceFiles/history/history_widget.cpp	void HistoryWidget::loadMessagesDown() {	Message rendering and actions / UI tests
+Telegram/SourceFiles/history/history_widget.cpp	void HistoryWidget::delayedShowAt(	Message rendering and actions / UI tests
+Telegram/SourceFiles/history/history_widget.cpp	void HistoryWidget::visibleAreaUpdated() {	Message rendering and actions / UI tests
+Telegram/SourceFiles/history/history_widget.cpp	void HistoryWidget::send(Api::SendOptions options, bool withAiStyle) {	Message rendering and actions / UI tests
+Telegram/SourceFiles/history/history_widget.cpp	void HistoryWidget::send(Api::SendOptions options, bool withAiStyle) {	Message rendering and actions / UI tests
+Telegram/SourceFiles/history/history_widget.cpp	void HistoryWidget::toggleMuteUnmute() {	Message rendering and actions / UI tests
+Telegram/SourceFiles/history/history_widget.cpp	void HistoryWidget::updateSendButtonType() {	Message rendering and actions / UI tests
+Telegram/SourceFiles/history/history_widget.cpp	void HistoryWidget::updateFieldPlaceholder() {	Message rendering and actions / UI tests
+Telegram/SourceFiles/history/history_widget.cpp	void HistoryWidget::checkCharsLimitation() {	Message rendering and actions / UI tests
+Telegram/SourceFiles/history/history_widget.cpp	void HistoryWidget::setFieldText(	Message rendering and actions / UI tests
+Telegram/SourceFiles/history/history_widget.cpp	void HistoryWidget::replyToMessage(	Message rendering and actions / UI tests
+Telegram/SourceFiles/history/history_widget.cpp	void HistoryWidget::editMessage(	Message rendering and actions / UI tests
+Telegram/SourceFiles/history/history_widget.cpp	void HistoryWidget::forwardSelected() {	Message rendering and actions / UI tests
+Telegram/SourceFiles/history/history_widget.cpp	void HistoryWidget::drawField(QPainter &p, const QRect &rect) {	Message rendering and actions / UI tests
+Telegram/SourceFiles/history/history_widget.cpp	void HistoryWidget::paintEvent(QPaintEvent *e) {	Message rendering and actions / UI tests
+Telegram/SourceFiles/history/view/controls/history_view_compose_controls.cpp	https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL	Message rendering and actions / UI tests
+Telegram/SourceFiles/history/view/controls/history_view_compose_controls.cpp	namespace {	Message rendering and actions / UI tests
+Telegram/SourceFiles/history/view/controls/history_view_compose_controls.cpp	void FieldHeader::init() {	Message rendering and actions / UI tests
+Telegram/SourceFiles/history/view/controls/history_view_compose_controls.cpp	void FieldHeader::init() {	Message rendering and actions / UI tests
+Telegram/SourceFiles/history/view/controls/history_view_compose_controls.cpp	void FieldHeader::init() {	Message rendering and actions / UI tests
+Telegram/SourceFiles/history/view/controls/history_view_compose_controls.cpp	void FieldHeader::init() {	Message rendering and actions / UI tests
+Telegram/SourceFiles/history/view/controls/history_view_compose_controls.cpp	ComposeControls::ComposeControls(	Message rendering and actions / UI tests
+Telegram/SourceFiles/history/view/controls/history_view_compose_controls.cpp	ComposeControls::ComposeControls(	Message rendering and actions / UI tests
+Telegram/SourceFiles/history/view/controls/history_view_compose_controls.cpp	ComposeControls::ComposeControls(	Message rendering and actions / UI tests
+Telegram/SourceFiles/history/view/controls/history_view_compose_controls.cpp	ComposeControls::ComposeControls(	Message rendering and actions / UI tests
+Telegram/SourceFiles/history/view/controls/history_view_compose_controls.cpp	ComposeControls::ComposeControls(	Message rendering and actions / UI tests
+Telegram/SourceFiles/history/view/controls/history_view_compose_controls.cpp	int ComposeControls::fieldHeightCurrent() const {	Message rendering and actions / UI tests
+Telegram/SourceFiles/history/view/controls/history_view_compose_controls.cpp	void ComposeControls::refreshSendGiftToggle() {	Message rendering and actions / UI tests
+Telegram/SourceFiles/history/view/controls/history_view_compose_controls.cpp	void ComposeControls::refreshSendGiftToggle() {	Message rendering and actions / UI tests
+Telegram/SourceFiles/history/view/controls/history_view_compose_controls.cpp	void ComposeControls::paintBackground(QPainter &p, QRect full, QRect clip) {	Message rendering and actions / UI tests
+Telegram/SourceFiles/history/view/controls/history_view_compose_controls.cpp	void ComposeControls::replyToMessage(FullReplyTo id) {	Message rendering and actions / UI tests
+Telegram/SourceFiles/history/view/controls/history_view_compose_controls.h	class ChatStyle;	Message rendering and actions / UI tests
+Telegram/SourceFiles/history/view/controls/history_view_compose_controls.h	private:	Message rendering and actions / UI tests
+Telegram/SourceFiles/history/view/controls/history_view_compose_controls.h	private:	Message rendering and actions / UI tests
+Telegram/SourceFiles/history/view/controls/history_view_forward_panel.cpp	https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL	Message rendering and actions / UI tests
+Telegram/SourceFiles/history/view/controls/history_view_top_controls.cpp	https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL	Message rendering and actions / UI tests
+Telegram/SourceFiles/history/view/controls/history_view_top_controls.cpp	https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL	Message rendering and actions / UI tests
+Telegram/SourceFiles/history/view/controls/history_view_top_controls.cpp	rpl::producer<Ui::MessageBarContent> RootViewContent(	Message rendering and actions / UI tests
+Telegram/SourceFiles/history/view/history_view_about_view.cpp	https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL	Message rendering and actions / UI tests
+Telegram/SourceFiles/history/view/history_view_about_view.cpp	auto GenerateChatIntro(	Message rendering and actions / UI tests
+Telegram/SourceFiles/history/view/history_view_bottom_info.cpp	https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL	Message rendering and actions / UI tests
+Telegram/SourceFiles/history/view/history_view_bottom_info.cpp	namespace {	Message rendering and actions / UI tests
+Telegram/SourceFiles/history/view/history_view_bottom_info.cpp	void BottomInfo::layoutDateText() {	Message rendering and actions / UI tests
+Telegram/SourceFiles/history/view/history_view_bottom_info.cpp	void BottomInfo::layoutDateText() {	Message rendering and actions / UI tests
+Telegram/SourceFiles/history/view/history_view_bottom_info.cpp	void BottomInfo::layoutDateText() {	Message rendering and actions / UI tests
+Telegram/SourceFiles/history/view/history_view_bottom_info.cpp	void BottomInfo::layoutViewsText() {	Message rendering and actions / UI tests
+Telegram/SourceFiles/history/view/history_view_chat_section.cpp	https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL	Message rendering and actions / UI tests
+Telegram/SourceFiles/history/view/history_view_chat_section.cpp	ChatWidget::ChatWidget(	Message rendering and actions / UI tests
+Telegram/SourceFiles/history/view/history_view_chat_section.cpp	void ChatWidget::sendTextWithTags(	Message rendering and actions / UI tests
+Telegram/SourceFiles/history/view/history_view_chat_section.cpp	void ChatWidget::paintEvent(QPaintEvent *e) {	Message rendering and actions / UI tests
+Telegram/SourceFiles/history/view/history_view_chat_section.cpp	void ChatWidget::paintEvent(QPaintEvent *e) {	Message rendering and actions / UI tests
+Telegram/SourceFiles/history/view/history_view_chat_section.cpp	void ChatWidget::paintEvent(QPaintEvent *e) {	Message rendering and actions / UI tests
+Telegram/SourceFiles/history/view/history_view_contact_status.cpp	https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL	Message rendering and actions / UI tests
+Telegram/SourceFiles/history/view/history_view_contact_status.cpp	void FinalizeSetBotPhotoFirstOpenState(not_null<PeerData*> peer) {	Message rendering and actions / UI tests
+Telegram/SourceFiles/history/view/history_view_contact_status.cpp	void FinalizeSetBotPhotoFirstOpenState(not_null<PeerData*> peer) {	Message rendering and actions / UI tests
+Telegram/SourceFiles/history/view/history_view_contact_status.cpp	void ContactStatus::setupShareHandler(not_null<UserData*> user) {	Message rendering and actions / UI tests
+Telegram/SourceFiles/history/view/history_view_contact_status.cpp	private:	Message rendering and actions / UI tests
+Telegram/SourceFiles/history/view/history_view_contact_status.cpp	BusinessBotStatus::Bar::Bar(QWidget *parent)	Message rendering and actions / UI tests
+Telegram/SourceFiles/history/view/history_view_contact_status.cpp	void BusinessBotStatus::Bar::paintEvent(QPaintEvent *e) {	Message rendering and actions / UI tests
+Telegram/SourceFiles/history/view/history_view_context_menu.cpp	https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL	Message rendering and actions / UI tests
+Telegram/SourceFiles/history/view/history_view_context_menu.cpp	bool AddForwardMessageAction(	Message rendering and actions / UI tests
+Telegram/SourceFiles/history/view/history_view_context_menu.cpp	bool AddReplyToMessageAction(	Message rendering and actions / UI tests
+Telegram/SourceFiles/history/view/history_view_context_menu.cpp	void AddSaveRichHtmlAction(	Message rendering and actions / UI tests
+Telegram/SourceFiles/history/view/history_view_context_menu.cpp	void AddReportAction(	Message rendering and actions / UI tests
+Telegram/SourceFiles/history/view/history_view_context_menu.cpp	void EditTagBox(	Message rendering and actions / UI tests
+Telegram/SourceFiles/history/view/history_view_context_menu.cpp	void EditTagBox(	Message rendering and actions / UI tests
+Telegram/SourceFiles/history/view/history_view_context_menu.cpp	void FillContextMenuItems(	Message rendering and actions / UI tests
+Telegram/SourceFiles/history/view/history_view_copy_selection.cpp	https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL	Message rendering and actions / UI tests
+Telegram/SourceFiles/history/view/history_view_copy_selection.cpp	void ImageTextCopy::start() {	Message rendering and actions / UI tests
+Telegram/SourceFiles/history/view/history_view_copy_selection.cpp	void ImageTextCopy::complete() {	Message rendering and actions / UI tests
+Telegram/SourceFiles/history/view/history_view_element.cpp	https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL	Message rendering and actions / UI tests
+Telegram/SourceFiles/history/view/history_view_element.cpp	Images::CornersMaskRef KeyboardStyle::buttonRounding(	Message rendering and actions / UI tests
+Telegram/SourceFiles/history/view/history_view_element.cpp	void KeyboardStyle::paintButtonBg(	Message rendering and actions / UI tests
+Telegram/SourceFiles/history/view/history_view_element.cpp	void KeyboardStyle::paintButtonLoading(	Message rendering and actions / UI tests
+Telegram/SourceFiles/history/view/history_view_element.cpp	void Element::refreshReactions() {	Message rendering and actions / UI tests
+Telegram/SourceFiles/history/view/history_view_list_widget.cpp	https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL	Message rendering and actions / UI tests
+Telegram/SourceFiles/history/view/history_view_list_widget.cpp	void ListWidget::showContextMenu(	Message rendering and actions / UI tests
+Telegram/SourceFiles/history/view/history_view_message.cpp	https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL	Message rendering and actions / UI tests
+Telegram/SourceFiles/history/view/history_view_message.cpp	namespace {	Message rendering and actions / UI tests
+Telegram/SourceFiles/history/view/history_view_message.cpp	Message::Message(	Message rendering and actions / UI tests
+Telegram/SourceFiles/history/view/history_view_message.cpp	void Message::draw(QPainter &p, PaintContext context) const {	Message rendering and actions / UI tests
+Telegram/SourceFiles/history/view/history_view_message.cpp	void Message::paintFromName(	Message rendering and actions / UI tests
+Telegram/SourceFiles/history/view/history_view_message.cpp	bool Message::hasFromPhoto() const {	Message rendering and actions / UI tests
+Telegram/SourceFiles/history/view/history_view_message.cpp	void Message::drawInfo(	Message rendering and actions / UI tests
+Telegram/SourceFiles/history/view/history_view_message.cpp	void Message::validateFromNameText(PeerData *from) const {	Message rendering and actions / UI tests
+Telegram/SourceFiles/history/view/history_view_message.cpp	bool Message::displayFastShare() const {	Message rendering and actions / UI tests
+Telegram/SourceFiles/history/view/history_view_message.cpp	QRect Message::countGeometry() const {	Message rendering and actions / UI tests
+Telegram/SourceFiles/history/view/history_view_message.cpp	Ui::BubbleRounding Message::countMessageRounding() const {	Message rendering and actions / UI tests
+Telegram/SourceFiles/history/view/history_view_message.cpp	void Message::ensureSummarizeButton() const {	Message rendering and actions / UI tests
+Telegram/SourceFiles/history/view/history_view_pinned_section.cpp	https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL	Message rendering and actions / UI tests
+Telegram/SourceFiles/history/view/history_view_pinned_section.cpp	void PinnedWidget::paintEvent(QPaintEvent *e) {	Message rendering and actions / UI tests
+Telegram/SourceFiles/history/view/history_view_reply.cpp	https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL	Message rendering and actions / UI tests
+Telegram/SourceFiles/history/view/history_view_reply.cpp	void Reply::paint(	Message rendering and actions / UI tests
+Telegram/SourceFiles/history/view/history_view_reply.cpp	void Reply::createRippleAnimation(	Message rendering and actions / UI tests
+Telegram/SourceFiles/history/view/history_view_reply.cpp	TextWithEntities Reply::ComposePreviewName(	Message rendering and actions / UI tests
+Telegram/SourceFiles/history/view/history_view_service_message.cpp	https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL	Message rendering and actions / UI tests
+Telegram/SourceFiles/history/view/history_view_service_message.cpp	void PaintPreparedDate(	Message rendering and actions / UI tests
+Telegram/SourceFiles/history/view/history_view_service_message.cpp	void ServiceMessagePainter::PaintBubble(	Message rendering and actions / UI tests
+Telegram/SourceFiles/history/view/history_view_service_message.cpp	void ServiceMessagePainter::PaintBubble(	Message rendering and actions / UI tests
+Telegram/SourceFiles/history/view/history_view_top_bar_widget.cpp	https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL	Message rendering and actions / UI tests
+Telegram/SourceFiles/history/view/history_view_top_bar_widget.cpp	TopBarWidget::TopBarWidget(	Message rendering and actions / UI tests
+Telegram/SourceFiles/history/view/history_view_top_bar_widget.cpp	void TopBarWidget::paintEvent(QPaintEvent *e) {	Message rendering and actions / UI tests
+Telegram/SourceFiles/history/view/history_view_top_bar_widget.cpp	void TopBarWidget::paintEvent(QPaintEvent *e) {	Message rendering and actions / UI tests
+Telegram/SourceFiles/history/view/history_view_top_bar_widget.h	https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL	Message rendering and actions / UI tests
+Telegram/SourceFiles/history/view/history_view_top_bar_widget.h	private:	Message rendering and actions / UI tests
+Telegram/SourceFiles/history/view/media/history_view_gif.cpp	https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL	Message rendering and actions / UI tests
+Telegram/SourceFiles/history/view/media/history_view_gif.cpp	QSize Gif::countThumbSize(int &inOutWidthMax) const {	Message rendering and actions / UI tests
+Telegram/SourceFiles/history/view/media/history_view_media_grouped.cpp	https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL	Message rendering and actions / UI tests
+Telegram/SourceFiles/history/view/media/history_view_media_grouped.cpp	QSize GroupedMedia::countCurrentSize(int newWidth) {	Message rendering and actions / UI tests
+Telegram/SourceFiles/history/view/media/history_view_media_unwrapped.cpp	https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL	Message rendering and actions / UI tests
+Telegram/SourceFiles/history/view/media/history_view_media_unwrapped.cpp	bool UnwrappedMedia::needInfoDisplay() const {	Message rendering and actions / UI tests
+Telegram/SourceFiles/history/view/media/history_view_photo.cpp	https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL	Message rendering and actions / UI tests
+Telegram/SourceFiles/history/view/media/history_view_photo.cpp	QSize Photo::countCurrentSize(int newWidth) {	Message rendering and actions / UI tests
+Telegram/SourceFiles/history/view/media/history_view_poll.cpp	https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL	Message rendering and actions / UI tests
+Telegram/SourceFiles/history/view/media/history_view_poll.cpp	QSize Poll::countOptimalSize() {	Message rendering and actions / UI tests
+Telegram/SourceFiles/history/view/media/history_view_sticker.cpp	https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL	Message rendering and actions / UI tests
+Telegram/SourceFiles/history/view/media/history_view_sticker.cpp	Sticker::Sticker(	Message rendering and actions / UI tests
+Telegram/SourceFiles/history/view/media/history_view_sticker.cpp	QSize Sticker::Size() {	Message rendering and actions / UI tests
+Telegram/SourceFiles/history/view/media/history_view_sticker.cpp	void Sticker::paintAnimationFrame(	Message rendering and actions / UI tests
+Telegram/SourceFiles/history/view/reactions/history_view_reactions.cpp	https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL	Message rendering and actions / UI tests
+Telegram/SourceFiles/history/view/reactions/history_view_reactions.cpp	void InlineList::paint(	Message rendering and actions / UI tests
+Telegram/SourceFiles/info/info_top_bar.cpp	https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL	Integration regression / targeted upstream tests
+Telegram/SourceFiles/info/info_top_bar.cpp	namespace Info {	Integration regression / targeted upstream tests
+Telegram/SourceFiles/info/info_top_bar.cpp	void TopBar::enableBackButton() {	Integration regression / targeted upstream tests
+Telegram/SourceFiles/info/info_top_bar.cpp	void TopBar::paintEvent(QPaintEvent *e) {	Integration regression / targeted upstream tests
+Telegram/SourceFiles/info/info_top_bar.cpp	void TopBar::createSelectionControls() {	Integration regression / targeted upstream tests
+Telegram/SourceFiles/info/info_top_bar.cpp	void TopBar::createSelectionControls() {	Integration regression / targeted upstream tests
+Telegram/SourceFiles/info/info_top_bar.cpp	void TopBar::createSelectionControls() {	Integration regression / targeted upstream tests
+Telegram/SourceFiles/info/info_top_bar.cpp	void TopBar::createSelectionControls() {	Integration regression / targeted upstream tests
+Telegram/SourceFiles/info/peer_gifts/info_peer_gifts_widget.cpp	https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL	Integration regression / targeted upstream tests
+Telegram/SourceFiles/info/peer_gifts/info_peer_gifts_widget.cpp	constexpr auto kPreloadButtonRows = 2;	Integration regression / targeted upstream tests
+Telegram/SourceFiles/info/profile/info_profile_actions.cpp	https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL	Integration regression / targeted upstream tests
+Telegram/SourceFiles/info/profile/info_profile_actions.cpp	namespace {	Integration regression / targeted upstream tests
+Telegram/SourceFiles/info/profile/info_profile_actions.cpp	base::options::toggle ShowChannelJoinedBelowAbout({	Integration regression / targeted upstream tests
+Telegram/SourceFiles/info/profile/info_profile_actions.cpp	BlockPart DetailsFiller::makeInfo() {	Integration regression / targeted upstream tests
+Telegram/SourceFiles/info/profile/info_profile_actions.cpp	BlockPart DetailsFiller::makeInfo() {	Integration regression / targeted upstream tests
+Telegram/SourceFiles/info/profile/info_profile_actions.cpp	BlockPart DetailsFiller::makeInfo() {	Integration regression / targeted upstream tests
+Telegram/SourceFiles/info/profile/info_profile_actions.cpp	BlockPart DetailsFiller::makeInfo() {	Integration regression / targeted upstream tests
+Telegram/SourceFiles/info/profile/info_profile_actions.cpp	BlockPart DetailsFiller::makeInfo() {	Integration regression / targeted upstream tests
+Telegram/SourceFiles/info/profile/info_profile_actions.cpp	BlockPart DetailsFiller::makeInfo() {	Integration regression / targeted upstream tests
+Telegram/SourceFiles/info/profile/info_profile_actions.cpp	BlockPart DetailsFiller::makeInfo() {	Integration regression / targeted upstream tests
+Telegram/SourceFiles/info/profile/info_profile_actions.cpp	BlockPart DetailsFiller::makeInfo() {	Integration regression / targeted upstream tests
+Telegram/SourceFiles/info/profile/info_profile_actions.cpp	void DetailsFiller::buildBlocks() {	Integration regression / targeted upstream tests
+Telegram/SourceFiles/info/profile/info_profile_actions.cpp	void SetupAddChannelMember(	Integration regression / targeted upstream tests
+Telegram/SourceFiles/info/profile/info_profile_badge.cpp	https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL	Integration regression / targeted upstream tests
+Telegram/SourceFiles/info/profile/info_profile_badge.cpp	void Badge::setContent(Content content) {	Integration regression / targeted upstream tests
+Telegram/SourceFiles/info/profile/info_profile_badge.cpp	rpl::producer<Badge::Content> VerifiedContentForPeer(	Integration regression / targeted upstream tests
+Telegram/SourceFiles/info/profile/info_profile_badge.cpp	rpl::producer<Badge::Content> VerifiedContentForPeer(	Integration regression / targeted upstream tests
+Telegram/SourceFiles/info/profile/info_profile_inner_widget.cpp	https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL	Integration regression / targeted upstream tests
+Telegram/SourceFiles/info/profile/info_profile_inner_widget.cpp	https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL	Integration regression / targeted upstream tests
+Telegram/SourceFiles/info/profile/info_profile_inner_widget.cpp	object_ptr<Ui::RpWidget> InnerWidget::setupContent(	Integration regression / targeted upstream tests
+Telegram/SourceFiles/info/profile/info_profile_members.cpp	https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL	Integration regression / targeted upstream tests
+Telegram/SourceFiles/info/profile/info_profile_members.cpp	void Members::setupHeader() {	Integration regression / targeted upstream tests
+Telegram/SourceFiles/info/profile/info_profile_members.cpp	void Members::setupHeader() {	Integration regression / targeted upstream tests
+Telegram/SourceFiles/info/profile/info_profile_members.cpp	void Members::setupHeader() {	Integration regression / targeted upstream tests
+Telegram/SourceFiles/info/profile/info_profile_top_bar.cpp	https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL	Integration regression / targeted upstream tests
+Telegram/SourceFiles/info/profile/info_profile_top_bar.cpp	using AnimatedPatternPoint = TopBar::AnimatedPatternPoint;	Integration regression / targeted upstream tests
+Telegram/SourceFiles/info/profile/info_profile_top_bar.cpp	public:	Integration regression / targeted upstream tests
+Telegram/SourceFiles/info/profile/info_profile_top_bar.cpp	void BackdropIconButton::paintEvent(QPaintEvent *e) {	Integration regression / targeted upstream tests
+Telegram/SourceFiles/info/profile/info_profile_top_bar.cpp	void BackdropIconButton::onStateChanged(	Integration regression / targeted upstream tests
+Telegram/SourceFiles/info/profile/info_profile_top_bar.cpp	void BackdropIconButton::onStateChanged(	Integration regression / targeted upstream tests
+Telegram/SourceFiles/info/profile/info_profile_top_bar.cpp	Ui::RpWidget *SetupTabBarBackground(	Integration regression / targeted upstream tests
+Telegram/SourceFiles/info/profile/info_profile_top_bar.cpp	TopBar::TopBar(	Integration regression / targeted upstream tests
+Telegram/SourceFiles/info/profile/info_profile_top_bar.cpp	void TopBar::createTabSelectionBar() {	Integration regression / targeted upstream tests
+Telegram/SourceFiles/info/profile/info_profile_top_bar.cpp	void TopBar::createTabSelectionBar() {	Integration regression / targeted upstream tests
+Telegram/SourceFiles/info/profile/info_profile_top_bar.cpp	void TopBar::createTabSelectionBar() {	Integration regression / targeted upstream tests
+Telegram/SourceFiles/info/profile/info_profile_top_bar.cpp	void TopBar::createTabSelectionBar() {	Integration regression / targeted upstream tests
+Telegram/SourceFiles/info/profile/info_profile_values.cpp	https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL	Integration regression / targeted upstream tests
+Telegram/SourceFiles/info/profile/info_profile_values.cpp	rpl::producer<TextWithEntities> PhoneValue(not_null<UserData*> user) {	Integration regression / targeted upstream tests
+Telegram/SourceFiles/info/profile/info_profile_values.cpp	rpl::producer<TextWithEntities> PhoneValue(not_null<UserData*> user) {	Integration regression / targeted upstream tests
+Telegram/SourceFiles/info/profile/info_profile_values.cpp	rpl::producer<TextWithEntities> PhoneWithSpoilerValue(	Integration regression / targeted upstream tests
+Telegram/SourceFiles/info/profile/info_profile_values.cpp	rpl::producer<TextWithEntities> UsernameValue(	Integration regression / targeted upstream tests
+Telegram/SourceFiles/info/profile/info_profile_values.cpp	rpl::producer<bool> CanViewParticipantsValue(	Integration regression / targeted upstream tests
+Telegram/SourceFiles/info/profile/info_profile_widget.cpp	https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL	Integration regression / targeted upstream tests
+Telegram/SourceFiles/info/profile/info_profile_widget.cpp	Widget::Widget(	Integration regression / targeted upstream tests
+Telegram/SourceFiles/info/stories/info_stories_inner_widget.cpp	https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL	Integration regression / targeted upstream tests
+Telegram/SourceFiles/info/stories/info_stories_inner_widget.cpp	void InnerWidget::createProfileTop() {	Integration regression / targeted upstream tests
+Telegram/SourceFiles/intro/intro_phone.cpp	https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL	Integration regression / targeted upstream tests
+Telegram/SourceFiles/iv/iv_rich_message_serializer.cpp	https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL	Integration regression / targeted upstream tests
+Telegram/SourceFiles/iv/iv_rich_message_serializer.cpp	bool CollectUser(SerializeContext *context, uint64 userId) {	Integration regression / targeted upstream tests
+Telegram/SourceFiles/iv/iv_rich_page.cpp	https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL	Integration regression / targeted upstream tests
+Telegram/SourceFiles/iv/iv_rich_page.cpp	bool AppendRichText(	Integration regression / targeted upstream tests
+Telegram/SourceFiles/lang/lang_cloud_manager.cpp	https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL	Integration regression / targeted upstream tests
+Telegram/SourceFiles/lang/lang_cloud_manager.cpp	CloudManager::CloudManager(Instance &langpack)	Integration regression / targeted upstream tests
+Telegram/SourceFiles/lang/lang_instance.cpp	https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL	Integration regression / targeted upstream tests
+Telegram/SourceFiles/lang/lang_instance.cpp	void Instance::updatePluralRules() {	Integration regression / targeted upstream tests
+Telegram/SourceFiles/lang/lang_tag.cpp	https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL	Integration regression / targeted upstream tests
+Telegram/SourceFiles/lang/lang_tag.cpp	ShortenedCount FormatCountToShort(int64 number, bool onlyK) {	Integration regression / targeted upstream tests
+Telegram/SourceFiles/lang/translate_provider.cpp	https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL	Integration regression / targeted upstream tests
+Telegram/SourceFiles/lang/translate_provider.cpp	std::unique_ptr<TranslateProvider> CreateTranslateProvider(	Integration regression / targeted upstream tests
+Telegram/SourceFiles/lang/translate_url_provider.cpp	https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL	Integration regression / targeted upstream tests
+Telegram/SourceFiles/lang/translate_url_provider.cpp	public:	Integration regression / targeted upstream tests
+Telegram/SourceFiles/lang/translate_url_provider.cpp	public:	Integration regression / targeted upstream tests
+Telegram/SourceFiles/main.cpp	https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL	Integration regression / targeted upstream tests
+Telegram/SourceFiles/main.cpp	int main(int argc, char *argv[]) {	Integration regression / targeted upstream tests
+Telegram/SourceFiles/main/main_account.cpp	https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL	Integration regression / targeted upstream tests
+Telegram/SourceFiles/main/main_account.cpp	Account::~Account() {	Integration regression / targeted upstream tests
+Telegram/SourceFiles/mainwidget.cpp	https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL	Integration regression / targeted upstream tests
+Telegram/SourceFiles/mainwidget.cpp	MainWidget::MainWidget(	Integration regression / targeted upstream tests
+Telegram/SourceFiles/media/player/media_player_instance.cpp	https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL	Integration regression / targeted upstream tests
+Telegram/SourceFiles/media/player/media_player_instance.cpp	void Instance::emitUpdate(AudioMsgId::Type type, CheckCallback check) {	Integration regression / targeted upstream tests
+Telegram/SourceFiles/media/player/media_player_panel.cpp	https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL	Integration regression / targeted upstream tests
+Telegram/SourceFiles/media/player/media_player_panel.cpp	void Panel::paintEvent(QPaintEvent *e) {	Integration regression / targeted upstream tests
+Telegram/SourceFiles/media/player/media_player_widget.cpp	https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL	Integration regression / targeted upstream tests
+Telegram/SourceFiles/media/player/media_player_widget.cpp	void Widget::setupRightControls() {	Integration regression / targeted upstream tests
+Telegram/SourceFiles/media/player/media_player_widget.cpp	void Widget::paintEvent(QPaintEvent *e) {	Integration regression / targeted upstream tests
+Telegram/SourceFiles/media/player/media_player_widget.cpp	void Widget::paintEvent(QPaintEvent *e) {	Integration regression / targeted upstream tests
+Telegram/SourceFiles/media/player/media_player_widget.cpp	void Widget::mouseReleaseEvent(QMouseEvent *e) {	Integration regression / targeted upstream tests
+Telegram/SourceFiles/media/view/media_view_overlay_opengl.cpp	https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL	Integration regression / targeted upstream tests
+Telegram/SourceFiles/media/view/media_view_overlay_opengl.cpp	OverlayWidget::RendererGL::RendererGL(not_null<OverlayWidget*> owner)	Integration regression / targeted upstream tests
+Telegram/SourceFiles/media/view/media_view_overlay_opengl.cpp	void OverlayWidget::RendererGL::validateControls() {	Integration regression / targeted upstream tests
+Telegram/SourceFiles/media/view/media_view_overlay_raster.cpp	https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL	Integration regression / targeted upstream tests
+Telegram/SourceFiles/media/view/media_view_overlay_raster.cpp	void OverlayWidget::RendererSW::paintControl(	Integration regression / targeted upstream tests
+Telegram/SourceFiles/media/view/media_view_overlay_rhi.cpp	https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL	Integration regression / targeted upstream tests
+Telegram/SourceFiles/media/view/media_view_overlay_rhi.cpp	OverlayWidget::RendererRhi::RendererRhi(not_null<OverlayWidget*> owner)	Integration regression / targeted upstream tests
+Telegram/SourceFiles/media/view/media_view_overlay_rhi.cpp	void OverlayWidget::RendererRhi::validateControls() {	Integration regression / targeted upstream tests
+Telegram/SourceFiles/media/view/media_view_overlay_widget.cpp	https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL	Integration regression / targeted upstream tests
+Telegram/SourceFiles/media/view/media_view_overlay_widget.cpp	void RefreshCaptionQuoteCaches(	Integration regression / targeted upstream tests
+Telegram/SourceFiles/media/view/media_view_overlay_widget.cpp	void OverlayWidget::fillContextMenuActions(	Integration regression / targeted upstream tests
+Telegram/SourceFiles/media/view/media_view_overlay_widget.cpp	void OverlayWidget::showMediaOverview() {	Integration regression / targeted upstream tests
+Telegram/SourceFiles/media/view/media_view_overlay_widget.cpp	void OverlayWidget::translateRecognition(std::vector<RecognitionSpan> spans) {	Integration regression / targeted upstream tests
+Telegram/SourceFiles/media/view/media_view_playback_controls.cpp	https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL	Integration regression / targeted upstream tests
+Telegram/SourceFiles/media/view/media_view_playback_controls.cpp	void PlaybackControls::paintEvent(QPaintEvent *e) {	Integration regression / targeted upstream tests
+Telegram/SourceFiles/mtproto/details/mtproto_domain_resolver.cpp	https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL	Integration regression / targeted upstream tests
+Telegram/SourceFiles/mtproto/details/mtproto_domain_resolver.cpp	void DomainResolver::performRequest(	Integration regression / targeted upstream tests
+Telegram/SourceFiles/mtproto/session_private.cpp	https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL	Integration regression / targeted upstream tests
+Telegram/SourceFiles/mtproto/session_private.cpp	void SessionPrivate::appendTestConnection(	Integration regression / targeted upstream tests
+Telegram/SourceFiles/mtproto/session_private.cpp	void SessionPrivate::connectToServer(bool afterConfig) {	Integration regression / targeted upstream tests
+Telegram/SourceFiles/mtproto/special_config_request.cpp	https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL	Integration regression / targeted upstream tests
+Telegram/SourceFiles/mtproto/special_config_request.cpp	void SpecialConfigRequest::performRequest(const Attempt &attempt) {	Integration regression / targeted upstream tests
+Telegram/SourceFiles/platform/linux/tray_linux.cpp	https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL	Integration regression / targeted upstream tests
+Telegram/SourceFiles/platform/linux/tray_linux.cpp	QIcon IconGraphic::systemIcon() const {	Integration regression / targeted upstream tests
+Telegram/SourceFiles/platform/win/specific_win.cpp	https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL	Integration regression / targeted upstream tests
+Telegram/SourceFiles/platform/win/specific_win.cpp	void NewVersionLaunched(int oldVersion) {	Integration regression / targeted upstream tests
+Telegram/SourceFiles/platform/win/tray_win.cpp	https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL	Integration regression / targeted upstream tests
+Telegram/SourceFiles/platform/win/tray_win.cpp	bool DarkTasbarValueValid/* = false*/;	Integration regression / targeted upstream tests
+Telegram/SourceFiles/settings/sections/settings_chat.cpp	https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL	Persistence and UI / round-trip tests
+Telegram/SourceFiles/settings/sections/settings_chat.cpp	void SetupDefaultThemes(	Persistence and UI / round-trip tests
+Telegram/SourceFiles/settings/sections/settings_main.cpp	https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL	Persistence and UI / round-trip tests
+Telegram/SourceFiles/settings/sections/settings_main.cpp	private:	Persistence and UI / round-trip tests
+Telegram/SourceFiles/settings/sections/settings_main.cpp	void Cover::initViewers() {	Persistence and UI / round-trip tests
+Telegram/SourceFiles/settings/sections/settings_main.cpp	void Cover::initViewers() {	Persistence and UI / round-trip tests
+Telegram/SourceFiles/settings/sections/settings_main.cpp	void Cover::updatePhoneText() {	Persistence and UI / round-trip tests
+Telegram/SourceFiles/settings/sections/settings_main.cpp	void BuildSectionButtons(SectionBuilder &builder) {	Persistence and UI / round-trip tests
+Telegram/SourceFiles/settings/sections/settings_main.cpp	void BuildPremiumSection(SectionBuilder &builder) {	Persistence and UI / round-trip tests
+Telegram/SourceFiles/settings/sections/settings_main.cpp	void SetupValidatePhoneNumberSuggestion(	Persistence and UI / round-trip tests
+Telegram/SourceFiles/settings/sections/settings_notifications.cpp	https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL	Persistence and UI / round-trip tests
+Telegram/SourceFiles/settings/sections/settings_notifications.cpp	void BuildGlobalNotificationsSection(SectionBuilder &builder) {	Persistence and UI / round-trip tests
+Telegram/SourceFiles/settings/sections/settings_passkeys.cpp	https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL	Persistence and UI / round-trip tests
+Telegram/SourceFiles/settings/sections/settings_passkeys.cpp	void Passkeys::setupContent() {	Persistence and UI / round-trip tests
+Telegram/SourceFiles/settings/settings.style	settingsIconInterfaceScale: icon {{ "settings/interface_scale", settingsIconFg }	Persistence and UI / round-trip tests
+Telegram/SourceFiles/settings/settings.style	settingsToastStarIcon: icon {{ "toast/star", toastFg }};	Persistence and UI / round-trip tests
+Telegram/SourceFiles/settings/settings_credits_graphics.cpp	https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL	Persistence and UI / round-trip tests
+Telegram/SourceFiles/settings/settings_credits_graphics.cpp	void ToggleStarGiftSaved(	Persistence and UI / round-trip tests
+Telegram/SourceFiles/storage/download_manager_mtproto.cpp	https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL	Integration regression / targeted upstream tests
+Telegram/SourceFiles/storage/download_manager_mtproto.cpp	constexpr auto kMaxSessionsCount = 8;	Integration regression / targeted upstream tests
+Telegram/SourceFiles/storage/file_download_web.cpp	https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL	Integration regression / targeted upstream tests
+Telegram/SourceFiles/storage/file_download_web.cpp	not_null<QNetworkReply*> WebLoadManager::send(int id, const QString &url) {	Integration regression / targeted upstream tests
+Telegram/SourceFiles/storage/file_upload.cpp	https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL	Integration regression / targeted upstream tests
+Telegram/SourceFiles/storage/file_upload.cpp	constexpr auto kMaxSessionsCount = 8;	Integration regression / targeted upstream tests
+Telegram/SourceFiles/storage/storage_account.cpp	https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL	Integration regression / targeted upstream tests
+Telegram/SourceFiles/storage/storage_account.cpp	void Account::importOldRecentStickers() {	Integration regression / targeted upstream tests
+Telegram/SourceFiles/ui/chat/chat_style.cpp	https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL	Integration regression / targeted upstream tests
+Telegram/SourceFiles/ui/chat/chat_style.cpp	ColorIndexValues SimpleColorIndexValues(QColor color, int patternIndex) {	Integration regression / targeted upstream tests
+Telegram/SourceFiles/ui/chat/chat_style.cpp	ChatStyle::ColoredPalette &ChatStyle::ColoredPalette::operator=(	Integration regression / targeted upstream tests
+Telegram/SourceFiles/ui/chat/chat_style.cpp	void ChatStyle::assignPalette(not_null<const style::palette*> palette) {	Integration regression / targeted upstream tests
+Telegram/SourceFiles/ui/chat/chat_style.cpp	ColorIndexValues ChatStyle::computeColorIndexValues(	Integration regression / targeted upstream tests
+Telegram/SourceFiles/ui/chat/chat_style.cpp	ColorIndexValues ChatStyle::computeColorIndexValues(	Integration regression / targeted upstream tests
+Telegram/SourceFiles/ui/chat/chat_style.cpp	not_null<Text::QuotePaintCache*> ChatStyle::collectibleCache(	Integration regression / targeted upstream tests
+Telegram/SourceFiles/ui/chat/chat_style.cpp	QColor FromNameFg(	Integration regression / targeted upstream tests
+Telegram/SourceFiles/ui/chat/chat_style_radius.cpp	https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL	Integration regression / targeted upstream tests
+Telegram/SourceFiles/ui/chat/chat_style_radius.cpp	int BubbleRadiusSmall() {	Integration regression / targeted upstream tests
+Telegram/SourceFiles/ui/chat/chat_style_radius.cpp	int BubbleRadiusLarge() {	Integration regression / targeted upstream tests
+Telegram/SourceFiles/ui/chat/chat_style_radius.cpp	int MsgFileThumbRadiusLarge() {	Integration regression / targeted upstream tests
+Telegram/SourceFiles/ui/chat/message_bubble.cpp	https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL	Integration regression / targeted upstream tests
+Telegram/SourceFiles/ui/chat/pinned_bar.cpp	https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL	Integration regression / targeted upstream tests
+Telegram/SourceFiles/ui/chat/pinned_bar.cpp	PinnedBar::PinnedBar(	Integration regression / targeted upstream tests
+Telegram/SourceFiles/ui/controls/compose_ai_button_factory.cpp	https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL	Integration regression / targeted upstream tests
+Telegram/SourceFiles/ui/controls/compose_ai_button_factory.cpp	bool CanComposeWithAi(	Integration regression / targeted upstream tests
+Telegram/SourceFiles/ui/controls/jump_down_button.cpp	https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL	Integration regression / targeted upstream tests
+Telegram/SourceFiles/ui/controls/jump_down_button.cpp	void JumpDownButton::paintEvent(QPaintEvent *e) {	Integration regression / targeted upstream tests
+Telegram/SourceFiles/ui/controls/send_button.cpp	https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL	Integration regression / targeted upstream tests
+Telegram/SourceFiles/ui/controls/send_button.cpp	https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL	Integration regression / targeted upstream tests
+Telegram/SourceFiles/ui/controls/send_button.cpp	void SendButton::setState(State state) {	Integration regression / targeted upstream tests
+Telegram/SourceFiles/ui/controls/send_button.cpp	void SendButton::paintEvent(QPaintEvent *e) {	Integration regression / targeted upstream tests
+Telegram/SourceFiles/ui/controls/send_button.cpp	void SendButton::paintRecord(QPainter &p, bool over) {	Integration regression / targeted upstream tests
+Telegram/SourceFiles/ui/controls/send_button.cpp	void SendButton::paintRecord(QPainter &p, bool over) {	Integration regression / targeted upstream tests
+Telegram/SourceFiles/ui/controls/send_button.cpp	void SendButton::paintRound(QPainter &p, bool over) {	Integration regression / targeted upstream tests
+Telegram/SourceFiles/ui/controls/send_button.cpp	void SendButton::paintRound(QPainter &p, bool over) {	Integration regression / targeted upstream tests
+Telegram/SourceFiles/ui/controls/send_button.cpp	void SendButton::paintSend(QPainter &p, bool over) {	Integration regression / targeted upstream tests
+Telegram/SourceFiles/ui/controls/send_button.cpp	void SendButton::paintSend(QPainter &p, bool over) {	Integration regression / targeted upstream tests
+Telegram/SourceFiles/ui/controls/send_button.cpp	void SendButton::paintVoiceRoundIcon(QPainter &p, bool over) {	Integration regression / targeted upstream tests
+Telegram/SourceFiles/ui/controls/text_copied_toast.cpp	https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL	Integration regression / targeted upstream tests
+Telegram/SourceFiles/ui/controls/text_copied_toast.cpp	void ShowTextCopiedToast(const std::shared_ptr<Show> &show) {	Integration regression / targeted upstream tests
+Telegram/SourceFiles/ui/controls/userpic_button.cpp	https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL	Integration regression / targeted upstream tests
+Telegram/SourceFiles/ui/controls/userpic_button.cpp	void UserpicButton::paintUserpicFrame(QPainter &p, QPoint photoPosition) {	Integration regression / targeted upstream tests
+Telegram/SourceFiles/ui/filter_icons.cpp	https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL	Integration regression / targeted upstream tests
+Telegram/SourceFiles/ui/filter_icons.cpp	const FilterIcons &LookupFilterIcon(FilterIcon icon) {	Integration regression / targeted upstream tests
+Telegram/SourceFiles/ui/text/format_values.cpp	https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL	Integration regression / targeted upstream tests
+Telegram/SourceFiles/ui/text/format_values.cpp	QString FormatDialogsDate(const QDateTime &lastTime) {	Integration regression / targeted upstream tests
+Telegram/SourceFiles/ui/unread_badge.cpp	https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL	Integration regression / targeted upstream tests
+Telegram/SourceFiles/ui/unread_badge.cpp	int PeerBadge::drawGetWidth(QPainter &p, Descriptor &&descriptor) {	Integration regression / targeted upstream tests
+Telegram/SourceFiles/ui/unread_badge.cpp	int PeerBadge::drawPremiumEmojiStatus(	Integration regression / targeted upstream tests
+Telegram/SourceFiles/ui/widgets/chat_filters_tabs_strip.cpp	https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL	Integration regression / targeted upstream tests
+Telegram/SourceFiles/ui/widgets/chat_filters_tabs_strip.cpp	https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL	Integration regression / targeted upstream tests
+Telegram/SourceFiles/ui/widgets/chat_filters_tabs_strip.cpp	not_null<Ui::RpWidget*> AddChatFiltersTabsStrip(	Integration regression / targeted upstream tests
+Telegram/SourceFiles/ui/widgets/chat_filters_tabs_strip.cpp	not_null<Ui::RpWidget*> AddChatFiltersTabsStrip(	Integration regression / targeted upstream tests
+Telegram/SourceFiles/window/main_window.cpp	https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL	Integration regression / targeted upstream tests
+Telegram/SourceFiles/window/main_window.cpp	const char kOptionDisableTouchbar[] = "touchbar-disabled";	Integration regression / targeted upstream tests
+Telegram/SourceFiles/window/main_window.cpp	const QImage &LogoNoMargin() {	Integration regression / targeted upstream tests
+Telegram/SourceFiles/window/main_window.cpp	QIcon CreateIcon(Main::Session *session, bool returnNullIfDefault) {	Integration regression / targeted upstream tests
+Telegram/SourceFiles/window/main_window.cpp	MainWindow::MainWindow(not_null<Controller*> controller)	Integration regression / targeted upstream tests
+Telegram/SourceFiles/window/notifications_manager.cpp	https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL	Integration regression / targeted upstream tests
+Telegram/SourceFiles/window/notifications_manager.cpp	System::Timing System::countTiming(	Integration regression / targeted upstream tests
+Telegram/SourceFiles/window/section_widget.cpp	https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL	Integration regression / targeted upstream tests
+Telegram/SourceFiles/window/section_widget.cpp	auto ChatThemeValueFromPeer(	Integration regression / targeted upstream tests
+Telegram/SourceFiles/window/themes/window_theme.cpp	https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL	Integration regression / targeted upstream tests
+Telegram/SourceFiles/window/themes/window_theme.cpp	bool loadColorScheme(	Integration regression / targeted upstream tests
+Telegram/SourceFiles/window/themes/window_theme_monet.cpp	inline integration	Integration regression / targeted upstream tests
+Telegram/SourceFiles/window/window_filters_menu.cpp	https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL	Integration regression / targeted upstream tests
+Telegram/SourceFiles/window/window_filters_menu.cpp	https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL	Integration regression / targeted upstream tests
+Telegram/SourceFiles/window/window_filters_menu.cpp	void FiltersMenu::setup() {	Integration regression / targeted upstream tests
+Telegram/SourceFiles/window/window_filters_menu.cpp	void FiltersMenu::setup() {	Integration regression / targeted upstream tests
+Telegram/SourceFiles/window/window_filters_menu.cpp	void FiltersMenu::refresh() {	Integration regression / targeted upstream tests
+Telegram/SourceFiles/window/window_filters_menu.cpp	void FiltersMenu::refresh() {	Integration regression / targeted upstream tests
+Telegram/SourceFiles/window/window_filters_menu.cpp	void FiltersMenu::refresh() {	Integration regression / targeted upstream tests
+Telegram/SourceFiles/window/window_filters_menu.cpp	base::unique_qptr<Ui::SideBarButton> FiltersMenu::prepareButton(	Integration regression / targeted upstream tests
+Telegram/SourceFiles/window/window_main_menu.cpp	https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL	Integration regression / targeted upstream tests
+Telegram/SourceFiles/window/window_main_menu.cpp	MainMenu::MainMenu(	Integration regression / targeted upstream tests
+Telegram/SourceFiles/window/window_main_menu.cpp	MainMenu::MainMenu(	Integration regression / targeted upstream tests
+Telegram/SourceFiles/window/window_main_menu.cpp	MainMenu::MainMenu(	Integration regression / targeted upstream tests
+Telegram/SourceFiles/window/window_main_menu.cpp	void MainMenu::parentResized() {	Integration regression / targeted upstream tests
+Telegram/SourceFiles/window/window_main_menu.cpp	void MainMenu::setupMenu() {	Integration regression / targeted upstream tests
+Telegram/SourceFiles/window/window_main_menu.cpp	void MainMenu::setupMenu() {	Integration regression / targeted upstream tests
+Telegram/SourceFiles/window/window_main_menu.cpp	void MainMenu::setupMenu() {	Integration regression / targeted upstream tests
+Telegram/SourceFiles/window/window_main_menu.cpp	void MainMenu::setupMenu() {	Integration regression / targeted upstream tests
+Telegram/SourceFiles/window/window_peer_menu.cpp	https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL	Integration regression / targeted upstream tests
+Telegram/SourceFiles/window/window_peer_menu.cpp	https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL	Integration regression / targeted upstream tests
+Telegram/SourceFiles/window/window_peer_menu.cpp	constexpr auto kArchivedToastDuration = crl::time(5000);	Integration regression / targeted upstream tests
+Telegram/SourceFiles/window/window_peer_menu.cpp	void Filler::fillHistoryActions() {	Integration regression / targeted upstream tests
+Telegram/SourceFiles/window/window_peer_menu.cpp	base::weak_qptr<Ui::BoxContent> ShowForwardMessagesBox(	Integration regression / targeted upstream tests
+Telegram/SourceFiles/window/window_peer_menu.cpp	base::weak_qptr<Ui::BoxContent> ShowForwardMessagesBox(	Integration regression / targeted upstream tests

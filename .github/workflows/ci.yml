@@ -25,6 +25,7 @@ permissions:
   contents: write
   actions: write
   pull-requests: read
+  security-events: write
 
 jobs:
   windows:
@@ -40,6 +41,15 @@ jobs:
     with:
       force_build: ${{ inputs.force_build || false }}
     secrets: inherit
+
+  cpp-quality:
+    if: always() && github.event_name != 'release' && (needs.windows.result == 'success' || needs.windows.result == 'skipped')
+    needs: windows
+    permissions:
+      contents: read
+      actions: read
+      security-events: write
+    uses: ./.github/workflows/oxdesktop-cpp-quality.yml
 
   installer:
     if: github.event_name != 'release'
@@ -71,7 +81,7 @@ jobs:
 
   result:
     if: always() && github.event_name != 'release'
-    needs: [windows, linux, installer, plugin-api, localization, proxy-tests, repository-checks, isolation]
+    needs: [windows, linux, cpp-quality, installer, plugin-api, localization, proxy-tests, repository-checks, isolation]
     runs-on: ubuntu-latest
     steps:
       - name: Check results

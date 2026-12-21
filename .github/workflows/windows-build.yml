@@ -964,4 +964,4 @@ jobs:
         run: gh release upload "$env:RELEASE_TAG" "oxDesktop-portable-x64.$env:BUILD_VERSION.zip" "package-build\oxDesktop-setup-x64.$env:BUILD_VERSION.exe" -R "$env:GH_REPO" --clobber
 
       - name: Wait for incremental cache saves
-        wait: [save_tree, save_sccache]
+        wait: [save_tree, save_sccache, cpp_analysis]
