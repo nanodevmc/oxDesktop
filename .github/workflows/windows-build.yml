@@ -454,6 +454,9 @@ jobs:
           path: Libraries/win64/python311
           key: win64-python-3.11.9-embed-headers-v1
 
+      - name: Wait for embedded Python cache
+        wait: [cache-python311]
+
       - name: Fetch embedded Python 3.11
         id: fetch_python
         if: steps.diff_check.outputs.skip_cpp_build != 'true' && steps.cache-python311.outputs.cache-hit != 'true'

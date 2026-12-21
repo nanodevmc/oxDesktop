@@ -6,6 +6,16 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class WorkflowDependencyTests(unittest.TestCase):
+    def test_windows_waits_for_python_cache_before_fetch(self):
+        workflow = (ROOT / ".github/workflows/windows-build.yml").read_text(encoding="utf-8")
+        restore = workflow.index("- name: Restore embedded Python 3.11 cache")
+        wait = workflow.index("- name: Wait for embedded Python cache")
+        fetch = workflow.index("- name: Fetch embedded Python 3.11")
+        self.assertLess(restore, wait)
+        self.assertLess(wait, fetch)
+        self.assertIn("wait: [cache-python311]", workflow[wait:fetch])
+        self.assertIn("steps.cache-python311.outputs.cache-hit", workflow[fetch:])
+
     def test_windows_restores_before_using_cache_outputs(self):
         workflow = (ROOT / ".github/workflows/windows-build.yml").read_text(encoding="utf-8")
         wait = workflow.index("- name: Wait for restored build tree and version")
