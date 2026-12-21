@@ -38,6 +38,10 @@ OWNED_PATH = re.compile(
 BASELINE = ROOT / "tools/strict_cpp_baseline.json"
 
 
+def normalize_message(message):
+    return re.sub(r"\(lambda at .+?:\d+:\d+\)", "(lambda)", message)
+
+
 def diagnostic_key(line):
     match = DIAGNOSTIC.match(line.strip())
     if not match:
@@ -46,13 +50,15 @@ def diagnostic_key(line):
     owned = OWNED_PATH.search(path.replace("\\", "/"))
     if not owned:
         return None
-    return (owned.group(1).lower(), check, message)
+    return (owned.group(1).lower(), check, normalize_message(message))
 
 
 def load_baseline():
     entries = json.loads(BASELINE.read_text(encoding="utf-8"))
-    return Counter({(item["path"], item["check"], item["message"]): item["count"]
-                    for item in entries})
+    result = Counter()
+    for item in entries:
+        result[(item["path"], item["check"], normalize_message(item["message"]))] += item["count"]
+    return result
 
 
 def check_output(output, baseline):

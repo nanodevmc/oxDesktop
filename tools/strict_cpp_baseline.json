@@ -506,20 +506,8 @@
   {
     "path": "telegram/sourcefiles/extera/extera_plugins_ui.cpp",
     "check": "bugprone-exception-escape",
-    "message": "an exception may be thrown in function '(lambda at D:\\a\\oxDesktop\\oxDesktop\\tdesktop\\Telegram\\SourceFiles\\extera\\extera_plugins_ui.cpp:1595:17)' which should not throw exceptions",
-    "count": 1
-  },
-  {
-    "path": "telegram/sourcefiles/extera/extera_plugins_ui.cpp",
-    "check": "bugprone-exception-escape",
-    "message": "an exception may be thrown in function '(lambda at D:\\a\\oxDesktop\\oxDesktop\\tdesktop\\Telegram\\SourceFiles\\extera\\extera_plugins_ui.cpp:1603:35)' which should not throw exceptions",
-    "count": 1
-  },
-  {
-    "path": "telegram/sourcefiles/extera/extera_plugins_ui.cpp",
-    "check": "bugprone-exception-escape",
-    "message": "an exception may be thrown in function '(lambda at D:\\a\\oxDesktop\\oxDesktop\\tdesktop\\Telegram\\SourceFiles\\extera\\extera_plugins_ui.cpp:1604:26)' which should not throw exceptions",
-    "count": 1
+    "message": "an exception may be thrown in function '(lambda)' which should not throw exceptions",
+    "count": 3
   },
   {
     "path": "telegram/sourcefiles/extera/extera_plugins_ui.cpp",
@@ -794,20 +782,8 @@
   {
     "path": "telegram/sourcefiles/oxdesk/oxdesk_bot_account.cpp",
     "check": "bugprone-exception-escape",
-    "message": "an exception may be thrown in function '(lambda at D:\\a\\oxDesktop\\oxDesktop\\tdesktop\\Telegram\\SourceFiles\\oxdesk\\oxdesk_bot_account.cpp:956:45)' which should not throw exceptions",
-    "count": 1
-  },
-  {
-    "path": "telegram/sourcefiles/oxdesk/oxdesk_bot_account.cpp",
-    "check": "bugprone-exception-escape",
-    "message": "an exception may be thrown in function '(lambda at D:\\a\\oxDesktop\\oxDesktop\\tdesktop\\Telegram\\SourceFiles\\oxdesk\\oxdesk_bot_account.cpp:961:48)' which should not throw exceptions",
-    "count": 1
-  },
-  {
-    "path": "telegram/sourcefiles/oxdesk/oxdesk_bot_account.cpp",
-    "check": "bugprone-exception-escape",
-    "message": "an exception may be thrown in function '(lambda at D:\\a\\oxDesktop\\oxDesktop\\tdesktop\\Telegram\\SourceFiles\\oxdesk\\oxdesk_bot_account.cpp:965:38)' which should not throw exceptions",
-    "count": 1
+    "message": "an exception may be thrown in function '(lambda)' which should not throw exceptions",
+    "count": 3
   },
   {
     "path": "telegram/sourcefiles/oxdesk/oxdesk_bot_account.cpp",
@@ -872,7 +848,7 @@
   {
     "path": "telegram/sourcefiles/oxdesk/oxdesk_companion.cpp",
     "check": "bugprone-exception-escape",
-    "message": "an exception may be thrown in function '(lambda at D:\\a\\oxDesktop\\oxDesktop\\tdesktop\\Telegram\\SourceFiles\\oxdesk\\oxdesk_companion.cpp:581:38)' which should not throw exceptions",
+    "message": "an exception may be thrown in function '(lambda)' which should not throw exceptions",
     "count": 1
   },
   {
@@ -962,7 +938,7 @@
   {
     "path": "telegram/sourcefiles/oxdesk/oxdesk_cross_send.cpp",
     "check": "bugprone-exception-escape",
-    "message": "an exception may be thrown in function '(lambda at D:\\a\\oxDesktop\\oxDesktop\\tdesktop\\Telegram\\SourceFiles\\oxdesk\\oxdesk_cross_send.cpp:119:45)' which should not throw exceptions",
+    "message": "an exception may be thrown in function '(lambda)' which should not throw exceptions",
     "count": 1
   },
   {
@@ -1292,68 +1268,8 @@
   {
     "path": "telegram/sourcefiles/oxdesk/oxdesk_settings.cpp",
     "check": "bugprone-exception-escape",
-    "message": "an exception may be thrown in function '(lambda at D:\\a\\oxDesktop\\oxDesktop\\tdesktop\\Telegram\\SourceFiles\\oxdesk\\oxdesk_settings.cpp:1044:39)' which should not throw exceptions",
-    "count": 1
-  },
-  {
-    "path": "telegram/sourcefiles/oxdesk/oxdesk_settings.cpp",
-    "check": "bugprone-exception-escape",
-    "message": "an exception may be thrown in function '(lambda at D:\\a\\oxDesktop\\oxDesktop\\tdesktop\\Telegram\\SourceFiles\\oxdesk\\oxdesk_settings.cpp:1104:35)' which should not throw exceptions",
-    "count": 1
-  },
-  {
-    "path": "telegram/sourcefiles/oxdesk/oxdesk_settings.cpp",
-    "check": "bugprone-exception-escape",
-    "message": "an exception may be thrown in function '(lambda at D:\\a\\oxDesktop\\oxDesktop\\tdesktop\\Telegram\\SourceFiles\\oxdesk\\oxdesk_settings.cpp:1117:35)' which should not throw exceptions",
-    "count": 1
-  },
-  {
-    "path": "telegram/sourcefiles/oxdesk/oxdesk_settings.cpp",
-    "check": "bugprone-exception-escape",
-    "message": "an exception may be thrown in function '(lambda at D:\\a\\oxDesktop\\oxDesktop\\tdesktop\\Telegram\\SourceFiles\\oxdesk\\oxdesk_settings.cpp:1119:25)' which should not throw exceptions",
-    "count": 1
-  },
-  {
-    "path": "telegram/sourcefiles/oxdesk/oxdesk_settings.cpp",
-    "check": "bugprone-exception-escape",
-    "message": "an exception may be thrown in function '(lambda at D:\\a\\oxDesktop\\oxDesktop\\tdesktop\\Telegram\\SourceFiles\\oxdesk\\oxdesk_settings.cpp:1125:23)' which should not throw exceptions",
-    "count": 1
-  },
-  {
-    "path": "telegram/sourcefiles/oxdesk/oxdesk_settings.cpp",
-    "check": "bugprone-exception-escape",
-    "message": "an exception may be thrown in function '(lambda at D:\\a\\oxDesktop\\oxDesktop\\tdesktop\\Telegram\\SourceFiles\\oxdesk\\oxdesk_settings.cpp:1149:43)' which should not throw exceptions",
-    "count": 1
-  },
-  {
-    "path": "telegram/sourcefiles/oxdesk/oxdesk_settings.cpp",
-    "check": "bugprone-exception-escape",
-    "message": "an exception may be thrown in function '(lambda at D:\\a\\oxDesktop\\oxDesktop\\tdesktop\\Telegram\\SourceFiles\\oxdesk\\oxdesk_settings.cpp:1176:4)' which should not throw exceptions",
-    "count": 1
-  },
-  {
-    "path": "telegram/sourcefiles/oxdesk/oxdesk_settings.cpp",
-    "check": "bugprone-exception-escape",
-    "message": "an exception may be thrown in function '(lambda at D:\\a\\oxDesktop\\oxDesktop\\tdesktop\\Telegram\\SourceFiles\\oxdesk\\oxdesk_settings.cpp:1189:51)' which should not throw exceptions",
-    "count": 1
-  },
-  {
-    "path": "telegram/sourcefiles/oxdesk/oxdesk_settings.cpp",
-    "check": "bugprone-exception-escape",
-    "message": "an exception may be thrown in function '(lambda at D:\\a\\oxDesktop\\oxDesktop\\tdesktop\\Telegram\\SourceFiles\\oxdesk\\oxdesk_settings.cpp:1652:4)' which should not throw exceptions",
-    "count": 1
-  },
-  {
-    "path": "telegram/sourcefiles/oxdesk/oxdesk_settings.cpp",
-    "check": "bugprone-exception-escape",
-    "message": "an exception may be thrown in function '(lambda at D:\\a\\oxDesktop\\oxDesktop\\tdesktop\\Telegram\\SourceFiles\\oxdesk\\oxdesk_settings.cpp:214:14)' which should not throw exceptions",
-    "count": 1
-  },
-  {
-    "path": "telegram/sourcefiles/oxdesk/oxdesk_settings.cpp",
-    "check": "bugprone-exception-escape",
-    "message": "an exception may be thrown in function '(lambda at D:\\a\\oxDesktop\\oxDesktop\\tdesktop\\Telegram\\SourceFiles\\oxdesk\\oxdesk_settings.cpp:2351:4)' which should not throw exceptions",
-    "count": 1
+    "message": "an exception may be thrown in function '(lambda)' which should not throw exceptions",
+    "count": 11
   },
   {
     "path": "telegram/sourcefiles/oxdesk/oxdesk_settings.cpp",
