@@ -4,6 +4,8 @@
 #include "apiwrap.h"
 #include "api/api_common.h"
 #include "boxes/sticker_set_box.h"
+#include "chat_helpers/stickers_lottie.h"
+#include "history/view/media/history_view_sticker_player.h"
 #include "data/data_channel.h"
 #include "data/data_document.h"
 #include "data/data_document_media.h"
@@ -1162,6 +1164,8 @@ void SetupPluginIcon(
 		StickerSetIdentifier set;
 		Data::StickersType type = Data::StickersType::Stickers;
 		QImage image;
+		std::unique_ptr<HistoryView::StickerPlayer> player;
+		int imageQuality = 0;
 		QImage puzzle;
 		Ui::Animations::Simple appear;
 		bool failed = false;
@@ -1173,34 +1177,58 @@ void SetupPluginIcon(
 	const auto directEmoji = slash < 0 && emojiId > 0;
 	state->failed = (slash <= 0 && !directEmoji);
 	const auto ready = [=] {
-		if (!state->image.isNull() || !state->media) {
+		if (!state->media) {
 			return;
 		}
-		// Animated custom emoji never produce getStickerLarge(). Use their
-		// downloaded sticker thumbnail (or inline preview) for the plugin icon.
-		auto image = state->media->getStickerLarge();
-		if (!image) {
-			image = state->media->getStickerSmall();
+		const auto document = state->media->owner();
+		const auto sticker = document->sticker();
+		if (!state->player && sticker && sticker->isAnimated()
+			&& state->media->loaded()) {
+			if (sticker->isLottie()) {
+				state->player = std::make_unique<HistoryView::LottiePlayer>(
+					ChatHelpers::LottiePlayerFromDocument(
+						state->media.get(),
+						ChatHelpers::StickerLottieSize::StickersPanel,
+						QSize(size, size),
+						Lottie::Quality::High));
+			} else if (sticker->isWebm()) {
+				state->player = std::make_unique<HistoryView::WebmPlayer>(
+					document->location(),
+					state->media->bytes(),
+					QSize(size, size));
+			}
+			if (state->player) {
+				state->player->setRepaintCallback([=] { widget->update(); });
+				widget->update();
+			}
 		}
-		if (!image) {
-			image = state->media->thumbnailInline();
-		}
-		if (!image || image->original().isNull()) {
-			return;
-		}
-		const auto ratio = style::DevicePixelRatio();
-		state->image = image->original().scaled(
-			QSize(size, size) * ratio,
-			Qt::KeepAspectRatio,
-			Qt::SmoothTransformation);
-		state->image.setDevicePixelRatio(ratio);
-		state->appear.start(
-			[=] { widget->update(); },
-			0.,
-			1.,
-			st::exteraInstallIconDuration,
-			anim::easeOutCirc);
+		const auto use = [&](Image *image, int quality) {
+			if (!image || quality <= state->imageQuality) {
+				return;
+			}
+			auto original = image->original();
+			if (original.isNull()) {
+				return;
+			}
+			const auto first = state->image.isNull();
+			state->image = std::move(original);
+			state->imageQuality = quality;
+			if (first) {
+				state->appear.start(
+					[=] { widget->update(); },
+					0.,
+					1.,
+					st::exteraInstallIconDuration,
+					anim::easeOutCirc);
+			} else {
+				widget->update();
+			}
+		};
+		use(state->media->thumbnailInline(), 1);
+		use(state->media->getStickerSmall(), 2);
+		use(state->media->getStickerLarge(), 3);
 	};
+
 	widget->paintRequest() | rpl::on_next([=] {
 		auto p = QPainter(widget);
 		auto hq = PainterHighQualityEnabler(p);
@@ -1208,6 +1236,18 @@ void SetupPluginIcon(
 		const auto rect = QRect(left, 0, size, size);
 		const auto radius = st::exteraInstallIconRadius;
 		p.setPen(Qt::NoPen);
+		if (state->player && state->player->ready()) {
+			const auto frame = state->player->frame(
+				QSize(size, size),
+				QColor(0, 0, 0, 0),
+				false,
+				crl::now(),
+				true);
+			if (!frame.image.isNull() && state->imageQuality < 4) {
+				state->image = frame.image;
+				state->imageQuality = 4;
+			}
+		}
 		if (state->image.isNull()) {
 			p.setBrush(st::windowBgActive);
 			p.drawRoundedRect(rect, radius, radius);
@@ -1216,33 +1256,22 @@ void SetupPluginIcon(
 				rect,
 				st::windowFgActive->c);
 		} else {
-			const auto shown = state->image.isNull()
-				? 0.
-				: state->appear.value(1.);
+			const auto shown = state->appear.value(1.);
 			if (shown < 1.) {
 				p.setOpacity(1. - shown);
 				p.setBrush(st::windowBgOver);
 				p.drawRoundedRect(rect, radius, radius);
-				p.setOpacity(1.);
 			}
-			if (shown > 0.) {
-				const auto real = state->image.size()
-					/ state->image.devicePixelRatio();
-				const auto scale = 0.85 + 0.15 * shown;
-				p.setOpacity(shown);
-				p.translate(rect.center());
-				p.scale(scale, scale);
-				const auto iconSize = std::max(size, int(st::exteraInstallIcon));
-				if (real.width() != iconSize && real.width() > 0) {
-					p.scale(iconSize / float64(real.width()), iconSize / float64(real.height()));
-				}
-				p.drawImage(
-					QPoint(-real.width() / 2, -real.height() / 2),
-					state->image);
-				p.resetTransform();
-				p.setOpacity(1.);
-			}
+			p.setOpacity(shown);
+			const auto fitted = QSizeF(state->image.size()).scaled(
+				QSizeF(rect.size()), Qt::KeepAspectRatio);
+			const auto target = QRectF(
+				QRectF(rect).center() - QPointF(fitted.width() / 2, fitted.height() / 2),
+				fitted);
+			p.drawImage(target, state->image);
+			p.setOpacity(1.);
 		}
+
 		if (badge > 0) {
 			const auto circle = QRect(
 				rect.x() + rect.width() - badge * 2 / 3,
@@ -1302,7 +1331,7 @@ void SetupPluginIcon(
 			ready();
 			session->downloaderTaskFinished(
 			) | rpl::filter([=] {
-				return state->image.isNull();
+				return state->imageQuality < 4;
 			}) | rpl::on_next([=] {
 				state->media->checkStickerLarge();
 				state->media->checkStickerSmall();
@@ -1347,7 +1376,7 @@ void SetupPluginIcon(
 			ready();
 			session->downloaderTaskFinished(
 			) | rpl::filter([=] {
-				return state->image.isNull();
+				return state->imageQuality < 4;
 			}) | rpl::on_next([=] {
 				state->media->checkStickerLarge();
 				state->media->checkStickerSmall();
