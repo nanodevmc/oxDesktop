@@ -759,7 +759,13 @@ void PaintGesturesPreview(
 	const auto height = st::exteraPreviewBubble;
 	const auto width = frame.width() * 0.5;
 	const auto &font = st::normalFont;
-	const auto paintBubble = [&](bool out, double top, int action) {
+	struct Bubble {
+		bool out;
+		double top;
+		int action;
+	};
+	const auto paintBubble = [&](Bubble placement) {
+		const auto [out, top, action] = placement;
 		const auto x = out
 			? (frame.x() + frame.width() - skip - width)
 			: (frame.x() + skip);
@@ -792,14 +798,16 @@ void PaintGesturesPreview(
 		p.setFont(font);
 		p.drawText(labelRect, Qt::AlignCenter, label);
 	};
-	paintBubble(
+	paintBubble({
 		false,
-		frame.y() + skip,
-		Extera::Int(u"double_click_incoming"_q));
-	paintBubble(
+		double(frame.y() + skip),
+		Extera::Int(u"double_click_incoming"_q),
+	});
+	paintBubble({
 		true,
-		frame.y() + skip * 2 + height,
-		Extera::Int(u"double_click_outgoing"_q));
+		double(frame.y() + skip * 2 + height),
+		Extera::Int(u"double_click_outgoing"_q),
+	});
 }
 
 void ShowBadgeInfoBox(
