@@ -1905,6 +1905,10 @@ class LocaleController(JavaObject):
         return LocaleController._instance
 
     @staticmethod
+    def getCurrentLocale():
+        return LocaleController.getInstance().getCurrentLocale()
+
+    @staticmethod
     def getCurrentLocaleInfo():
         return LocaleController.getInstance().getCurrentLocaleInfo()
 

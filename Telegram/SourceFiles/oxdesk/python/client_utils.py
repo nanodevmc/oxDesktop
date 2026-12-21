@@ -445,7 +445,9 @@ def get_media_controller(account=None):
 def get_user_config(account=None):
     import tgnet_bridge
     return tgnet_bridge.UserConfig.getInstance(account or 0)
-get_locale_controller = _stub_controller("LocaleController")
+def get_locale_controller(account=None):
+    import oxd_java
+    return oxd_java.LocaleController.getInstance()
 
 
 def get_current_dialog_id() -> int:
