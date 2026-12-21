@@ -611,8 +611,8 @@ void View::tryNetEase(int requestId) {
 	});
 }
 
-void View::loadNetEaseLyric(LyricRequest request) {
-	const auto [requestId, id] = request;
+void View::loadNetEaseLyric(LyricRequest lyric) {
+	const auto [requestId, id] = lyric;
 	auto url = QUrl(u"https://music.163.com/api/song/lyric"_q);
 	auto query = QUrlQuery();
 	query.addQueryItem(u"id"_q, QString::number(id));
