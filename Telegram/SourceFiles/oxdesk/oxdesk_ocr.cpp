@@ -485,18 +485,21 @@ void ExtractTextCloud(
 	ExtractViaOcrSpace(pngBytes, wrapped);
 }
 
+struct OcrProcessCommand {
+	QString program;
+	QString workingDir;
+};
+
 void RunProcessOcr(
-		const QString &program,
-		const QString &workingDir,
+		const OcrProcessCommand &command,
 		const QStringList &args,
-		const QImage &originalImage,
 		const std::shared_ptr<QTemporaryFile>& tempFile,
 		const Fn<QString(const QString &)>& parseOutput,
 		const Fn<void(QString text, QString error, bool isLocal)>& done,
 		const Fn<void()>& onFallback) {
 	const auto process = new QProcess(qApp);
-	if (!workingDir.isEmpty()) {
-		process->setWorkingDirectory(workingDir);
+	if (!command.workingDir.isEmpty()) {
+		process->setWorkingDirectory(command.workingDir);
 	}
 	const auto handled = std::make_shared<bool>(false);
 	const auto timer = new QTimer(process);
@@ -529,7 +532,6 @@ void RunProcessOcr(
 				done(parseOutput(raw), QString(), true);
 				return;
 			}
-			(void)originalImage;
 			onFallback();
 		});
 	QObject::connect(
@@ -546,7 +548,7 @@ void RunProcessOcr(
 			onFallback();
 		});
 	timer->start(12000);
-	process->start(program, args);
+	process->start(command.program, args);
 }
 
 void ExtractWithTesseractOrCloud(
@@ -571,8 +573,7 @@ void ExtractWithTesseractOrCloud(
 
 	const auto langs = u"rus+eng+ukr+bel+spa+deu+fra"_q;
 	RunProcessOcr(
-		tesseract,
-		QString(),
+		{ .program = tesseract, .workingDir = {} },
 		QStringList{
 			filePath,
 			u"stdout"_q,
@@ -583,7 +584,6 @@ void ExtractWithTesseractOrCloud(
 			u"-l"_q,
 			langs,
 		},
-		image,
 		tempFile,
 		[](const QString &raw) { return raw.trimmed(); },
 		done,
@@ -619,10 +619,8 @@ void ExtractTextInternal(
 				u"-t"_q, u"2"_q,
 			};
 			RunProcessOcr(
-				rapid->binaryPath,
-				rapid->workingDir,
+				{ .program = rapid->binaryPath, .workingDir = rapid->workingDir },
 				args,
-				image,
 				tempFile,
 				&ParseRapidOcrOutput,
 				done,
