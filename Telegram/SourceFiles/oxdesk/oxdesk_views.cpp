@@ -140,14 +140,12 @@ protected:
 			return;
 		}
 		const auto delta = event->globalPosition().toPoint() - _start;
-		const auto width = std::clamp(_size.width() + delta.x(), 200,
+		const auto width = std::clamp(_size.width() + 2 * delta.x(), 200,
 			std::max(200, _holder->window()->width() - int(st::boxPadding.left() + st::boxPadding.right())));
-		const auto height = std::clamp(_size.height() + delta.y(), 120,
+		const auto height = std::clamp(_size.height() + 2 * delta.y(), 120,
 			std::max(120, int(_holder->window()->height())));
-		const auto oldHeight = _box->height();
 		_box->setWidth(width);
 		_holder->setViewportHeight(height);
-		_box->animateHeightFrom(oldHeight);
 	}
 
 	void mouseReleaseEvent(QMouseEvent *event) override {
@@ -615,7 +613,9 @@ void ApplySize(QWidget *widget, const QJsonObject &params) {
 	const auto w = params.contains(u"w"_q) ? params.value(u"w"_q).toInt() : -2;
 	const auto h = params.contains(u"h"_q) ? params.value(u"h"_q).toInt() : -2;
 	if (w > 0) {
-		widget->setFixedWidth(std::min(w, SheetWidth()));
+		const auto maximum = std::max(200, WidthPx
+			- int(st::boxPadding.left() + st::boxPadding.right()));
+		widget->setFixedWidth(std::min(w, maximum));
 	} else if (w == -1) {
 		widget->setSizePolicy(QSizePolicy::Expanding, widget->sizePolicy().verticalPolicy());
 	}
@@ -1652,6 +1652,15 @@ void ShowSheet(const QString &payload) {
 					style::ConvertScale(36), size.height());
 			}, gripParent->lifetime());
 			box->addRow(std::move(gripRow), QMargins());
+			Config().intChanges(u"plugins_window_width_percent"_q)
+			| rpl::on_next([=](int) {
+				box->setWidth(SheetWidth());
+			}, holderRaw->lifetime());
+			Config().intChanges(u"plugins_window_height_percent"_q)
+			| rpl::on_next([=](int value) {
+				holderRaw->setViewportHeight(std::max(120,
+					box->window()->height() * std::clamp(value, 40, 100) / 100));
+			}, holderRaw->lifetime());
 			Sheets[id].holder = holderRaw;
 			Sheets[id].close = crl::guard(holderRaw, [=] {
 				box->closeBox();
@@ -1725,11 +1734,15 @@ void RenderCanvas(int64 id, int width, int height, const QString &ops) {
 	}
 	auto image = QImage(width * ratio, height * ratio,
 		QImage::Format_ARGB32_Premultiplied);
+	if (image.isNull()) {
+		return;
+	}
 	image.setDevicePixelRatio(ratio);
 	image.fill(Qt::transparent);
 	{
 		QPainter p(&image);
 		p.setRenderHint(QPainter::Antialiasing);
+		p.setRenderHint(QPainter::SmoothPixmapTransform);
 		PaintOps(p, QJsonDocument::fromJson(ops.toUtf8()).array());
 	}
 	QMutexLocker lock(&CanvasMutex);
@@ -1762,6 +1775,10 @@ QSize DecodeBitmap(int64 id, const QByteArray &data, int sample) {
 	}
 	const auto result = image.size();
 	QMutexLocker lock(&CanvasMutex);
+	const auto previous = DecodedBitmaps.find(id);
+	if (previous != DecodedBitmaps.end()) {
+		DecodedBitmapBytes -= previous->second.sizeInBytes();
+	}
 	DecodedBitmapBytes += image.sizeInBytes();
 	DecodedBitmaps[id] = std::move(image);
 	while (DecodedBitmapBytes > 128 * 1024 * 1024 && DecodedBitmaps.size() > 1) {
