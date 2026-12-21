@@ -982,7 +982,7 @@ void ExtractAndShowBox(
 			TranslateText(
 				sourceText,
 				targetLang,
-				[=](TranslationResult result) {
+				[=](const TranslationResult &result) {
 					const auto &[translated, detectedLang, error] = result;
 					*translating = false;
 					if (!boxWeak) {

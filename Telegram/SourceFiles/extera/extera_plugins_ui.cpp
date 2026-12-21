@@ -3287,7 +3287,7 @@ struct ForceConfirmText {
 void ShowForceConfirmBox(
 		not_null<Window::SessionController*> controller,
 		const QString &path,
-		ForceConfirmText text) {
+		const ForceConfirmText &text) {
 	const auto meta = Call(u"metadata"_q, QJsonObject{
 		{ u"path"_q, path },
 	}).toObject();
