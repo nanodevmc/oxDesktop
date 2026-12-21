@@ -155,8 +155,10 @@ void CompanionModel::ellipsoid(
 		EllipsoidShape shape,
 		QColor color,
 		Part part) {
-	const auto &[center, radius, tilt, taper] = shape;
-	const auto angle = tilt * kPi / 180.f;
+	const auto center = shape.center;
+	const auto radius = shape.radius;
+	const auto taper = shape.taper;
+	const auto angle = shape.tilt * kPi / 180.f;
 	const auto c = std::cos(angle);
 	const auto s = std::sin(angle);
 	const auto segments = std::clamp(
