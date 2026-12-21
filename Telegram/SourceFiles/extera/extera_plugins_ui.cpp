@@ -587,8 +587,9 @@ void StartPluginPort(
 void FillSettings(
 		not_null<Ui::VerticalLayout*> container,
 		not_null<Window::SessionController*> controller,
-		const QString &id,
-		const QString &page = QString()) {
+		const PluginPage &pluginPage) {
+	const auto &id = pluginPage.id;
+	const auto &page = pluginPage.page;
 	const auto request = [=](QJsonObject args) {
 		args.insert(u"id"_q, id);
 		if (!page.isEmpty()) {
@@ -1543,13 +1544,13 @@ void ShowPluginSettingsPage(
 		const auto content = box->verticalLayout();
 		const auto list = content->add(
 			object_ptr<Ui::VerticalLayout>(content));
-		FillSettings(list, controller, page.id, page.page);
+		FillSettings(list, controller, page);
 		settingsChanges(
 		) | rpl::filter([=](const QString &changed) {
 			return changed == page.id;
 		}) | rpl::on_next([=] {
 			list->clear();
-			FillSettings(list, controller, page.id, page.page);
+			FillSettings(list, controller, page);
 			list->resizeToWidth(content->width());
 		}, box->lifetime());
 		box->addButton(tr::lng_close(), [=] { box->closeBox(); });
