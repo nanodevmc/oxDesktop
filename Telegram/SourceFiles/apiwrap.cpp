@@ -439,7 +439,7 @@ void ApiWrap::requestDeepLinkInfo(
 }
 
 void ApiWrap::requestTermsUpdate() {
-	if (_termsUpdateRequestId) {
+	if (Extera::BotAccount::Is(_session) || _termsUpdateRequestId) {
 		return;
 	}
 	const auto now = crl::now();
