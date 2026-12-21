@@ -575,11 +575,11 @@ struct CurrencyDb {
 	return std::nullopt;
 }
 
-[[nodiscard]] QString FormatCurrencyAmount(int exp, double value) {
+[[nodiscard]] QString FormatCurrencyAmount(double value, const CurrencyEntry &currency) {
 	if (value > 0.0 && value < 0.01) {
 		return QString::number(value, 'g', 4);
 	}
-	const auto decimals = (exp <= 0) ? 0 : std::min(exp, 3);
+	const auto decimals = (currency.exp <= 0) ? 0 : std::min(currency.exp, 3);
 	return QString::number(value, 'f', decimals);
 }
 
@@ -657,7 +657,7 @@ struct CurrencyDb {
 			const auto usdVal = val / from->perUsd;
 			const auto res = usdVal * to->perUsd;
 			return QString("%1 %2")
-				.arg(FormatCurrencyAmount(to->exp, res), to->outputTag);
+				.arg(FormatCurrencyAmount(res, *to), to->outputTag);
 		}
 	}
 	return std::nullopt;
