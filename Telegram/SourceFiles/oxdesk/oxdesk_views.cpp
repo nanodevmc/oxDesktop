@@ -1729,7 +1729,7 @@ void RenderCanvas(int64 id, int width, int height, const QString &ops) {
 		return;
 	}
 	const auto ratio = style::DevicePixelRatio();
-	if (qint64(width) * height * ratio * ratio > 16 * 1024 * 1024) {
+	if (qint64(width) * height * ratio * ratio > qint64(16) * 1024 * 1024) {
 		return;
 	}
 	auto image = QImage(width * ratio, height * ratio,
@@ -1753,7 +1753,7 @@ void RenderCanvas(int64 id, int width, int height, const QString &ops) {
 }
 
 QSize DecodeBitmap(int64 id, const QByteArray &data, int sample) {
-	if (data.size() > 8 * 1024 * 1024) {
+	if (data.size() > qint64(8) * 1024 * 1024) {
 		return {};
 	}
 	auto buffer = QBuffer();
@@ -1761,7 +1761,7 @@ QSize DecodeBitmap(int64 id, const QByteArray &data, int sample) {
 	buffer.open(QIODevice::ReadOnly);
 	auto reader = QImageReader(&buffer);
 	const auto size = reader.size();
-	if (!size.isValid() || qint64(size.width()) * size.height() > 16 * 1024 * 1024) {
+	if (!size.isValid() || qint64(size.width()) * size.height() > qint64(16) * 1024 * 1024) {
 		return {};
 	}
 	if (sample > 1) {
@@ -1781,7 +1781,7 @@ QSize DecodeBitmap(int64 id, const QByteArray &data, int sample) {
 	}
 	DecodedBitmapBytes += image.sizeInBytes();
 	DecodedBitmaps[id] = std::move(image);
-	while (DecodedBitmapBytes > 128 * 1024 * 1024 && DecodedBitmaps.size() > 1) {
+	while (DecodedBitmapBytes > qint64(128) * 1024 * 1024 && DecodedBitmaps.size() > 1) {
 		DecodedBitmapBytes -= DecodedBitmaps.begin()->second.sizeInBytes();
 		DecodedBitmaps.erase(DecodedBitmaps.begin());
 	}

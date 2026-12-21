@@ -85,8 +85,9 @@ State &Chat() {
 		return u"You are an editor. Fix spelling, grammar and style of the user's text and reply with the corrected text only."_q;
 	case 3: 
 		return u"You summarize the user's text in a few short sentences."_q;
+	default:
+		return u"You are a helpful assistant."_q;
 	}
-	return u"You are a helpful assistant."_q;
 }
 
 [[nodiscard]] int HistoryLimit() {
@@ -94,8 +95,8 @@ State &Chat() {
 	case 0: return 1;
 	case 1: return 10;
 	case 2: return 30;
+	default: return 1000;
 	}
-	return 1000;
 }
 
 [[nodiscard]] QNetworkAccessManager *EnsureManager() {

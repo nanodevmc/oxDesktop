@@ -426,9 +426,7 @@ QString Arrow3DWidget::GlGuardPath() {
 bool Arrow3DWidget::OpenGLAllowed() {
 	// Read once per process: the marker is ours to write after this.
 	static const auto previousLaunchFaulted = QFile::exists(GlGuardPath());
-	if (previousLaunchFaulted) {
-		return false;
-	} else if (Ui::GL::LastCrashCheckFailed()) {
+	if (previousLaunchFaulted || Ui::GL::LastCrashCheckFailed()) {
 		return false;
 	}
 	return !Core::IsAppLaunched() || !Core::App().settings().disableOpenGL();
@@ -869,20 +867,20 @@ bool Arrow3DWidget::loadBinObj(
 		}
 
 		auto &vtx = outVertices[size_t(i)];
-		const auto pOff = posIdx * 3;
+		const auto pOff = qint64(posIdx) * 3;
 		if (pOff >= 0 && pOff + 2 < vSize) {
 			vtx.px = vertices[size_t(pOff)];
 			vtx.py = vertices[size_t(pOff + 1)];
 			vtx.pz = vertices[size_t(pOff + 2)];
 		}
 
-		const auto tOff = texIdx * 2;
+		const auto tOff = qint64(texIdx) * 2;
 		if (tOff >= 0 && tOff + 1 < tSize) {
 			vtx.u = textures[size_t(tOff)];
 			vtx.v = 1.0f - textures[size_t(tOff + 1)];
 		}
 
-		const auto nOff = normIdx * 3;
+		const auto nOff = qint64(normIdx) * 3;
 		if (nOff >= 0 && nOff + 2 < nSize) {
 			vtx.nx = normals[size_t(nOff)];
 			vtx.ny = normals[size_t(nOff + 1)];
@@ -1034,14 +1032,15 @@ void Arrow3DWidget::handleGlFailure(const QString &reason) {
 	if (_context && QOpenGLContext::currentContext() == _context.get()) {
 		cleanupGL();
 	} else {
-		// GL objects can only be deleted with their context current; without
-		// one, drop them and let the context teardown reclaim the memory.
-		(void)_program.release();
-		(void)_vbo.release();
-		(void)_whiteTexture.release();
-		(void)_flecksTexture.release();
-		(void)_backgroundTexture.release();
-		(void)_engravingTexture.release();
+		_context.reset();
+		_surface.reset();
+		_fbo.reset();
+		_program.reset();
+		_vbo.reset();
+		_whiteTexture.reset();
+		_flecksTexture.reset();
+		_backgroundTexture.reset();
+		_engravingTexture.reset();
 		_glInitialized = false;
 	}
 	_glFailed = true;

@@ -4398,8 +4398,8 @@ const auto kSupportMeta = BuildHelper({
 	case 10: return kNetworkMeta;
 	case 11: return kUpdatesMeta;
 	case 12: return kSupportMeta;
+	default: Unexpected("Index in Extera Meta.");
 	}
-	Unexpected("Index in Extera Meta.");
 }
 
 [[nodiscard]] rpl::producer<QString> Title(int index) {
@@ -4417,8 +4417,8 @@ const auto kSupportMeta = BuildHelper({
 	case 10: return tr::lng_oxd_cat_network();
 	case 11: return tr::lng_oxd_cat_updates();
 	case 12: return tr::lng_oxd_cat_support();
+	default: Unexpected("Index in Extera Title.");
 	}
-	Unexpected("Index in Extera Title.");
 }
 
 template <int Index>

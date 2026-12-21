@@ -99,7 +99,7 @@ State &Instance() {
 	auto result = TextWithEntities();
 	result.append(QString::fromUtf8("\xE2\x80\xA2 "));
 
-	auto index = 0;
+	auto index = qsizetype(0);
 	while (index < item.size()) {
 		const auto linkStart = item.indexOf('[', index);
 		const auto codeStart = item.indexOf('`', index);

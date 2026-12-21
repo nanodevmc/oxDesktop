@@ -218,9 +218,7 @@ void ShowInput(
 		box->setTitle(rpl::single(title));
 		const auto field = box->addRow(object_ptr<Ui::InputField>(
 			box,
-			multiline
-				? st::defaultInputField
-				: st::defaultInputField,
+			st::defaultInputField,
 			multiline
 				? Ui::InputField::Mode::MultiLine
 				: Ui::InputField::Mode::SingleLine,
@@ -1005,7 +1003,7 @@ void ShowPluginError(
 			text += u"\n\n\u2022 "_q + methods.join(u"\n\u2022 "_q);
 		}
 	}
-	const auto log = text.left(128 * 1024);
+	const auto log = text.left(qsizetype(128) * 1024);
 	controller->show(Box([=](not_null<Ui::GenericBox*> box) {
 		box->setTitle(rpl::single(name));
 		box->setWidth(st::exteraPluginCodeWidth);

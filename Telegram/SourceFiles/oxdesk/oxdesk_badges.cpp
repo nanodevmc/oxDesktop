@@ -654,9 +654,7 @@ DocumentId BadgeEmoji(not_null<PeerData*> peer) {
 			return kDeveloperEmoji;	
 		} else if (profile.status == u"OFFICIAL"_q) {
 			return kOfficialEmoji;
-		} else if (profile.status == u"SUPPORTER"_q) {
-			return kExteraEmoji;
-		} else if (profile.type == u"extera"_q) {
+		} else if (profile.status == u"SUPPORTER"_q || profile.type == u"extera"_q) {
 			return kExteraEmoji;
 		} else if (profile.status == u"BUGHELPER"_q) {
 			return kBughelperEmoji;
@@ -713,7 +711,7 @@ int BadgeNumber(not_null<PeerData*> peer) {
 }
 
 DocumentId BadgeTypeEmoji(const QString &type) {
-	if (type == u"owner"_q) {
+	if (type == u"owner"_q || type == u"custom"_q) {
 		return kCustomEmoji;
 	} else if (type == u"developer"_q) {
 		return kDeveloperEmoji;
@@ -727,8 +725,6 @@ DocumentId BadgeTypeEmoji(const QString &type) {
 		return kDonorEmoji;
 	} else if (type == u"trusted"_q) {
 		return kTrustedEmoji;
-	} else if (type == u"custom"_q) {
-		return kCustomEmoji;
 	}
 	return DocumentId();
 }
