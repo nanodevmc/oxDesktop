@@ -53,6 +53,7 @@
 #include <memory>
 #include <map>
 #include <set>
+#include <optional>
 
 namespace Extera {
 namespace {
@@ -294,6 +295,11 @@ public:
 		refresh();
 	}
 
+	bool ready(uint64 id) const {
+		return _files.contains(id) || _offline || _failed.contains(id)
+			|| (_listed && !_present.contains(id));
+	}
+
 	CompanionAppearance appearance(uint64 id, BadgeKind kind) const {
 		auto result = CompanionForBadge(kind);
 		const auto i = _files.find(id);
@@ -337,10 +343,14 @@ private:
 			reply->deleteLater();
 			if (reply->error() != QNetworkReply::NoError
 				|| reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt() != 200) {
+				_offline = true;
+				_changes.fire_copy(uint64(0));
 				return;
 			}
 			const auto doc = QJsonDocument::fromJson(reply->readAll());
 			if (!doc.isArray()) {
+				_offline = true;
+				_changes.fire_copy(uint64(0));
 				return;
 			}
 			const auto entries = doc.array();
@@ -359,6 +369,10 @@ private:
 					download(id, hash);
 				}
 			}
+			_offline = false;
+			_listed = true;
+			_present = present;
+			_failed.clear();
 			if (entries.size() < 1000) {
 				for (auto i = _files.begin(); i != _files.end();) {
 					if (!present.contains(i->first)) {
@@ -371,6 +385,7 @@ private:
 					}
 				}
 			}
+			_changes.fire_copy(uint64(0));
 		});
 	}
 
@@ -386,13 +401,19 @@ private:
 		QObject::connect(reply, &QNetworkReply::finished, this, [=] {
 			_pending.erase(id);
 			reply->deleteLater();
+			const auto failed = [=] {
+				_failed.insert(id);
+				_changes.fire_copy(id);
+			};
 			if (reply->error() != QNetworkReply::NoError
 				|| reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt() != 200
 				|| reply->bytesAvailable() > kMaxProfileBytes) {
+				failed();
 				return;
 			}
 			const auto bytes = reply->readAll();
 			if (!ValidCompanionFile(bytes, id) || GitBlobHash(bytes) != hash) {
+				failed();
 				return;
 			}
 			auto file = QSaveFile(path(id));
@@ -410,8 +431,12 @@ private:
 	QString _directory;
 	std::map<uint64, QByteArray> _files;
 	std::set<uint64> _pending;
+	std::set<uint64> _present;
+	std::set<uint64> _failed;
 	rpl::event_stream<uint64> _changes;
 	bool _listing = false;
+	bool _listed = false;
+	bool _offline = false;
 };
 
 CompanionCache &Cache() {
@@ -430,7 +455,7 @@ public:
 	, _changed(std::move(changed)) {
 		refresh();
 		Cache().changes() | rpl::on_next([=](uint64 id) {
-			if (id == PeerIdValue(_peer)) {
+			if (!id || id == PeerIdValue(_peer)) {
 				refresh();
 			}
 		}, _lifetime);
@@ -439,11 +464,25 @@ public:
 private:
 	void refresh() {
 		const auto kind = BadgeKindFor(_peer);
-		if (kind != BadgeKind::None && IsOxDesktopBadge(_peer)) {
-			_changed(Cache().appearance(PeerIdValue(_peer), kind));
+		const auto id = PeerIdValue(_peer);
+		if (kind == BadgeKind::None || !IsOxDesktopBadge(_peer)
+			|| !Cache().ready(id)) {
+			return;
 		}
+		const auto value = Cache().appearance(id, kind);
+		if (_last && _last->model == value.model
+			&& _last->outfit == value.outfit
+			&& _last->palette == value.palette
+			&& _last->customColor == value.customColor
+			&& _last->motion == value.motion
+			&& _last->size == value.size) {
+			return;
+		}
+		_last = value;
+		_changed(value);
 	}
 
+	std::optional<CompanionAppearance> _last;
 	PeerData *_peer = nullptr;
 	std::function<void(CompanionAppearance)> _changed;
 	rpl::lifetime _lifetime;
@@ -463,6 +502,7 @@ QImage TileImage(CompanionModel &model, int index, int size, float ratio) {
 }
 
 struct Preview {
+	bool ready = false;
 	CompanionAppearance appearance;
 	CompanionModel model;
 	std::shared_ptr<FrameCache> frames;
@@ -479,13 +519,13 @@ struct Preview {
 void UpdatePreview(Preview *preview) {
 	preview->model.setAppearance(preview->appearance);
 	ClearFrames(preview->frames);
-	if (preview->widget && preview->widget->isVisible()) {
+	if (preview->ready && preview->widget && preview->widget->isVisible()) {
 		preview->frames = PrepareFrames(
 			preview->widget, preview->appearance, preview->rotation);
 		preview->clock.restart();
 	}
 	if (preview->timer) {
-		if (preview->appearance.motion && !anim::Disabled()
+		if (preview->ready && preview->appearance.motion && !anim::Disabled()
 			&& preview->widget && preview->widget->isVisible()) {
 			preview->timer->start(kFrameInterval);
 		} else {
@@ -559,7 +599,7 @@ void AddPreview(Ui::GenericBox *box, Preview *preview) {
 			if (!preview->frames) {
 				UpdatePreview(preview);
 			}
-			if (preview->appearance.motion && !anim::Disabled()) {
+			if (preview->ready && preview->appearance.motion && !anim::Disabled()) {
 				preview->timer->start(kFrameInterval);
 			}
 			break;
@@ -659,7 +699,7 @@ void AddEditorChoice(
 		const auto value = (field == &CompanionAppearance::palette && custom >= 0)
 			? (u"#"_q + QString::number(custom, 16).rightJustified(6, '0').toUpper())
 			: ((index >= 0 && index < int(options.size())) ? options[index] : QString());
-		*label = value.isEmpty() ? title : (title + u" Р’В· "_q + value);
+		*label = value.isEmpty() ? title : (title + u" · "_q + value);
 	};
 	refresh();
 	editor->refreshChoices.push_back(refresh);
@@ -805,6 +845,7 @@ void SetupBadgeCompanionCard(
 		Window::SessionController *controller,
 		PeerData *peer) {
 	struct Card {
+		bool ready = false;
 		std::shared_ptr<FrameCache> frames;
 		CompanionAppearance appearance;
 		QElapsedTimer clock;
@@ -818,6 +859,7 @@ void SetupBadgeCompanionCard(
 		widget->update();
 	});
 	const auto rebuild = [=](CompanionAppearance value) {
+		card->ready = true;
 		card->appearance = value;
 		ClearFrames(card->frames);
 		card->clock.restart();
@@ -880,7 +922,7 @@ void SetupBadgeCompanionCard(
 		p.setPen(st::windowSubTextFg->c);
 		p.setFont(st::normalFont);
 		const auto names = ModelNames();
-		const auto name = names[card->appearance.model];
+		const auto name = card->ready ? names[card->appearance.model] : QString();
 		p.drawText(QRectF(textRect.x(), top + titleHeight, textRect.width(), detailHeight),
 			Qt::AlignVCenter | (rtl ? Qt::AlignRight : Qt::AlignLeft),
 			st::normalFont->elided(name, int(textRect.width())));
@@ -897,7 +939,7 @@ void SetupBadgeCompanionCard(
 	const auto weak = base::make_weak(controller);
 	widget->events() | rpl::on_next([=](not_null<QEvent*> event) {
 		if (event->type() == QEvent::Show) {
-			if (!card->frames) {
+			if (card->ready && !card->frames) {
 				rebuild(card->appearance);
 			}
 		} else if (event->type() == QEvent::Hide) {
@@ -936,6 +978,7 @@ void ShowBadgeCompanion(Window::SessionController *controller, PeerData *peer) {
 		AddPreview(box, preview);
 		AddHint(box, tr::lng_oxd_companion_hint(tr::now));
 		new CompanionFeed(preview->widget, peer, [=](CompanionAppearance value) {
+			preview->ready = true;
 			preview->appearance = value;
 			UpdatePreview(preview);
 		});
@@ -1042,6 +1085,7 @@ void ShowCompanionSettings(Window::SessionController *controller) {
 		AddHint(box, tr::lng_oxd_companion_restricted(tr::now));
 		AddHint(box, tr::lng_oxd_companion_publish_hint(tr::now));
 		new CompanionFeed(editor->preview.widget, self.get(), [=](CompanionAppearance value) {
+			editor->preview.ready = true;
 			if (!editor->dirty) {
 				editor->preview.appearance = value;
 				motion->setChecked(value.motion);
@@ -1050,6 +1094,8 @@ void ShowCompanionSettings(Window::SessionController *controller) {
 					refresh();
 				}
 				editor->grid->update();
+			} else {
+				UpdatePreview(&editor->preview);
 			}
 		});
 		box->addButton(tr::lng_settings_save(), [=] {
