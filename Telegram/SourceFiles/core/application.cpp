@@ -22,6 +22,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "oxdesk/oxdesk_config.h"
 #include "oxdesk/oxdesk_welcome.h"
 #include "oxdesk/oxdesk_badges.h"
+#include "oxdesk/oxdesk_companion.h"
 #include "extera/extera_plugins.h"
 #include "ui/userpic_view.h"
 #include "ui/widgets/chat_filters_tabs_mode.h"
@@ -701,6 +702,7 @@ void Application::run() {
 	_savedWindows->startRestore();
 
 	Extera::StartBadges();
+	Extera::StartCompanionCache();
 	Extera::Plugins::Start();
 	Extera::MemoryTrim::Start();
 	Extera::Update::Start();

@@ -12,6 +12,7 @@ class SessionController;
 
 namespace Extera {
 
+void StartCompanionCache();
 [[nodiscard]] bool HasBadgeCompanion(PeerData *peer);
 void SetupBadgeCompanionCard(
 	Ui::RpWidget *widget,
