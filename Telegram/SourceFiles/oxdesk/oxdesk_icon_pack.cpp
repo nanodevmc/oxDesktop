@@ -997,9 +997,11 @@ QStringList ActivePacks() {
 		legacy = NormalizeActive(previous.value(kActivePacksKey).toStringList());
 	}
 #endif // Q_OS_WIN
-	config.setNow(
-		u"plugins_icon_packs_active"_q,
-		EncodeActivePacks(legacy));
+	if (!config.setNow(
+			u"plugins_icon_packs_active"_q,
+			EncodeActivePacks(legacy))) {
+		return {};
+	}
 	return legacy;
 }
 
