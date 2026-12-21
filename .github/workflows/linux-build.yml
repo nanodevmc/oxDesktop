@@ -251,7 +251,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          for attempt in {1..600}; do
+          for ((attempt=0; attempt<600; attempt++)); do
             test ! -f "$RUNNER_TEMP/ox-free-disk.status" || break
             sleep 1
           done
