@@ -494,8 +494,9 @@ struct TileSpec {
 
 QImage TileImage(CompanionModel &model, const TileSpec &tile) {
 	const auto [index, size, ratio] = tile;
+	const auto pixelSize = int(std::ceil(float(size) * ratio));
 	auto image = QImage(
-		QSize(int(std::ceil(size * ratio)), int(std::ceil(size * ratio))),
+		QSize(pixelSize, pixelSize),
 		QImage::Format_ARGB32_Premultiplied);
 	image.setDevicePixelRatio(ratio);
 	image.fill(Qt::transparent);
