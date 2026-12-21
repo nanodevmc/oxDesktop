@@ -140,7 +140,7 @@ void TakeMessagesShot(
 	if (!validItems.empty()) {
 		delegate = std::make_unique<MessageShotDelegate>(controller);
 		rendered.reserve(validItems.size());
-		for (const auto item : validItems) {
+		for (const auto &item : validItems) {
 			rendered.push_back({ item, item->createView(delegate.get()) });
 		}
 	}
@@ -151,7 +151,7 @@ void TakeMessagesShot(
 	}
 
 	auto width = 430;
-	for (const auto item : validItems) {
+	for (const auto &item : validItems) {
 		const auto view = item->mainView();
 		width = std::max(width, view ? view->width() : 0);
 	}
@@ -314,7 +314,7 @@ void TakeMessagesShot(
 		const std::vector<not_null<HistoryItem*>> &items) {
 	auto raw = std::vector<HistoryItem*>();
 	raw.reserve(items.size());
-	for (const auto item : items) {
+	for (const auto &item : items) {
 		raw.push_back(item.get());
 	}
 	TakeMessagesShot(controller, raw);

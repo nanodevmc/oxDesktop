@@ -586,31 +586,6 @@ void Fill(
 		FillReleaseContent(content, controller, release, false);
 }
 
-[[nodiscard]] TextWithEntities TranslationText() {
-	constexpr auto kLimit = 3500;
-	auto result = TextWithEntities();
-	for (const auto &release : Instance().releases) {
-		auto part = Ui::Text::Bold(u"oxDesktop "_q + release.version);
-		for (const auto &lang : release.languages) {
-			for (const auto &sub : lang.subblocks) {
-				part.append(u"\n\n"_q + sub.header);
-				for (const auto &item : sub.items) {
-					part.append(u"\n- "_q + item);
-				}
-			}
-		}
-		if (!result.empty()
-			&& result.text.size() + part.text.size() + 2 > kLimit) {
-			break;
-		}
-		if (!result.empty()) {
-			result.append(u"\n\n"_q);
-		}
-		result.append(part);
-	}
-	return result;
-}
-
 void ShowLoaded(not_null<Window::SessionController*> controller) {
 	controller->show(Box([=](not_null<Ui::GenericBox*> box) {
 		box->setTitle(tr::lng_oxd_changelog_title());

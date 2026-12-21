@@ -65,7 +65,7 @@ struct State {
 
 State &Instance() {
         static State result;
-        static const bool connected = [] {
+        [[maybe_unused]] static const bool connected = [] {
                 if (qApp) {
                         QObject::connect(qApp, &QCoreApplication::aboutToQuit, [] {
                                 Stop();
@@ -346,7 +346,7 @@ void CleanOurProxies() {
 }
 
 void Start() {
-	static const auto watching = [] {
+	[[maybe_unused]] static const auto watching = [] {
 		Config::Instance().changes(
 		) | rpl::filter([](const QString &key) {
 			return key == u"ws_proxy_auto"_q || key == u"ws_proxy_auto_timeout_ms"_q;
