@@ -22,6 +22,8 @@
 #include <QtGui/QPainterPath>
 #include <QtGui/QVector3D>
 
+#include <array>
+
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
@@ -101,7 +103,13 @@ struct ColorShift {
 		: (1.0f - std::pow(-2.0f * x + 2.0f, 3.0f) * 0.5f);
 }
 
-[[nodiscard]] float Overshoot(float t, float tension = 1.7f) {
+struct Easing {
+	float progress;
+	float tension = 1.7f;
+};
+
+[[nodiscard]] float Overshoot(Easing easing) {
+	const auto [t, tension] = easing;
 	const auto x = std::clamp(t, 0.0f, 1.0f) - 1.0f;
 	return x * x * ((tension + 1.0f) * x + tension) + 1.0f;
 }
@@ -256,7 +264,8 @@ void Arrow3DWidget::BuildDeltaModel(std::vector<Vertex> &outVertices) {
 		centroid.y += point.y / kCount;
 	}
 
-	const auto push = [&](QVector3D a, QVector3D b, QVector3D c, QVector3D outward) {
+	const auto push = [&](std::array<QVector3D, 3> points, QVector3D outward) {
+		auto [a, b, c] = points;
 		auto normal = QVector3D::crossProduct(b - a, c - a);
 		if (QVector3D::dotProduct(normal, outward) < 0.f) {
 			std::swap(b, c);
@@ -290,13 +299,11 @@ void Arrow3DWidget::BuildDeltaModel(std::vector<Vertex> &outVertices) {
 		{ 0, 4, 5 }, { 0, 5, 6 }, { 0, 6, 7 },
 	};
 	for (const auto &f : fan) {
-		push(top(f[0]), top(f[1]), top(f[2]), QVector3D(0.f, 0.f, 1.f));
+		push({ top(f[0]), top(f[1]), top(f[2]) }, QVector3D(0.f, 0.f, 1.f));
 	}
 	for (const auto &f : fan) {
 		push(
-			bottom(f[0]),
-			bottom(f[1]),
-			bottom(f[2]),
+			{ bottom(f[0]), bottom(f[1]), bottom(f[2]) },
 			QVector3D(0.f, 0.f, -1.f));
 	}
 	// Side walls.
@@ -306,8 +313,8 @@ void Arrow3DWidget::BuildDeltaModel(std::vector<Vertex> &outVertices) {
 			(outline[i].x + outline[j].x) / 2.f - centroid.x,
 			(outline[i].y + outline[j].y) / 2.f - centroid.y,
 			0.f);
-		push(top(i), top(j), bottom(j), mid);
-		push(top(i), bottom(j), bottom(i), mid);
+		push({ top(i), top(j), bottom(j) }, mid);
+		push({ top(i), bottom(j), bottom(i) }, mid);
 	}
 }
 
@@ -1135,7 +1142,7 @@ void Arrow3DWidget::onAnimationTick() {
 		if (_returning) {
 			_returnElapsed += dt;
 			const auto t = std::min(1.0f, _returnElapsed / 0.6f);
-			const auto k = 1.0f - Overshoot(t, 1.4f);
+			const auto k = 1.0f - Overshoot({ t, 1.4f });
 			_angleX = _returnFromX * k;
 			_angleY = _returnFromY * k;
 			_angleX2 = _returnFromX2 * k;
@@ -1181,7 +1188,7 @@ void Arrow3DWidget::onAnimationTick() {
 					if (_idleElapsed < 2.2f) {
 						_angleY = 42.0f * EaseOutQuint(_idleElapsed / 2.2f);
 					} else if (_idleElapsed < 2.8f) {
-						_angleY = 42.0f * (1.0f - Overshoot((_idleElapsed - 2.2f) / 0.6f));
+						_angleY = 42.0f * (1.0f - Overshoot({ (_idleElapsed - 2.2f) / 0.6f }));
 					} else {
 						_angleY = 0.0f;
 						_idleMode = IdleMode::None;
