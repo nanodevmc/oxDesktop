@@ -1983,6 +1983,19 @@ int ComposeControls::fieldHeightCurrent() const {
 	return _field->height();
 }
 
+QRectF ComposeControls::glassSurface() const {
+	if (_wrap->isHidden() || _field->isHidden() || !_regularWindow
+		|| _mode != Mode::Normal || _backgroundRect
+		|| !Extera::Bool(u"material_design"_q)
+		|| !Extera::Bool(u"ox_md3_chats"_q, true)) {
+		return {};
+	}
+	const auto margin = style::ConvertScale(8);
+	const auto vertical = style::ConvertScale(3);
+	return QRectF(_wrap->geometry()).adjusted(
+		margin, vertical, -margin, -vertical);
+}
+
 bool ComposeControls::fieldHeaderShownCurrent() const {
 	return _header->isDisplayed();
 }

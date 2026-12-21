@@ -12873,7 +12873,16 @@ void HistoryWidget::paintEvent(QPaintEvent *e) {
 			scrollTop,
 			width(),
 			height(),
-			clip);
+			clip,
+			QRectF(_topBar->geometry()).adjusted(
+				style::ConvertScale(8), style::ConvertScale(4),
+				-style::ConvertScale(8), -style::ConvertScale(4)),
+			(_field && !_field->isHidden())
+				? QRectF(style::ConvertScale(8),
+					_field->y() - st::historySendPadding / 2.,
+					width() - 2 * style::ConvertScale(8),
+					_field->height() + st::historySendPadding)
+				: QRectF());
 	}
 	if (_list) {
 		const auto restrictionHidden = fieldOrDisabledShown()
