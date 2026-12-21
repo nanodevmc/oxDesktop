@@ -12,6 +12,7 @@
 #include "data/data_user.h"
 #include "lang/lang_keys.h"
 #include "main/main_session.h"
+#include "settings.h"
 #include "ui/basic_click_handlers.h"
 #include "ui/boxes/single_choice_box.h"
 #include "ui/color_contrast.h"
@@ -27,7 +28,13 @@
 #include "styles/style_layers.h"
 #include "styles/style_settings.h"
 
+#include <QtCore/QCryptographicHash>
+#include <QtCore/QDir>
 #include <QtCore/QElapsedTimer>
+#include <QtCore/QFile>
+#include <QtCore/QFileInfo>
+#include <QtCore/QJsonArray>
+#include <QtCore/QSaveFile>
 #include <QtCore/QJsonDocument>
 #include <QtCore/QPointer>
 #include <QtCore/QTimer>
@@ -36,6 +43,7 @@
 #include <QtGui/QLinearGradient>
 #include <QtGui/QMouseEvent>
 #include <QtGui/QPainter>
+#include <QtWidgets/QApplication>
 #include <QtNetwork/QNetworkAccessManager>
 #include <QtNetwork/QNetworkReply>
 #include <algorithm>
@@ -43,11 +51,13 @@
 #include <cmath>
 #include <functional>
 #include <memory>
+#include <map>
+#include <set>
 
 namespace Extera {
 namespace {
 
-constexpr auto kRefreshInterval = 30 * 1000;
+constexpr auto kRefreshInterval = 5 * 60 * 1000;
 constexpr auto kFrameInterval = 33;
 constexpr auto kFrameCount = 90;
 constexpr auto kFrameWidth = 240;
@@ -96,10 +106,27 @@ std::shared_ptr<FrameCache> PrepareFrames(
 		}
 	});
 	const auto moving = appearance.motion && !anim::Disabled();
+	auto first = QImage(kFrameWidth, kFrameHeight,
+		QImage::Format_ARGB32_Premultiplied);
+	if (first.isNull()) {
+		return frames;
+	}
+	first.fill(Qt::transparent);
+	{
+		auto model = CompanionModel();
+		model.setAppearance(appearance);
+		auto p = QPainter(&first);
+		model.paint(p, QRectF(first.rect()), moving ? 0.f : -1.f,
+			rotation, 0.f);
+	}
+	frames->images.push_back(std::move(first));
+	if (!moving) {
+		return frames;
+	}
 	crl::async([=] {
 		auto model = CompanionModel();
 		model.setAppearance(appearance);
-		for (auto i = 0; i != (moving ? kFrameCount : 1); ++i) {
+		for (auto i = 1; i != kFrameCount; ++i) {
 			if (frames->cancelled.load()) {
 				return;
 			}
@@ -221,6 +248,177 @@ bool ReadAppearance(
 	return true;
 }
 
+QByteArray GitBlobHash(const QByteArray &bytes) {
+	return QCryptographicHash::hash(
+		QByteArray("blob ") + QByteArray::number(bytes.size()) + '\0' + bytes,
+		QCryptographicHash::Sha1).toHex();
+}
+
+bool ValidCompanionFile(const QByteArray &bytes, uint64 id) {
+	if (bytes.isEmpty() || bytes.size() > kMaxProfileBytes) {
+		return false;
+	}
+	const auto root = QJsonDocument::fromJson(bytes).object();
+	return root.value(u"version"_q).toInt() == 1
+		&& root.value(u"id"_q).toString() == QString::number(id)
+		&& !root.value(u"role"_q).toString().isEmpty()
+		&& root.value(u"appearance"_q).isObject();
+}
+
+class CompanionCache final : public QObject {
+public:
+	explicit CompanionCache(QObject *parent)
+	: QObject(parent)
+	, _manager(this)
+	, _timer(this)
+	, _directory(cWorkingDir() + u"tdata/companion_cache"_q) {
+		QDir().mkpath(_directory);
+		const auto files = QDir(_directory).entryList(
+			{ u"*.json"_q }, QDir::Files);
+		for (const auto &name : files) {
+			const auto id = FileId(name);
+			if (!id) {
+				continue;
+			}
+			auto file = QFile(QDir(_directory).filePath(name));
+			if (file.open(QIODevice::ReadOnly) && file.size() <= kMaxProfileBytes) {
+				const auto bytes = file.readAll();
+				if (ValidCompanionFile(bytes, id)) {
+					_files[id] = bytes;
+				}
+			}
+		}
+		_timer.setInterval(kRefreshInterval);
+		QObject::connect(&_timer, &QTimer::timeout, this, [=] { refresh(); });
+		_timer.start();
+		refresh();
+	}
+
+	CompanionAppearance appearance(uint64 id, BadgeKind kind) const {
+		auto result = CompanionForBadge(kind);
+		const auto i = _files.find(id);
+		if (i != end(_files)) {
+			ReadAppearance(i->second, id, kind, result);
+		}
+		return result;
+	}
+
+	[[nodiscard]] rpl::producer<uint64> changes() const {
+		return _changes.events();
+	}
+
+private:
+	static uint64 FileId(const QString &name) {
+		if (!name.endsWith(u".json"_q)) {
+			return 0;
+		}
+		const auto text = name.left(name.size() - 5);
+		auto ok = false;
+		const auto id = text.toULongLong(&ok);
+		return (ok && id && QString::number(id) == text) ? id : 0;
+	}
+
+	QNetworkReply *get(const QString &url) {
+		auto request = QNetworkRequest(QUrl(url));
+		request.setRawHeader("User-Agent", "oxDesktop");
+		request.setRawHeader("Cache-Control", "no-cache");
+		request.setTransferTimeout(10000);
+		return _manager.get(request);
+	}
+
+	void refresh() {
+		if (_listing) {
+			return;
+		}
+		_listing = true;
+		const auto reply = get(u"https://api.github.com/repos/nanodevmc/oxDesktop/contents/companions?ref=main"_q);
+		QObject::connect(reply, &QNetworkReply::finished, this, [=] {
+			_listing = false;
+			reply->deleteLater();
+			if (reply->error() != QNetworkReply::NoError
+				|| reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt() != 200) {
+				return;
+			}
+			const auto doc = QJsonDocument::fromJson(reply->readAll());
+			if (!doc.isArray()) {
+				return;
+			}
+			const auto entries = doc.array();
+			auto present = std::set<uint64>();
+			for (const auto &entry : entries) {
+				const auto item = entry.toObject();
+				const auto id = FileId(item.value(u"name"_q).toString());
+				const auto hash = item.value(u"sha"_q).toString().toLatin1().toLower();
+				if (!id || item.value(u"type"_q).toString() != u"file"_q
+					|| hash.size() != 40 || QByteArray::fromHex(hash).toHex() != hash) {
+					continue;
+				}
+				present.insert(id);
+				const auto i = _files.find(id);
+				if (i == end(_files) || GitBlobHash(i->second) != hash) {
+					download(id, hash);
+				}
+			}
+			if (entries.size() < 1000) {
+				for (auto i = _files.begin(); i != _files.end();) {
+					if (!present.contains(i->first)) {
+						const auto id = i->first;
+						i = _files.erase(i);
+						QFile::remove(path(id));
+						_changes.fire_copy(id);
+					} else {
+						++i;
+					}
+				}
+			}
+		});
+	}
+
+	QString path(uint64 id) const {
+		return QDir(_directory).filePath(QString::number(id) + u".json"_q);
+	}
+
+	void download(uint64 id, const QByteArray &hash) {
+		if (!_pending.insert(id).second) {
+			return;
+		}
+		const auto reply = get(u"https://raw.githubusercontent.com/nanodevmc/oxDesktop/main/companions/%1.json"_q.arg(id));
+		QObject::connect(reply, &QNetworkReply::finished, this, [=] {
+			_pending.erase(id);
+			reply->deleteLater();
+			if (reply->error() != QNetworkReply::NoError
+				|| reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt() != 200
+				|| reply->bytesAvailable() > kMaxProfileBytes) {
+				return;
+			}
+			const auto bytes = reply->readAll();
+			if (!ValidCompanionFile(bytes, id) || GitBlobHash(bytes) != hash) {
+				return;
+			}
+			auto file = QSaveFile(path(id));
+			if (file.open(QIODevice::WriteOnly)
+				&& file.write(bytes) == bytes.size()) {
+				file.commit();
+			}
+			_files[id] = bytes;
+			_changes.fire_copy(id);
+		});
+	}
+
+	QNetworkAccessManager _manager;
+	QTimer _timer;
+	QString _directory;
+	std::map<uint64, QByteArray> _files;
+	std::set<uint64> _pending;
+	rpl::event_stream<uint64> _changes;
+	bool _listing = false;
+};
+
+CompanionCache &Cache() {
+	static const auto result = new CompanionCache(qApp);
+	return *result;
+}
+
 class CompanionFeed final : public QObject {
 public:
 	CompanionFeed(
@@ -229,94 +427,26 @@ public:
 		std::function<void(CompanionAppearance)> changed)
 	: QObject(widget)
 	, _peer(peer)
-	, _changed(std::move(changed))
-	, _manager(this)
-	, _timer(this) {
-		_timer.setInterval(kRefreshInterval);
-		QObject::connect(&_timer, &QTimer::timeout, this, [=] { refresh(); });
-		widget->events() | rpl::filter([](not_null<QEvent*> event) {
-			return event->type() == QEvent::Show || event->type() == QEvent::Hide;
-		}) | rpl::on_next([=](not_null<QEvent*> event) {
-			if (event->type() == QEvent::Show) {
-				start();
-			} else {
-				_timer.stop();
+	, _changed(std::move(changed)) {
+		refresh();
+		Cache().changes() | rpl::on_next([=](uint64 id) {
+			if (id == PeerIdValue(_peer)) {
+				refresh();
 			}
-		}, widget->lifetime());
-		if (widget->isVisible()) {
-			start();
-		}
+		}, _lifetime);
 	}
 
 private:
-	void start() {
-		refresh();
-		_timer.start();
-	}
-
 	void refresh() {
 		const auto kind = BadgeKindFor(_peer);
-		if (kind == BadgeKind::None || !IsOxDesktopBadge(_peer)) {
-			_kind = BadgeKind::None;
-			_etag.clear();
-			return;
+		if (kind != BadgeKind::None && IsOxDesktopBadge(_peer)) {
+			_changed(Cache().appearance(PeerIdValue(_peer), kind));
 		}
-		if (_kind != kind) {
-			_kind = kind;
-			_etag.clear();
-			_changed(CompanionForBadge(kind));
-		}
-		if (_pending) {
-			return;
-		}
-		const auto id = PeerIdValue(_peer);
-		const auto url = u"https://raw.githubusercontent.com/nanodevmc/oxDesktop/main/companions/%1.json"_q
-			.arg(id);
-		auto request = QNetworkRequest(QUrl(url));
-		request.setRawHeader("Accept", "application/json");
-		request.setRawHeader("Cache-Control", "no-cache");
-		if (!_etag.isEmpty()) {
-			request.setRawHeader("If-None-Match", _etag);
-		}
-		request.setTransferTimeout(10000);
-		const auto reply = _manager.get(request);
-		_pending = true;
-		QObject::connect(reply, &QNetworkReply::finished, this, [=] {
-			_pending = false;
-			reply->deleteLater();
-			if (BadgeKindFor(_peer) != kind || !IsOxDesktopBadge(_peer)) {
-				return;
-			}
-			const auto code = reply->attribute(
-				QNetworkRequest::HttpStatusCodeAttribute).toInt();
-			if (code == 304) {
-				return;
-			}
-			if (code == 404) {
-				_etag.clear();
-				_changed(CompanionForBadge(kind));
-				return;
-			}
-			if (reply->error() != QNetworkReply::NoError
-				|| code != 200
-				|| reply->bytesAvailable() > kMaxProfileBytes) {
-				return;
-			}
-			auto value = CompanionAppearance();
-			if (ReadAppearance(reply->readAll(), id, kind, value)) {
-				_etag = reply->rawHeader("ETag");
-				_changed(value);
-			}
-		});
 	}
 
 	PeerData *_peer = nullptr;
 	std::function<void(CompanionAppearance)> _changed;
-	QNetworkAccessManager _manager;
-	QTimer _timer;
-	BadgeKind _kind = BadgeKind::None;
-	QByteArray _etag;
-	bool _pending = false;
+	rpl::lifetime _lifetime;
 };
 
 QImage TileImage(CompanionModel &model, int index, int size, float ratio) {
@@ -529,7 +659,7 @@ void AddEditorChoice(
 		const auto value = (field == &CompanionAppearance::palette && custom >= 0)
 			? (u"#"_q + QString::number(custom, 16).rightJustified(6, '0').toUpper())
 			: ((index >= 0 && index < int(options.size())) ? options[index] : QString());
-		*label = value.isEmpty() ? title : (title + u" · "_q + value);
+		*label = value.isEmpty() ? title : (title + u" Р’В· "_q + value);
 	};
 	refresh();
 	editor->refreshChoices.push_back(refresh);
@@ -659,6 +789,10 @@ void AddModelGrid(Ui::GenericBox *box, Editor *editor, int count) {
 
 } // namespace
 
+void StartCompanionCache() {
+	Cache();
+}
+
 bool HasBadgeCompanion(PeerData *peer) {
 	return peer && peer->isUser()
 		&& Bool(u"companion_visible"_q)
@@ -697,7 +831,6 @@ void SetupBadgeCompanionCard(
 		}
 		widget->update();
 	};
-	rebuild(CompanionForBadge(BadgeKindFor(peer)));
 	anim::Disables() | rpl::skip(1) | rpl::on_next([=] {
 		rebuild(card->appearance);
 	}, widget->lifetime());
