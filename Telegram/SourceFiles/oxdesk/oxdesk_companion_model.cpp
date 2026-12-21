@@ -167,8 +167,8 @@ void CompanionModel::ellipsoid(
 		kSegments);
 	const auto rings = std::max(6, segments * kRings / kSegments);
 	const auto point = [=](int ring, int segment) {
-		const auto t = -kPi / 2 + kPi * ring / rings;
-		const auto a = 2 * kPi * segment / segments;
+		const auto t = -kPi / 2 + kPi * float(ring) / float(rings);
+		const auto a = 2 * kPi * float(segment) / float(segments);
 		const auto scale = 1.f + taper * std::sin(t);
 		const auto x = radius.x() * std::cos(t) * std::cos(a) * scale;
 		const auto y = radius.y() * std::sin(t);
@@ -176,8 +176,8 @@ void CompanionModel::ellipsoid(
 		return center + QVector3D(x * c - y * s, x * s + y * c, z);
 	};
 	const auto normal = [=](int ring, int segment) {
-		const auto t = -kPi / 2 + kPi * ring / rings;
-		const auto a = 2 * kPi * segment / segments;
+		const auto t = -kPi / 2 + kPi * float(ring) / float(rings);
+		const auto a = 2 * kPi * float(segment) / float(segments);
 		const auto scale = 1.f + taper * std::sin(t);
 		const auto x = std::cos(t) * std::cos(a) / radius.x();
 		const auto z = std::cos(t) * std::sin(a) / radius.z();
@@ -338,16 +338,16 @@ void CompanionModel::setAppearance(CompanionAppearance appearance) {
 				.14f, .01f, trim, head);
 		}
 		for (auto i = -1; i <= 1; ++i) {
-			cone({i * .17f, .77f, -.15f}, {i * .17f, .96f, -.15f},
+			cone({float(i) * .17f, .77f, -.15f}, {float(i) * .17f, .96f, -.15f},
 				.10f, .01f, accent, head);
 		}
 	} else if (model == 13) {
 		for (const auto sign : { -1.f, 1.f }) {
 			for (auto i = 0; i != 3; ++i) {
-				const auto y = .18f + i * .21f;
-				cone({sign * .40f, y, 0}, {sign * (.74f + i * .035f), y + .12f, 0},
+				const auto y = .18f + float(i) * .21f;
+				cone({sign * .40f, y, 0}, {sign * (.74f + float(i) * .035f), y + .12f, 0},
 					.11f, .025f, accent, head);
-				ellipsoid({sign * (.72f + i * .035f), y + .12f, 0},
+				ellipsoid({sign * (.72f + float(i) * .035f), y + .12f, 0},
 					{.09f, .10f, .09f}, pink, head);
 			}
 		}
@@ -393,7 +393,7 @@ void CompanionModel::setAppearance(CompanionAppearance appearance) {
 	} else if (model == 1 || model == 8) {
 		for (const auto sign : { -1.f, 1.f }) {
 			for (auto i = -1; i <= 1; ++i) {
-				ellipsoid({sign * .36f, .19f + i * .06f, .43f},
+				ellipsoid({sign * .36f, .19f + float(i) * .06f, .43f},
 					{.21f, .012f, .025f}, accent, head, sign * i * 15);
 			}
 		}
@@ -406,13 +406,13 @@ void CompanionModel::setAppearance(CompanionAppearance appearance) {
 		ellipsoid({-.28f, .56f, .30f}, {.17f, .21f, .09f}, accent, head, -20);
 	} else if (model == 7) {
 		for (auto i = 0; i != 3; ++i) {
-			ellipsoid({.48f + i * .09f, -.57f + i * .035f, -.16f},
+			ellipsoid({.48f + float(i) * .09f, -.57f + float(i) * .035f, -.16f},
 				{.14f, .07f, .11f}, accent, tail, -42);
 		}
 	} else if (model == 9) {
 		for (const auto sign : { -1.f, 1.f }) {
 			for (auto i = 0; i != 3; ++i) {
-				ellipsoid({sign * .18f, -.26f - i * .15f, .37f},
+				ellipsoid({sign * .18f, -.26f - float(i) * .15f, .37f},
 					{.07f, .035f, .04f}, accent, body, sign * 18);
 			}
 		}
@@ -434,9 +434,9 @@ void CompanionModel::setAppearance(CompanionAppearance appearance) {
 		for (const auto sign : { -1.f, 1.f }) {
 			const auto count = (model == 5) ? 3 : 2;
 			for (auto i = 0; i != count; ++i) {
-				const auto y = .30f - i * .10f;
+				const auto y = .30f - float(i) * .10f;
 				cone({sign * .39f, y, .12f},
-					{sign * (.66f - i * .035f), y - .12f, .13f},
+					{sign * (.66f - float(i) * .035f), y - .12f, .13f},
 					.11f, .008f, light, head);
 			}
 		}
@@ -450,8 +450,8 @@ void CompanionModel::setAppearance(CompanionAppearance appearance) {
 	} else if (model == 8) {
 		for (const auto sign : { -1.f, 1.f }) {
 			for (auto i = 0; i != 3; ++i) {
-				cone({sign * .19f, .16f - i * .045f, .48f},
-					{sign * .48f, .20f - i * .10f, .44f},
+				cone({sign * .19f, .16f - float(i) * .045f, .48f},
+					{sign * .48f, .20f - float(i) * .10f, .44f},
 					.012f, .003f, accent, head);
 			}
 		}
@@ -469,17 +469,17 @@ void CompanionModel::setAppearance(CompanionAppearance appearance) {
 				primary, body, sign * 30, -.15f);
 			for (auto i = 0; i != 3; ++i) {
 				cone({sign * .23f, -.92f, .25f},
-					{sign * (.12f + i * .12f), -1.02f, .36f},
+					{sign * (.12f + float(i) * .12f), -1.02f, .36f},
 					.045f, .01f, primary, body);
 			}
 		}
 	} else if (model == 13) {
 		for (const auto sign : { -1.f, 1.f }) {
 			for (auto i = 0; i != 3; ++i) {
-				const auto y = .18f + i * .21f;
+				const auto y = .18f + float(i) * .21f;
 				for (auto j = 0; j != 2; ++j) {
 					cone({sign * .60f, y + .07f, .02f},
-						{sign * .76f, y + .04f + j * .13f, .02f},
+						{sign * .76f, y + .04f + float(j) * .13f, .02f},
 						.027f, .005f, pink, head);
 				}
 			}
@@ -519,7 +519,7 @@ void CompanionModel::setAppearance(CompanionAppearance appearance) {
 		ellipsoid({0, -.42f, .07f}, {.46f, .47f, .35f}, fabric, body);
 		ellipsoid({0, -.39f, .41f}, {.14f, .34f, .07f}, light, body);
 		for (auto i = 0; i != 3; ++i) {
-			ellipsoid({.19f, -.25f - i * .15f, .41f}, {.045f, .045f, .04f},
+			ellipsoid({.19f, -.25f - float(i) * .15f, .41f}, {.045f, .045f, .04f},
 				trim, body);
 		}
 		break;
@@ -531,9 +531,9 @@ void CompanionModel::setAppearance(CompanionAppearance appearance) {
 	case 4:
 		ellipsoid({0, .83f, .02f}, {.31f, .09f, .27f}, trim, Part::Crown);
 		for (auto i = -1; i <= 1; ++i) {
-			cone({i * .18f, .86f, .08f}, {i * .21f, 1.08f, .08f},
+			cone({float(i) * .18f, .86f, .08f}, {float(i) * .21f, 1.08f, .08f},
 				.105f, .01f, trim, Part::Crown);
-			ellipsoid({i * .18f, .87f, .27f}, {.055f, .06f, .04f},
+			ellipsoid({float(i) * .18f, .87f, .27f}, {.055f, .06f, .04f},
 				fabric, Part::Crown);
 		}
 		break;

@@ -1979,8 +1979,8 @@ void FillPluginsList(
 						&& newPosition >= 0
 						&& oldPosition != newPosition) {
 						container->reorderRows(
-							firstCardRow + oldPosition,
-							firstCardRow + newPosition);
+							firstCardRow + int(oldPosition),
+							firstCardRow + int(newPosition));
 						*cardOrder = std::move(reordered);
 					}
 				});
@@ -3022,7 +3022,7 @@ void ShowInstallBoxResolved(
 			if (exists && !installed.isEmpty()) {
 				line.append(TextWithEntities{
 					installed,
-					{ EntityInText(EntityType::StrikeOut, 0, installed.size()) },
+					{ EntityInText(EntityType::StrikeOut, 0, int(installed.size())) },
 				});
 				line.append(QString::fromUtf8(" \xE2\x86\x92 "));
 			}
@@ -3209,7 +3209,7 @@ QString HighlightPythonCode(const QString &source) {
 		auto commentMatch = commentRegex.match(line);
 		QString commentPart;
 		if (commentMatch.hasMatch()) {
-			int commentIdx = commentMatch.capturedStart();
+			const auto commentIdx = commentMatch.capturedStart();
 			commentPart = u"<span style=\"color: %1; font-style: italic;\">"_q
 				.arg(mutedColor)
 				+ line.mid(commentIdx)

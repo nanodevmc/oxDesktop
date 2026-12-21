@@ -54,7 +54,7 @@ State &Chat() {
 }
 
 [[nodiscard]] QString ModelName() {
-	const auto configured = String(u"ai_chat_custom_model"_q).trimmed();
+	auto configured = String(u"ai_chat_custom_model"_q).trimmed();
 	if (Int(u"ai_chat_provider"_q) != 0 && !configured.isEmpty()) {
 		return configured;
 	}

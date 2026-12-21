@@ -8,12 +8,6 @@
   {
     "path": "telegram/lib_ui/ui/oxdesk/material_paint.cpp",
     "check": "bugprone-easily-swappable-parameters",
-    "message": "2 adjacent parameters of 'PaintMaterialMenuBackground' of similar type ('const QColor &') are easily swapped by mistake",
-    "count": 1
-  },
-  {
-    "path": "telegram/lib_ui/ui/oxdesk/material_paint.cpp",
-    "check": "bugprone-easily-swappable-parameters",
     "message": "2 adjacent parameters of 'PaintMaterialSettingsBackground' of convertible types are easily swapped by mistake",
     "count": 1
   },
@@ -34,12 +28,6 @@
     "check": "bugprone-narrowing-conversions",
     "message": "narrowing conversion from 'double' to 'float'",
     "count": 1
-  },
-  {
-    "path": "telegram/sourcefiles/extera/extera_ai_chat.cpp",
-    "check": "bugprone-switch-missing-default-case",
-    "message": "switching on non-enum value without default case may not cover all cases",
-    "count": 2
   },
   {
     "path": "telegram/sourcefiles/extera/extera_ai_chat.cpp",
@@ -81,12 +69,6 @@
     "path": "telegram/sourcefiles/extera/extera_feed.cpp",
     "check": "bugprone-easily-swappable-parameters",
     "message": "2 adjacent parameters of 'listSource' of similar type ('int') are easily swapped by mistake",
-    "count": 1
-  },
-  {
-    "path": "telegram/sourcefiles/extera/extera_feed.cpp",
-    "check": "bugprone-implicit-widening-of-multiplication-result",
-    "message": "performing an implicit widening conversion to type 'size_type' (aka 'unsigned long long') of a multiplication performed in type 'int'",
     "count": 1
   },
   {
@@ -409,18 +391,6 @@
   },
   {
     "path": "telegram/sourcefiles/extera/extera_plugins.cpp",
-    "check": "bugprone-narrowing-conversions",
-    "message": "narrowing conversion from 'unsigned long long' to signed type 'qsizetype' (aka 'long long') is implementation-defined",
-    "count": 1
-  },
-  {
-    "path": "telegram/sourcefiles/extera/extera_plugins.cpp",
-    "check": "bugprone-switch-missing-default-case",
-    "message": "switching on non-enum value without default case may not cover all cases",
-    "count": 1
-  },
-  {
-    "path": "telegram/sourcefiles/extera/extera_plugins.cpp",
     "check": "cert-err33-c",
     "message": "the value returned by this function should not be disregarded; neglecting it may lead to errors",
     "count": 2
@@ -435,12 +405,6 @@
     "path": "telegram/sourcefiles/extera/extera_plugins.cpp",
     "check": "performance-unnecessary-value-param",
     "message": "the parameter 'close' is copied for each invocation but only used as a const reference; consider making it a const reference",
-    "count": 1
-  },
-  {
-    "path": "telegram/sourcefiles/extera/extera_plugins_ui.cpp",
-    "check": "bugprone-branch-clone",
-    "message": "conditional operator with identical true and false expressions",
     "count": 1
   },
   {
@@ -508,12 +472,6 @@
     "check": "bugprone-exception-escape",
     "message": "an exception may be thrown in function '(lambda)' which should not throw exceptions",
     "count": 3
-  },
-  {
-    "path": "telegram/sourcefiles/extera/extera_plugins_ui.cpp",
-    "check": "bugprone-implicit-widening-of-multiplication-result",
-    "message": "performing an implicit widening conversion to type 'qsizetype' (aka 'long long') of a multiplication performed in type 'int'",
-    "count": 1
   },
   {
     "path": "telegram/sourcefiles/extera/extera_plugins_ui.cpp",
@@ -625,12 +583,6 @@
   },
   {
     "path": "telegram/sourcefiles/extera/extera_search_filter.cpp",
-    "check": "bugprone-branch-clone",
-    "message": "switch has 2 consecutive identical branches",
-    "count": 1
-  },
-  {
-    "path": "telegram/sourcefiles/extera/extera_search_filter.cpp",
     "check": "performance-unnecessary-value-param",
     "message": "the parameter 'callback' is copied for each invocation but only used as a const reference; consider making it a const reference",
     "count": 1
@@ -697,20 +649,8 @@
   },
   {
     "path": "telegram/sourcefiles/extera/extera_utils.cpp",
-    "check": "bugprone-narrowing-conversions",
-    "message": "narrowing conversion from 'qsizetype' (aka 'long long') to signed type 'int' is implementation-defined",
-    "count": 2
-  },
-  {
-    "path": "telegram/sourcefiles/extera/extera_utils.cpp",
     "check": "performance-no-automatic-move",
     "message": "constness of 'abbr' prevents automatic move",
-    "count": 1
-  },
-  {
-    "path": "telegram/sourcefiles/oxdesk/oxdesk_arrow_3d.cpp",
-    "check": "bugprone-branch-clone",
-    "message": "repeated branch body in conditional chain",
     "count": 1
   },
   {
@@ -745,27 +685,9 @@
   },
   {
     "path": "telegram/sourcefiles/oxdesk/oxdesk_arrow_3d.cpp",
-    "check": "bugprone-misplaced-widening-cast",
-    "message": "either cast from 'int' to 'size_t' (aka 'unsigned long long') is ineffective, or there is loss of precision before the conversion",
-    "count": 5
-  },
-  {
-    "path": "telegram/sourcefiles/oxdesk/oxdesk_arrow_3d.cpp",
     "check": "bugprone-unsafe-functions",
     "message": "function 'qRound' is marked as unsafe; 'int(base::SafeRound(...))' should be used instead",
     "count": 1
-  },
-  {
-    "path": "telegram/sourcefiles/oxdesk/oxdesk_arrow_3d.cpp",
-    "check": "bugprone-unused-return-value",
-    "message": "the value returned by this function should not be disregarded; neglecting it may lead to errors",
-    "count": 6
-  },
-  {
-    "path": "telegram/sourcefiles/oxdesk/oxdesk_badges.cpp",
-    "check": "bugprone-branch-clone",
-    "message": "repeated branch body in conditional chain",
-    "count": 2
   },
   {
     "path": "telegram/sourcefiles/oxdesk/oxdesk_badges.cpp",
@@ -775,21 +697,9 @@
   },
   {
     "path": "telegram/sourcefiles/oxdesk/oxdesk_bot_account.cpp",
-    "check": "bugprone-branch-clone",
-    "message": "repeated branch body in conditional chain",
-    "count": 1
-  },
-  {
-    "path": "telegram/sourcefiles/oxdesk/oxdesk_bot_account.cpp",
     "check": "bugprone-exception-escape",
     "message": "an exception may be thrown in function '(lambda)' which should not throw exceptions",
     "count": 3
-  },
-  {
-    "path": "telegram/sourcefiles/oxdesk/oxdesk_bot_account.cpp",
-    "check": "bugprone-narrowing-conversions",
-    "message": "narrowing conversion from 'unsigned long long' to signed type 'qsizetype' (aka 'long long') is implementation-defined",
-    "count": 1
   },
   {
     "path": "telegram/sourcefiles/oxdesk/oxdesk_bot_account.cpp",
@@ -829,12 +739,6 @@
   },
   {
     "path": "telegram/sourcefiles/oxdesk/oxdesk_changelog.cpp",
-    "check": "bugprone-narrowing-conversions",
-    "message": "narrowing conversion from 'qsizetype' (aka 'long long') to signed type 'int' is implementation-defined",
-    "count": 2
-  },
-  {
-    "path": "telegram/sourcefiles/oxdesk/oxdesk_changelog.cpp",
     "check": "performance-unnecessary-value-param",
     "message": "the parameter 'done' is copied for each invocation but only used as a const reference; consider making it a const reference",
     "count": 1
@@ -870,12 +774,6 @@
     "count": 1
   },
   {
-    "path": "telegram/sourcefiles/oxdesk/oxdesk_companion.cpp",
-    "check": "performance-unnecessary-copy-initialization",
-    "message": "the const qualified variable 'name' is copy-constructed from a const reference; consider making it a const reference",
-    "count": 1
-  },
-  {
     "path": "telegram/sourcefiles/oxdesk/oxdesk_companion_model.cpp",
     "check": "bugprone-easily-swappable-parameters",
     "message": "2 adjacent parameters of 'ellipsoid' of similar type ('QVector3D') are easily swapped by mistake",
@@ -901,12 +799,6 @@
   },
   {
     "path": "telegram/sourcefiles/oxdesk/oxdesk_companion_model.cpp",
-    "check": "bugprone-implicit-widening-of-multiplication-result",
-    "message": "performing an implicit widening conversion to type 'size_type' (aka 'unsigned long long') of a multiplication performed in type 'int'",
-    "count": 1
-  },
-  {
-    "path": "telegram/sourcefiles/oxdesk/oxdesk_companion_model.cpp",
     "check": "bugprone-narrowing-conversions",
     "message": "narrowing conversion from 'int' to 'float'",
     "count": 38
@@ -922,12 +814,6 @@
     "check": "performance-unnecessary-value-param",
     "message": "the parameter 'value' is copied for each invocation but only used as a const reference; consider making it a const reference",
     "count": 2
-  },
-  {
-    "path": "telegram/sourcefiles/oxdesk/oxdesk_crash_handler.cpp",
-    "check": "bugprone-implicit-widening-of-multiplication-result",
-    "message": "performing an implicit widening conversion to type 'qint64' (aka 'long long') of a multiplication performed in type 'int'",
-    "count": 1
   },
   {
     "path": "telegram/sourcefiles/oxdesk/oxdesk_crash_handler.cpp",
@@ -982,18 +868,6 @@
     "check": "bugprone-easily-swappable-parameters",
     "message": "2 adjacent parameters of 'loadNetEaseLyric' of convertible types are easily swapped by mistake",
     "count": 1
-  },
-  {
-    "path": "telegram/sourcefiles/oxdesk/oxdesk_full_player.cpp",
-    "check": "bugprone-implicit-widening-of-multiplication-result",
-    "message": "performing an implicit widening conversion to type 'crl::time' (aka 'long long') of a multiplication performed in type 'int'",
-    "count": 1
-  },
-  {
-    "path": "telegram/sourcefiles/oxdesk/oxdesk_full_player.cpp",
-    "check": "bugprone-integer-division",
-    "message": "result of integer division used in a floating point context; possible loss of precision",
-    "count": 3
   },
   {
     "path": "telegram/sourcefiles/oxdesk/oxdesk_full_player.cpp",
@@ -1057,18 +931,6 @@
   },
   {
     "path": "telegram/sourcefiles/oxdesk/oxdesk_icon_pack.cpp",
-    "check": "bugprone-implicit-widening-of-multiplication-result",
-    "message": "performing an implicit widening conversion to type 'size_t' (aka 'unsigned long long') of a multiplication performed in type 'int'",
-    "count": 1
-  },
-  {
-    "path": "telegram/sourcefiles/oxdesk/oxdesk_icon_pack.cpp",
-    "check": "bugprone-sizeof-expression",
-    "message": "suspicious comparison of 'sizeof(expr)' to a constant",
-    "count": 1
-  },
-  {
-    "path": "telegram/sourcefiles/oxdesk/oxdesk_icon_pack.cpp",
     "check": "bugprone-unsafe-functions",
     "message": "function 'qBound<int>' orders arguments as (low, value, high); 'std::clamp' should be used instead",
     "count": 2
@@ -1081,20 +943,8 @@
   },
   {
     "path": "telegram/sourcefiles/oxdesk/oxdesk_icon_pack.cpp",
-    "check": "performance-move-const-arg",
-    "message": "passing result of std::move() as a const reference argument; no move will actually happen",
-    "count": 1
-  },
-  {
-    "path": "telegram/sourcefiles/oxdesk/oxdesk_icon_pack.cpp",
     "check": "performance-unnecessary-value-param",
     "message": "the parameter 'ids' is copied for each invocation but only used as a const reference; consider making it a const reference",
-    "count": 1
-  },
-  {
-    "path": "telegram/sourcefiles/oxdesk/oxdesk_icon_pack.cpp",
-    "check": "performance-unnecessary-value-param",
-    "message": "the parameter 'message' is copied for each invocation but only used as a const reference; consider making it a const reference",
     "count": 1
   },
   {
@@ -1108,18 +958,6 @@
     "check": "performance-unnecessary-value-param",
     "message": "the parameter 'result' is copied for each invocation but only used as a const reference; consider making it a const reference",
     "count": 1
-  },
-  {
-    "path": "telegram/sourcefiles/oxdesk/oxdesk_media_cache.cpp",
-    "check": "bugprone-implicit-widening-of-multiplication-result",
-    "message": "performing an implicit widening conversion to type 'const qint64' (aka 'const long long') of a multiplication performed in type 'int'",
-    "count": 2
-  },
-  {
-    "path": "telegram/sourcefiles/oxdesk/oxdesk_media_cache.cpp",
-    "check": "bugprone-implicit-widening-of-multiplication-result",
-    "message": "performing an implicit widening conversion to type 'qint64' (aka 'long long') of a multiplication performed in type 'int'",
-    "count": 2
   },
   {
     "path": "telegram/sourcefiles/oxdesk/oxdesk_media_cache.cpp",
@@ -1273,26 +1111,8 @@
   },
   {
     "path": "telegram/sourcefiles/oxdesk/oxdesk_settings.cpp",
-    "check": "bugprone-integer-division",
-    "message": "result of integer division used in a floating point context; possible loss of precision",
-    "count": 3
-  },
-  {
-    "path": "telegram/sourcefiles/oxdesk/oxdesk_settings.cpp",
-    "check": "bugprone-narrowing-conversions",
-    "message": "narrowing conversion from 'QRgb' (aka 'unsigned int') to signed type 'int' is implementation-defined",
-    "count": 1
-  },
-  {
-    "path": "telegram/sourcefiles/oxdesk/oxdesk_settings.cpp",
     "check": "bugprone-narrowing-conversions",
     "message": "narrowing conversion from 'qsizetype' (aka 'long long') to signed type 'int' is implementation-defined",
-    "count": 2
-  },
-  {
-    "path": "telegram/sourcefiles/oxdesk/oxdesk_settings.cpp",
-    "check": "bugprone-switch-missing-default-case",
-    "message": "switching on non-enum value without default case may not cover all cases",
     "count": 2
   },
   {
@@ -1501,12 +1321,6 @@
   },
   {
     "path": "telegram/sourcefiles/oxdesk/oxdesk_update.cpp",
-    "check": "bugprone-implicit-widening-of-multiplication-result",
-    "message": "performing an implicit widening conversion to type 'crl::time' (aka 'long long') of a multiplication performed in type 'int'",
-    "count": 1
-  },
-  {
-    "path": "telegram/sourcefiles/oxdesk/oxdesk_update.cpp",
     "check": "performance-unnecessary-value-param",
     "message": "the parameter 'done' is copied for each invocation but only used as a const reference; consider making it a const reference",
     "count": 1
@@ -1515,18 +1329,6 @@
     "path": "telegram/sourcefiles/oxdesk/oxdesk_views.cpp",
     "check": "bugprone-easily-swappable-parameters",
     "message": "2 adjacent parameters of 'RenderCanvas' of convertible types are easily swapped by mistake",
-    "count": 1
-  },
-  {
-    "path": "telegram/sourcefiles/oxdesk/oxdesk_views.cpp",
-    "check": "bugprone-implicit-widening-of-multiplication-result",
-    "message": "performing an implicit widening conversion to type 'qint64' (aka 'long long') of a multiplication performed in type 'int'",
-    "count": 3
-  },
-  {
-    "path": "telegram/sourcefiles/oxdesk/oxdesk_views.cpp",
-    "check": "bugprone-implicit-widening-of-multiplication-result",
-    "message": "performing an implicit widening conversion to type 'qsizetype' (aka 'long long') of a multiplication performed in type 'int'",
     "count": 1
   },
   {
