@@ -417,7 +417,7 @@ struct CurrencyDb {
 [[nodiscard]] const CurrencyDb &GetCurrencyDb() {
 	static const auto db = [] {
 		CurrencyDb result;
-		const auto addEntry = [&](CurrencyEntry entry) {
+		const auto addEntry = [&](const CurrencyEntry &entry) {
 			const auto &[code, outputTag, perUsd, exp] = entry;
 			if (perUsd <= 0.0) {
 				return;
