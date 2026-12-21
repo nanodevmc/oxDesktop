@@ -115,11 +115,10 @@ bool Supported() {
 
 void Show(
 		not_null<Window::SessionController*> controller,
-		const QString &path,
-		const QString &title) {
+		Document document) {
 #ifdef Q_OS_WIN
-	controller->show(Box([=](not_null<Ui::GenericBox*> box) {
-		box->setTitle(rpl::single(title));
+	controller->show(Box([document = std::move(document), controller](not_null<Ui::GenericBox*> box) {
+		box->setTitle(rpl::single(document.title));
 		box->setWidth(st::boxWideWidth * 3 / 2);
 		box->setMaxHeight(st::boxWideWidth * 2);
 		box->addTopButton(st::boxTitleClose, [=] { box->closeBox(); });
@@ -144,7 +143,7 @@ void Show(
 		box->lifetime().add([=] {
 			cancelled->store(true, std::memory_order_relaxed);
 		});
-		Render(path, pageWidth * ratio, cancelled, [=](int count) {
+		Render(document.path, pageWidth * ratio, cancelled, [=](int count) {
 			if (!guard) {
 				return;
 			}
@@ -186,12 +185,12 @@ void Show(
 			widget->update();
 		});
 		box->addButton(tr::lng_oxd_pdf_open_external(), [=] {
-			File::Launch(path);
+			File::Launch(document.path);
 			box->closeBox();
 		});
 	}));
 #else
-	File::Launch(path);
+	File::Launch(document.path);
 #endif
 }
 
