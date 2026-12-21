@@ -592,7 +592,7 @@ jobs:
       - name: Wait for restored build tree and version
         wait: [build_tree, sync_version]
 
-      - name: Wait for restore all caches 
+      - name: Wait for restore all caches
         wait: [cargo_release, source_mtimes, restore_sccache]
 
       - name: Configure and build
