@@ -877,7 +877,7 @@ void ShowAlert(const QString &payload) {
 	}));
 }
 
-PyObject *NativeLog(PyObject *self, PyObject *args) {
+PyObject *NativeLog(PyObject *, PyObject *args) {
 	const char *text = nullptr;
 	if (!PyArg_ParseTuple(args, "s", &text)) {
 		return nullptr;
@@ -886,7 +886,7 @@ PyObject *NativeLog(PyObject *self, PyObject *args) {
 	return Py_BuildValue("");
 }
 
-PyObject *NativeToast(PyObject *self, PyObject *args) {
+PyObject *NativeToast(PyObject *, PyObject *args) {
 	const char *text = nullptr;
 	if (!PyArg_ParseTuple(args, "s", &text)) {
 		return nullptr;
@@ -896,7 +896,7 @@ PyObject *NativeToast(PyObject *self, PyObject *args) {
 	return Py_BuildValue("");
 }
 
-PyObject *NativeOpenUrl(PyObject *self, PyObject *args) {
+PyObject *NativeOpenUrl(PyObject *, PyObject *args) {
 	const char *text = nullptr;
 	if (!PyArg_ParseTuple(args, "s", &text)) {
 		return nullptr;
@@ -906,7 +906,7 @@ PyObject *NativeOpenUrl(PyObject *self, PyObject *args) {
 	return Py_BuildValue("");
 }
 
-PyObject *NativeCopy(PyObject *self, PyObject *args) {
+PyObject *NativeCopy(PyObject *, PyObject *args) {
 	const char *text = nullptr;
 	if (!PyArg_ParseTuple(args, "s", &text)) {
 		return nullptr;
@@ -916,7 +916,7 @@ PyObject *NativeCopy(PyObject *self, PyObject *args) {
 	return Py_BuildValue("");
 }
 
-PyObject *NativeSendMessage(PyObject *self, PyObject *args) {
+PyObject *NativeSendMessage(PyObject *, PyObject *args) {
 	long long dialog = 0;
 	const char *text = nullptr;
 	const char *entities = nullptr;
@@ -932,7 +932,7 @@ PyObject *NativeSendMessage(PyObject *self, PyObject *args) {
 	return Py_BuildValue("");
 }
 
-PyObject *NativeRunOnMain(PyObject *self, PyObject *args) {
+PyObject *NativeRunOnMain(PyObject *, PyObject *args) {
 	PyObject *callable = nullptr;
 	int delay = 0;
 	if (!PyArg_ParseTuple(args, "O|i", &callable, &delay)) {
@@ -959,7 +959,7 @@ PyObject *NativeRunOnMain(PyObject *self, PyObject *args) {
 	return Py_BuildValue("");
 }
 
-PyObject *NativeShowAlert(PyObject *self, PyObject *args) {
+PyObject *NativeShowAlert(PyObject *, PyObject *args) {
 	const char *payload = nullptr;
 	if (!PyArg_ParseTuple(args, "s", &payload)) {
 		return nullptr;
@@ -969,7 +969,7 @@ PyObject *NativeShowAlert(PyObject *self, PyObject *args) {
 	return Py_BuildValue("");
 }
 
-PyObject *NativeGetCacheDir(PyObject *self, PyObject *args) {
+PyObject *NativeGetCacheDir(PyObject *, PyObject *args) {
 	const auto path = QStandardPaths::writableLocation(
 		QStandardPaths::CacheLocation) + u"/plugins"_q;
 	if (!QDir().mkpath(path)) {
@@ -979,7 +979,7 @@ PyObject *NativeGetCacheDir(PyObject *self, PyObject *args) {
 	return PyUnicode_FromStringAndSize(utf8.constData(), utf8.size());
 }
 
-PyObject *NativePluginsChanged(PyObject *self, PyObject *args) {
+PyObject *NativePluginsChanged(PyObject *, PyObject *args) {
 	crl::on_main([] {
 		NotifySdkUpdate();
 		Instance().listChanges.fire({});
@@ -987,7 +987,7 @@ PyObject *NativePluginsChanged(PyObject *self, PyObject *args) {
 	Py_RETURN_NONE;
 }
 
-PyObject *NativeSdkUpdateChanged(PyObject *self, PyObject *args) {
+PyObject *NativeSdkUpdateChanged(PyObject *, PyObject *args) {
 	crl::on_main([] {
 		Instance().sdkChanges.fire({});
 		NotifySdkUpdate();
@@ -995,7 +995,7 @@ PyObject *NativeSdkUpdateChanged(PyObject *self, PyObject *args) {
 	Py_RETURN_NONE;
 }
 
-PyObject *NativeOpenPluginSettings(PyObject *self, PyObject *args) {
+PyObject *NativeOpenPluginSettings(PyObject *, PyObject *args) {
 	const char *id = nullptr;
 	if (!PyArg_ParseTuple(args, "s", &id)) {
 		return nullptr;
@@ -1009,7 +1009,7 @@ PyObject *NativeOpenPluginSettings(PyObject *self, PyObject *args) {
 	Py_RETURN_NONE;
 }
 
-PyObject *NativePickFile(PyObject *self, PyObject *args) {
+PyObject *NativePickFile(PyObject *, PyObject *args) {
 	const char *token = nullptr, *title = nullptr, *filter = nullptr;
 	int multiple = 0;
 	if (!PyArg_ParseTuple(args, "sssi", &token, &title, &filter, &multiple)) {
@@ -1042,7 +1042,7 @@ PyObject *NativePickFile(PyObject *self, PyObject *args) {
 	Py_RETURN_NONE;
 }
 
-PyObject *NativeSettingsChanged(PyObject *self, PyObject *args) {
+PyObject *NativeSettingsChanged(PyObject *, PyObject *args) {
 	const char *id = nullptr;
 	if (!PyArg_ParseTuple(args, "s", &id)) {
 		return nullptr;
@@ -1052,7 +1052,7 @@ PyObject *NativeSettingsChanged(PyObject *self, PyObject *args) {
 	return Py_BuildValue("");
 }
 
-PyObject *NativeCurrentPeer(PyObject *self, PyObject *args) {
+PyObject *NativeCurrentPeer(PyObject *, PyObject *args) {
 	if (const auto controller = ActiveController()) {
 		if (const auto peer = controller->activeChatCurrent().peer()) {
 			return PyLong_FromLongLong(DialogId(peer));
@@ -1061,7 +1061,7 @@ PyObject *NativeCurrentPeer(PyObject *self, PyObject *args) {
 	return PyLong_FromLongLong(CurrentDialog.load());
 }
 
-PyObject *NativeSelfId(PyObject *self, PyObject *args) {
+PyObject *NativeSelfId(PyObject *, PyObject *args) {
 	if (const auto controller = ActiveController()) {
 		return PyLong_FromLongLong(
 			int64(controller->session().userId().bare));
@@ -1069,7 +1069,7 @@ PyObject *NativeSelfId(PyObject *self, PyObject *args) {
 	return PyLong_FromLongLong(0);
 }
 
-PyObject *NativeChatInputEvents(PyObject *self, PyObject *args) {
+PyObject *NativeChatInputEvents(PyObject *, PyObject *args) {
 	int enabled = 0;
 	if (!PyArg_ParseTuple(args, "p", &enabled)) {
 		return nullptr;
@@ -1078,7 +1078,7 @@ PyObject *NativeChatInputEvents(PyObject *self, PyObject *args) {
 	Py_RETURN_NONE;
 }
 
-PyObject *NativeChatInput(PyObject *self, PyObject *args) {
+PyObject *NativeChatInput(PyObject *, PyObject *args) {
 	long long dialog = 0;
 	long long message = 0;
 	const char *action = nullptr;
@@ -1101,7 +1101,7 @@ PyObject *NativeChatInput(PyObject *self, PyObject *args) {
 	Py_RETURN_NONE;
 }
 
-PyObject *NativeGetSelectedAccount(PyObject *self, PyObject *args) {
+PyObject *NativeGetSelectedAccount(PyObject *, PyObject *args) {
 	return PyLong_FromLongLong(0);
 }
 
@@ -1120,7 +1120,7 @@ PyObject *NativeGetSelectedAccount(PyObject *self, PyObject *args) {
 	return {};
 }
 
-PyObject *NativeSavedTagName(PyObject *self, PyObject *args) {
+PyObject *NativeSavedTagName(PyObject *, PyObject *args) {
 	const char *kind = nullptr, *value = nullptr;
 	if (!PyArg_ParseTuple(args, "ss", &kind, &value)) {
 		return nullptr;
@@ -1168,7 +1168,7 @@ PyObject *NativeSavedTagName(PyObject *self, PyObject *args) {
 	return PyUnicode_FromStringAndSize(utf8.constData(), utf8.size());
 }
 
-PyObject *NativeRenameSavedTag(PyObject *self, PyObject *args) {
+PyObject *NativeRenameSavedTag(PyObject *, PyObject *args) {
 	const char *kind = nullptr, *value = nullptr, *name = nullptr;
 	if (!PyArg_ParseTuple(args, "sss", &kind, &value, &name)) {
 		return nullptr;
@@ -1187,7 +1187,7 @@ PyObject *NativeRenameSavedTag(PyObject *self, PyObject *args) {
 	Py_RETURN_NONE;
 }
 
-PyObject *NativePeerInfo(PyObject *self, PyObject *args) {
+PyObject *NativePeerInfo(PyObject *, PyObject *args) {
 	long long dialog = 0;
 	if (!PyArg_ParseTuple(args, "L", &dialog)) {
 		return nullptr;
@@ -1277,7 +1277,7 @@ PyObject *NativeDialogIds(PyObject *, PyObject *) {
 	return Py_BuildValue("s", json.constData());
 }
 
-PyObject *NativeRequestFullUser(PyObject *self, PyObject *args) {
+PyObject *NativeRequestFullUser(PyObject *, PyObject *args) {
 	long long id = 0;
 	if (!PyArg_ParseTuple(args, "L", &id)) {
 		return nullptr;
@@ -1294,7 +1294,7 @@ PyObject *NativeRequestFullUser(PyObject *self, PyObject *args) {
 	Py_RETURN_NONE;
 }
 
-PyObject *NativeSavePluginConfig(PyObject *self, PyObject *args) {
+PyObject *NativeSavePluginConfig(PyObject *, PyObject *args) {
 	crl::on_main([] {
 		Core::App().saveSettings();
 		if (const auto controller = ActiveController()) {
@@ -1304,7 +1304,7 @@ PyObject *NativeSavePluginConfig(PyObject *self, PyObject *args) {
 	Py_RETURN_NONE;
 }
 
-PyObject *NativeGetHistory(PyObject *self, PyObject *args) {
+PyObject *NativeGetHistory(PyObject *, PyObject *args) {
 	long long dialog = 0;
 	int limit = 20;
 	if (!PyArg_ParseTuple(args, "L|i", &dialog, &limit)) {
@@ -1325,7 +1325,7 @@ PyObject *NativeGetHistory(PyObject *self, PyObject *args) {
 		QJsonDocument(array).toJson(QJsonDocument::Compact).constData());
 }
 
-PyObject *NativeSendMedia(PyObject *self, PyObject *args) {
+PyObject *NativeSendMedia(PyObject *, PyObject *args) {
 	long long dialog = 0;
 	const char *kind = nullptr;
 	const char *path = nullptr;
@@ -1393,7 +1393,7 @@ PyObject *NativeSendMedia(PyObject *self, PyObject *args) {
 	return Py_BuildValue("");
 }
 
-PyObject *NativeEditMessage(PyObject *self, PyObject *args) {
+PyObject *NativeEditMessage(PyObject *, PyObject *args) {
 	long long dialog = 0;
 	long long msgId = 0;
 	const char *text = nullptr;
@@ -1475,7 +1475,7 @@ private:
 
 using RawRequest = tl::boxed<RawRequestBare>;
 
-PyObject *NativeSendRawRequest(PyObject *self, PyObject *args) {
+PyObject *NativeSendRawRequest(PyObject *, PyObject *args) {
 	const char *encoded = nullptr;
 	const char *callbackId = nullptr;
 	if (!PyArg_ParseTuple(args, "ss", &encoded, &callbackId)) {
@@ -1507,7 +1507,7 @@ PyObject *NativeSendRawRequest(PyObject *self, PyObject *args) {
 	return PyLong_FromLongLong(id);
 }
 
-PyObject *NativeSendRequest(PyObject *self, PyObject *args) {
+PyObject *NativeSendRequest(PyObject *, PyObject *args) {
 	const char *requestJson = nullptr;
 	const char *callbackId = nullptr;
 	if (!PyArg_ParseTuple(args, "ss", &requestJson, &callbackId)) {
@@ -1565,7 +1565,7 @@ PyObject *NativeSendRequest(PyObject *self, PyObject *args) {
 	return PyLong_FromLongLong(0);
 }
 
-PyObject *NativeViewsShowSheet(PyObject *self, PyObject *args) {
+PyObject *NativeViewsShowSheet(PyObject *, PyObject *args) {
 	const char *payload = nullptr;
 	if (!PyArg_ParseTuple(args, "s", &payload)) {
 		return nullptr;
@@ -1574,7 +1574,7 @@ PyObject *NativeViewsShowSheet(PyObject *self, PyObject *args) {
 	return Py_BuildValue("");
 }
 
-PyObject *NativeViewsUpdate(PyObject *self, PyObject *args) {
+PyObject *NativeViewsUpdate(PyObject *, PyObject *args) {
 	const char *payload = nullptr;
 	if (!PyArg_ParseTuple(args, "s", &payload)) {
 		return nullptr;
@@ -1583,7 +1583,7 @@ PyObject *NativeViewsUpdate(PyObject *self, PyObject *args) {
 	return Py_BuildValue("");
 }
 
-PyObject *NativeViewsDismissSheet(PyObject *self, PyObject *args) {
+PyObject *NativeViewsDismissSheet(PyObject *, PyObject *args) {
 	long long sheetId = 0;
 	if (!PyArg_ParseTuple(args, "L", &sheetId)) {
 		return nullptr;
@@ -1592,7 +1592,7 @@ PyObject *NativeViewsDismissSheet(PyObject *self, PyObject *args) {
 	return Py_BuildValue("");
 }
 
-PyObject *NativeViewsRenderCanvas(PyObject *self, PyObject *args) {
+PyObject *NativeViewsRenderCanvas(PyObject *, PyObject *args) {
 	long long canvasId = 0;
 	int width = 0;
 	int height = 0;
@@ -1601,11 +1601,11 @@ PyObject *NativeViewsRenderCanvas(PyObject *self, PyObject *args) {
 		return nullptr;
 	}
 	Extera::Views::RenderCanvas(
-		canvasId, width, height, QString::fromUtf8(ops));
+		canvasId, QSize(width, height), QString::fromUtf8(ops));
 	return Py_BuildValue("");
 }
 
-PyObject *NativeViewsDecodeBitmap(PyObject *self, PyObject *args) {
+PyObject *NativeViewsDecodeBitmap(PyObject *, PyObject *args) {
 	long long id = 0;
 	PyObject *object = nullptr;
 	int sample = 1;
@@ -1624,7 +1624,7 @@ PyObject *NativeViewsDecodeBitmap(PyObject *self, PyObject *args) {
 	return Py_BuildValue("(ii)", result.width(), result.height());
 }
 
-PyObject *NativeMeasureText(PyObject *self, PyObject *args) {
+PyObject *NativeMeasureText(PyObject *, PyObject *args) {
 	const char *text = nullptr;
 	int size = 16;
 	int bold = 0;
@@ -1635,11 +1635,11 @@ PyObject *NativeMeasureText(PyObject *self, PyObject *args) {
 		QString::fromUtf8(text), size, bool(bold)));
 }
 
-PyObject *NativeUiMetrics(PyObject *self, PyObject *args) {
+PyObject *NativeUiMetrics(PyObject *, PyObject *args) {
 	return Py_BuildValue("s", Extera::Views::UiMetrics().toUtf8().constData());
 }
 
-PyObject *NativeThemeColor(PyObject *self, PyObject *args) {
+PyObject *NativeThemeColor(PyObject *, PyObject *args) {
 	const char *name = nullptr;
 	if (!PyArg_ParseTuple(args, "s", &name)) {
 		return nullptr;
@@ -1647,11 +1647,11 @@ PyObject *NativeThemeColor(PyObject *self, PyObject *args) {
 	return PyLong_FromLongLong(Extera::Views::ThemeColor(QString::fromUtf8(name)));
 }
 
-PyObject *NativeAppVersion(PyObject *self, PyObject *args) {
+PyObject *NativeAppVersion(PyObject *, PyObject *args) {
 	return Py_BuildValue("s", AppVersionStr);
 }
 
-PyObject *NativeAppVersionFull(PyObject *self, PyObject *args) {
+PyObject *NativeAppVersionFull(PyObject *, PyObject *args) {
 	return PyLong_FromLongLong(AppVersion);
 }
 
@@ -1843,7 +1843,7 @@ QJsonObject QtBridge(const QJsonObject &request) {
 	throw std::runtime_error("Unknown Qt bridge operation");
 }
 
-PyObject *NativeQtBridge(PyObject *self, PyObject *args) {
+PyObject *NativeQtBridge(PyObject *, PyObject *args) {
 	const char *payload = nullptr;
 	if (!PyArg_ParseTuple(args, "s", &payload)) {
 		return nullptr;
@@ -1859,7 +1859,7 @@ PyObject *NativeQtBridge(PyObject *self, PyObject *args) {
 	}
 }
 
-PyObject *NativeCapabilities(PyObject *self, PyObject *args) {
+PyObject *NativeCapabilities(PyObject *, PyObject *args) {
 	return Py_BuildValue(
 		"{s:i,s:i,s:i,s:i,s:i}",
 		"qt.meta", 1,
@@ -1882,7 +1882,7 @@ std::atomic<bool> gHasUiOverrides = false;
 	return color.isValid() ? std::make_optional(color) : std::nullopt;
 }
 
-PyObject *NativeSetUiOverride(PyObject *self, PyObject *args) {
+PyObject *NativeSetUiOverride(PyObject *, PyObject *args) {
 	const char *pluginId = nullptr;
 	const char *target = nullptr;
 	PyObject *dict = nullptr;
@@ -1920,7 +1920,7 @@ PyObject *NativeSetUiOverride(PyObject *self, PyObject *args) {
 	Py_RETURN_NONE;
 }
 
-PyObject *NativeClearUiOverride(PyObject *self, PyObject *args) {
+PyObject *NativeClearUiOverride(PyObject *, PyObject *args) {
 	const char *pluginId = nullptr;
 	const char *target = "";
 	if (!PyArg_ParseTuple(args, "s|s", &pluginId, &target)) {

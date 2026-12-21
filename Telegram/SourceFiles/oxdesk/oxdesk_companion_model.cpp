@@ -394,7 +394,7 @@ void CompanionModel::setAppearance(CompanionAppearance appearance) {
 		for (const auto sign : { -1.f, 1.f }) {
 			for (auto i = -1; i <= 1; ++i) {
 				ellipsoid({sign * .36f, .19f + float(i) * .06f, .43f},
-					{.21f, .012f, .025f}, accent, head, float(sign * i * 15));
+					{.21f, .012f, .025f}, accent, head, sign * float(i * 15));
 			}
 		}
 	} else if (model == 5) {

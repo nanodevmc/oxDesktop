@@ -417,11 +417,8 @@ struct CurrencyDb {
 [[nodiscard]] const CurrencyDb &GetCurrencyDb() {
 	static const auto db = [] {
 		CurrencyDb result;
-		const auto addEntry = [&](
-				const QString &code,
-				const QString &outputTag,
-				double perUsd,
-				int exp) {
+		const auto addEntry = [&](CurrencyEntry entry) {
+			const auto &[code, outputTag, perUsd, exp] = entry;
 			if (perUsd <= 0.0) {
 				return;
 			}
@@ -466,7 +463,7 @@ struct CurrencyDb {
 						: (code == u"EUR"_q)
 							? u"EUR"_q
 							: code;
-					addEntry(code, outputTag, perUsd, exp);
+					addEntry({ code, outputTag, perUsd, exp });
 
 					const auto titleLower = item.value(u"title"_q).toString().toLower();
 					if (!titleLower.isEmpty()) {
@@ -488,12 +485,12 @@ struct CurrencyDb {
 		}
 
 		if (result.byCode.empty()) {
-			addEntry(u"USD"_q, u"$"_q, 1.0, 2);
-			addEntry(u"EUR"_q, u"EUR"_q, 0.92, 2);
-			addEntry(u"RUB"_q, u"RUB"_q, 89.22, 2);
-			addEntry(u"GBP"_q, u"GBP"_q, 0.78, 2);
+			addEntry({ u"USD"_q, u"$"_q, 1.0, 2 });
+			addEntry({ u"EUR"_q, u"EUR"_q, 0.92, 2 });
+			addEntry({ u"RUB"_q, u"RUB"_q, 89.22, 2 });
+			addEntry({ u"GBP"_q, u"GBP"_q, 0.78, 2 });
 		}
-		addEntry(u"GRAM"_q, u"GRAM"_q, 50.0, 2);
+		addEntry({ u"GRAM"_q, u"GRAM"_q, 50.0, 2 });
 
 		const std::pair<const char*, const char*> kExtraAliases[] = {
 			{ "$", "USD" },
@@ -578,7 +575,7 @@ struct CurrencyDb {
 	return std::nullopt;
 }
 
-[[nodiscard]] QString FormatCurrencyAmount(double value, int exp) {
+[[nodiscard]] QString FormatCurrencyAmount(int exp, double value) {
 	if (value > 0.0 && value < 0.01) {
 		return QString::number(value, 'g', 4);
 	}
@@ -660,7 +657,7 @@ struct CurrencyDb {
 			const auto usdVal = val / from->perUsd;
 			const auto res = usdVal * to->perUsd;
 			return QString("%1 %2")
-				.arg(FormatCurrencyAmount(res, to->exp), to->outputTag);
+				.arg(FormatCurrencyAmount(to->exp, res), to->outputTag);
 		}
 	}
 	return std::nullopt;

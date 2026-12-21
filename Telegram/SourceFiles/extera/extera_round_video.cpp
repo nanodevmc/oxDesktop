@@ -624,7 +624,7 @@ void ChooseAndSend(
 void ShowForPath(
 		not_null<Window::SessionController*> controller,
 		const QString &path,
-		Api::SendAction action) {
+		const Api::SendAction &action) {
 	auto transcoder = Transcoder(path);
 	const auto frame = transcoder.firstFrame();
 	if (frame.isNull()) {

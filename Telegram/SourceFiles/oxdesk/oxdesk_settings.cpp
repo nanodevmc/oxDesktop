@@ -273,19 +273,23 @@ void AddValueChoice(
 	});
 }
 
+struct LinkDetails {
+	QString label;
+	QString url;
+};
+
 void AddLink(
 		SectionBuilder &builder,
 		const QString &id,
 		rpl::producer<QString> title,
-		const QString &label,
-		const QString &url,
+		const LinkDetails &link,
 		IconDescriptor icon) {
 	builder.addButton({
 		.id = u"extera/"_q + id,
 		.title = std::move(title),
 		.icon = std::move(icon),
-		.label = rpl::single(label),
-		.onClick = [=] { UrlClickHandler::Open(url); },
+		.label = rpl::single(link.label),
+		.onClick = [=] { UrlClickHandler::Open(link.url); },
 	});
 }
 
@@ -293,10 +297,9 @@ void AddLink(
 		SectionBuilder &builder,
 		const QString &id,
 		const QString &title,
-		const QString &label,
-		const QString &url,
+		const LinkDetails &link,
 		IconDescriptor icon) {
-	AddLink(builder, id, rpl::single(title), label, url, std::move(icon));
+	AddLink(builder, id, rpl::single(title), link, std::move(icon));
 }
 
 void AddSlider(
@@ -756,7 +759,7 @@ void PaintGesturesPreview(
 	const auto height = st::exteraPreviewBubble;
 	const auto width = frame.width() * 0.5;
 	const auto &font = st::normalFont;
-	const auto paintBubble = [&](bool out, int top, int action) {
+	const auto paintBubble = [&](bool out, double top, int action) {
 		const auto x = out
 			? (frame.x() + frame.width() - skip - width)
 			: (frame.x() + skip);
@@ -2985,36 +2988,31 @@ void PartMain2(SectionBuilder &builder) {
 			builder,
 			u"developer"_q,
 			tr::lng_extera_port_developer(),
-			u"@radoqi"_q,
-			u"https://t.me/radoqi"_q,
+			{ u"@radoqi"_q, u"https://t.me/radoqi"_q },
 			{ &st::exteraIconDeveloper });
 		AddLink(
 			builder,
 			u"channel"_q,
 			tr::lng_extera_channel(),
-			u"@oxDesktop"_q,
-			u"https://t.me/oxDesktop"_q,
+			{ u"@oxDesktop"_q, u"https://t.me/oxDesktop"_q },
 			{ &st::exteraIconChannel });
 		AddLink(
 			builder,
 			u"changelog"_q,
 			u"Changelog"_q,
-			u"@oxDesktop_Cl"_q,
-			u"https://t.me/oxDesktop_Cl"_q,
+			{ u"@oxDesktop_Cl"_q, u"https://t.me/oxDesktop_Cl"_q },
 			{ &st::exteraIconForum });
 		AddLink(
 			builder,
 			u"tiktok"_q,
 			u"TikTok"_q,
-			u"@oxDesktop"_q,
-			u"https://tiktok.com/@oxDesktop"_q,
+			{ u"@oxDesktop"_q, u"https://tiktok.com/@oxDesktop"_q },
 			{ &st::exteraIconWebsite });
 		AddLink(
 			builder,
 			u"github"_q,
 			u"GitHub"_q,
-			u"nanodevmc/oxDesktop"_q,
-			u"https://github.com/nanodevmc/oxDesktop"_q,
+			{ u"nanodevmc/oxDesktop"_q, u"https://github.com/nanodevmc/oxDesktop"_q },
 			{ &st::exteraIconWebsite });
 	});
 }
@@ -3194,7 +3192,7 @@ struct SearchMatch {
 		if (stem.isEmpty()) {
 			continue;
 		}
-		auto from = 0;
+		auto from = qsizetype(0);
 		while (true) {
 			const auto index = normalized.indexOf(stem, from);
 			if (index < 0) {
@@ -3205,7 +3203,7 @@ struct SearchMatch {
 			if (boundary) {
 				result.entities.push_back(EntityInText(
 					EntityType::Bold,
-					index,
+					int(index),
 					int(stem.size())));
 				break;
 			}
@@ -3745,15 +3743,13 @@ void BuildPluginsEngine(SectionBuilder &builder) {
 			builder,
 			u"oxdesktop_plugins_docs"_q,
 			u"oxDesktop SDK"_q,
-			QString(),
-			u"https://nanodevmc.github.io/oxDesktop/"_q,
+			{ QString(), u"https://nanodevmc.github.io/oxDesktop/"_q },
 			{ &st::menuIconFaq });
 		AddLink(
 			builder,
 			u"plugins_docs"_q,
 			u"exteraGram SDK"_q,
-			QString(),
-			u"https://plugins.exteragram.app/docs"_q,
+			{ QString(), u"https://plugins.exteragram.app/docs"_q },
 			{ &st::menuIconFaq });
 	});
 	builder.addSkip();

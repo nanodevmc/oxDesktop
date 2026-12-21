@@ -540,7 +540,7 @@ void View::tryLyrics(
 				}
 				const auto diff = duration
 					? std::abs(object.value(u"duration"_q).toDouble()
-						- duration)
+						- static_cast<double>(duration))
 					: 0.;
 				if (duration && diff > 15.) {
 					continue;

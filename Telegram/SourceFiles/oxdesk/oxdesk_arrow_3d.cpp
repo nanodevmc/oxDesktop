@@ -50,11 +50,14 @@ constexpr auto kZFar = 200.0f;
 constexpr auto kMaxArrayElements = qint32(4'000'000);
 constexpr auto kMaxModelVertices = qint32(2'000'000);
 
-[[nodiscard]] QColor ShiftColor(
-		const QColor &color,
-		float hueShiftDeg,
-		float saturationScale,
-		float valueScale) {
+struct ColorShift {
+	float hueShiftDeg;
+	float saturationScale;
+	float valueScale;
+};
+
+[[nodiscard]] QColor ShiftColor(const QColor &color, ColorShift shift) {
+	const auto [hueShiftDeg, saturationScale, valueScale] = shift;
 	float h = 0.0f;
 	float s = 0.0f;
 	float v = 0.0f;
@@ -356,8 +359,8 @@ void Arrow3DWidget::setAccentColor(
 		const QColor &background) {
 	const auto bg = background.isValid() ? background : st::boxBg->c;
 	setColors(
-		ShiftColor(accent, -10.0f, 0.75f, 1.15f),
-		ShiftColor(accent, 18.0f, 0.60f, 1.10f),
+		ShiftColor(accent, { -10.0f, 0.75f, 1.15f }),
+		ShiftColor(accent, { 18.0f, 0.60f, 1.10f }),
 		BlendColors(accent, bg, 0.5f));
 	setNightMode(bg.lightnessF() < 0.5);
 }
@@ -412,8 +415,8 @@ QSize Arrow3DWidget::minimumSizeHint() const {
 void Arrow3DWidget::updatePaletteColors() {
 	const auto accent = st::windowBgActive->c;
 	const auto bg = st::boxBg->c;
-	_gradientColor1 = ShiftColor(accent, -10.0f, 0.75f, 1.15f);
-	_gradientColor2 = ShiftColor(accent, 18.0f, 0.60f, 1.10f);
+	_gradientColor1 = ShiftColor(accent, { -10.0f, 0.75f, 1.15f });
+	_gradientColor2 = ShiftColor(accent, { 18.0f, 0.60f, 1.10f });
 	_edgeColor = BlendColors(accent, bg, 0.5f);
 	_backgroundDirty = true;
 	setNightMode(bg.lightnessF() < 0.5);

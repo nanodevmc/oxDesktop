@@ -726,7 +726,7 @@ bool HasKey(const QString &key) {
 	return DefaultsIndex().contains(key);
 }
 
-void Set(const QString &key, QJsonValue value) {
+void Set(const QString &key, const QJsonValue &value) {
 	Config::Instance().set(key, value);
 }
 
