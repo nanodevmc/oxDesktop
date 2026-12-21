@@ -340,7 +340,12 @@ void AddSlider(
 				st::settingsBigScalePadding);
 			const auto slider = sliderWithLabel.slider;
 			const auto label = sliderWithLabel.label;
-			slider->setMaterialStyle(Extera::Bool(u"md3_sliders"_q));
+			rpl::combine(
+				Config().boolChanges(u"material_design"_q),
+				Config().boolChanges(u"md3_sliders"_q)
+			) | rpl::on_next([=](bool material, bool sliders) {
+				slider->setMaterialStyle(material && sliders);
+			}, slider->lifetime());
 
 			const auto current = Extera::Int(key);
 			auto index = 0;

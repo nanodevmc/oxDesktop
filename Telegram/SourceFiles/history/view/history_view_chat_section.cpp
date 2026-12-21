@@ -5010,7 +5010,11 @@ void ChatWidget::paintEvent(QPaintEvent *e) {
 			_scroll->scrollTop(),
 			width(),
 			height(),
-			e->rect());
+			e->rect(),
+			QRectF(_topBar->geometry()).adjusted(
+				style::ConvertScale(8), style::ConvertScale(4),
+				-style::ConvertScale(8), -style::ConvertScale(4)),
+			_composeControls->glassSurface());
 	}
 
 	if (_suggestOptions && !_bottom->isButtonActive()) {

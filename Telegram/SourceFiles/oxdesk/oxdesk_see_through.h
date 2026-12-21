@@ -10,6 +10,7 @@
 #include <QtCore/QScopedValueRollback>
 #include <QtGui/QImage>
 #include <QtGui/QPainter>
+#include <QtGui/QPainterPath>
 #include <QtWidgets/QWidget>
 
 #include <algorithm>
@@ -168,11 +169,22 @@ inline void PaintSeeThroughBands(
 		int scrollTop,
 		int width,
 		int height,
-		QRect clip) {
+		QRect clip,
+		QRectF headerSurface,
+		QRectF composerSurface) {
 	p.save();
 	p.setClipRect(clip, Qt::IntersectClip);
-	const auto band = [&](QRect target, bool strongerAtBottom) {
-		if (!target.intersects(clip)) {
+	const auto band = [&](QRect target, QRectF surface, bool strongerAtBottom) {
+		if (surface.isEmpty()) {
+			return;
+		}
+		p.save();
+		auto shape = QPainterPath();
+		const auto radius = std::min(surface.height() / 2., double(style::ConvertScale(strongerAtBottom ? 22 : 28)));
+		shape.addRoundedRect(surface, radius, radius);
+		p.setClipPath(shape, Qt::IntersectClip);
+		if (!target.intersects(clip) || !surface.intersects(QRectF(clip))) {
+			p.restore();
 			return;
 		}
 		auto visible = target;
@@ -190,15 +202,16 @@ inline void PaintSeeThroughBands(
 			visible.translated(-viewport.x(), scrollTop - viewport.y()),
 			strongerAtBottom,
 			target);
+		p.restore();
 	};
 	if (Bool(u"md3_glass_headers"_q, true)) {
-		band(QRect(0, 0, width, viewport.y()), true);
+		band(QRect(0, 0, width, viewport.y()), headerSurface, true);
 	}
 	band(QRect(
 		0,
 		viewport.y() + viewport.height(),
 		width,
-		height - viewport.y() - viewport.height()), false);
+		height - viewport.y() - viewport.height()), composerSurface, false);
 	p.restore();
 }
 
