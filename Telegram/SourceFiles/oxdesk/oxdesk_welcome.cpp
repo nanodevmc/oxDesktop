@@ -513,7 +513,7 @@ void ShowSponsorBox(
 						if (!history
 							|| !history->folderKnown()
 							|| history->isPinnedDialog(FilterId())
-							|| !ch->owner().pinnedCanPin(FilterId(), history)) {
+							|| !ch->owner().pinnedCanPin(history)) {
 							return;
 						}
 						ch->owner().setChatPinned(
