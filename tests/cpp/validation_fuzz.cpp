@@ -1,5 +1,6 @@
 #include "oxdesk/oxdesk_icon_pack_validation.h"
 #include "oxdesk/oxdesk_update_version.h"
+#include "oxdesk/oxdesk_lyrics_parser.h"
 
 #include <QtCore/QJsonArray>
 #include <QtCore/QJsonDocument>
@@ -40,6 +41,12 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size) {
     const auto safe = SafeSvg(bytes);
     if (safe && bytes.contains("<script>")) {
         __builtin_trap();
+    }
+    const auto lines = Extera::Lyrics::ParseLrc(text);
+    for (const auto &line : lines) {
+        if (line.timestampMs < 0 || line.timestampMs > 6039000) {
+            __builtin_trap();
+        }
     }
     const auto version = Extera::Update::ParseVersion(text);
     if (version.size() < 4) {

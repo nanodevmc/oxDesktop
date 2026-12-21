@@ -45,12 +45,12 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: Windows MSVC Debug, os: windows-latest, compiler: cl, config: Debug }
-          - { name: Windows MSVC Release, os: windows-latest, compiler: cl, config: Release }
-          - { name: Windows ClangCL Debug, os: windows-latest, compiler: clang-cl, config: Debug }
-          - { name: Linux GCC Debug, os: ubuntu-latest, compiler: g++, config: Debug }
-          - { name: Linux GCC Release, os: ubuntu-latest, compiler: g++, config: Release }
-          - { name: Linux Clang Debug, os: ubuntu-latest, compiler: clang++, config: Debug }
+          - { name: Windows MSVC Debug, os: windows-latest, compiler: cl, c_compiler: cl, config: Debug }
+          - { name: Windows MSVC Release, os: windows-latest, compiler: cl, c_compiler: cl, config: Release }
+          - { name: Windows ClangCL Debug, os: windows-latest, compiler: clang-cl, c_compiler: clang-cl, config: Debug }
+          - { name: Linux GCC Debug, os: ubuntu-latest, compiler: g++, c_compiler: gcc, config: Debug }
+          - { name: Linux GCC Release, os: ubuntu-latest, compiler: g++, c_compiler: gcc, config: Release }
+          - { name: Linux Clang Debug, os: ubuntu-latest, compiler: clang++, c_compiler: clang, config: Debug }
     steps:
       - uses: actions/checkout@v4
       - uses: ilammy/msvc-dev-cmd@v1
@@ -67,7 +67,7 @@ jobs:
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y qt6-base-dev ninja-build clang g++
       - name: Configure
-        run: cmake -S tests/cpp -B build/cpp -G Ninja -DCMAKE_CXX_COMPILER=${{ matrix.compiler }} -DCMAKE_BUILD_TYPE=${{ matrix.config }}
+        run: cmake -S tests/cpp -B build/cpp -G Ninja -DCMAKE_C_COMPILER=${{ matrix.c_compiler }} -DCMAKE_CXX_COMPILER=${{ matrix.compiler }} -DCMAKE_BUILD_TYPE=${{ matrix.config }}
       - name: Build
         run: cmake --build build/cpp --parallel
       - name: Run CTest
@@ -154,8 +154,8 @@ jobs:
       - name: Report own instrumented sources
         run: |
           llvm-profdata merge -sparse build/cpp/profiles/*.profraw -o build/cpp/coverage.profdata
-          llvm-cov report build/cpp/oxdesktop_cpp_tests -instr-profile=build/cpp/coverage.profdata Telegram/SourceFiles/oxdesk/oxdesk_icon_pack_validation.cpp Telegram/SourceFiles/oxdesk/oxdesk_update_version.cpp Telegram/SourceFiles/oxdesk/oxdesk_plugin_qt_types.cpp Telegram/SourceFiles/oxdesk/oxdesk_plugin_hash.cpp | tee build/cpp/coverage.txt
-          llvm-cov export -format=lcov build/cpp/oxdesktop_cpp_tests -instr-profile=build/cpp/coverage.profdata Telegram/SourceFiles/oxdesk/oxdesk_icon_pack_validation.cpp Telegram/SourceFiles/oxdesk/oxdesk_update_version.cpp Telegram/SourceFiles/oxdesk/oxdesk_plugin_qt_types.cpp Telegram/SourceFiles/oxdesk/oxdesk_plugin_hash.cpp > build/cpp/coverage.info
+          llvm-cov report build/cpp/oxdesktop_cpp_tests -instr-profile=build/cpp/coverage.profdata Telegram/SourceFiles/oxdesk/oxdesk_icon_pack_validation.cpp Telegram/SourceFiles/oxdesk/oxdesk_update_version.cpp Telegram/SourceFiles/oxdesk/oxdesk_plugin_qt_types.cpp Telegram/SourceFiles/oxdesk/oxdesk_plugin_hash.cpp Telegram/SourceFiles/oxdesk/oxdesk_lyrics_parser.cpp Telegram/SourceFiles/oxdesk/oxdesk_media_hash.cpp | tee build/cpp/coverage.txt
+          llvm-cov export -format=lcov build/cpp/oxdesktop_cpp_tests -instr-profile=build/cpp/coverage.profdata Telegram/SourceFiles/oxdesk/oxdesk_icon_pack_validation.cpp Telegram/SourceFiles/oxdesk/oxdesk_update_version.cpp Telegram/SourceFiles/oxdesk/oxdesk_plugin_qt_types.cpp Telegram/SourceFiles/oxdesk/oxdesk_plugin_hash.cpp Telegram/SourceFiles/oxdesk/oxdesk_lyrics_parser.cpp Telegram/SourceFiles/oxdesk/oxdesk_media_hash.cpp > build/cpp/coverage.info
           cat build/cpp/coverage.txt >> "$GITHUB_STEP_SUMMARY"
       - name: Upload coverage and logs
         if: always()

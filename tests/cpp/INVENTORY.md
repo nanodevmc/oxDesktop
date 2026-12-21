@@ -19,8 +19,8 @@ Baseline: Telegram Desktop v7.5.3, commit 2ace1e894515be4cf8c9e9c69347346404effe
 | `oxdesk_icon_pack.cpp / oxdesk_icon_pack.h` | MigrateLegacyPacks, PacksDirectory, EncodeActivePacks, DecodeActivePacks, ValidPackId, CopyPackContents, SupportedImagePath, ZipError, OpenZipFile, ReadZipFile, WriteZipFile, TellZipFile, SeekZipFile, CloseZipFile | Archive extraction and active packs | Temporary archive and installation tests |
 | `oxdesk_icon_pack_validation.cpp / oxdesk_icon_pack_validation.h` | ValidResourceName, SafeRelativePath, WithoutJsonComments, HasUniqueJsonObjectKeys, NormalizeSvg, SafeSvg | Path traversal, JSON and SVG validation | Implemented GoogleTest and fuzz harness |
 | `oxdesk_intro_bot.cpp / oxdesk_intro_bot.h` | LooksLikeBotToken, Step, BotTokenWidget::resizeEvent, BotTokenWidget::setInnerFocus, BotTokenWidget::activate, BotTokenWidget::cancelled, BotTokenWidget::submit, BotTokenWidget::submitFail | Bot token validation and setup | Boundary token and controlled API tests |
-| `oxdesk_lyrics.cpp / oxdesk_lyrics.h` | ParseLrc, Fetch, ShowBox | Timestamp parsing and network failure | Malformed lyric fixtures and fake transport |
-| `oxdesk_media_cache.cpp / oxdesk_media_cache.h` | Cache, CachePath, Load, Save, ComputeFileHash, Put, Has, Invalidate, Clear | Cache expiry, hashing and locking | Temporary files and concurrent operations |
+| `oxdesk_lyrics.cpp / oxdesk_lyrics.h` | ParseLrc, Fetch, ShowBox | Timestamp parsing and network failure | Parser fixtures implemented; network tests proposed |
+| `oxdesk_media_cache.cpp / oxdesk_media_cache.h` | Cache, CachePath, Load, Save, ComputeFileHash, Put, Has, Invalidate, Clear | Cache expiry, hashing and locking | File hash tests implemented; cache concurrency tests proposed |
 | `oxdesk_memory_trim.cpp / oxdesk_memory_trim.h` | Trim, Start | Platform memory trimming and timer lifetime | Platform-specific isolated tests |
 | `oxdesk_ocr.cpp / oxdesk_ocr.h` | NetworkManager, TargetLanguageCode, Strings, DefaultProfile, LocateRapidOcr, PrepareImageForOcr, ProcessSafeFilePath, ParseRapidOcrOutput, FindTesseractBinary, EncodePngUnderLimit, ExtractViaOcrSpace, ExtractTextCloud, RunProcessOcr, ExtractWithTesseractOrCloud | Image preparation and OCR output parsing | Temporary images and malformed output |
 | `oxdesk_ocr_assets.cpp / oxdesk_ocr_assets.h` | Components, CandidateDir, RuntimeDir, TargetPath, RuntimeInstalled, FormatMb, FormatEta, ParseKeysFile, CreateState, AssetsInstalled, ShowAssetsBox | Legacy asset installation, not in client source list | Review build reachability before testing |
@@ -43,9 +43,12 @@ Baseline: Telegram Desktop v7.5.3, commit 2ace1e894515be4cf8c9e9c69347346404effe
 | `oxdesk_see_through.h` | PaintSeeThroughBand, PaintSeeThroughBands | Blur bounds and repaint lifetime | Offscreen rendering tests |
 | `oxdesk_see_through_paint.h` | RenderingSeeThroughBand | Thread-local paint recursion guard | Concurrent rendering tests |
 
+| `oxdesk_lyrics_parser.cpp / oxdesk_lyrics_parser.h` | ParseLrc | Timestamp and malformed lines | Implemented parser tests |
+| `oxdesk_media_hash.cpp / oxdesk_media_hash.h` | ComputeFileHash | Sampled file changes | Implemented temporary-file tests |
+
 ## Scope and limitations
 
-The standalone target instruments only the icon validation, update version, plugin Qt types and plugin hash modules. The client links these same source files. Other rows describe proposed tests and remain unverified.
+The standalone target instruments only the icon validation, update version, plugin Qt types, plugin hash, lyrics parser and media hash modules. The client links these same source files. Other rows describe proposed tests and remain unverified.
 
 The extera directory comes from the ExteraGram-derived layer and cannot be attributed wholesale to oxDesktop. The Qt bridge in extera_plugins.cpp calls the extracted conversion module. Existing Telegram files contain both upstream and integration code. See integration-hunks.tsv for candidate integration hunks relative to the baseline. Its Git context labels are heuristic and require review.
 
