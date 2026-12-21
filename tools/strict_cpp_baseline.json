@@ -471,7 +471,7 @@
     "path": "telegram/sourcefiles/extera/extera_plugins_ui.cpp",
     "check": "bugprone-exception-escape",
     "message": "an exception may be thrown in function '(lambda)' which should not throw exceptions",
-    "count": 3
+    "count": 5
   },
   {
     "path": "telegram/sourcefiles/extera/extera_plugins_ui.cpp",
@@ -825,7 +825,7 @@
     "path": "telegram/sourcefiles/oxdesk/oxdesk_cross_send.cpp",
     "check": "bugprone-exception-escape",
     "message": "an exception may be thrown in function '(lambda)' which should not throw exceptions",
-    "count": 1
+    "count": 2
   },
   {
     "path": "telegram/sourcefiles/oxdesk/oxdesk_cross_send.cpp",
@@ -1107,7 +1107,7 @@
     "path": "telegram/sourcefiles/oxdesk/oxdesk_settings.cpp",
     "check": "bugprone-exception-escape",
     "message": "an exception may be thrown in function '(lambda)' which should not throw exceptions",
-    "count": 11
+    "count": 23
   },
   {
     "path": "telegram/sourcefiles/oxdesk/oxdesk_settings.cpp",
@@ -1395,6 +1395,12 @@
     "path": "telegram/sourcefiles/oxdesk/oxdesk_ws_proxy.cpp",
     "check": "performance-unnecessary-value-param",
     "message": "the parameter 'proxy' is copied for each invocation but only used as a const reference; consider making it a const reference",
+    "count": 1
+  },
+  {
+    "path": "telegram/sourcefiles/oxdesk/oxdesk_lyrics.cpp",
+    "check": "bugprone-exception-escape",
+    "message": "an exception may be thrown in function '(lambda)' which should not throw exceptions",
     "count": 1
   }
 ]

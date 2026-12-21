@@ -631,7 +631,7 @@ void ShowForPath(
 		controller->showToast(tr::lng_oxd_round_video_failed(tr::now));
 		return;
 	}
-	ShowCropBox(controller, path, frame, std::move(action));
+	ShowCropBox(controller, path, frame, action);
 }
 
 } // namespace Extera::RoundVideo

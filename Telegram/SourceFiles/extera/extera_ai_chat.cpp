@@ -268,7 +268,7 @@ void Request(
 			{ u"temperature"_q, Int(u"ai_chat_temperature"_q) / 10. },
 		}).toJson(QJsonDocument::Compact);
 
-		ConnectStandardReply(manager->post(request, body), true, std::move(done));
+		ConnectStandardReply(manager->post(request, body), true, done);
 		return;
 	}
 
@@ -360,7 +360,7 @@ void Request(
 		});
 		return;
 	}
-	ConnectStandardReply(reply, false, std::move(done));
+	ConnectStandardReply(reply, false, done);
 }
 
 void FillMessages(not_null<Ui::VerticalLayout*> list) {

@@ -1231,7 +1231,7 @@ PyObject *NativePeerInfo(PyObject *self, PyObject *args) {
 		QJsonDocument(info).toJson(QJsonDocument::Compact).constData());
 }
 
-PyObject *NativeDialogIds(PyObject *self, PyObject *args) {
+PyObject *NativeDialogIds(PyObject *, PyObject *) {
 	const auto app = QCoreApplication::instance();
 	if (!app) {
 		return Py_BuildValue("s", "[]");

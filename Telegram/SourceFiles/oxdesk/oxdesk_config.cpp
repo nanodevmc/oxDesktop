@@ -727,7 +727,7 @@ bool HasKey(const QString &key) {
 }
 
 void Set(const QString &key, QJsonValue value) {
-	Config::Instance().set(key, std::move(value));
+	Config::Instance().set(key, value);
 }
 
 bool Bool(const QString &key, bool fallback) {
