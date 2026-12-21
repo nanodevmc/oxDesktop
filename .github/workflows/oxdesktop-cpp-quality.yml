@@ -47,14 +47,18 @@ jobs:
         include:
           - { name: Windows MSVC Debug, os: windows-latest, compiler: cl, c_compiler: cl, config: Debug }
           - { name: Windows MSVC Release, os: windows-latest, compiler: cl, c_compiler: cl, config: Release }
-          - { name: Windows ClangCL Debug, os: windows-latest, compiler: clang-cl, c_compiler: clang-cl, config: Debug }
+          - { name: Windows ClangCL Debug, os: windows-2022, compiler: clang-cl, c_compiler: clang-cl, config: Debug }
           - { name: Linux GCC Debug, os: ubuntu-latest, compiler: g++, c_compiler: gcc, config: Debug }
           - { name: Linux GCC Release, os: ubuntu-latest, compiler: g++, c_compiler: gcc, config: Release }
           - { name: Linux Clang Debug, os: ubuntu-latest, compiler: clang++, c_compiler: clang, config: Debug }
     steps:
       - uses: actions/checkout@v4
       - uses: ilammy/msvc-dev-cmd@v1
-        if: runner.os == 'Windows'
+        if: runner.os == 'Windows' && matrix.compiler != 'clang-cl'
+      - uses: ilammy/msvc-dev-cmd@v1
+        if: runner.os == 'Windows' && matrix.compiler == 'clang-cl'
+        with:
+          toolset: '14.44'
       - uses: jurplel/install-qt-action@v4
         if: runner.os == 'Windows'
         with:
