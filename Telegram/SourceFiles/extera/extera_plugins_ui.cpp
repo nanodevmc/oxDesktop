@@ -93,11 +93,15 @@
 
 namespace Extera::Plugins {
 
+struct PluginPage {
+	QString id;
+	QString page;
+	QString title;
+};
+
 void ShowPluginSettingsPage(
 	not_null<Window::SessionController*> controller,
-	const QString &id,
-	const QString &page,
-	const QString &title);
+	const PluginPage &page);
 
 namespace {
 
@@ -179,11 +183,15 @@ void StartPluginPort(
 	not_null<Window::SessionController*> controller,
 	const QString &path);
 
+struct PluginError {
+	QString name;
+	QString error;
+	QString unsupportedMethods;
+};
+
 void ShowPluginError(
 	not_null<Window::SessionController*> controller,
-	const QString &name,
-	const QString &error,
-	const QString &unsupportedMethods = QString());
+	const PluginError &data);
 
 [[nodiscard]] QString Subtitle(const QJsonObject &info) {
 	auto parts = QStringList();
@@ -631,9 +639,7 @@ void FillSettings(
 			warning->setClickedCallback([=] {
 				ShowPluginError(
 					controller,
-					id,
-					tr::lng_oxd_plugin_unsupported(tr::now),
-					api);
+					{ id, tr::lng_oxd_plugin_unsupported(tr::now), api });
 			});
 			if (!text.isEmpty()) {
 				container->add(
@@ -831,7 +837,7 @@ void FillSettings(
 					})).toObject();
 					const auto subpage = result.value(u"page"_q).toString();
 					if (!subpage.isEmpty()) {
-						ShowPluginSettingsPage(controller, id, subpage, text);
+						ShowPluginSettingsPage(controller, { id, subpage, text });
 					}
 				});
 			} else if (item.value(u"button"_q).toBool()) {
@@ -909,8 +915,9 @@ void SharePluginFile(
 
 void SendPluginApiRequest(
 		not_null<Window::SessionController*> controller,
-		const QString &name,
-		const QString &unsupportedMethods) {
+		const PluginError &data) {
+	const auto &name = data.name;
+	const auto &unsupportedMethods = data.unsupportedMethods;
 	const auto session = &controller->session();
 	auto methods = QJsonArray();
 	auto seen = QSet<QString>();
@@ -993,9 +1000,10 @@ void SendPluginApiRequest(
 
 void ShowPluginError(
 		not_null<Window::SessionController*> controller,
-		const QString &name,
-		const QString &error,
-		const QString &unsupportedMethods) {
+		const PluginError &data) {
+	const auto &name = data.name;
+	const auto &error = data.error;
+	const auto &unsupportedMethods = data.unsupportedMethods;
 	auto text = error;
 	if (!unsupportedMethods.isEmpty()) {
 		// Some callers pass only the heading; always list the calls.
@@ -1041,8 +1049,7 @@ void ShowPluginError(
 					if (const auto strong = weak.get()) {
 						SendPluginApiRequest(
 							strong,
-							name,
-							unsupportedMethods);
+							{ name, {}, unsupportedMethods });
 					}
 				});
 			});
@@ -1414,10 +1421,16 @@ void AddInstallIcon(
 
 // MD3 expressive: the description starts folded into a tonal pill and
 // unfolds below it, so long descriptions no longer stretch every card.
+struct PluginDescription {
+	QString id;
+	QString text;
+};
+
 static void AddFoldedDescription(
 		not_null<Ui::VerticalLayout*> card,
-		const QString &id,
-		const QString &description) {
+		const PluginDescription &data) {
+	const auto &id = data.id;
+	const auto &description = data.text;
 	static auto expandedIds = base::flat_set<QString>();
 	struct State {
 		Ui::Animations::Simple arrow;
@@ -1512,11 +1525,10 @@ static void AddFoldedDescription(
 
 void ShowPluginSettingsPage(
 		not_null<Window::SessionController*> controller,
-		const QString &id,
-		const QString &page,
-		const QString &pageTitle) {
+		const PluginPage &page) {
 	controller->show(Box([=](not_null<Ui::GenericBox*> box) {
-		auto title = pageTitle;
+		const auto &id = page.id;
+		auto title = page.title;
 		if (title.isEmpty()) {
 			title = id;
 			for (const auto &entry : Call(u"list"_q).toArray()) {
@@ -1531,13 +1543,13 @@ void ShowPluginSettingsPage(
 		const auto content = box->verticalLayout();
 		const auto list = content->add(
 			object_ptr<Ui::VerticalLayout>(content));
-		FillSettings(list, controller, id, page);
+		FillSettings(list, controller, page.id, page.page);
 		settingsChanges(
 		) | rpl::filter([=](const QString &changed) {
-			return changed == id;
+			return changed == page.id;
 		}) | rpl::on_next([=] {
 			list->clear();
-			FillSettings(list, controller, id, page);
+			FillSettings(list, controller, page.id, page.page);
 			list->resizeToWidth(content->width());
 		}, box->lifetime());
 		box->addButton(tr::lng_close(), [=] { box->closeBox(); });
@@ -1547,7 +1559,7 @@ void ShowPluginSettingsPage(
 void ShowPluginSettings(
 		not_null<Window::SessionController*> controller,
 		const QString &id) {
-	ShowPluginSettingsPage(controller, id, QString(), QString());
+	ShowPluginSettingsPage(controller, { id, QString(), QString() });
 }
 
 void FillPluginsList(
@@ -1763,7 +1775,7 @@ void FillPluginsList(
 					crl::on_main(button, [=] {
 						toggled->force_assign(false);
 						if (!error.isEmpty()) {
-							ShowPluginError(controller, name, error);
+							ShowPluginError(controller, { name, error, {} });
 						}
 					});
 				}
@@ -1807,7 +1819,7 @@ void FillPluginsList(
 			if (!description.isEmpty() && !Bool(u"plugins_compact_view"_q)) {
 				if (Extera::Bool(u"material_design"_q)
 					&& Extera::Bool(u"md3_expressive_cards"_q, true)) {
-					AddFoldedDescription(card, id, description);
+					AddFoldedDescription(card, { id, description });
 				} else {
 					card->add(
 						object_ptr<Ui::FlatLabel>(
@@ -1827,7 +1839,7 @@ void FillPluginsList(
 						PluginErrorLabel(rawError)),
 					st::exteraPluginDescriptionPadding);
 				errorLink->setClickedCallback([=] {
-					ShowPluginError(controller, name, error);
+					ShowPluginError(controller, { name, error, {} });
 				});
 			}
 			const auto unsupported = info.value(u"unsupported"_q).toArray();
@@ -1865,7 +1877,7 @@ void FillPluginsList(
 					object_ptr<Ui::LinkButton>(card, title),
 					st::exteraPluginDescriptionPadding);
 				warning->setClickedCallback([=] {
-					ShowPluginError(controller, name, text, methods);
+					ShowPluginError(controller, { name, text, methods });
 				});
 			}
 			{
@@ -1900,7 +1912,7 @@ void FillPluginsList(
 								+ u"\n\n\u2022 "_q
 								+ reasons.join(u"\n\u2022 "_q));
 					status->setClickedCallback([=] {
-						ShowPluginError(controller, name, about);
+						ShowPluginError(controller, { name, about, {} });
 					});
 				}
 			}
@@ -2806,8 +2818,9 @@ void AddDescription(
 void AddTopActions(
 		not_null<Ui::GenericBox*> box,
 		not_null<Window::SessionController*> controller,
-		const QString &path,
-		const QString &description) {
+		const PluginDescription &data) {
+	const auto &path = data.id;
+	const auto &description = data.text;
 	const auto size = st::exteraTopActionSize;
 	const auto count = description.isEmpty() ? 1 : 2;
 	const auto actions = Ui::CreateChild<Ui::RpWidget>(box.get());
@@ -3042,7 +3055,7 @@ void ShowInstallBoxResolved(
 		AddSourcePill(box, controller, trusted);
 
 		const auto description = meta.value(u"description"_q).toString();
-		AddTopActions(box, controller, path, description);
+		AddTopActions(box, controller, { path, description });
 		if (!description.isEmpty()) {
 			AddDescription(box, WithLinks(description), context);
 		}
@@ -3128,7 +3141,7 @@ void ShowInstallBoxResolved(
 			notifyListChanged();
 			const auto error = info.value(u"error"_q).toString();
 			if (!error.isEmpty()) {
-				ShowPluginError(controller, name, LocalizedPluginError(error));
+				ShowPluginError(controller, { name, LocalizedPluginError(error), {} });
 				return;
 			}
 			auto toast = QString();

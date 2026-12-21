@@ -212,7 +212,11 @@ private:
 		int index,
 		int attempt = 0);
 	void tryNetEase(int requestId);
-	void loadNetEaseLyric(int requestId, qint64 id);
+	struct LyricRequest {
+		int requestId;
+		qint64 id;
+	};
+	void loadNetEaseLyric(LyricRequest request);
 	bool applyLyrics(const QJsonObject &object);
 	void layoutLines();
 	void updateCurrentLine();
@@ -599,7 +603,7 @@ void View::tryNetEase(int requestId) {
 			}
 		}
 		if (best) {
-			loadNetEaseLyric(requestId, best);
+			loadNetEaseLyric({ requestId, best });
 		} else {
 			_lyrics = Lyrics::None;
 			update();
@@ -607,7 +611,8 @@ void View::tryNetEase(int requestId) {
 	});
 }
 
-void View::loadNetEaseLyric(int requestId, qint64 id) {
+void View::loadNetEaseLyric(LyricRequest request) {
+	const auto [requestId, id] = request;
 	auto url = QUrl(u"https://music.163.com/api/song/lyric"_q);
 	auto query = QUrlQuery();
 	query.addQueryItem(u"id"_q, QString::number(id));
