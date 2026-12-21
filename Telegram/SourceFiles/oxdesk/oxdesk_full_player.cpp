@@ -60,7 +60,7 @@ struct Line {
 	int height = 0;
 };
 
-enum class Lyrics {
+enum class Lyrics : unsigned char {
 	Loading,
 	Synced,
 	Plain,
@@ -106,7 +106,7 @@ void EnsureGlobalLyricsFollower() {
 	}, gGlobalFollowerLifetime);
 }
 
-enum class Button {
+enum class Button : unsigned char {
 	None,
 	Previous,
 	Play,
@@ -349,7 +349,7 @@ crl::time View::length() const {
 
 crl::time View::position() const {
 	if (_seeking) {
-		return crl::time(_seekValue * length());
+		return crl::time(_seekValue * float64(length()));
 	}
 	return (_state.frequency > 0)
 		? (_state.position * 1000 / _state.frequency)
@@ -907,7 +907,7 @@ void View::mouseReleaseEvent(QMouseEvent *e) {
 		break;
 	case Button::Line:
 		if (line >= 0 && length() > 0) {
-			seekTo(float64(_lines[line].time) / length());
+			seekTo(float64(_lines[line].time) / float64(length()));
 		}
 		break;
 	default: break;
@@ -1097,7 +1097,7 @@ void View::paintControls(QPainter &p) {
 	const auto total = length();
 	const auto now = position();
 	const auto value = (total > 0)
-		? std::clamp(float64(now) / total, 0., 1.)
+		? std::clamp(float64(now) / float64(total), 0., 1.)
 		: 0.;
 	const auto filled = int(slider.width() * value);
 	if (Extera::Bool(u"material_design"_q) && slider.width() > 8) {
@@ -1118,7 +1118,7 @@ void View::paintControls(QPainter &p) {
 			auto wave = QPainterPath();
 			const auto amplitude = float64(S(3));
 			const auto wavelength = float64(std::max(1, S(22)));
-			const auto phase = (crl::now() % 1200) * (2.0 * M_PI / 1200.0);
+			const auto phase = float64(crl::now() % 1200) * (2.0 * M_PI / 1200.0);
 			const auto fade = float64(std::max(1, S(8)));
 			const auto step = 2;
 			for (auto dx = 0; dx <= filled; dx += step) {

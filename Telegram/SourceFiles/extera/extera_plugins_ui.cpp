@@ -151,7 +151,7 @@ void ShowPluginRepository(
 	not_null<Window::SessionController*> controller,
 	not_null<PeerData*> peer);
 
-enum class ThreatLevel {
+enum class ThreatLevel : unsigned char {
 	Danger,
 	Attention,
 	Other,
@@ -2107,7 +2107,7 @@ namespace {
 
 // Threats
 
-enum class Chevron {
+enum class Chevron : unsigned char {
 	None,
 	Right,
 	Down,

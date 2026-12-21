@@ -83,7 +83,7 @@ QColor Color(uint32 rgb) {
 
 QColor Blend(QColor a, QColor b, float amount) {
 	const auto mix = [=](int x, int y) {
-		return int(std::round(x + (y - x) * amount));
+		return int(std::round(double(x) + double(y - x) * amount));
 	};
 	return QColor(mix(a.red(), b.red()), mix(a.green(), b.green()),
 		mix(a.blue(), b.blue()));
@@ -119,8 +119,8 @@ void Rasterize(
 	for (auto y = top; y <= bottom; ++y) {
 		auto row = reinterpret_cast<QRgb*>(image.scanLine(y));
 		for (auto x = left; x <= right; ++x) {
-			const auto dx = x + .5f - c.x;
-			const auto dy = y + .5f - c.y;
+			const auto dx = float(x) + .5f - c.x;
+			const auto dy = float(y) + .5f - c.y;
 			const auto u = ((b.y - c.y) * dx + (c.x - b.x) * dy) * inverse;
 			const auto w = ((c.y - a.y) * dx + (a.x - c.x) * dy) * inverse;
 			const auto t = 1.f - u - w;
@@ -135,7 +135,7 @@ void Rasterize(
 			depth[index] = z;
 			const auto light = u * a.light + w * b.light + t * c.light;
 			const auto channel = [=](int value) {
-				return std::clamp(int(value * light), 0, 255);
+				return std::clamp(int(float(value) * light), 0, 255);
 			};
 			row[x] = qRgb(channel(color.red()), channel(color.green()),
 				channel(color.blue()));
@@ -216,11 +216,11 @@ void CompanionModel::cone(
 	).normalized();
 	const auto other = QVector3D::crossProduct(axis, side);
 	const auto point = [=](QVector3D center, float radius, int i) {
-		const auto a = 2 * kPi * i / kSegments;
+		const auto a = 2 * kPi * float(i) / float(kSegments);
 		return center + radius * (side * std::cos(a) + other * std::sin(a));
 	};
 	const auto normal = [=](int i) {
-		const auto a = 2 * kPi * i / kSegments;
+		const auto a = 2 * kPi * float(i) / float(kSegments);
 		const auto radial = side * std::cos(a) + other * std::sin(a);
 		return (radial * (top - bottom).length()
 			+ axis * (bottomRadius - topRadius)).normalized();
@@ -394,7 +394,7 @@ void CompanionModel::setAppearance(CompanionAppearance appearance) {
 		for (const auto sign : { -1.f, 1.f }) {
 			for (auto i = -1; i <= 1; ++i) {
 				ellipsoid({sign * .36f, .19f + float(i) * .06f, .43f},
-					{.21f, .012f, .025f}, accent, head, sign * i * 15);
+					{.21f, .012f, .025f}, accent, head, float(sign * i * 15));
 			}
 		}
 	} else if (model == 5) {
@@ -705,8 +705,8 @@ void CompanionModel::paint(
 		-std::numeric_limits<float>::infinity());
 	const auto scale = float(std::min(rect.width() / 3.5, rect.height() / 2.9))
 		* resolution;
-	const auto centerX = width / 2.f;
-	const auto centerY = height / 2.f + float(rect.height() * .035) * resolution;
+	const auto centerX = float(width) / 2.f;
+	const auto centerY = float(height) / 2.f + float(rect.height() * .035) * resolution;
 	const auto light = QVector3D(-.45f, .75f, 1.f).normalized();
 	for (const auto &face : _faces) {
 		const auto &matrix = matrices[static_cast<int>(face.part)];

@@ -22,8 +22,15 @@ namespace Extera::Navigation {
 namespace {
 
 constexpr auto kProperty = "extera_menu_id";
-const auto kDivider = u"divider"_q;
-const auto kSettings = u"settings"_q;
+[[nodiscard]] const QString &Divider() {
+	static const auto result = u"divider"_q;
+	return result;
+}
+
+[[nodiscard]] const QString &Settings() {
+	static const auto result = u"settings"_q;
+	return result;
+}
 
 struct Item {
 	QString id;
@@ -66,7 +73,7 @@ struct Item {
 	auto result = String(u"menu_order"_q).split(',', Qt::SkipEmptyParts);
 	const auto hidden = Hidden();
 	result.removeIf([&](const QString &id) {
-		return (id != kDivider) && (!FindItem(id) || hidden.contains(id));
+		return (id != Divider()) && (!FindItem(id) || hidden.contains(id));
 	});
 	auto previous = QString();
 	for (const auto &item : Items()) {
@@ -134,7 +141,7 @@ void ApplyMenuLayout(
 		return;
 	}
 	for (const auto &id : Hidden()) {
-		if (id == kSettings) {
+		if (id == Settings()) {
 			continue;
 		}
 		const auto i = tagged.find(id);
@@ -154,7 +161,7 @@ void ApplyMenuLayout(
 	};
 	auto position = first;
 	for (const auto &id : Order()) {
-		if (id == kDivider) {
+		if (id == Divider()) {
 			if (position <= menu->count()) {
 				menu->insert(
 					position++,
@@ -216,11 +223,11 @@ void FillSettings(not_null<Ui::VerticalLayout*> container) {
 					return -1;
 				}();
 				if (index >= 0 && index < currentOrder.size()) {
-					if (id == kSettings) {
+					if (id == Settings()) {
 						return;
 					}
 					currentOrder.removeAt(index);
-					if (id != kDivider) {
+					if (id != Divider()) {
 						currentHidden.push_back(id);
 					}
 					Save(currentOrder, currentHidden);
@@ -263,7 +270,7 @@ void FillSettings(not_null<Ui::VerticalLayout*> container) {
 			}
 		))->setClickedCallback([=] {
 			auto newOrder = Order();
-			newOrder.push_back(kDivider);
+			newOrder.push_back(Divider());
 			Save(newOrder, Hidden());
 			crl::on_main(container, [=] { (*rebuild)(); });
 		});

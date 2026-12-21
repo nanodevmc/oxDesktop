@@ -115,7 +115,7 @@ void CheckCandidate(
 	}
 	state->checked.emplace(document->id);
 	++state->pending;
-	Download(session, document, state, 0, QByteArray(), [=](QByteArray bytes) {
+	Download(session, document, state, 0, QByteArray(), [=](const QByteArray &bytes) {
 		if (state->finished) {
 			Release(state);
 			return;

@@ -868,7 +868,7 @@ struct CurrencyDb {
 	if (tz.id() == QByteArray("Europe/Moscow")) {
 		return u"MSK"_q;
 	}
-	const auto abbr = tz.abbreviation(at);
+	auto abbr = tz.abbreviation(at);
 	if (!abbr.isEmpty() && abbr.size() <= 8 && !abbr.contains(' ')) {
 		return abbr;
 	}

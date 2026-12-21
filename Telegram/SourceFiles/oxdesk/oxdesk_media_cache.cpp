@@ -23,7 +23,10 @@ struct CacheEntry {
 };
 
 std::mutex gMutex;
-std::unordered_map<QString, CacheEntry> gCache;
+auto &Cache() {
+	static auto result = std::unordered_map<QString, CacheEntry>();
+	return result;
+}
 bool gLoaded = false;
 
 QString CachePath() {
@@ -50,7 +53,7 @@ void Load() {
 			const auto obj = it.value().toObject();
 			const auto ts = obj.value(u"ts"_q).toInteger();
 			if (now - ts < kMaxAge) {
-				gCache[it.key()] = CacheEntry{
+				Cache()[it.key()] = CacheEntry{
 					.fileId = static_cast<uint64>(obj.value(u"id"_q).toInteger()),
 					.parts = obj.value(u"parts"_q).toInt(),
 					.name = obj.value(u"name"_q).toString(),
@@ -64,7 +67,7 @@ void Load() {
 
 void Save() {
 	QJsonObject root;
-	for (const auto &[hash, entry] : gCache) {
+	for (const auto &[hash, entry] : Cache()) {
 		QJsonObject item;
 		item[u"id"_q] = static_cast<qint64>(entry.fileId);
 		item[u"parts"_q] = entry.parts;
@@ -113,7 +116,7 @@ void Put(const QString &hash, uint64 fileId, int parts, const QString &name, con
 
 	std::lock_guard<std::mutex> lock(gMutex);
 	Load();
-	gCache[hash] = CacheEntry{
+	Cache()[hash] = CacheEntry{
 		.fileId = fileId,
 		.parts = parts,
 		.name = name,
@@ -128,7 +131,7 @@ bool Has(const QString &hash) {
 
 	std::lock_guard<std::mutex> lock(gMutex);
 	Load();
-	return gCache.find(hash) != gCache.end();
+	return Cache().find(hash) != Cache().end();
 }
 
 void Invalidate(const QString &hash) {
@@ -136,13 +139,13 @@ void Invalidate(const QString &hash) {
 
 	std::lock_guard<std::mutex> lock(gMutex);
 	Load();
-	gCache.erase(hash);
+	Cache().erase(hash);
 	Save();
 }
 
 void Clear() {
 	std::lock_guard<std::mutex> lock(gMutex);
-	gCache.clear();
+	Cache().clear();
 	QFile::remove(CachePath());
 }
 

@@ -204,7 +204,7 @@ void PaintPreview(QPainter &p, QRect rect) {
 			width,
 			st::exteraStreamerBar);
 	};
-	const auto drawLetter = [&](int y, QColor color, QString letter) {
+	const auto drawLetter = [&](int y, QColor color, const QString &letter) {
 		const auto r = QRect(left, y, photo, photo);
 		p.setPen(Qt::NoPen);
 		p.setBrush(color);

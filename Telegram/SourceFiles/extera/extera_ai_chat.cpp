@@ -26,7 +26,8 @@
 namespace Extera {
 namespace {
 
-const auto kModels = std::array{
+[[nodiscard]] const auto &Models() {
+	static const auto result = std::array{
 	u"gemini-4-argon"_q,
 	u"gemini-3.8-flash"_q,
 	u"gemini-3.6-flash"_q,
@@ -35,6 +36,8 @@ const auto kModels = std::array{
 	u"gemini-3.1-pro-preview"_q,
 	u"gemini-3-flash-preview"_q,
 };
+	return result;
+}
 
 struct Message {
 	bool user = false;
@@ -73,8 +76,8 @@ State &Chat() {
 	const auto index = std::clamp(
 		Int(u"ai_chat_model"_q),
 		0,
-		int(kModels.size()) - 1);
-	return kModels[index];
+		int(Models().size()) - 1);
+	return Models()[index];
 }
 
 [[nodiscard]] QString RolePrompt() {
@@ -109,7 +112,7 @@ State &Chat() {
 }
 
 [[nodiscard]] QString OpenAiEndpoint(int provider) {
-	const auto configured = String(u"ai_chat_custom_url"_q).trimmed();
+	auto configured = String(u"ai_chat_custom_url"_q).trimmed();
 	if (!configured.isEmpty()) {
 		return configured;
 	}

@@ -13,6 +13,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include <QtNetwork/QLocalServer>
 #include <QtNetwork/QLocalSocket>
 #include <QtCore/QAbstractNativeEventFilter>
+#include <utility>
 
 class QLockFile;
 
@@ -77,6 +78,13 @@ public:
 		auto result = _lastCrashDump;
 		_lastCrashDump.clear();
 		return result;
+	}
+
+	void setPendingCrashReport(QString report) {
+		_pendingCrashReport = std::move(report);
+	}
+	[[nodiscard]] QString takePendingCrashReport() {
+		return std::exchange(_pendingCrashReport, QString());
 	}
 
 	static Sandbox &Instance() {
@@ -157,6 +165,7 @@ private:
 	std::unique_ptr<UpdateChecker> _updateChecker;
 
 	QByteArray _lastCrashDump;
+	QString _pendingCrashReport;
 	MTP::ProxyData _sandboxProxy;
 
 	rpl::event_stream<> _widgetUpdateRequests;
