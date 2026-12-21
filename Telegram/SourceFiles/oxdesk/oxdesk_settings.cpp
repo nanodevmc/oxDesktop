@@ -4292,98 +4292,98 @@ using ExteraNetwork = ExteraSection<10>;
 using ExteraUpdates = ExteraSection<11>;
 using ExteraSupport = ExteraSection<12>;
 
-const auto kMainMeta = BuildHelper({
-	.id = ExteraMain::Id(),
-	.parentId = MainId(),
-	.title = &tr::lng_extera_title,
-	.icon = &st::exteraIconLogo,
-}, BuildMain);
-
-const auto kGeneralMeta = BuildHelper({
-	.id = ExteraGeneral::Id(),
-	.parentId = ExteraMain::Id(),
-	.title = &tr::lng_oxd_cat_messages,
-	.icon = &st::exteraIconChats,
-}, BuildMessages);
-
-const auto kAppearanceMeta = BuildHelper({
-	.id = ExteraAppearance::Id(),
-	.parentId = ExteraMain::Id(),
-	.title = &tr::lng_extera_appearance,
-	.icon = &st::exteraIconAppearance,
-}, BuildAppearance);
-
-const auto kChatsMeta = BuildHelper({
-	.id = ExteraChats::Id(),
-	.parentId = ExteraMain::Id(),
-	.title = &tr::lng_oxd_cat_translate,
-	.icon = &st::exteraIconTranslate,
-}, BuildTranslate);
-
-const auto kPluginsMeta = BuildHelper({
-	.id = ExteraPlugins::Id(),
-	.parentId = ExteraMain::Id(),
-	.title = &tr::lng_oxd_cat_plugins,
-	.icon = &st::exteraIconPlugins,
-}, BuildPlugins);
-
-const auto kOtherMeta = BuildHelper({
-	.id = ExteraOther::Id(),
-	.parentId = ExteraMain::Id(),
-	.title = &tr::lng_oxd_project_information,
-	.icon = &st::exteraIconOther,
-}, BuildOther);
-
-const auto kPluginsEngineMeta = BuildHelper({
-	.id = ExteraPluginsEngine::Id(),
-	.parentId = ExteraPlugins::Id(),
-	.title = &tr::lng_extera_plugins_engine_title,
-	.icon = &st::menuIconSettings,
-}, BuildPluginsEngine);
-
-const auto kNavigationMeta = BuildHelper({
-	.id = ExteraNavigation::Id(),
-	.parentId = ExteraAppearance::Id(),
-	.title = &tr::lng_extera_nav_title,
-	.icon = &st::menuIconReorder,
-}, BuildNavigation);
-
-const auto kAiChatMeta = BuildHelper({
-	.id = ExteraAiChat::Id(),
-	.parentId = ExteraPlugins::Id(),
-	.title = &tr::lng_extera_ai_chat,
-	.icon = &st::menuIconBotCommands,
-}, BuildAiChat);
-
-const auto kPrivacyMeta = BuildHelper({
-	.id = ExteraPrivacy::Id(),
-	.parentId = ExteraMain::Id(),
-	.title = &tr::lng_oxd_cat_privacy,
-	.icon = &st::menuIconLock,
-}, BuildPrivacy);
-
-const auto kNetworkMeta = BuildHelper({
-	.id = ExteraNetwork::Id(),
-	.parentId = ExteraMain::Id(),
-	.title = &tr::lng_oxd_cat_network,
-	.icon = &st::menuIconNetwork,
-}, BuildNetwork);
-
-const auto kUpdatesMeta = BuildHelper({
-	.id = ExteraUpdates::Id(),
-	.parentId = ExteraMain::Id(),
-	.title = &tr::lng_oxd_cat_updates,
-	.icon = &st::menuIconRestore,
-}, BuildUpdates);
-
-const auto kSupportMeta = BuildHelper({
-	.id = ExteraSupport::Id(),
-	.parentId = ExteraMain::Id(),
-	.title = &tr::lng_oxd_cat_support,
-	.icon = &st::menuIconLike,
-}, BuildSupport);
-
 [[nodiscard]] const BuildHelper &Meta(int index) {
+	static const auto kMainMeta = BuildHelper({
+		.id = ExteraMain::Id(),
+		.parentId = MainId(),
+		.title = &tr::lng_extera_title,
+		.icon = &st::exteraIconLogo,
+	}, BuildMain);
+
+	static const auto kGeneralMeta = BuildHelper({
+		.id = ExteraGeneral::Id(),
+		.parentId = ExteraMain::Id(),
+		.title = &tr::lng_oxd_cat_messages,
+		.icon = &st::exteraIconChats,
+	}, BuildMessages);
+
+	static const auto kAppearanceMeta = BuildHelper({
+		.id = ExteraAppearance::Id(),
+		.parentId = ExteraMain::Id(),
+		.title = &tr::lng_extera_appearance,
+		.icon = &st::exteraIconAppearance,
+	}, BuildAppearance);
+
+	static const auto kChatsMeta = BuildHelper({
+		.id = ExteraChats::Id(),
+		.parentId = ExteraMain::Id(),
+		.title = &tr::lng_oxd_cat_translate,
+		.icon = &st::exteraIconTranslate,
+	}, BuildTranslate);
+
+	static const auto kPluginsMeta = BuildHelper({
+		.id = ExteraPlugins::Id(),
+		.parentId = ExteraMain::Id(),
+		.title = &tr::lng_oxd_cat_plugins,
+		.icon = &st::exteraIconPlugins,
+	}, BuildPlugins);
+
+	static const auto kOtherMeta = BuildHelper({
+		.id = ExteraOther::Id(),
+		.parentId = ExteraMain::Id(),
+		.title = &tr::lng_oxd_project_information,
+		.icon = &st::exteraIconOther,
+	}, BuildOther);
+
+	static const auto kPluginsEngineMeta = BuildHelper({
+		.id = ExteraPluginsEngine::Id(),
+		.parentId = ExteraPlugins::Id(),
+		.title = &tr::lng_extera_plugins_engine_title,
+		.icon = &st::menuIconSettings,
+	}, BuildPluginsEngine);
+
+	static const auto kNavigationMeta = BuildHelper({
+		.id = ExteraNavigation::Id(),
+		.parentId = ExteraAppearance::Id(),
+		.title = &tr::lng_extera_nav_title,
+		.icon = &st::menuIconReorder,
+	}, BuildNavigation);
+
+	static const auto kAiChatMeta = BuildHelper({
+		.id = ExteraAiChat::Id(),
+		.parentId = ExteraPlugins::Id(),
+		.title = &tr::lng_extera_ai_chat,
+		.icon = &st::menuIconBotCommands,
+	}, BuildAiChat);
+
+	static const auto kPrivacyMeta = BuildHelper({
+		.id = ExteraPrivacy::Id(),
+		.parentId = ExteraMain::Id(),
+		.title = &tr::lng_oxd_cat_privacy,
+		.icon = &st::menuIconLock,
+	}, BuildPrivacy);
+
+	static const auto kNetworkMeta = BuildHelper({
+		.id = ExteraNetwork::Id(),
+		.parentId = ExteraMain::Id(),
+		.title = &tr::lng_oxd_cat_network,
+		.icon = &st::menuIconNetwork,
+	}, BuildNetwork);
+
+	static const auto kUpdatesMeta = BuildHelper({
+		.id = ExteraUpdates::Id(),
+		.parentId = ExteraMain::Id(),
+		.title = &tr::lng_oxd_cat_updates,
+		.icon = &st::menuIconRestore,
+	}, BuildUpdates);
+
+	static const auto kSupportMeta = BuildHelper({
+		.id = ExteraSupport::Id(),
+		.parentId = ExteraMain::Id(),
+		.title = &tr::lng_oxd_cat_support,
+		.icon = &st::menuIconLike,
+	}, BuildSupport);
+
 	switch (index) {
 	case 0: return kMainMeta;
 	case 1: return kGeneralMeta;

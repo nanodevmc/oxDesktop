@@ -142,11 +142,11 @@ struct State {
 [[nodiscard]] UiTexts Strings() {
 	const auto lang = TargetLanguageCode();
 	auto tr = [&](std::string_view key, const QString &fallback) -> QString {
-		const auto res = Extera::LookupCustom(lang, key);
+		auto res = Extera::LookupCustom(lang, key);
 		if (!res.isEmpty()) {
 			return res;
 		}
-		const auto ru = Extera::LookupRussian(key);
+		auto ru = Extera::LookupRussian(key);
 		if (!ru.isEmpty()) {
 			return ru;
 		}
@@ -263,7 +263,7 @@ struct State {
 
 [[nodiscard]] QString ProcessSafeFilePath(const QString &filePath) {
 #ifdef Q_OS_WIN
-	const auto native = QDir::toNativeSeparators(filePath);
+	auto native = QDir::toNativeSeparators(filePath);
 	const auto wide = native.toStdWString();
 	const auto needed = GetShortPathNameW(wide.c_str(), nullptr, 0);
 	if (needed > 0) {
@@ -364,9 +364,11 @@ struct State {
 		if (!current.save(&buffer, "PNG")) {
 			return QByteArray();
 		}
-		if (bytes.size() <= maxBytes
-			|| std::max(current.width(), current.height()) <= 256) {
+		if (bytes.size() <= maxBytes) {
 			return bytes;
+		}
+		if (std::max(current.width(), current.height()) <= 256) {
+			return QByteArray();
 		}
 		const auto nextWidth = std::max(256, int(current.width() * 0.78));
 		const auto nextHeight = std::max(256, int(current.height() * 0.78));

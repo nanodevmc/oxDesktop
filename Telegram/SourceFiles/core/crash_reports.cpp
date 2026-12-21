@@ -65,7 +65,9 @@ QString ReportPath;
 
 #ifdef Q_OS_WIN
 bool HasCrashSummary() {
-	return QFileInfo(cWorkingDir() + u"tdata/last_crash.txt"_q).size() > 0;
+	auto file = QFile(cWorkingDir() + u"tdata/last_crash.txt"_q);
+	return file.open(QIODevice::ReadOnly)
+		&& !file.read(16 * 1024).trimmed().isEmpty();
 }
 #endif // Q_OS_WIN
 

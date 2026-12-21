@@ -558,8 +558,8 @@ namespace {
 // except GitHub / exteraGram, which always go directly.
 class ManagerProxyFactory final : public QNetworkProxyFactory {
 public:
-	explicit ManagerProxyFactory(QNetworkProxy proxy)
-	: _proxy(std::move(proxy)) {
+	explicit ManagerProxyFactory(const QNetworkProxy &proxy)
+	: _proxy(proxy) {
 	}
 
 	QList<QNetworkProxy> queryProxy(const QNetworkProxyQuery &query) override {
@@ -592,7 +592,7 @@ void ApplyHttpProxy(QNetworkAccessManager *manager) {
 		}
 	}
 	// The manager owns the factory and replaces the previous one.
-	manager->setProxyFactory(new ManagerProxyFactory(std::move(proxy)));
+	manager->setProxyFactory(new ManagerProxyFactory(proxy));
 }
 
 void PrepareFrontedRequest(QNetworkRequest &request) {
