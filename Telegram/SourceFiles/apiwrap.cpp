@@ -174,6 +174,9 @@ using UpdatedFileReferences = Data::UpdatedFileReferences;
 [[nodiscard]] bool ShouldSkipPlainDraftCloudSave(
 		not_null<Main::Session*> session,
 		not_null<Data::Thread*> thread) {
+	if (Extera::BotAccount::Is(session)) {
+		return true;
+	}
 	const auto history = thread->owningHistory();
 	const auto topicRootId = thread->topicRootId();
 	const auto monoforumPeerId = thread->monoforumPeerId();
@@ -2296,12 +2299,7 @@ void ApiWrap::requestNotifySettings(const MTPInputNotifyPeer &peer) {
 	if (_notifySettingRequests.contains(key)) {
 		return;
 	}
-	const auto requestId = request(MTPaccount_GetNotifySettings(
-		peer
-	)).done([=](const MTPPeerNotifySettings &result) {
-		_session->data().notifySettings().apply(peer, result);
-		_notifySettingRequests.remove(key);
-	}).fail([=] {
+	const auto applyDefault = [=] {
 		_session->data().notifySettings().apply(
 			peer,
 			MTP_peerNotifySettings(
@@ -2318,7 +2316,17 @@ void ApiWrap::requestNotifySettings(const MTPInputNotifyPeer &peer) {
 				MTPNotificationSound(),
 				MTPNotificationSound()));
 		_notifySettingRequests.erase(key);
-	}).send();
+	};
+	if (Extera::BotAccount::Is(_session)) {
+		applyDefault();
+		return;
+	}
+	const auto requestId = request(MTPaccount_GetNotifySettings(
+		peer
+	)).done([=](const MTPPeerNotifySettings &result) {
+		_session->data().notifySettings().apply(peer, result);
+		_notifySettingRequests.remove(key);
+	}).fail(applyDefault).send();
 	_notifySettingRequests.emplace(key, requestId);
 }
 
@@ -2616,6 +2624,12 @@ mtpRequestId ApiWrap::saveDraftToCloud(
 		const Data::Draft &draft,
 		Fn<void()> done,
 		Fn<void(const MTP::Error &)> fail) {
+	if (Extera::BotAccount::Is(_session)) {
+		if (fail) {
+			fail(MTP::Error::Local(u"BOT_METHOD_INVALID"_q, QString()));
+		}
+		return 0;
+	}
 	const auto weak = base::make_weak(thread);
 	const auto requestId = savePreparedDraftToCloud(
 		thread,

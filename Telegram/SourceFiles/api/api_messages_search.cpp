@@ -16,6 +16,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "history/history.h"
 #include "history/history_item.h"
 #include "main/main_session.h"
+#include "oxdesk/oxdesk_bot_account.h"
 
 namespace Api {
 namespace {
@@ -117,7 +118,8 @@ void MessagesSearch::searchMessages(Request request) {
 }
 
 void MessagesSearch::searchMore() {
-	if (_searchInHistoryRequest || _requestId) {
+	if (_searchInHistoryRequest || _requestId
+		|| Extera::BotAccount::Is(&_history->session())) {
 		return;
 	}
 	searchRequest();
@@ -125,6 +127,19 @@ void MessagesSearch::searchMore() {
 
 void MessagesSearch::searchRequest() {
 	const auto nextToken = RequestToToken(_request);
+	if (Extera::BotAccount::Is(&_history->session())) {
+		auto messages = MessageIdsList();
+		if (!_request.from && _request.tags.empty()
+			&& !_request.topMsgId && _request.filter == SearchFilter::NoFilter) {
+			for (const auto item : Extera::BotAccount::Search(
+					&_history->session(), _request.query, _history->peer, 200)) {
+				messages.push_back(item->fullId());
+			}
+		}
+		const auto count = int(messages.size());
+		_messagesFounds.fire({ count, std::move(messages), nextToken });
+		return;
+	}
 	if (!_offsetId) {
 		const auto it = _cacheOfStartByToken.find(nextToken);
 		if (it != end(_cacheOfStartByToken)) {
