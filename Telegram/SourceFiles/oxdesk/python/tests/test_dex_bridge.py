@@ -43,6 +43,15 @@ def fixture(answer=True):
 
 
 class DexBridgeTests(unittest.TestCase):
+    def test_bundled_tl_schema_matches_client(self):
+        import tl_runtime
+
+        native = ROOT / "Telegram/SourceFiles/mtproto/scheme/api.tl"
+        bundled = SDK / "tl/api.tl"
+        self.assertEqual(native.read_text(encoding="utf-8"), bundled.read_text(encoding="utf-8"))
+        tl_runtime.ensure_loaded()
+        self.assertEqual(tl_runtime._combinators_by_id[0x12C774AD].name, "userFull")
+
     def test_string_builder_appendable_bridge(self):
         for isolated in (False, True):
             with self.subTest(isolated=isolated):
