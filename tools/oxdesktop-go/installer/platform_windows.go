@@ -1,6 +1,7 @@
 package installer
 
 import (
+	"bytes"
 	"fmt"
 	"os"
 	"os/exec"
@@ -99,8 +100,31 @@ func Integrate(root, version, language string) error {
 				return err
 			}
 		}
-		if err := createShortcut(filepath.Join(dir, "oxDesktop.lnk"), filepath.Join(root, "oxDesktop.exe"), root); err != nil {
+		shortcut := filepath.Join(dir, "oxDesktop.lnk")
+		if data, err := os.ReadFile(shortcut); err == nil && shortcutContainsPath(data, root) {
+			continue
+		}
+		if err := createShortcut(shortcut, filepath.Join(root, "oxDesktop.exe"), root); err != nil {
 			return err
+		}
+	}
+	exe, err := windows.UTF16PtrFromString(filepath.Join(root, "oxDesktop.exe"))
+	if err == nil {
+		windows.NewLazySystemDLL("shell32.dll").NewProc("SHChangeNotify").Call(0x2000, 5, uintptr(unsafe.Pointer(exe)), 0)
+	}
+	for _, name := range []string{"python311.dll", "vcruntime140.dll", "vcruntime140_1.dll"} {
+		old := filepath.Join(root, name)
+		info, err := os.Lstat(old)
+		if err != nil || !info.Mode().IsRegular() {
+			continue
+		}
+		previous, err := os.ReadFile(old)
+		if err != nil {
+			continue
+		}
+		current, err := os.ReadFile(filepath.Join(root, "python", name))
+		if err == nil && bytes.Equal(previous, current) {
+			os.Remove(old)
 		}
 	}
 	return nil

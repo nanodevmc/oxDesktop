@@ -16,6 +16,9 @@ func RunUI(archive *zip.Reader, c Command) int {
 	}
 	l := GetLocale(SystemLocale())
 	run := func(args ...string) error { return exec.Command(zenity, args...).Run() }
+	if WouldDowngrade(c.Root, archive) && run("--question", "--title="+l["downgrade_title"], "--text="+l["downgrade_msg"]) != nil {
+		return 1
+	}
 	if run("--question", "--title=oxDesktop", "--text="+l["new_version"]+BundleVersion(archive)+"\n"+c.Root,
 		"--ok-label="+l["install"], "--cancel-label="+l["cancel"]) != nil {
 		return 1
