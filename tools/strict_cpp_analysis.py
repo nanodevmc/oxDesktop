@@ -1,12 +1,13 @@
 import argparse
 from collections import Counter
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor, as_completed
 import json
 import re
 from pathlib import Path
 import subprocess
 import sys
 import tempfile
+import time
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -36,6 +37,8 @@ OWNED_PATH = re.compile(
     r"(?:^|/)(Telegram/(?:SourceFiles/(?:oxdesk|extera)|lib_ui/ui/oxdesk)/.+)$", re.I
 )
 BASELINE = ROOT / "tools/strict_cpp_baseline.json"
+TOOL_TIMEOUT = 300
+ANALYSIS_TIMEOUT = 1800
 
 
 def normalize_message(message):
@@ -92,6 +95,16 @@ def windows_analysis_args():
     ]
 
 
+def run_tool(command, timeout):
+    try:
+        result = subprocess.run(
+            command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+            text=True, errors="replace", check=False, timeout=timeout)
+        return result.returncode, result.stdout, False
+    except subprocess.TimeoutExpired:
+        return 124, f"Analysis timed out after {timeout:.0f} seconds", True
+
+
 def analyze(database, tool):
     entries = json.loads(database.read_text(encoding="utf-8-sig"))
     selected = select_commands(entries, ROOT)
@@ -101,21 +114,31 @@ def analyze(database, tool):
         Path(directory, "compile_commands.json").write_text(
             json.dumps(list(selected.values())), encoding="utf-8")
 
+        deadline = time.monotonic() + ANALYSIS_TIMEOUT
+
         def run(path):
-            result = subprocess.run([
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                return path, 124, "Analysis time budget exhausted", True
+            code, output, timed_out = run_tool([
                 tool, "-p", directory, str(path),
                 "--checks=" + CHECKS, "--warnings-as-errors=*",
                 "--extra-arg=-Wno-unknown-warning-option",
                 *windows_analysis_args(),
-            ], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
-                errors="replace", check=False)
-            return path, result.returncode, result.stdout
+            ], min(TOOL_TIMEOUT, remaining))
+            return path, code, output, timed_out
 
         failed = 0
         known_total = 0
         baseline = load_baseline()
         with ThreadPoolExecutor(max_workers=4) as pool:
-            for path, code, output in pool.map(run, selected):
+            futures = [pool.submit(run, path) for path in selected]
+            for future in as_completed(futures):
+                path, code, output, timed_out = future.result()
+                if timed_out:
+                    failed += 1
+                    print(f"Analysis incomplete: {path}: {output}", flush=True)
+                    continue
                 known, external, new, compiler_error = check_output(output, baseline)
                 if output:
                     for line in output.splitlines():
