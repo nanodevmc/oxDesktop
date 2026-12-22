@@ -2,11 +2,13 @@ from collections import Counter
 import json
 from pathlib import Path
 import tempfile
+import subprocess
 import unittest
 from unittest.mock import patch
 
 from strict_cpp_analysis import (
-    analyze, check_output, diagnostic_key, load_baseline, normalize_message, select_commands, windows_analysis_args,
+    analyze, check_output, diagnostic_key, load_baseline, normalize_message, run_tool,
+    select_commands, windows_analysis_args,
 )
 
 
@@ -66,6 +68,14 @@ class StrictCppAnalysisTests(unittest.TestCase):
             database.write_text(json.dumps([]), encoding="utf-8")
             with self.assertRaises(ValueError):
                 analyze(database, "clang-tidy")
+
+    def test_tool_timeout_is_reported_as_incomplete(self):
+        with patch("strict_cpp_analysis.subprocess.run",
+                   side_effect=subprocess.TimeoutExpired("clang-tidy", 2)):
+            code, output, timed_out = run_tool(["clang-tidy"], 2)
+        self.assertEqual(code, 124)
+        self.assertTrue(timed_out)
+        self.assertIn("timed out", output)
 
 
 if __name__ == "__main__":
