@@ -85,7 +85,8 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size) {
         && !Extera::CompanionAllowed(Extera::BadgeKind::Owner, appearance)) {
         __builtin_trap();
     }
-    const auto releases = Extera::Changelog::ParseReleases(text, QStringLiteral("test"));
+    const auto releases = Extera::Changelog::ParseReleases(
+        text, { .fallbackVersion = QStringLiteral("test") });
     for (const auto &release : releases) {
         if (release.version.isEmpty()) {
             __builtin_trap();
