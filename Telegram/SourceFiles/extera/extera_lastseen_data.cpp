@@ -47,8 +47,8 @@ bool ObserveLastseen(QMap<quint64, int> &values, quint64 peerId, int timestamp) 
     if (values.size() > kMaxLastseenEntries) {
         auto items = std::vector<std::pair<quint64, int>>();
         items.reserve(values.size());
-        for (auto i = values.constBegin(); i != values.constEnd(); ++i) {
-            items.emplace_back(i.key(), i.value());
+        for (auto entry = values.constBegin(); entry != values.constEnd(); ++entry) {
+            items.emplace_back(entry.key(), entry.value());
         }
         std::sort(items.begin(), items.end(), [](const auto &a, const auto &b) {
             return a.second > b.second;
