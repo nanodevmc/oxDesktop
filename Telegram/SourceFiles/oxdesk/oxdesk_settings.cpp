@@ -2903,7 +2903,7 @@ void PartOther2(SectionBuilder &builder) {
 }
 
 void PartOther3(SectionBuilder &builder) {
-	const auto controller = builder.controller();
+	const auto controller = base::make_weak(builder.controller());
 
 	builder.addSkip();
 	builder.addSubsectionTitle(tr::lng_extera_backup());
@@ -2913,12 +2913,15 @@ void PartOther3(SectionBuilder &builder) {
 			.title = tr::lng_extera_export(),
 			.icon = { &st::exteraIconExport },
 			.onClick = [=] {
+				if (!controller) {
+					return;
+				}
 				FileDialog::GetWritePath(
 					Core::App().getFileDialogParent(),
 					tr::lng_extera_export(tr::now),
 					u"JSON (*.json)"_q,
 					u"oxDesktop-settings.json"_q,
-					[weak = base::make_weak(controller)](QString &&path) {
+					[weak = controller](QString &&path) {
 						if (!weak || path.isEmpty()) {
 							return;
 						}
@@ -2933,11 +2936,14 @@ void PartOther3(SectionBuilder &builder) {
 			.title = tr::lng_extera_import(),
 			.icon = { &st::exteraIconImport },
 			.onClick = [=] {
+				if (!controller) {
+					return;
+				}
 				FileDialog::GetOpenPath(
 					Core::App().getFileDialogParent(),
 					tr::lng_extera_import(tr::now),
 					u"JSON (*.json)"_q,
-					[weak = base::make_weak(controller)](FileDialog::OpenResult &&result) {
+					[weak = controller](FileDialog::OpenResult &&result) {
 						if (!weak || (result.paths.isEmpty() && result.remoteContent.isEmpty())) {
 							return;
 						}
@@ -2979,6 +2985,9 @@ void PartOther3(SectionBuilder &builder) {
 			.title = tr::lng_extera_reset(),
 			.icon = { &st::exteraIconReset },
 			.onClick = [=] {
+				if (!controller) {
+					return;
+				}
 				controller->show(Ui::MakeConfirmBox({
 					.text = tr::lng_extera_reset_sure(),
 					.confirmed = [=](const Fn<void()>& close) {
