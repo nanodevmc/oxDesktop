@@ -29,6 +29,7 @@ _HOST_NAMESPACES = ("net", "pid", "mnt", "user")
 _MAX_PLUGIN_SOURCE = 16 * 1024 * 1024
 _MAX_WORKER_REQUESTS = 4096
 _MAX_WORKER_RUNTIME = 180.0
+_WORKER_STARTUP_TIMEOUT = 15.0
 _MAX_WORKER_STARTUP = 15.0
 # A compat worker hosts an ordinary plugin for as long as it is enabled, so
 # it has no lifetime or total-request cap. Requests are rate-limited instead.
@@ -747,7 +748,7 @@ def _start_windows_worker(plugin_path, plugin_root, plugin_id, capabilities, can
         raise
     try:
         worker._write_frame(_init_frame(plugin_id, capabilities, mode))
-        ready_deadline = time.monotonic() + 5.0
+        ready_deadline = time.monotonic() + _WORKER_STARTUP_TIMEOUT
         raw_ready = None
         while raw_ready is None and time.monotonic() < ready_deadline:
             if cancel_event is not None and cancel_event.is_set():
@@ -927,7 +928,7 @@ def start_worker(plugin_path, plugin_root, plugin_id, capabilities=(), cancel_ev
         worker = WorkerProcess(
             process, time.monotonic() + _MAX_WORKER_RUNTIME,
             compat=(mode == "compat"))
-        ready_deadline = time.monotonic() + 5.0
+        ready_deadline = time.monotonic() + _WORKER_STARTUP_TIMEOUT
         raw_ready = None
         while raw_ready is None and time.monotonic() < ready_deadline:
             if cancel_event is not None and cancel_event.is_set():
