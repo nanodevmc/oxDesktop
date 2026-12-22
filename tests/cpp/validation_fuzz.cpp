@@ -1,3 +1,4 @@
+#include "extera/extera_lastseen_data.h"
 #include "extera/extera_math_parser.h"
 #include "extera/extera_strings_parser.h"
 #include "extera/extera_url_cleaner.h"
@@ -89,6 +90,11 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size) {
         if (release.version.isEmpty()) {
             __builtin_trap();
         }
+    }
+    const auto lastseen = Extera::Lastseen::ReadLastseenValues(bytes);
+    if (Extera::Lastseen::ReadLastseenValues(
+            Extera::Lastseen::WriteLastseenValues(lastseen)) != lastseen) {
+        __builtin_trap();
     }
     const auto math = Extera::ParseMathExpression(text);
     if (math && !std::isfinite(*math)) {

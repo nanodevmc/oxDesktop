@@ -30,6 +30,8 @@ add_library(oxdesktop_testable STATIC
     "${ox_source}/oxdesk/oxdesk_icon_pack_metadata.cpp"
     "${ox_source}/oxdesk/oxdesk_portable_settings.cpp"
     "${ox_source}/extera/extera_strings_parser.cpp"
+    "${ox_source}/extera/extera_lastseen_data.cpp"
+    "${ox_source}/extera/extera_regdate.cpp"
     "${ox_source}/extera/extera_math_parser.cpp"
     "${ox_source}/extera/extera_url_cleaner.cpp"
     "${ox_source}/oxdesk/oxdesk_companion_rules.cpp"
@@ -71,8 +73,13 @@ if (OX_COVERAGE)
     target_link_options(oxdesktop_testable PUBLIC -fprofile-instr-generate -fcoverage-mapping)
 endif()
 
-add_executable(oxdesktop_cpp_tests math_parser_test.cpp shot_image_test.cpp changelog_test.cpp validation_test.cpp version_test.cpp plugin_types_test.cpp hash_test.cpp lyrics_test.cpp media_hash_test.cpp portable_settings_test.cpp pack_metadata_test.cpp strings_url_test.cpp companion_test.cpp companion_render_test.cpp)
+add_executable(oxdesktop_cpp_tests lastseen_test.cpp regdate_test.cpp math_parser_test.cpp shot_image_test.cpp changelog_test.cpp validation_test.cpp version_test.cpp plugin_types_test.cpp hash_test.cpp lyrics_test.cpp media_hash_test.cpp portable_settings_test.cpp pack_metadata_test.cpp strings_url_test.cpp companion_test.cpp companion_render_test.cpp)
 target_link_libraries(oxdesktop_cpp_tests PRIVATE oxdesktop_testable GTest::gtest_main)
+qt_add_resources(oxdesktop_cpp_tests regdate_test_resources
+    PREFIX "/extera"
+    BASE "${ox_source}/../Resources/extera"
+    FILES "${ox_source}/../Resources/extera/registration_dates.bin"
+)
 find_package(Threads REQUIRED)
 target_link_libraries(oxdesktop_cpp_tests PRIVATE Threads::Threads)
 include(GoogleTest)
