@@ -28,7 +28,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - name: Reuse previous proxy
         id: proxy_reuse
         shell: bash
@@ -47,7 +47,7 @@ jobs:
             echo "Proxy will be built from source"
             echo "reused=false" >> "$GITHUB_OUTPUT"
           fi
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@v6
         if: steps.proxy_reuse.outputs.reused != 'true'
         with:
           go-version: '1.24.x'
@@ -60,7 +60,7 @@ jobs:
         run: |
           go -C tools/oxdesktop-go build -trimpath -ldflags="-s -w" -o "$GITHUB_WORKSPACE/proxy-output/oxWsProxy" ./cmd/oxWsProxy
       - name: Upload proxy
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: oxWsProxy-linux-build
           path: proxy-output/oxWsProxy
@@ -82,7 +82,7 @@ jobs:
 
     steps:
       - name: Clone
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
         with:
           fetch-depth: 1
 
@@ -95,7 +95,7 @@ jobs:
       - name: Restore offline OCR cache
         id: cache-ocr
         background: true
-        uses: actions/cache@v4
+        uses: actions/cache@v5
         with:
           path: ocr_runtime
           key: oxdesktop-ocr-v1-linux64-${{ hashFiles('tools/prepare_ocr.py') }}
@@ -192,7 +192,7 @@ jobs:
         - name: Restore Compiler cache (ccache)
           id: restore_ccache
           if: steps.diff_check.outputs.skip_cpp_build != 'true'
-          uses: actions/cache/restore@v4
+          uses: actions/cache/restore@v5
           with:
             path: .ccache
             key: ${{ runner.os }}-ccache-${{ github.sha }}-${{ github.run_id }}
@@ -266,7 +266,7 @@ jobs:
         id: build_tree
         continue-on-error: true
         background: true
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v5
         with:
           path: out
           key: linux-cmake-tree-v1-${{ env.DOCKER_CACHE_ARCHIVE }}-${{ github.sha }}
@@ -373,7 +373,7 @@ jobs:
         background: true
         if: steps.record_tree.outcome == 'success'
         continue-on-error: true
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@v5
         with:
           path: out
           key: linux-cmake-tree-v1-${{ env.DOCKER_CACHE_ARCHIVE }}-${{ github.sha }}
@@ -403,7 +403,7 @@ jobs:
         # Not after a cancelled run: a compiler killed mid-write can leave a
         # damaged cache entry that later links as a non-ELF object.
         if: ${{ !cancelled() && steps.diff_check.outputs.skip_cpp_build != 'true' && steps.check_ccache.outputs.should_save == 'true' }}
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@v5
         with:
           path: .ccache
           key: ${{ runner.os }}-ccache-${{ github.sha }}-${{ github.run_id }}
@@ -412,7 +412,7 @@ jobs:
         wait: prepare_ocr
 
       - name: Download proxy
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v7
         with:
           name: oxWsProxy-linux-build
           path: proxy-bin
@@ -515,7 +515,7 @@ jobs:
 
       - name: Upload Linux dependency audit
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: oxDesktop-linux-runtime-dependency-audit
           path: linux-runtime-dependency-audit.txt
@@ -523,7 +523,7 @@ jobs:
           retention-days: 7
 
       - name: Upload artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: oxDesktop-linux-x64
           path: oxDesktop-linux-x64.*.tar.gz
@@ -531,14 +531,14 @@ jobs:
           retention-days: 7
 
       - name: Upload Linux portable artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: oxDesktop-linux-portable
           path: oxDesktop-linux-x64.*.tar.gz
           compression-level: 0
           retention-days: 7
 
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@v6
         with:
           go-version: '1.24.x'
           cache-dependency-path: tools/oxdesktop-go/go.sum
@@ -584,7 +584,7 @@ jobs:
           chmod +x "oxDesktop-setup-linux-x64.$VERSION"
 
       - name: Upload AppImage
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: oxDesktop-linux-appimage
           path: oxDesktop-linux-x64.*.AppImage
@@ -593,7 +593,7 @@ jobs:
           retention-days: 7
 
       - name: Upload Linux installer
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: oxDesktop-linux-installer
           path: oxDesktop-setup-linux-x64.*
@@ -602,7 +602,7 @@ jobs:
           retention-days: 7
 
       - name: Upload oxWsProxy Linux binary artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: oxWsProxy-linux-x64
           path: pkg/oxDesktop/oxWsProxy
