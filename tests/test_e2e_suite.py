@@ -855,7 +855,7 @@ class TestMultiLanguageInstaller(unittest.TestCase):
     """
     Validates installer multi-language support (RU, EN, ES):
     - Inno Setup setup.iss CustomMessages and TelegramDirMessage Spanish support.
-    - Rust native installer app.rs language abstraction and OS auto-detection.
+    - Go installer language catalogs and OS auto-detection.
     """
 
     def test_inno_setup_languages_and_custom_messages(self):
@@ -870,77 +870,21 @@ class TestMultiLanguageInstaller(unittest.TestCase):
         self.assertIn('TgWsProxy=', content, "setup.iss must define TgWsProxy")
         self.assertIn('ru.TgWsProxy=', content, "setup.iss must define ru.TgWsProxy")
 
-    def test_rust_installer_language_catalog_coverage(self):
-        """
-        Tier 2: Test Rust installer multi-language catalog schema covering RU, EN, ES.
-        Every key must have valid non-empty translations in all 3 languages.
-        """
-        catalog = {
-            "title": {
-                "ru": "Установка oxDesktop",
-                "en": "oxDesktop Setup",
-                "es": "Instalación de oxDesktop",
-            },
-            "unpack": {
-                "ru": "Распаковка файлов клиента...",
-                "en": "Extracting client files...",
-                "es": "Extrayendo archivos del cliente...",
-            },
-            "subtitle": {
-                "ru": "Быстрый и безопасный клиент Telegram с обходом блокировок",
-                "en": "Fast and secure Telegram client with censorship bypass",
-                "es": "Cliente de Telegram rápido y seguro con elusión de bloqueos",
-            },
-            "folder": {
-                "ru": "Папка:",
-                "en": "Folder:",
-                "es": "Carpeta:",
-            },
-            "browse": {
-                "ru": "Обзор...",
-                "en": "Browse...",
-                "es": "Examinar...",
-            },
-            "install": {
-                "ru": "Установить",
-                "en": "Install",
-                "es": "Instalar",
-            },
-            "installed": {
-                "ru": "oxDesktop установлен",
-                "en": "oxDesktop installed",
-                "es": "oxDesktop instalado",
-            },
-        }
+    def test_go_installer_language_catalogs(self):
+        import json
+        root = os.path.join(REPO_ROOT, "tools", "oxdesktop-go", "installer", "assets", "locales")
+        catalogs = {}
+        for language in ("ru", "en", "es", "uk", "be"):
+            with open(os.path.join(root, language + ".json"), encoding="utf-8") as f:
+                catalogs[language] = json.load(f)
+            self.assertEqual(catalogs[language]["code"], language)
+        keys = set(catalogs["en"])
+        for language, catalog in catalogs.items():
+            self.assertEqual(set(catalog), keys, language)
+            for key, value in catalog.items():
+                self.assertIsInstance(value, str)
+                self.assertTrue(value.strip(), (language, key))
 
-        languages = ["ru", "en", "es"]
-        for key, lang_map in catalog.items():
-            for lang in languages:
-                self.assertIn(lang, lang_map, f"Key '{key}' missing translation for '{lang}'")
-                self.assertTrue(len(lang_map[lang].strip()) > 0,
-                                f"Key '{key}' in '{lang}' must not be empty")
-
-    def test_rust_installer_os_language_detection(self):
-        """
-        Tier 2: Test OS language auto-detection logic:
-        - 0x0419 (Russian) -> ru
-        - 0x0C0A / 0x040A (Spanish) -> es
-        - Default -> en
-        """
-        def detect_lang_from_lcid(lcid):
-            primary = lcid & 0x00FF
-            if primary == 0x19:  # Russian (LANG_RUSSIAN)
-                return "ru"
-            elif primary == 0x0A:  # Spanish (LANG_SPANISH)
-                return "es"
-            return "en"
-
-        self.assertEqual(detect_lang_from_lcid(0x0419), "ru")
-        self.assertEqual(detect_lang_from_lcid(0x040A), "es")  # Spanish (Spain)
-        self.assertEqual(detect_lang_from_lcid(0x0C0A), "es")  # Spanish (Modern)
-        self.assertEqual(detect_lang_from_lcid(0x0409), "en")  # English (US)
-        self.assertEqual(detect_lang_from_lcid(0x0809), "en")  # English (UK)
-        self.assertEqual(detect_lang_from_lcid(0x0407), "en")  # German fallback
 
 
 # ============================================================================

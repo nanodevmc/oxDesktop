@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="tools/ox_installer/assets/delta_avatar.png" width="112" alt="Delta, the oxDesktop avatar">
+  <img src="tools/oxdesktop-go/installer/assets/delta_avatar.png" width="112" alt="Delta, the oxDesktop avatar">
 </p>
 
 <h1 align="center">oxDesktop</h1>
@@ -72,7 +72,7 @@ oxDesktop keeps everything you know from Telegram Desktop and adds what people k
 - Text recognition for images
 
 **Network**
-- oxWsProxy: a Rust WebSocket proxy with HTTP CONNECT, MTProto relay, TLS verification and failover
+- oxWsProxy: a Go WebSocket proxy with HTTP CONNECT, MTProto relay, TLS verification and failover
 - Faster file transfers
 - Automatic updates you can turn off
 

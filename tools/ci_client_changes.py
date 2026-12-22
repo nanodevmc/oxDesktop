@@ -8,6 +8,7 @@ PACKAGE_PATHS = (
     'Telegram/SourceFiles/oxdesk/python/',
     'Telegram/SourceFiles/oxdesk/rust/',
     'tools/ox_installer/',
+    'tools/oxdesktop-go/',
     'tools/plugin_isolation_tests/',
     'Telegram/ThirdParty/DexTrace/',
 )

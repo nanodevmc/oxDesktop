@@ -72,6 +72,6 @@ The table above also lists proposed integration tests for the remaining client-d
 
 The extera directory comes from the ExteraGram-derived layer and cannot be attributed wholesale to oxDesktop. The Qt bridge in extera_plugins.cpp calls the extracted conversion module. Existing Telegram files contain both upstream and integration code. See integration-hunks.tsv for candidate integration hunks relative to the baseline. Its Git context labels are heuristic and require review.
 
-Coverage reports include only the instrumented sources. They do not measure the whole client or the Telegram and third-party code. The Rust WebSocket proxy has its own cargo tests in ws-proxy-tests.yml.
+Coverage reports include only the instrumented sources. They do not measure the whole client or the Telegram and third-party code. The Go WebSocket proxy has its own Go tests in ws-proxy-tests.yml.
 
 To compare against upstream locally, fetch the tag with `git fetch --no-tags upstream refs/tags/v7.5.3` and compare against the commit above. The baseline must be available locally.

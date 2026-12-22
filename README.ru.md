@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="tools/ox_installer/assets/delta_avatar.png" width="112" alt="Delta — аватар oxDesktop">
+  <img src="tools/oxdesktop-go/installer/assets/delta_avatar.png" width="112" alt="Delta — аватар oxDesktop">
 </p>
 
 <h1 align="center">oxDesktop</h1>

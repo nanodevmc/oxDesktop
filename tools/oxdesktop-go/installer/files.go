@@ -159,6 +159,24 @@ func Install(ctx context.Context, archive *zip.Reader, options Options) error {
 	if err != nil {
 		return err
 	}
+	var size uint64
+	for _, file := range files {
+		if ^uint64(0)-size < file.UncompressedSize64 {
+			return fmt.Errorf("payload size overflow")
+		}
+		size += file.UncompressedSize64
+	}
+	reserve := max(uint64(64*1024*1024), size/10)
+	if ^uint64(0)-size < reserve {
+		return fmt.Errorf("required space overflow")
+	}
+	available, err := availableSpace(root)
+	if err != nil {
+		return fmt.Errorf("check free space: %w", err)
+	}
+	if available < size+reserve {
+		return fmt.Errorf("not enough free space: required %d bytes, available %d", size+reserve, available)
+	}
 	lock := filepath.Join(root, ".ox-install-lock")
 	lockFile, err := os.OpenFile(lock, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
 	if err != nil {

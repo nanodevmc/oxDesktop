@@ -21,13 +21,17 @@ jobs:
     timeout-minutes: 25
     defaults:
       run:
-        working-directory: tools/ox_installer
+        working-directory: tools/oxdesktop-go
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.24.x'
+          cache-dependency-path: tools/oxdesktop-go/go.sum
       - name: Create a small offline payload
         shell: bash
         run: |
-          mkdir -p payload
+          mkdir -p payload build
           cp ../../version.txt payload/version.txt
           cp ../../changelog.txt payload/changelog.txt
           python ../../tools/stamp_git_revision.py metadata payload/git-revision.txt
@@ -38,8 +42,8 @@ jobs:
                 ocr/models/{det,cls,cyr_rec,latin_rec}.onnx ocr/models/{cyr,latin}_keys.txt; do
               echo "installer fixture: $file" > "payload/$file"
             done
-            OX_UNINSTALLER_ONLY=1 cargo build --locked --release --bin ox_uninstaller
-            cp target/release/ox_uninstaller.exe payload/uninstall.exe
+            CGO_ENABLED=0 go build -trimpath -ldflags="-s -w -H=windowsgui" -o build/ox_uninstaller.exe ./cmd/ox_uninstaller
+            cp build/ox_uninstaller.exe payload/uninstall.exe
             test "$(wc -c < payload/uninstall.exe)" -lt 5242880
           else
             bash -n ../../install.sh
@@ -55,15 +59,19 @@ jobs:
           fi
       - name: Test revision stamping
         run: python -B -m unittest discover -s ../../tools -p test_stamp_git_revision.py
+      - name: Test Go tools
+        run: go test ./...
+      - name: Vet Go tools
+        run: go vet ./...
       - name: Compile the installer
-        run: cargo build --locked --release --bin ox_installer
-      - name: Test installer version and revision handling
+        shell: bash
         run: |
-          cargo test --locked --release --bin ox_installer version::tests
-          cargo test --locked --release --bin ox_installer revision::tests
-      - name: Test Windows file verification
-        if: runner.os == 'Windows'
-        run: cargo test --locked --release --bin ox_installer unpacker_tests
+          go run ./cmd/pack-installer payload bundle/payload/client.zip
+          if [[ "$RUNNER_OS" == Windows ]]; then
+            CGO_ENABLED=0 go build -trimpath -ldflags="-s -w -H=windowsgui" -o build/ox_installer.exe ./cmd/ox_installer
+          else
+            CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o build/ox_installer ./cmd/ox_installer
+          fi
       - name: Verify install, rollback, repair and removal on Windows
         if: runner.os == 'Windows'
         shell: pwsh
@@ -72,7 +80,7 @@ jobs:
           [void][scriptblock]::Create((Get-Content ../../install.ps1 -Raw))
           $dest = Join-Path $env:RUNNER_TEMP 'client with spaces'
           function Invoke-Setup([string]$mode, [int]$expected = 0) {
-            $proc = Start-Process -FilePath '.\target\release\ox_installer.exe' -ArgumentList $mode, ('/DIR="' + $dest + '"') -Wait -PassThru -WindowStyle Hidden
+            $proc = Start-Process -FilePath '.\build\ox_installer.exe' -ArgumentList $mode, ('/DIR="' + $dest + '"') -Wait -PassThru -WindowStyle Hidden
             if ($proc.ExitCode -ne $expected) { throw "$mode exited with $($proc.ExitCode), expected $expected" }
           }
           Invoke-Setup '/SILENT /COMPONENTS=ocr,proxy'
@@ -134,7 +142,7 @@ jobs:
         run: |
           export XDG_DATA_HOME="$RUNNER_TEMP/data"
           dest="$RUNNER_TEMP/client with spaces"
-          setup() { target/release/ox_installer --prefix="$dest" "$@"; }
+          setup() { build/ox_installer --prefix="$dest" "$@"; }
           setup --silent --components=ocr,proxy
           setup --verify
           test -x "$dest/oxDesktop.AppImage"

@@ -37,7 +37,7 @@ jobs:
         run: |
           set -euo pipefail
           run_id=$(python3 -B tools/ci_proxy_reuse.py linux "$GITHUB_REPOSITORY" "$GITHUB_REF_NAME")
-          target=Telegram/SourceFiles/oxdesk/rust/ox_ws_proxy_v2/target/x86_64-unknown-linux-musl/release
+          target=proxy-output
           mkdir -p "$target"
           if [ -n "$run_id" ] && gh run download "$run_id" -R "$GITHUB_REPOSITORY" -n oxWsProxy-linux-x64 --dir proxy-reuse && [ -f proxy-reuse/oxWsProxy ]; then
             cp proxy-reuse/oxWsProxy "$target/"
@@ -47,32 +47,23 @@ jobs:
             echo "Proxy will be built from source"
             echo "reused=false" >> "$GITHUB_OUTPUT"
           fi
-      - name: Restore Cargo cache
+      - uses: actions/setup-go@v5
         if: steps.proxy_reuse.outputs.reused != 'true'
-        uses: actions/cache@v4
         with:
-          path: |
-            ~/.cargo/registry
-            ~/.cargo/git
-            Telegram/SourceFiles/oxdesk/rust/ox_ws_proxy_v2/target
-          key: proxy-linux-${{ hashFiles('Telegram/SourceFiles/oxdesk/rust/ox_ws_proxy_v2/Cargo.lock') }}-${{ hashFiles('Telegram/SourceFiles/oxdesk/rust/ox_ws_proxy_v2/Cargo.toml', 'Telegram/SourceFiles/oxdesk/rust/ox_ws_proxy_v2/src/**') }}
-          restore-keys: |
-            proxy-linux-${{ hashFiles('Telegram/SourceFiles/oxdesk/rust/ox_ws_proxy_v2/Cargo.lock') }}-
+          go-version: '1.24.x'
+          cache-dependency-path: tools/oxdesktop-go/go.sum
       - name: Build native proxy
         if: steps.proxy_reuse.outputs.reused != 'true'
+        shell: bash
         env:
-          CC_x86_64_unknown_linux_musl: musl-gcc
-          CARGO_TARGET_X86_64_UNKNOWN_LINUX_MUSL_LINKER: musl-gcc
+          CGO_ENABLED: '0'
         run: |
-          sudo apt-get update -o Acquire::Retries=3
-          sudo apt-get install -y musl-tools
-          rustup target add x86_64-unknown-linux-musl
-          cargo build --release --locked --target x86_64-unknown-linux-musl --manifest-path Telegram/SourceFiles/oxdesk/rust/ox_ws_proxy_v2/Cargo.toml
+          go -C tools/oxdesktop-go build -trimpath -ldflags="-s -w" -o "$GITHUB_WORKSPACE/proxy-output/oxWsProxy" ./cmd/oxWsProxy
       - name: Upload proxy
         uses: actions/upload-artifact@v4
         with:
           name: oxWsProxy-linux-build
-          path: Telegram/SourceFiles/oxdesk/rust/ox_ws_proxy_v2/target/x86_64-unknown-linux-musl/release/oxWsProxy
+          path: proxy-output/oxWsProxy
           if-no-files-found: error
           retention-days: 1
 
@@ -547,44 +538,16 @@ jobs:
           compression-level: 0
           retention-days: 7
 
-      - name: Prepare Linux installer toolchain
-        run: |
-          sudo apt-get update -o Acquire::Retries=3
-          sudo apt-get install -y musl-tools
-          rustup target add x86_64-unknown-linux-musl
-
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.24.x'
+          cache-dependency-path: tools/oxdesktop-go/go.sum
       - name: Package AppImage and custom installer
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-          CC_x86_64_unknown_linux_musl: musl-gcc
-          CARGO_TARGET_X86_64_UNKNOWN_LINUX_MUSL_LINKER: musl-gcc
-          CARGO_HOME: ${{ github.workspace }}/.cargo
         run: |
           set -euo pipefail
-          CACHE_ARCHIVE="oxDesktop-Cargo-installer-linux-x64-v1.tar.gz"
-          if gh release download ci-cache -R "$GH_REPO" -p "$CACHE_ARCHIVE" --dir . 2>/dev/null \
-            || { [ "$GH_REPO" != "$CI_CACHE_UPSTREAM" ] && gh release download ci-cache -R "$CI_CACHE_UPSTREAM" -p "$CACHE_ARCHIVE" --dir . 2>/dev/null; }; then
-            CACHE_DIR=$(mktemp -d)
-            if tar -xzf "$CACHE_ARCHIVE" -C "$CACHE_DIR"; then
-              mkdir -p .cargo tools/ox_installer/target
-              if [ -d "$CACHE_DIR/.cargo/registry" ]; then
-                cp -a "$CACHE_DIR/.cargo/registry" .cargo/
-              fi
-              if [ -d "$CACHE_DIR/tools/ox_installer/target/x86_64-unknown-linux-musl" ]; then
-                cp -a "$CACHE_DIR/tools/ox_installer/target/x86_64-unknown-linux-musl" tools/ox_installer/target/
-              fi
-              echo "Restored Linux installer Cargo cache from ci-cache."
-            else
-              echo "Linux installer Cargo cache is invalid; continuing with an empty cache."
-            fi
-            rm -rf "$CACHE_DIR" "$CACHE_ARCHIVE"
-          else
-            echo "Linux installer Cargo cache not found; Cargo will populate it."
-          fi
           mkdir -p AppDir/usr/bin
           cp -a pkg/oxDesktop/. AppDir/usr/bin/
-          cp tools/ox_installer/assets/delta_avatar.png AppDir/oxDesktop.png
+          cp tools/oxdesktop-go/installer/assets/delta_avatar.png AppDir/oxDesktop.png
           cat > AppDir/oxDesktop.desktop <<'EOF'
           [Desktop Entry]
           Type=Application
@@ -610,39 +573,15 @@ jobs:
           CHECK_DIR=$(mktemp -d)
           (cd "$CHECK_DIR" && "$GITHUB_WORKSPACE/oxDesktop-linux-x64.$VERSION.AppImage" --appimage-extract >/dev/null)
           test "$("$CHECK_DIR/squashfs-root/AppRun" -hash-git)" = "$(head -n 1 pkg/oxDesktop/git-revision.txt)"
-          mkdir -p tools/ox_installer/payload
-          cp "oxDesktop-linux-x64.$VERSION.AppImage" tools/ox_installer/payload/oxDesktop.AppImage
-          { printf '%s\n' "$VERSION"; tail -n +2 version.txt; } > tools/ox_installer/payload/version.txt
-          python3 tools/stamp_git_revision.py metadata tools/ox_installer/payload/git-revision.txt
-          cargo build --release --locked --target x86_64-unknown-linux-musl --manifest-path tools/ox_installer/Cargo.toml
-          cp tools/ox_installer/target/x86_64-unknown-linux-musl/release/ox_installer "oxDesktop-setup-linux-x64.$VERSION"
+          go_dir="$GITHUB_WORKSPACE/tools/oxdesktop-go"
+          payload="$go_dir/build/payload"
+          mkdir -p "$payload"
+          cp "oxDesktop-linux-x64.$VERSION.AppImage" "$payload/oxDesktop.AppImage"
+          { printf '%s\n' "$VERSION"; tail -n +2 version.txt; } > "$payload/version.txt"
+          python3 tools/stamp_git_revision.py metadata "$payload/git-revision.txt"
+          CGO_ENABLED=0 go -C "$go_dir" run ./cmd/pack-installer "$payload" "$go_dir/bundle/payload/client.zip"
+          CGO_ENABLED=0 go -C "$go_dir" build -trimpath -ldflags="-s -w" -o "$GITHUB_WORKSPACE/oxDesktop-setup-linux-x64.$VERSION" ./cmd/ox_installer
           chmod +x "oxDesktop-setup-linux-x64.$VERSION"
-
-      - name: Publish Linux installer Cargo cache to Release
-        id: publish_cargo_cache
-        background: true
-        if: success()
-        continue-on-error: true
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-          CARGO_HOME: ${{ github.workspace }}/.cargo
-        run: |
-          set -euo pipefail
-          ARCHIVE="oxDesktop-Cargo-installer-linux-x64-v1.tar.gz"
-          CACHE_PATHS=()
-          [ ! -d .cargo/registry ] || CACHE_PATHS+=(.cargo/registry)
-          [ ! -d tools/ox_installer/target/x86_64-unknown-linux-musl ] || CACHE_PATHS+=(tools/ox_installer/target/x86_64-unknown-linux-musl)
-          if [ "${#CACHE_PATHS[@]}" -eq 0 ]; then
-            echo "No Linux installer Cargo cache paths were produced."
-            exit 0
-          fi
-          tar -czf "$ARCHIVE" "${CACHE_PATHS[@]}"
-          if ! gh release view ci-cache -R "$GH_REPO" >/dev/null 2>&1; then
-            gh release create ci-cache --title "CI Cache (Automated Prebuilt Assets)" --notes "Automated permanent build and Cargo caches" --prerelease -R "$GH_REPO"
-          fi
-          gh release upload ci-cache "$ARCHIVE" -R "$GH_REPO" --clobber
-          rm -f "$ARCHIVE"
 
       - name: Upload AppImage
         uses: actions/upload-artifact@v4

@@ -1,7 +1,50 @@
-# Go migration
+# oxDesktop Go tools
 
-This directory holds the temporary Go ports of oxWsProxy and the installer.
-The Rust implementations remain the release implementations until the ports
-pass their compatibility tests and the workflows are switched over.
+This module builds oxWsProxy, the installer and the Windows uninstaller.
+The release workflows build standalone executables with CGO disabled.
+The installer embeds a ZIP assembled from the release payload. The
+uninstaller has no dependency on that payload.
 
-Run the tests from this directory with `go test ./...`.
+## Development
+
+Install Go 1.24 or newer. From this directory run
+
+```sh
+go test ./...
+go vet ./...
+go test -race ./proxy
+go test ./proxy -run '^$' -fuzz FuzzSplitter -fuzztime 15s
+```
+
+The race detector requires a supported platform and C toolchain.
+The Windows installer uses native dialogs, per-user shortcuts and the
+per-user uninstall registry entry. Linux uses Zenity when available and
+otherwise the terminal, with XDG desktop integration.
+
+## Packaging
+
+Build the uninstaller first on Windows and copy it to the payload as
+`uninstall.exe`. Populate the payload with the client, version, revision,
+changelog and runtime files. Linux requires `oxDesktop.AppImage`,
+`version.txt` and `git-revision.txt`.
+
+```sh
+go run ./cmd/pack-installer build/payload bundle/payload/client.zip
+CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o build/ox_installer ./cmd/ox_installer
+```
+
+On Windows add `-H=windowsgui` to the linker flags and use an `.exe`
+output. The generated payload and build directory are ignored by Git.
+The checked-in Windows icon resources can be regenerated with
+`windres --target=pe-x86-64 -i icon.rc -O coff` from
+`installer/assets`, writing the resulting resource to each command's
+`icon_windows_amd64.syso`.
+
+The installer supports `--prefix=PATH`, `--silent`,
+`--components=ocr,plugins,proxy|none`, `--verify`, `--repair` and
+`--uninstall`. Windows also accepts `/DIR=`, `/SILENT`,
+`/COMPONENTS=`, `/VERIFY`, `/REPAIR` and `/WAITPID=`.
+Verification compares installed files with the embedded payload and checks
+the Git revision. Installation stages files before replacing them and
+rolls back failed replacements. Uninstall removes only manifest-owned
+files and preserves user data.

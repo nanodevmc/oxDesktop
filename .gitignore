@@ -103,6 +103,8 @@ scratch/*
 *.bak
 /ocr_runtime/
 *.bak.*
+/tools/ox_installer/target/
+/tools/ox_installer/payload/
 /Telegram/SourceFiles/oxdesk/rust/ox_ws_proxy_v2/target/
 /*.patch
 

@@ -9,7 +9,7 @@ else:
     from ci_last_successful_build import last_build
 
 
-PROXY = 'Telegram/SourceFiles/oxdesk/rust/ox_ws_proxy_v2/'
+PROXY = 'tools/oxdesktop-go/proxy/'
 
 
 def proxy_job(workflow):
@@ -32,9 +32,10 @@ def previous_proxy_run(platform, repo, branch):
         ['git', 'diff', '--no-renames', '--name-only', '-z', sha, 'HEAD']
     ).decode('utf-8').split('\0')
     workflow = f'.github/workflows/{platform}-build.yml'
-    if any(path.startswith(PROXY) or path in (
-            'rust-toolchain', 'rust-toolchain.toml', '.cargo/config',
-            '.cargo/config.toml') for path in changes):
+    if any(path.startswith(PROXY)
+           or path.startswith('tools/oxdesktop-go/cmd/oxWsProxy/')
+           or path in ('tools/oxdesktop-go/go.mod', 'tools/oxdesktop-go/go.sum')
+           for path in changes):
         return ''
     if workflow in changes:
         old = subprocess.check_output(

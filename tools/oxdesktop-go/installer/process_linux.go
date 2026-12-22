@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"syscall"
 	"time"
+
+	"golang.org/x/sys/unix"
 )
 
 func WaitForProcess(pid int) error {
@@ -27,4 +29,12 @@ func Launch(root string) error {
 
 func removeUninstallerAfterExit(root string) error {
 	return nil
+}
+
+func availableSpace(root string) (uint64, error) {
+	var stats unix.Statfs_t
+	if err := unix.Statfs(root, &stats); err != nil {
+		return 0, err
+	}
+	return stats.Bavail * uint64(stats.Bsize), nil
 }

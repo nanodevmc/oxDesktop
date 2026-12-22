@@ -8,6 +8,8 @@ class ComponentChangesTests(unittest.TestCase):
     def test_package_changes_do_not_rebuild_client(self):
         for path in (
             'tools/ox_installer/src/main.rs',
+            'tools/oxdesktop-go/installer/files.go',
+            'tools/oxdesktop-go/proxy/server.go',
             'Telegram/SourceFiles/oxdesk/python/sdk_bootstrap.py',
             'Telegram/SourceFiles/oxdesk/rust/ox_ws_proxy_v2/src/main.rs',
             'Telegram/ThirdParty/DexTrace',
