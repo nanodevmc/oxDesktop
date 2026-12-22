@@ -26,6 +26,16 @@ func TestParseCommand(t *testing.T) {
 	}
 }
 
+func TestClientUpdaterArguments(t *testing.T) {
+	c, err := ParseCommand([]string{
+		"/SILENT", "/DIR=" + t.TempDir(), "/WAITPID=123",
+		"/SUPPRESSMSGBOXES", "/NORESTART", "/CLOSEAPPLICATIONS", "/RESTARTAPPLICATIONS", "/SP-",
+	}, "unused")
+	if err != nil || !c.Silent || !c.Restart || c.WaitPID != 123 {
+		t.Fatalf("updater arguments rejected: %+v %v", c, err)
+	}
+}
+
 func TestUninstallRejectsUnsafeManifest(t *testing.T) {
 	root := t.TempDir()
 	manifest := filepath.Join(root, manifestName)

@@ -12,10 +12,10 @@ import (
 )
 
 type Command struct {
-	Root                                    string
-	Components                              Components
-	Silent, Verify, Repair, Uninstall, Help bool
-	WaitPID                                 int
+	Root                                             string
+	Components                                       Components
+	Silent, Verify, Repair, Uninstall, Help, Restart bool
+	WaitPID                                          int
 }
 
 func ParseCommand(args []string, defaultRoot string) (Command, error) {
@@ -56,6 +56,8 @@ func ParseCommand(args []string, defaultRoot string) (Command, error) {
 			}
 			c.WaitPID = pid
 		case "/restartapplications":
+			c.Restart = true
+		case "/norestart", "/sp-", "/suppressmsgboxes", "/closeapplications":
 		default:
 			return c, fmt.Errorf("unknown option: %s", arg)
 		}
@@ -100,6 +102,11 @@ func Execute(ctx context.Context, archive *zip.Reader, c Command, language strin
 	}
 	if err := Integrate(c.Root, BundleVersion(archive), language); err != nil {
 		return fmt.Errorf("files installed, integration failed: %w", err)
+	}
+	if c.Restart {
+		if err := Launch(c.Root); err != nil {
+			return fmt.Errorf("launch client: %w", err)
+		}
 	}
 	return nil
 }

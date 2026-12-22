@@ -28,7 +28,9 @@ func WaitForProcess(pid int) error {
 }
 
 func Launch(root string) error {
-	return exec.Command(filepath.Join(root, "oxDesktop.exe")).Start()
+	cmd := exec.Command(filepath.Join(root, "oxDesktop.exe"))
+	cmd.Dir = root
+	return cmd.Start()
 }
 
 func availableSpace(root string) (uint64, error) {
