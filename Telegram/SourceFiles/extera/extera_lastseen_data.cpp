@@ -53,9 +53,10 @@ bool ObserveLastseen(QMap<quint64, int> &values, quint64 peerId, int timestamp) 
         std::sort(items.begin(), items.end(), [](const auto &a, const auto &b) {
             return a.second > b.second;
         });
+        items.resize(kMaxLastseenEntries);
         values.clear();
-        for (auto i = 0; i != kMaxLastseenEntries; ++i) {
-            values.insert(items[i].first, items[i].second);
+        for (const auto &item : items) {
+            values.insert(item.first, item.second);
         }
     }
     return true;
