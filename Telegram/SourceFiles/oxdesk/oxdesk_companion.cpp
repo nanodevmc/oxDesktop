@@ -1,6 +1,7 @@
 #include "oxdesk/oxdesk_companion.h"
 
 #include "oxdesk/oxdesk_companion_model.h"
+#include "oxdesk/oxdesk_companion_profile.h"
 #include "oxdesk/oxdesk_badges.h"
 #include "oxdesk/oxdesk_config.h"
 #include "apiwrap.h"
@@ -152,7 +153,6 @@ std::shared_ptr<FrameCache> PrepareFrames(
 	return frames;
 }
 
-constexpr auto kMaxProfileBytes = 8192;
 
 std::vector<QString> ModelNames() {
 	return {
@@ -211,57 +211,6 @@ std::vector<QString> SizeNames() {
 
 uint64 PeerIdValue(PeerData *peer) {
 	return uint64(peerToBareMTPInt(peer->id).v);
-}
-
-bool ReadAppearance(
-		const QByteArray &bytes,
-		uint64 id,
-		BadgeKind kind,
-		CompanionAppearance &result) {
-	if (bytes.size() > kMaxProfileBytes) {
-		return false;
-	}
-	const auto root = QJsonDocument::fromJson(bytes).object();
-	if (root.value(u"version"_q).toInt() != 1
-		|| root.value(u"id"_q).toString() != QString::number(id)
-		|| root.value(u"role"_q).toString() != CompanionRole(kind)) {
-		return false;
-	}
-	const auto value = root.value(u"appearance"_q).toObject();
-	const auto motion = value.value(u"motion"_q);
-	if (!motion.isBool()) {
-		return false;
-	}
-	auto parsed = CompanionAppearance{
-		.model = value.value(u"model"_q).toInt(-1),
-		.outfit = value.value(u"outfit"_q).toInt(-1),
-		.palette = value.value(u"palette"_q).toInt(-1),
-		.customColor = value.value(u"color"_q).toInt(-2),
-		.motion = motion.toBool(),
-		.size = value.value(u"size"_q).toInt(-1),
-	};
-	if (!CompanionAllowed(kind, parsed)) {
-		return false;
-	}
-	result = parsed;
-	return true;
-}
-
-QByteArray GitBlobHash(const QByteArray &bytes) {
-	return QCryptographicHash::hash(
-		QByteArray("blob ") + QByteArray::number(bytes.size()) + '\0' + bytes,
-		QCryptographicHash::Sha1).toHex();
-}
-
-bool ValidCompanionFile(const QByteArray &bytes, uint64 id) {
-	if (bytes.isEmpty() || bytes.size() > kMaxProfileBytes) {
-		return false;
-	}
-	const auto root = QJsonDocument::fromJson(bytes).object();
-	return root.value(u"version"_q).toInt() == 1
-		&& root.value(u"id"_q).toString() == QString::number(id)
-		&& !root.value(u"role"_q).toString().isEmpty()
-		&& root.value(u"appearance"_q).isObject();
 }
 
 class CompanionCache final : public QObject {

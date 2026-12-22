@@ -1,5 +1,7 @@
 #pragma once
 
+#include "oxdesk/oxdesk_icon_pack_metadata.h"
+
 #include <QtCore/QStringList>
 #include <QtGui/QImage>
 
@@ -12,14 +14,6 @@ class QRectF;
 
 namespace Extera::IconPacks {
 
-struct PackInfo {
-	QString id;
-	QString name;
-	QString author;
-	QString version;
-	QStringList resources;
-	int skipped = 0;
-};
 
 struct OperationResult {
 	PackInfo pack;

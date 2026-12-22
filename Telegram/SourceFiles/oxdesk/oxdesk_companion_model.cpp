@@ -1,7 +1,5 @@
 #include "oxdesk/oxdesk_companion_model.h"
 
-#include "oxdesk/oxdesk_badges.h"
-
 #include <QtGui/QMatrix4x4>
 #include <QtGui/QPainter>
 #include <QtGui/QImage>
@@ -45,9 +43,9 @@ constexpr Shape kShapes[] = {
 static_assert(std::size(kShapes) == kCompanionModelCount);
 
 struct Species {
-	uint32 primary;
-	uint32 light;
-	uint32 accent;
+	quint32 primary;
+	quint32 light;
+	quint32 accent;
 	float width;
 	float height;
 };
@@ -71,13 +69,13 @@ constexpr Species kSpecies[] = {
 };
 static_assert(std::size(kSpecies) == kCompanionModelCount);
 
-constexpr uint32 kPalettes[] = {
+constexpr quint32 kPalettes[] = {
 	0x5189dc, 0xe86545, 0x48ae8c, 0x3e8ecb, 0x9272d3,
 	0xdf6e9a, 0x518d57, 0x596887, 0xe5ac43,
 };
 static_assert(std::size(kPalettes) == kCompanionPaletteCount);
 
-QColor Color(uint32 rgb) {
+QColor Color(quint32 rgb) {
 	return QColor::fromRgb(rgb);
 }
 
@@ -574,62 +572,6 @@ void CompanionModel::setAppearance(CompanionAppearance appearance) {
 	default:
 		break;
 	}
-}
-
-CompanionAppearance CompanionForBadge(BadgeKind kind) {
-	switch (kind) {
-	case BadgeKind::Owner: return { 12, 4, 8 };
-	case BadgeKind::Developer: return { 5, 6, 4 };
-	case BadgeKind::Official: return { 9, 5, 3 };
-	case BadgeKind::Extera: return { 0, 1, 3 };
-	case BadgeKind::Bughelper: return { 11, 2, 2 };
-	case BadgeKind::Donor: return { 2, 3, 4 };
-	case BadgeKind::Custom: return { 1, 1, 4 };
-	case BadgeKind::Trusted: return { 14, 3, 4 };
-	case BadgeKind::None: return { 8, 0, 0 };
-	}
-	return {};
-}
-
-CompanionLimits CompanionLimitsForBadge(BadgeKind kind) {
-	switch (kind) {
-	case BadgeKind::Owner:
-	case BadgeKind::Developer: return { 15, 8, 9, true };
-	case BadgeKind::Official: return { 15, 7, 9, true };
-	case BadgeKind::Extera: return { 12, 7, 9, true };
-	case BadgeKind::Bughelper: return { 12, 5, 6, false };
-	case BadgeKind::Donor: return { 5, 4, 5, false };
-	case BadgeKind::Custom: return { 5, 3, 4, false };
-	case BadgeKind::Trusted: return { 15, 4, 5, false };
-	case BadgeKind::None: return {};
-	}
-	return {};
-}
-
-QString CompanionRole(BadgeKind kind) {
-	switch (kind) {
-	case BadgeKind::Owner: return u"owner"_q;
-	case BadgeKind::Developer: return u"developer"_q;
-	case BadgeKind::Official: return u"official"_q;
-	case BadgeKind::Extera: return u"extera"_q;
-	case BadgeKind::Bughelper: return u"bughelper"_q;
-	case BadgeKind::Donor: return u"donor"_q;
-	case BadgeKind::Custom: return u"custom"_q;
-	case BadgeKind::Trusted: return u"trusted"_q;
-	case BadgeKind::None: return {};
-	}
-	return {};
-}
-
-bool CompanionAllowed(BadgeKind kind, CompanionAppearance value) {
-	const auto limits = CompanionLimitsForBadge(kind);
-	return value.model >= 0 && value.model < limits.models
-		&& value.outfit >= 0 && value.outfit < limits.outfits
-		&& value.palette >= 0 && value.palette < limits.palettes
-		&& (value.customColor == -1
-			|| (limits.customColor
-				&& value.customColor >= 0 && value.customColor <= 0xffffff))
-		&& value.size >= 0 && value.size <= 2;
 }
 
 void CompanionModel::paint(

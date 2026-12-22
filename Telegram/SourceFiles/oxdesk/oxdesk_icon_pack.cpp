@@ -1,5 +1,6 @@
 #include "oxdesk/oxdesk_icon_pack.h"
 #include "oxdesk/oxdesk_icon_pack_validation.h"
+#include "oxdesk/oxdesk_icon_pack_metadata.h"
 
 #include "base/algorithm.h"
 #include "core/application.h"
@@ -50,8 +51,6 @@ using Validation::SafeSvg;
 
 constexpr auto kMetadataName = "metadata.json";
 constexpr auto kMaxArchiveBytes = 64LL * 1024 * 1024;
-constexpr auto kMaxMetadataBytes = 256LL * 1024;
-constexpr auto kMaxEntries = 3000U;
 constexpr auto kMaxTotalUnpacked = 100ULL * 1024 * 1024;
 constexpr auto kMaxEntryUnpacked = 10ULL * 1024 * 1024;
 constexpr auto kMaxCompressionRatio = 250ULL;
@@ -63,10 +62,6 @@ struct ZipEntry {
 	unz64_file_pos position = {};
 };
 
-struct ParsedPack {
-	PackInfo info;
-	QMap<QString, QString> icons;
-};
 
 struct Archive {
 	Archive() = default;
@@ -115,28 +110,6 @@ QString PacksDirectory() {
 		return path;
 	}();
 	return result;
-}
-
-QString EncodeActivePacks(const QStringList &ids) {
-	return u"v1:"_q + ids.join(QLatin1Char(','));
-}
-
-QStringList DecodeActivePacks(const QString &value) {
-	if (!value.startsWith(u"v1:"_q)) {
-		return {};
-	}
-	const auto encoded = value.mid(3);
-	return encoded.isEmpty()
-		? QStringList()
-		: encoded.split(QLatin1Char(','), Qt::SkipEmptyParts);
-}
-
-
-bool ValidPackId(const QString &id) {
-	return id.size() <= 128
-		&& !id.contains(u'/')
-		&& !id.contains(u',')
-		&& SafeRelativePath(id);
 }
 
 #ifdef Q_OS_WIN
@@ -204,19 +177,6 @@ void MigrateLegacyPacks(const QString &path) {
 	}
 }
 #endif // Q_OS_WIN
-
-bool SupportedImagePath(const QString &path) {
-	const auto suffix = QFileInfo(path).suffix().toLower();
-	return (suffix == u"png"_q)
-		|| (suffix == u"webp"_q)
-		|| (suffix == u"jpg"_q)
-		|| (suffix == u"jpeg"_q)
-		|| (suffix == u"svg"_q);
-}
-
-QString ZipError(const QString &message) {
-	return u"Invalid .icons archive: "_q + message;
-}
 
 // Minizip's default Windows fopen path conversion is locale-dependent. These
 // callbacks keep the original Unicode QFile path and give minizip a binary
@@ -343,70 +303,6 @@ bool ReadCurrentEntry(
 		ok = false;
 	}
 	return ok && quint64(result->size()) == info.uncompressed_size;
-}
-
-bool ParseMetadata(const QByteArray &bytes, ParsedPack *parsed, QString *error) {
-	if (bytes.isEmpty() || bytes.size() > kMaxMetadataBytes) {
-		*error = ZipError(u"metadata.json is missing, empty, or too large."_q);
-		return false;
-	}
-	const auto json = WithoutJsonComments(bytes);
-	if (json.isEmpty() || !HasUniqueJsonObjectKeys(json)) {
-		*error = ZipError(u"metadata.json contains duplicate keys or malformed strings."_q);
-		return false;
-	}
-	auto parseError = QJsonParseError();
-	const auto document = QJsonDocument::fromJson(json, &parseError);
-	if (parseError.error != QJsonParseError::NoError || !document.isObject()) {
-		*error = ZipError(u"metadata.json is not a valid JSON object."_q);
-		return false;
-	}
-	const auto root = document.object();
-	const auto packName = root.value(u"packName"_q).toString().trimmed();
-	const auto packId = root.value(u"packId"_q).toString().trimmed();
-	const auto author = root.value(u"author"_q).toString(u"Unknown"_q).trimmed();
-	const auto version = root.value(u"version"_q).toString(u"1.0"_q).trimmed();
-	const auto iconsValue = root.value(u"icons"_q);
-	if (!ValidPackId(packId)
-		|| packName.isEmpty()
-		|| packName.size() > 128
-		|| author.size() > 128
-		|| version.size() > 64
-		|| !iconsValue.isObject()
-		|| iconsValue.toObject().isEmpty()) {
-		*error = ZipError(u"metadata.json has invalid pack fields."_q);
-		return false;
-	}
-	parsed->info.id = packId;
-	parsed->info.name = packName;
-	parsed->info.author = author.isEmpty() ? u"Unknown"_q : author;
-	parsed->info.version = version.isEmpty() ? u"1.0"_q : version;
-	const auto icons = iconsValue.toObject();
-	if (icons.size() > int(kMaxEntries)) {
-		*error = ZipError(u"metadata.json contains too many icons."_q);
-		return false;
-	}
-	auto resourceNames = QSet<QString>();
-	auto paths = QHash<QString, QString>();
-	for (auto i = icons.begin(); i != icons.end(); ++i) {
-		const auto name = i.key();
-		const auto path = i.value().toString();
-		if (!ValidResourceName(name)
-			|| resourceNames.contains(name.toCaseFolded())
-			|| !SafeRelativePath(path)
-			|| !SupportedImagePath(path)) {
-			*error = ZipError(u"metadata.json contains an invalid icon mapping."_q);
-			return false;
-		}
-		resourceNames.insert(name.toCaseFolded());
-		const auto normalized = path.toCaseFolded();
-		if (!paths.contains(normalized)) {
-			paths.insert(normalized, path);
-		}
-		parsed->icons.insert(name, paths.value(normalized));
-	}
-	parsed->info.resources = parsed->icons.keys();
-	return true;
 }
 
 bool BuildArchiveIndex(const QString &path, Archive *archive, QString *error) {

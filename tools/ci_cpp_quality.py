@@ -6,12 +6,21 @@ import subprocess
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 SOURCES = (
+    ROOT / "Telegram/SourceFiles/oxdesk/oxdesk_shot_image.cpp",
+    ROOT / "Telegram/SourceFiles/oxdesk/oxdesk_changelog_parser.cpp",
     ROOT / "Telegram/SourceFiles/oxdesk/oxdesk_icon_pack_validation.cpp",
     ROOT / "Telegram/SourceFiles/oxdesk/oxdesk_update_version.cpp",
     ROOT / "Telegram/SourceFiles/oxdesk/oxdesk_plugin_qt_types.cpp",
     ROOT / "Telegram/SourceFiles/oxdesk/oxdesk_plugin_hash.cpp",
     ROOT / "Telegram/SourceFiles/oxdesk/oxdesk_lyrics_parser.cpp",
     ROOT / "Telegram/SourceFiles/oxdesk/oxdesk_media_hash.cpp",
+    ROOT / "Telegram/SourceFiles/oxdesk/oxdesk_icon_pack_metadata.cpp",
+    ROOT / "Telegram/SourceFiles/oxdesk/oxdesk_portable_settings.cpp",
+    ROOT / "Telegram/SourceFiles/extera/extera_strings_parser.cpp",
+    ROOT / "Telegram/SourceFiles/extera/extera_url_cleaner.cpp",
+    ROOT / "Telegram/SourceFiles/oxdesk/oxdesk_companion_rules.cpp",
+    ROOT / "Telegram/SourceFiles/oxdesk/oxdesk_companion_profile.cpp",
+    ROOT / "Telegram/SourceFiles/oxdesk/oxdesk_companion_model.cpp",
 )
 
 
