@@ -8,6 +8,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "api/api_peer_colors.h"
 
 #include "apiwrap.h"
+#include "oxdesk/oxdesk_bot_account.h"
 #include "data/data_peer.h"
 #include "ui/chat/chat_style.h"
 #include "ui/color_int_conversion.h"
@@ -23,6 +24,9 @@ constexpr auto kRequestEach = 3600 * crl::time(1000);
 PeerColors::PeerColors(not_null<ApiWrap*> api)
 : _api(&api->instance())
 , _timer([=] { request(); requestProfile(); }) {
+	if (Extera::BotAccount::Is(&api->session())) {
+		return;
+	}
 	request();
 	requestProfile();
 	_timer.callEach(kRequestEach);

@@ -9,6 +9,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 
 #include "api/api_text_entities.h"
 #include "apiwrap.h"
+#include "oxdesk/oxdesk_bot_account.h"
 #include "data/data_session.h"
 #include "main/main_session.h"
 
@@ -31,6 +32,9 @@ void AiComposeTones::refresh() {
 }
 
 void AiComposeTones::refreshWithHash(uint64 hash) {
+	if (Extera::BotAccount::Is(_session)) {
+		return;
+	}
 	if (_refreshRequestId) {
 		if (hash == 0) {
 			_pendingRefresh = PendingRefresh::Full;
