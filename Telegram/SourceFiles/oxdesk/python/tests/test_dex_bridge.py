@@ -43,6 +43,16 @@ def fixture(answer=True):
 
 
 class DexBridgeTests(unittest.TestCase):
+    def test_string_builder_appendable_bridge(self):
+        for isolated in (False, True):
+            with self.subTest(isolated=isolated):
+                module = dex_bridge.DexModule(fixture(), isolated=isolated)
+                heap, registry = module._vm._heap, module._vm._stub_registry
+                builder = heap.allocate("Ljava/lang/StringBuilder;", "")
+                append = registry["Ljava/lang/StringBuilder;->append(C)Ljava/lang/Appendable;"]
+                self.assertEqual(append([builder, ord("A")], heap, []).handle, builder)
+                append([builder, 0x03B1], heap, [])
+                self.assertEqual(heap.get_value(builder), "A\u03b1")
     def test_isolated_graphics_and_java_bindings(self):
         from types import SimpleNamespace
         import dex_isolated_graphics
