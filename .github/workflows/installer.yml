@@ -85,6 +85,12 @@ jobs:
           $version = Join-Path $dest 'version.txt'
           $changelog = Join-Path $dest 'changelog.txt'
           $revision = Join-Path $dest 'git-revision.txt'
+          python tests/revision_fixture.py $client payload/git-revision.txt
+          if ($LASTEXITCODE -ne 0) { throw 'Could not change fixture revision' }
+          $clientHash = (Get-FileHash $client).Hash
+          Invoke-Setup /VERIFY 1
+          if ((Get-FileHash $client).Hash -ne $clientHash) { throw 'Verify modified another commit' }
+          Copy-Item -LiteralPath payload/oxDesktop.exe -Destination $client -Force
           if ((Get-FileHash $revision).Hash -ne (Get-FileHash payload/git-revision.txt).Hash) { throw 'Installed revision differs' }
           if ((Get-Content $version -Raw).Trim() -ne (Get-Content ../../version.txt -Raw).Trim()) {
             throw 'Installed version does not match the package'
@@ -135,6 +141,11 @@ jobs:
           mkdir -p "$dest/tdata"
           echo keep > "$dest/tdata/profile"
           cmp payload/git-revision.txt "$dest/git-revision.txt"
+          python tests/revision_fixture.py "$dest/oxDesktop.AppImage" payload/git-revision.txt
+          client_hash=$(sha256sum "$dest/oxDesktop.AppImage")
+          if setup --verify; then exit 1; fi
+          test "$(sha256sum "$dest/oxDesktop.AppImage")" = "$client_hash"
+          cp payload/oxDesktop.AppImage "$dest/oxDesktop.AppImage"
           echo damaged > "$dest/git-revision.txt"
           if setup --verify; then exit 1; fi
           setup --silent --repair

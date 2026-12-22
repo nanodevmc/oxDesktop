@@ -212,6 +212,10 @@ fn generate_locales(out_dir: &Path) {
                             extract_json_val(&content, "folder_empty"),
                             extract_json_val(&content, "client_running"),
                             extract_json_val(&content, "process_check_failed"),
+                            extract_json_val(&content, "revision_unordered"),
+                            extract_json_val(&content, "revision_installer_newer"),
+                            extract_json_val(&content, "revision_installed_newer"),
+                            extract_json_val(&content, "revision_installer_label"),
                         ));
                     }
                 }
@@ -270,6 +274,10 @@ fn generate_locales(out_dir: &Path) {
     code.push_str("    pub folder_empty: &'static str,\n");
     code.push_str("    pub client_running: &'static str,\n");
     code.push_str("    pub process_check_failed: &'static str,\n");
+    code.push_str("    pub revision_unordered: &'static str,\n");
+    code.push_str("    pub revision_installer_newer: &'static str,\n");
+    code.push_str("    pub revision_installed_newer: &'static str,\n");
+    code.push_str("    pub revision_installer_label: &'static str,\n");
     code.push_str("}\n\n");
 
     code.push_str("pub static AVAILABLE_LOCALES: &[LocaleStrings] = &[\n");
@@ -311,6 +319,10 @@ fn generate_locales(out_dir: &Path) {
         code.push_str(&format!("        folder_empty: {:?},\n", loc.33));
         code.push_str(&format!("        client_running: {:?},\n", loc.34));
         code.push_str(&format!("        process_check_failed: {:?},\n", loc.35));
+        code.push_str(&format!("        revision_installed_newer: {:?},\n", loc.38));
+        code.push_str(&format!("        revision_installer_label: {:?},\n", loc.39));
+        code.push_str(&format!("        revision_installer_newer: {:?},\n", loc.37));
+        code.push_str(&format!("        revision_unordered: {:?},\n", loc.36));
         code.push_str("    },\n");
     }
     code.push_str("];\n");
