@@ -1,4 +1,4 @@
-module github.com/nanodevmc/oxdesktop-go-port
+module github.com/nanodevmc/oxdesktop-go
 
 go 1.24.0
 

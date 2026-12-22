@@ -4,8 +4,8 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/nanodevmc/oxdesktop-go-port/bundle"
-	"github.com/nanodevmc/oxdesktop-go-port/installer"
+	"github.com/nanodevmc/oxdesktop-go/bundle"
+	"github.com/nanodevmc/oxdesktop-go/installer"
 )
 
 func main() {
