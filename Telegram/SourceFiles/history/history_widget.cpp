@@ -12418,7 +12418,7 @@ void HistoryWidget::drawField(QPainter &p, const QRect &rect) {
 					auto shape = QPainterPath();
 					shape.addRoundedRect(surface, radius, radius);
 					p.save();
-					p.setClipPath(shape);
+					p.setClipPath(shape, Qt::IntersectClip);
 					if (glass && !seeThroughBars()) {
 						Window::SectionWidget::PaintBlurredBackdrop(
 							p,
@@ -12490,7 +12490,7 @@ void HistoryWidget::drawField(QPainter &p, const QRect &rect) {
 					auto shape = QPainterPath();
 					shape.addRoundedRect(surface, radius, radius);
 					p.save();
-					p.setClipPath(shape);
+					p.setClipPath(shape, Qt::IntersectClip);
 					if (glass && !seeThroughBars()) {
 						Window::SectionWidget::PaintBlurredBackdrop(
 							p,

@@ -6290,7 +6290,7 @@ void ComposeControls::paintBackground(QPainter &p, QRect full, QRect clip) {
 			surface.height() / 2.,
 			double(style::ConvertScale(28)));
 		auto hq = PainterHighQualityEnabler(p);
-		p.setClipRect(clip);
+		p.setClipRect(clip, Qt::IntersectClip);
 		p.setPen(Qt::NoPen);
 
 		auto shape = QPainterPath();
