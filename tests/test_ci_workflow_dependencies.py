@@ -26,7 +26,7 @@ class WorkflowDependencyTests(unittest.TestCase):
         self.assertLess(wait, mtimes)
         self.assertLess(mtimes, build)
         self.assertIn("wait: [build_tree, sync_version, restore_sccache]", workflow[wait:check])
-        self.assertIn("wait: [cargo_release, source_mtimes, check_restored_sccache]",
+        self.assertIn("wait: [source_mtimes, check_restored_sccache]",
                       workflow[mtimes:build])
 
     def test_linux_restores_before_applying_source_times(self):
