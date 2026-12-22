@@ -163,12 +163,9 @@ func (s *dialogState) start(hwnd uintptr, action string) {
 	}
 	s.command.Verify = action == "verify"
 	if action != "verify" {
-		if data, err := os.ReadFile(filepath.Join(s.command.Root, "version.txt")); err == nil {
-			header, _, _ := strings.Cut(string(data), "\n")
-			if version, ok := VersionFromHeader(header); ok && IsDowngrade(version, BundleVersion(s.archive)) {
-				if message(hwnd, s.locale["downgrade_title"], s.locale["downgrade_msg"], 0x34) != 6 {
-					return
-				}
+		if WouldDowngrade(s.command.Root, s.archive) {
+			if message(hwnd, s.locale["downgrade_title"], s.locale["downgrade_msg"], 0x34) != 6 {
+				return
 			}
 		}
 		if err := EnsureClientClosed(s.command.Root); err != nil {
