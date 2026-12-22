@@ -48,9 +48,25 @@ Baseline: Telegram Desktop v7.5.3, commit 2ace1e894515be4cf8c9e9c69347346404effe
 | `oxdesk_lyrics_parser.cpp / oxdesk_lyrics_parser.h` | ParseLrc | Timestamp and malformed lines | Implemented parser tests |
 | `oxdesk_media_hash.cpp / oxdesk_media_hash.h` | ComputeFileHash | Sampled file changes | Implemented temporary-file tests |
 
+## Extera modules
+
+| Module | Risk | Coverage |
+| --- | --- | --- |
+| extera_math_parser | Invalid expressions, recursion, non-finite results | Unit tests and fuzzing |
+| extera_strings_parser | Truncated escapes and Unicode | Unit tests and fuzzing |
+| extera_url_cleaner | Query encoding and retained parameters | Unit and randomized tests |
+| extera_regdate | Embedded table, interpolation and boundaries | Resource-backed unit tests |
+| extera_lastseen_data | Invalid records, stale timestamps and retention | Unit tests and fuzzing |
+| extera_lang | Translation loading and integration | Parser covered; UI integration pending |
+| extera_utils | Math and URL integration, time zones and currency | Math and URL helpers covered; remaining features pending |
+| extera_plugins, extera_plugins_ui | Plugin lifecycle and UI bridges | Separate SDK and isolation workflows; native UI integration pending |
+| extera_feed, extera_menu, extera_navigation, extera_search_filter | Navigation and selection | Client integration pending |
+| extera_ai_chat, extera_ip_info, extera_platform, extera_security | Network, platform and confirmation flows | Client integration pending |
+| extera_ghost, extera_round_video, extera_streamer, extera_lastseen | Privacy, playback and persistence | Last-seen data covered; client integration pending |
+
 ## Scope and limitations
 
-The standalone target compiles 16 production translation units. It covers icon validation and metadata, portable settings, changelog and lyrics parsing, URL cleanup, string parsing, plugin argument conversion and hashing, media hashing, companion rules, profiles and rendering, and screenshot cropping. The client links these same implementations.
+The standalone target compiles 18 production translation units. It covers icon validation and metadata, portable settings, changelog and lyrics parsing, URL cleanup, string parsing, plugin argument conversion and hashing, media hashing, companion rules, profiles and rendering, screenshot cropping, mathematical expressions and registration date estimation and local last-seen persistence. The client links these same implementations.
 
 The table above also lists proposed integration tests for the remaining client-dependent code. Those entries are not implemented coverage. In particular, plugin UI and session integration, network requests, installer behavior and platform services require the full client or controlled integration environments.
 

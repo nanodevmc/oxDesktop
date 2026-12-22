@@ -2217,6 +2217,8 @@ PRIVATE
     oxdesk/oxdesk_portable_settings.cpp
     oxdesk/oxdesk_portable_settings.h
     oxdesk/oxdesk_config.h
+    extera/extera_lastseen_data.cpp
+    extera/extera_lastseen_data.h
     extera/extera_lastseen.cpp
     extera/extera_lastseen.h
     oxdesk/oxdesk_bot_account.cpp

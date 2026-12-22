@@ -15,14 +15,14 @@ namespace Extera::RegDate {
 namespace {
 
 struct EpochMarker {
-	uint64 id;
+	quint64 id;
 	int year;
 	int month;
 };
 
 struct RegDatePoint {
-	uint64 id = 0;
-	int64 timestamp = 0;
+	quint64 id = 0;
+	qint64 timestamp = 0;
 };
 
 constexpr auto kEpochs = std::array{
@@ -79,7 +79,7 @@ constexpr auto kEpochs = std::array{
 }
 
 [[nodiscard]] std::vector<RegDatePoint> LoadRegDatePoints() {
-	QFile file(u":/extera/registration_dates.bin"_q);
+	QFile file(QStringLiteral(":/extera/registration_dates.bin"));
 	if (!file.open(QIODevice::ReadOnly)) {
 		return {};
 	}
@@ -99,7 +99,7 @@ constexpr auto kEpochs = std::array{
 		const auto id = it.key().toULongLong(&ok);
 		const auto ts = it.value().toInteger();
 		if (ok && ts > 0) {
-			result.push_back({ id, int64(ts) });
+			result.push_back({ id, qint64(ts) });
 		}
 	}
 	std::sort(result.begin(), result.end(), [](const auto &a, const auto &b) {
@@ -113,7 +113,7 @@ constexpr auto kEpochs = std::array{
 	return kTable;
 }
 
-[[nodiscard]] Estimation EstimateFromFallback(uint64 userId) {
+[[nodiscard]] Estimation EstimateFromFallback(quint64 userId) {
 	if (userId < 1000ULL) {
 		return Estimation{ .year = 2013, .month = 8, .approximate = false };
 	}
@@ -135,7 +135,7 @@ constexpr auto kEpochs = std::array{
 
 } // namespace
 
-std::optional<Estimation> Estimate(uint64 userId) {
+std::optional<Estimation> Estimate(quint64 userId) {
 	if (userId == 0 || userId > 20000000000ULL) {
 		return std::nullopt;
 	}
@@ -148,11 +148,11 @@ std::optional<Estimation> Estimate(uint64 userId) {
 		table.begin(),
 		table.end(),
 		userId,
-		[](const RegDatePoint &point, uint64 id) {
+		[](const RegDatePoint &point, quint64 id) {
 			return point.id < id;
 		});
 
-	auto timestamp = int64(0);
+	auto timestamp = qint64(0);
 	auto approximate = true;
 	if (it != table.end() && it->id == userId) {
 		timestamp = it->timestamp;
@@ -169,12 +169,12 @@ std::optional<Estimation> Estimate(uint64 userId) {
 			? double(userId - from.id) / spanIds
 			: 0.0;
 		timestamp = from.timestamp
-			+ int64(double(to.timestamp - from.timestamp) * ratio);
+			+ qint64(double(to.timestamp - from.timestamp) * ratio);
 	}
 
 	const auto date = QDateTime::fromSecsSinceEpoch(
 		timestamp,
-		QTimeZone::utc()).date();
+		Qt::UTC).date();
 	if (!date.isValid()) {
 		return EstimateFromFallback(userId);
 	}
@@ -185,7 +185,7 @@ std::optional<Estimation> Estimate(uint64 userId) {
 	};
 }
 
-QString FormatEstimation(uint64 userId) {
+QString FormatEstimation(quint64 userId) {
 	const auto est = Estimate(userId);
 	if (!est) {
 		return QString();

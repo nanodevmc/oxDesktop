@@ -17,6 +17,8 @@ SOURCES = (
     ROOT / "Telegram/SourceFiles/oxdesk/oxdesk_icon_pack_metadata.cpp",
     ROOT / "Telegram/SourceFiles/oxdesk/oxdesk_portable_settings.cpp",
     ROOT / "Telegram/SourceFiles/extera/extera_strings_parser.cpp",
+    ROOT / "Telegram/SourceFiles/extera/extera_lastseen_data.cpp",
+    ROOT / "Telegram/SourceFiles/extera/extera_regdate.cpp",
     ROOT / "Telegram/SourceFiles/extera/extera_math_parser.cpp",
     ROOT / "Telegram/SourceFiles/extera/extera_url_cleaner.cpp",
     ROOT / "Telegram/SourceFiles/oxdesk/oxdesk_companion_rules.cpp",

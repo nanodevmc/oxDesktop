@@ -11,7 +11,7 @@ struct Estimation {
 	bool approximate = true;
 };
 
-[[nodiscard]] std::optional<Estimation> Estimate(uint64 userId);
-[[nodiscard]] QString FormatEstimation(uint64 userId);
+[[nodiscard]] std::optional<Estimation> Estimate(quint64 userId);
+[[nodiscard]] QString FormatEstimation(quint64 userId);
 
 } // namespace Extera::RegDate

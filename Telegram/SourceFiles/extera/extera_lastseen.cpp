@@ -1,4 +1,5 @@
 ﻿#include "extera/extera_lastseen.h"
+#include "extera/extera_lastseen_data.h"
 
 #include "oxdesk/oxdesk_config.h"
 
@@ -21,7 +22,6 @@ namespace Extera::Lastseen {
 namespace {
 
 constexpr auto kSaveDelay = crl::time(3000);
-constexpr auto kMaxEntries = 5000;
 
 class Store final {
 public:
@@ -56,19 +56,7 @@ void Store::load() {
 	if (!file.open(QIODevice::ReadOnly)) {
 		return;
 	}
-	const auto document = QJsonDocument::fromJson(file.readAll());
-	if (!document.isObject()) {
-		return;
-	}
-	const auto object = document.object();
-	for (auto i = object.constBegin(); i != object.constEnd(); ++i) {
-		auto ok = false;
-		const auto peerId = i.key().toULongLong(&ok);
-		const auto timestamp = i.value().toInt();
-		if (ok && timestamp > 0) {
-			_values.insert(peerId, timestamp);
-		}
-	}
+	_values = ReadLastseenValues(file.readAll());
 }
 
 void Store::scheduleSave() {
@@ -80,24 +68,8 @@ void Store::observe(quint64 peerId, int timestamp) {
 		return;
 	}
 	load();
-	const auto i = _values.find(peerId);
-	if (i != _values.end() && i.value() >= timestamp) {
+	if (!ObserveLastseen(_values, peerId, timestamp)) {
 		return;
-	}
-	_values.insert(peerId, timestamp);
-	if (_values.size() > kMaxEntries) {
-		auto items = std::vector<std::pair<quint64, int>>();
-		items.reserve(_values.size());
-		for (auto i = _values.constBegin(); i != _values.constEnd(); ++i) {
-			items.emplace_back(i.key(), i.value());
-		}
-		std::sort(items.begin(), items.end(), [](const auto &a, const auto &b) {
-			return a.second > b.second;
-		});
-		_values.clear();
-		for (auto i = 0; i != int(kMaxEntries); ++i) {
-			_values.insert(items[i].first, items[i].second);
-		}
 	}
 	scheduleSave();
 }
@@ -114,11 +86,7 @@ void Store::saveNow() {
 	if (!_loaded || _path.isEmpty()) {
 		return;
 	}
-	auto object = QJsonObject();
-	for (auto i = _values.constBegin(); i != _values.constEnd(); ++i) {
-		object.insert(QString::number(i.key()), i.value());
-	}
-	const auto bytes = QJsonDocument(object).toJson(QJsonDocument::Compact);
+	const auto bytes = WriteLastseenValues(_values);
 	QDir().mkpath(QFileInfo(_path).absolutePath());
 	auto file = QSaveFile(_path);
 	if (!file.open(QIODevice::WriteOnly)) {
