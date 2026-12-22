@@ -11,6 +11,8 @@
 #include "styles/style_boxes.h"
 #include "styles/style_layers.h"
 
+#include <limits>
+
 #ifdef Q_OS_WIN
 #include "base/platform/win/base_windows_winrt.h"
 
@@ -55,18 +57,31 @@ void Render(
 		using namespace winrt::Windows::Storage;
 		using namespace winrt::Windows::Storage::Streams;
 		const auto native = QDir::toNativeSeparators(path).toStdWString();
-		auto document = std::optional<PdfDocument>();
+		auto document = PdfDocument(nullptr);
 		base::WinRT::Try([&] {
-			const auto file = StorageFile::GetFileFromPathAsync(
-				winrt::hstring(native)).get();
-			document = PdfDocument::LoadFromFileAsync(file).get();
+			const auto fileRequest = StorageFile::GetFileFromPathAsync(
+				winrt::hstring(native));
+			if (!fileRequest) {
+				return;
+			}
+			const auto file = fileRequest.get();
+			if (!file) {
+				return;
+			}
+			const auto request = PdfDocument::LoadFromFileAsync(file);
+			if (request) {
+				document = request.get();
+			}
 		});
 		if (cancelled && cancelled->load(std::memory_order_relaxed)) {
 			return;
 		}
-		const auto count = document
-			? std::min(int(document->PageCount()), kMaxPages)
-			: 0;
+		auto count = 0;
+		if (document) {
+			base::WinRT::Try([&] {
+				count = int(std::min(document.PageCount(), uint32_t(kMaxPages)));
+			});
+		}
 		crl::on_main([=] { counted(count); });
 		if (!document || count <= 0) {
 			return;
@@ -77,17 +92,31 @@ void Render(
 			}
 			auto image = QImage();
 			base::WinRT::Try([&] {
-				const auto page = document->GetPage(uint32_t(i));
+				const auto page = document.GetPage(uint32_t(i));
+				if (!page) {
+					return;
+				}
 				auto stream = InMemoryRandomAccessStream();
 				auto options = PdfPageRenderOptions();
 				options.DestinationWidth(uint32_t(width));
-				page.RenderToStreamAsync(stream, options).get();
-				const auto size = uint32_t(stream.Size());
-				if (!size) {
+				const auto render = page.RenderToStreamAsync(stream, options);
+				if (!render) {
 					return;
 				}
-				auto reader = DataReader(stream.GetInputStreamAt(0));
-				reader.LoadAsync(size).get();
+				render.get();
+				const auto size = stream.Size();
+				if (!size || size > uint64_t(std::numeric_limits<int>::max())) {
+					return;
+				}
+				const auto input = stream.GetInputStreamAt(0);
+				if (!input) {
+					return;
+				}
+				auto reader = DataReader(input);
+				const auto load = reader.LoadAsync(uint32_t(size));
+				if (!load || load.get() != size) {
+					return;
+				}
 				auto bytes = std::vector<uint8_t>(size);
 				reader.ReadBytes(bytes);
 				image = QImage::fromData(
