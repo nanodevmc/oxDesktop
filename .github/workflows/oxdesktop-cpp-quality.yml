@@ -38,7 +38,7 @@ jobs:
           if-no-files-found: warn
 
   tests:
-    name: C++ tests Р В РІР‚в„ўР вЂ™Р’В· ${{ matrix.name }}
+    name: C++ tests - ${{ matrix.name }}
     needs: analyze
     runs-on: ${{ matrix.os }}
     strategy:
@@ -85,7 +85,7 @@ jobs:
           if-no-files-found: warn
 
   sanitizers:
-    name: Clang Р В РІР‚в„ўР вЂ™Р’В· ${{ matrix.sanitizer }}
+    name: Clang - ${{ matrix.sanitizer }}
     needs: analyze
     runs-on: ubuntu-latest
     strategy:
@@ -181,8 +181,8 @@ jobs:
       - name: Report own instrumented sources
         run: |
           llvm-profdata merge -sparse build/cpp/profiles/*.profraw -o build/cpp/coverage.profdata
-          llvm-cov report build/cpp/oxdesktop_cpp_tests -instr-profile=build/cpp/coverage.profdata Telegram/SourceFiles/oxdesk/oxdesk_shot_image.cpp Telegram/SourceFiles/oxdesk/oxdesk_changelog_parser.cpp Telegram/SourceFiles/oxdesk/oxdesk_icon_pack_validation.cpp Telegram/SourceFiles/oxdesk/oxdesk_update_version.cpp Telegram/SourceFiles/oxdesk/oxdesk_plugin_qt_types.cpp Telegram/SourceFiles/oxdesk/oxdesk_plugin_hash.cpp Telegram/SourceFiles/oxdesk/oxdesk_lyrics_parser.cpp Telegram/SourceFiles/oxdesk/oxdesk_media_hash.cpp Telegram/SourceFiles/oxdesk/oxdesk_icon_pack_metadata.cpp Telegram/SourceFiles/oxdesk/oxdesk_portable_settings.cpp Telegram/SourceFiles/extera/extera_strings_parser.cpp Telegram/SourceFiles/extera/extera_url_cleaner.cpp Telegram/SourceFiles/oxdesk/oxdesk_companion_rules.cpp Telegram/SourceFiles/oxdesk/oxdesk_companion_profile.cpp Telegram/SourceFiles/oxdesk/oxdesk_companion_model.cpp | tee build/cpp/coverage.txt
-          llvm-cov export -format=lcov build/cpp/oxdesktop_cpp_tests -instr-profile=build/cpp/coverage.profdata Telegram/SourceFiles/oxdesk/oxdesk_shot_image.cpp Telegram/SourceFiles/oxdesk/oxdesk_changelog_parser.cpp Telegram/SourceFiles/oxdesk/oxdesk_icon_pack_validation.cpp Telegram/SourceFiles/oxdesk/oxdesk_update_version.cpp Telegram/SourceFiles/oxdesk/oxdesk_plugin_qt_types.cpp Telegram/SourceFiles/oxdesk/oxdesk_plugin_hash.cpp Telegram/SourceFiles/oxdesk/oxdesk_lyrics_parser.cpp Telegram/SourceFiles/oxdesk/oxdesk_media_hash.cpp Telegram/SourceFiles/oxdesk/oxdesk_icon_pack_metadata.cpp Telegram/SourceFiles/oxdesk/oxdesk_portable_settings.cpp Telegram/SourceFiles/extera/extera_strings_parser.cpp Telegram/SourceFiles/extera/extera_url_cleaner.cpp Telegram/SourceFiles/oxdesk/oxdesk_companion_rules.cpp Telegram/SourceFiles/oxdesk/oxdesk_companion_profile.cpp Telegram/SourceFiles/oxdesk/oxdesk_companion_model.cpp > build/cpp/coverage.info
+          llvm-cov report build/cpp/oxdesktop_cpp_tests -instr-profile=build/cpp/coverage.profdata Telegram/SourceFiles/oxdesk/oxdesk_shot_image.cpp Telegram/SourceFiles/oxdesk/oxdesk_changelog_parser.cpp Telegram/SourceFiles/oxdesk/oxdesk_icon_pack_validation.cpp Telegram/SourceFiles/oxdesk/oxdesk_update_version.cpp Telegram/SourceFiles/oxdesk/oxdesk_plugin_qt_types.cpp Telegram/SourceFiles/oxdesk/oxdesk_plugin_hash.cpp Telegram/SourceFiles/oxdesk/oxdesk_lyrics_parser.cpp Telegram/SourceFiles/oxdesk/oxdesk_media_hash.cpp Telegram/SourceFiles/oxdesk/oxdesk_icon_pack_metadata.cpp Telegram/SourceFiles/oxdesk/oxdesk_portable_settings.cpp Telegram/SourceFiles/extera/extera_strings_parser.cpp Telegram/SourceFiles/extera/extera_math_parser.cpp Telegram/SourceFiles/extera/extera_url_cleaner.cpp Telegram/SourceFiles/oxdesk/oxdesk_companion_rules.cpp Telegram/SourceFiles/oxdesk/oxdesk_companion_profile.cpp Telegram/SourceFiles/oxdesk/oxdesk_companion_model.cpp | tee build/cpp/coverage.txt
+          llvm-cov export -format=lcov build/cpp/oxdesktop_cpp_tests -instr-profile=build/cpp/coverage.profdata Telegram/SourceFiles/oxdesk/oxdesk_shot_image.cpp Telegram/SourceFiles/oxdesk/oxdesk_changelog_parser.cpp Telegram/SourceFiles/oxdesk/oxdesk_icon_pack_validation.cpp Telegram/SourceFiles/oxdesk/oxdesk_update_version.cpp Telegram/SourceFiles/oxdesk/oxdesk_plugin_qt_types.cpp Telegram/SourceFiles/oxdesk/oxdesk_plugin_hash.cpp Telegram/SourceFiles/oxdesk/oxdesk_lyrics_parser.cpp Telegram/SourceFiles/oxdesk/oxdesk_media_hash.cpp Telegram/SourceFiles/oxdesk/oxdesk_icon_pack_metadata.cpp Telegram/SourceFiles/oxdesk/oxdesk_portable_settings.cpp Telegram/SourceFiles/extera/extera_strings_parser.cpp Telegram/SourceFiles/extera/extera_math_parser.cpp Telegram/SourceFiles/extera/extera_url_cleaner.cpp Telegram/SourceFiles/oxdesk/oxdesk_companion_rules.cpp Telegram/SourceFiles/oxdesk/oxdesk_companion_profile.cpp Telegram/SourceFiles/oxdesk/oxdesk_companion_model.cpp > build/cpp/coverage.info
           cat build/cpp/coverage.txt >> "$GITHUB_STEP_SUMMARY"
       - name: Upload coverage and logs
         if: always()
