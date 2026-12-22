@@ -1,0 +1,1 @@
+The release build places client.zip in this directory before compiling.
