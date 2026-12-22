@@ -182,7 +182,7 @@ void MigrateLegacyPacks(const QString &path) {
 // callbacks keep the original Unicode QFile path and give minizip a binary
 // seekable stream on every platform.
 voidpf ZCALLBACK OpenZipFile(voidpf opaque, const void*, int mode) {
-	if (mode & ZLIB_FILEFUNC_MODE_WRITE) {
+	if (!opaque || (mode & ZLIB_FILEFUNC_MODE_WRITE)) {
 		return nullptr;
 	}
 	const auto path = static_cast<const QString*>(opaque);
@@ -195,6 +195,9 @@ voidpf ZCALLBACK OpenZipFile(voidpf opaque, const void*, int mode) {
 
 uLong ZCALLBACK ReadZipFile(voidpf, voidpf stream, void *buffer, uLong size) {
 	const auto file = static_cast<QFile*>(stream);
+	if (!file || !buffer) {
+		return 0;
+	}
 	const auto count = file->read(static_cast<char*>(buffer), qint64(size));
 	return (count < 0) ? 0 : uLong(count);
 }
@@ -204,7 +207,9 @@ uLong ZCALLBACK WriteZipFile(voidpf, voidpf, const void*, uLong) {
 }
 
 ZPOS64_T ZCALLBACK TellZipFile(voidpf, voidpf stream) {
-	return ZPOS64_T(static_cast<QFile*>(stream)->pos());
+	const auto file = static_cast<QFile*>(stream);
+	const auto position = file ? file->pos() : -1;
+	return (position < 0) ? ZPOS64_T(-1) : ZPOS64_T(position);
 }
 
 long ZCALLBACK SeekZipFile(
@@ -213,6 +218,9 @@ long ZCALLBACK SeekZipFile(
 		ZPOS64_T offset,
 		int origin) {
 	auto file = static_cast<QFile*>(stream);
+	if (!file) {
+		return -1;
+	}
 	const auto delta = qint64(offset);
 	auto base = qint64(0);
 	switch (origin) {
@@ -240,7 +248,8 @@ int ZCALLBACK CloseZipFile(voidpf, voidpf stream) {
 }
 
 int ZCALLBACK ErrorZipFile(voidpf, voidpf stream) {
-	return static_cast<QFile*>(stream)->error() != QFileDevice::NoError;
+	const auto file = static_cast<QFile*>(stream);
+	return !file || file->error() != QFileDevice::NoError;
 }
 
 unzFile OpenZip(const QString &path) {
