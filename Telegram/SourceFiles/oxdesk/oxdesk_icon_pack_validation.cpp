@@ -135,7 +135,7 @@ bool HasUniqueJsonObjectKeys(const QByteArray &json) {
 			if (containers.size() >= 128) {
 				return false;
 			}
-			containers.push_back({ .object = (c == '{'), .expectKey = (c == '{') });
+			containers.push_back({ .object = (c == '{'), .expectKey = (c == '{'), .keys = {} });
 		} else if ((c == '}' || c == ']') && !containers.empty()) {
 			containers.pop_back();
 		} else if (c == ',' && !containers.empty() && containers.back().object) {
