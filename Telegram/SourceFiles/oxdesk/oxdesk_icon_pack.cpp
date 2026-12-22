@@ -253,20 +253,25 @@ long ZCALLBACK SeekZipFile(
 		ZPOS64_T offset,
 		int origin) {
 	auto file = static_cast<QFile*>(stream);
-	auto target = qint64(offset);
+	const auto delta = qint64(offset);
+	auto base = qint64(0);
 	switch (origin) {
 	case ZLIB_FILEFUNC_SEEK_CUR:
-		target += file->pos();
+		base = file->pos();
 		break;
 	case ZLIB_FILEFUNC_SEEK_END:
-		target += file->size();
+		base = file->size();
 		break;
 	case ZLIB_FILEFUNC_SEEK_SET:
 		break;
 	default:
 		return -1;
 	}
-	return file->seek(target) ? 0 : -1;
+	if (base < 0 || delta < -base
+		|| delta > std::numeric_limits<qint64>::max() - base) {
+		return -1;
+	}
+	return file->seek(base + delta) ? 0 : -1;
 }
 
 int ZCALLBACK CloseZipFile(voidpf, voidpf stream) {
