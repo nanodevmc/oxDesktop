@@ -251,7 +251,9 @@ public:
 		auto result = CompanionForBadge(kind);
 		const auto i = _files.find(id);
 		if (i != end(_files)) {
-			ReadAppearance(i->second, id, kind, result);
+			if (!ReadAppearance(i->second, id, kind, result)) {
+				return CompanionForBadge(kind);
+			}
 		}
 		return result;
 	}

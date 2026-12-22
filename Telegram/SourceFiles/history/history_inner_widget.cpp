@@ -3361,7 +3361,6 @@ void HistoryInner::showContextMenu(QContextMenuEvent *e, bool showFromTouch) {
 					int max) -> HistoryItemsList {
 				auto current = from;
 				auto collected = HistoryItemsList();
-				collected.reserve(max);
 				collected.push_back(from);
 				collected.push_back(to);
 				const auto toId = to->fullId();
