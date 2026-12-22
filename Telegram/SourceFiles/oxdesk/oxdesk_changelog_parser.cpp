@@ -13,7 +13,7 @@ namespace Extera::Changelog {
 	auto currentLang = (LanguageBlock*)nullptr;
 	auto currentSub = (SubBlock*)nullptr;
 
-	auto ensureRelease = [&](const QString &ver, const QString &dateStr) {
+	auto ensureRelease = [&](const QString &ver, const QString &dateStr) -> StructuredRelease & {
 		result.push_back({
 			.version = ver,
 			.date = QDate::fromString(dateStr,
@@ -24,51 +24,54 @@ namespace Extera::Changelog {
 		currentRelease = &result.back();
 		currentLang = nullptr;
 		currentSub = nullptr;
+		return result.back();
 	};
 
-	auto ensureLang = [&](const QString &code, const QString &title) {
-		if (!currentRelease) {
-			ensureRelease(fallbackVersion, QString());
-		}
-		for (auto &l : currentRelease->languages) {
-			if (l.lang.compare(code, Qt::CaseInsensitive) == 0) {
-				currentLang = &l;
+	auto ensureLang = [&](const QString &code, const QString &title) -> LanguageBlock & {
+		auto &release = currentRelease
+			? *currentRelease
+			: ensureRelease(fallbackVersion, QString());
+		for (auto &language : release.languages) {
+			if (language.lang.compare(code, Qt::CaseInsensitive) == 0) {
+				currentLang = &language;
 				currentSub = nullptr;
-				return;
+				return language;
 			}
 		}
-		currentRelease->languages.push_back({
+		release.languages.push_back({
 			.lang = code.toLower(),
 			.title = title,
 			.subblocks = {},
 			.miscItems = {},
 		});
-		currentLang = &currentRelease->languages.back();
+		currentLang = &release.languages.back();
 		currentSub = nullptr;
+		return *currentLang;
 	};
 
 	auto ensureSub = [&](const QString &category, const QString &header) {
-		if (!currentLang) {
+		auto defaultLang = [&]() -> LanguageBlock & {
 			const auto isRu = category == QStringLiteral("Added")
 				? header.contains(QString::fromUtf8("\xD0\x94\xD0\xBE\xD0\xB1\xD0\xB0\xD0\xB2"))
 				: (header.contains(QString::fromUtf8("\xD0\x98\xD1\x81\xD0\xBF\xD1\x80\xD0\xB0\xD0\xB2"))
 					|| header.contains(QString::fromUtf8("\xD0\x9E\xD0\xB1\xD0\xBD\xD0\xBE\xD0\xB2")));
-			ensureLang(
+			return ensureLang(
 				isRu ? QStringLiteral("ru") : QStringLiteral("en"),
 				isRu ? QString::fromUtf8("\xD0\xA0\xD1\x83\xD1\x81\xD1\x81\xD0\xBA\xD0\xB8\xD0\xB9") : QStringLiteral("English"));
-		}
-		for (auto &s : currentLang->subblocks) {
+		};
+		auto &language = currentLang ? *currentLang : defaultLang();
+		for (auto &s : language.subblocks) {
 			if (s.category == category) {
 				currentSub = &s;
 				return;
 			}
 		}
-		currentLang->subblocks.push_back({
+		language.subblocks.push_back({
 			.category = category,
 			.header = header,
 			.items = {},
 		});
-		currentSub = &currentLang->subblocks.back();
+		currentSub = &language.subblocks.back();
 	};
 
 	for (auto line : lines) {

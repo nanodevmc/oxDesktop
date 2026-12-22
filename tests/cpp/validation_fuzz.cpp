@@ -1,3 +1,4 @@
+#include "extera/extera_math_parser.h"
 #include "extera/extera_strings_parser.h"
 #include "extera/extera_url_cleaner.h"
 #include "oxdesk/oxdesk_changelog_parser.h"
@@ -11,6 +12,7 @@
 #include <QtCore/QJsonArray>
 #include <QtCore/QJsonDocument>
 
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 
@@ -87,6 +89,10 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size) {
         if (release.version.isEmpty()) {
             __builtin_trap();
         }
+    }
+    const auto math = Extera::ParseMathExpression(text);
+    if (math && !std::isfinite(*math)) {
+        __builtin_trap();
     }
     const auto cleaned = Extera::CleanUrl(text);
     if (Extera::CleanUrl(cleaned) != cleaned) {

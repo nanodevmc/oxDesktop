@@ -29,6 +29,6 @@ struct CompanionLimits {
 [[nodiscard]] CompanionAppearance CompanionForBadge(BadgeKind kind);
 [[nodiscard]] CompanionLimits CompanionLimitsForBadge(BadgeKind kind);
 [[nodiscard]] QString CompanionRole(BadgeKind kind);
-[[nodiscard]] bool CompanionAllowed(BadgeKind kind, CompanionAppearance value);
+[[nodiscard]] bool CompanionAllowed(BadgeKind kind, const CompanionAppearance &value);
 
 } // namespace Extera

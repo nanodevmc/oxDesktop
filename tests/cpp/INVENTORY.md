@@ -50,7 +50,7 @@ Baseline: Telegram Desktop v7.5.3, commit 2ace1e894515be4cf8c9e9c69347346404effe
 
 ## Scope and limitations
 
-The standalone target compiles 15 production translation units. It covers icon validation and metadata, portable settings, changelog and lyrics parsing, URL cleanup, string parsing, plugin argument conversion and hashing, media hashing, companion rules, profiles and rendering, and screenshot cropping. The client links these same implementations.
+The standalone target compiles 16 production translation units. It covers icon validation and metadata, portable settings, changelog and lyrics parsing, URL cleanup, string parsing, plugin argument conversion and hashing, media hashing, companion rules, profiles and rendering, and screenshot cropping. The client links these same implementations.
 
 The table above also lists proposed integration tests for the remaining client-dependent code. Those entries are not implemented coverage. In particular, plugin UI and session integration, network requests, installer behavior and platform services require the full client or controlled integration environments.
 

@@ -47,7 +47,7 @@ QString CompanionRole(BadgeKind kind) {
 	return {};
 }
 
-bool CompanionAllowed(BadgeKind kind, CompanionAppearance value) {
+bool CompanionAllowed(BadgeKind kind, const CompanionAppearance &value) {
 	const auto limits = CompanionLimitsForBadge(kind);
 	return value.model >= 0 && value.model < limits.models
 		&& value.outfit >= 0 && value.outfit < limits.outfits

@@ -2270,6 +2270,8 @@ PRIVATE
     oxdesk/oxdesk_update_version.h
     oxdesk/oxdesk_update.cpp
     oxdesk/oxdesk_update.h
+    extera/extera_math_parser.cpp
+    extera/extera_math_parser.h
     extera/extera_url_cleaner.cpp
     extera/extera_url_cleaner.h
     extera/extera_utils.h
