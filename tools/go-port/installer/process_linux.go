@@ -24,3 +24,7 @@ func WaitForProcess(pid int) error {
 func Launch(root string) error {
 	return exec.Command(filepath.Join(root, "oxDesktop.AppImage")).Start()
 }
+
+func removeUninstallerAfterExit(root string) error {
+	return nil
+}
