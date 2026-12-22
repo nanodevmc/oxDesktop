@@ -191,7 +191,7 @@ void AddChoice(
 		const Phrase &title,
 		const std::vector<const Phrase*>& options,
 		QStringList keywords = {}) {
-	const auto controller = builder.controller();
+	const auto controller = base::make_weak(builder.controller());
 	const auto optionText = [=](int index) {
 		return (index >= 0 && index < int(options.size()))
 			? (*options[index])(tr::now)
@@ -203,6 +203,9 @@ void AddChoice(
 		.st = &st::settingsButtonNoIcon,
 		.label = Config().intChanges(key) | rpl::map(optionText),
 		.onClick = [=] {
+			if (!controller) {
+				return;
+			}
 			auto texts = std::vector<QString>();
 			for (auto i = 0; i != int(options.size()); ++i) {
 				texts.push_back(optionText(i));
@@ -242,13 +245,16 @@ void AddValueChoice(
 		const std::vector<int>& values,
 		const Fn<QString(int)>& text,
 		QStringList keywords = {}) {
-	const auto controller = builder.controller();
+	const auto controller = base::make_weak(builder.controller());
 	builder.addButton({
 		.id = u"extera/"_q + key,
 		.title = title(),
 		.st = &st::settingsButtonNoIcon,
 		.label = Config().intChanges(key) | rpl::map(text),
 		.onClick = [=] {
+			if (!controller) {
+				return;
+			}
 			auto texts = std::vector<QString>();
 			auto selected = 0;
 			const auto current = Extera::Int(key);
@@ -264,7 +270,9 @@ void AddValueChoice(
 					.options = texts,
 					.initialSelection = selected,
 					.callback = [=](int index) {
-						Config().setInt(key, values[index]);
+						if (index >= 0 && index < int(values.size())) {
+							Config().setInt(key, values[index]);
+						}
 					},
 				});
 			}));
