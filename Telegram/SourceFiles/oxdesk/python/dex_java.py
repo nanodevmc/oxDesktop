@@ -505,6 +505,11 @@ def register_java(registry, module):
     for kind in ("Z", "C", "J"):
         registry["Ljava/lang/StringBuilder;->append(" + kind + ")Ljava/lang/StringBuilder;"] = (
             append_builder(kind))
+    for params in ("C", "Ljava/lang/CharSequence;", "Ljava/lang/CharSequence;II"):
+        signature = "Ljava/lang/StringBuilder;->append(" + params + ")"
+        implementation = registry.get(signature + "Ljava/lang/StringBuilder;")
+        if implementation is not None:
+            registry[signature + "Ljava/lang/Appendable;"] = implementation
 
     def main_looper(args, heap, trace):
         return ObjectRef(heap.allocate("Landroid/os/Looper;"))
