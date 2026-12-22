@@ -501,7 +501,7 @@ void AddPreview(Ui::GenericBox *box, Preview *preview) {
 	preview->widget = widget;
 	preview->clock.start();
 	preview->timer = new QTimer(widget);
-	preview->timer->setTimerType(Qt::PreciseTimer);
+	preview->timer->setTimerType(Qt::CoarseTimer);
 	QObject::connect(preview->timer, &QTimer::timeout, widget, [=] {
 		widget->update();
 	});
@@ -811,7 +811,7 @@ void SetupBadgeCompanionCard(
 	const auto card = widget->lifetime().make_state<Card>();
 	card->clock.start();
 	card->timer = new QTimer(widget);
-	card->timer->setTimerType(Qt::PreciseTimer);
+	card->timer->setTimerType(Qt::CoarseTimer);
 	QObject::connect(card->timer, &QTimer::timeout, widget, [=] {
 		widget->update();
 	});
