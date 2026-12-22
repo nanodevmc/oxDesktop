@@ -14,7 +14,7 @@ TEST(Changelog, ParsesVersionsLanguagesAndSections) {
         "Added:\r\n- New screen\r\n"
         "Fixes:\r\n- Bug\r\n"
         "7.5.2 (01.12.2026)\r\nEn:\r\n- Older\r\n");
-    const auto releases = ParseReleases(text, QStringLiteral("fallback"));
+    const auto releases = ParseReleases(text, { .fallbackVersion = QStringLiteral("fallback") });
     ASSERT_EQ(releases.size(), 2U);
     EXPECT_EQ(releases[0].version, QStringLiteral("7.5.3.1"));
     EXPECT_EQ(releases[0].date, QDate(2026, 12, 20));
@@ -37,7 +37,7 @@ TEST(Changelog, ParsesVersionsLanguagesAndSections) {
 TEST(Changelog, UsesFallbackAndMergesRepeatedSections) {
     const auto releases = ParseReleases(
         QStringLiteral("En:\nAdded:\n- One\nFixes:\n- Two\nAdded:\n- Three\n"),
-        QStringLiteral("7.0"));
+        { .fallbackVersion = QStringLiteral("7.0") });
     ASSERT_EQ(releases.size(), 1U);
     EXPECT_EQ(releases[0].version, QStringLiteral("7.0"));
     ASSERT_EQ(releases[0].languages.size(), 1U);

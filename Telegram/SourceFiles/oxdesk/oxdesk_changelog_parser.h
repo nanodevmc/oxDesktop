@@ -27,7 +27,12 @@ struct StructuredRelease {
 	std::vector<LanguageBlock> languages;
 };
 
+struct ParseOptions {
+	QString fallbackVersion;
+};
+
 [[nodiscard]] std::vector<StructuredRelease> ParseReleases(
-    const QString &text, const QString &fallbackVersion);
+	const QString &text,
+	const ParseOptions &options);
 
 } // namespace Extera::Changelog

@@ -3,7 +3,8 @@
 namespace Extera::Changelog {
 
 [[nodiscard]] std::vector<StructuredRelease> ParseReleases(
-		const QString &text, const QString &fallbackVersion) {
+		const QString &text,
+		const ParseOptions &options) {
 	auto result = std::vector<StructuredRelease>();
 	auto normalized = text;
 	normalized.remove('\r');
@@ -30,7 +31,7 @@ namespace Extera::Changelog {
 	auto ensureLang = [&](const QString &code, const QString &title) -> LanguageBlock & {
 		auto &release = currentRelease
 			? *currentRelease
-			: ensureRelease(fallbackVersion, QString());
+			: ensureRelease(options.fallbackVersion, QString());
 		for (auto &language : release.languages) {
 			if (language.lang.compare(code, Qt::CaseInsensitive) == 0) {
 				currentLang = &language;

@@ -122,7 +122,7 @@ State &Instance() {
 
 [[nodiscard]] std::vector<StructuredRelease> ParseReleasesFromText(
         const QString &text) {
-    return ParseReleases(text, QString::fromUtf8(AppVersionStr));
+    return ParseReleases(text, { .fallbackVersion = QString::fromUtf8(AppVersionStr) });
 }
 
 [[nodiscard]] QString ReadLocalChangelogText() {
