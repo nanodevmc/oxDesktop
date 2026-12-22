@@ -83,9 +83,15 @@ inline void PaintSeeThroughBand(
 		auto image = QImage(
 			target.size(),
 			QImage::Format_ARGB32_Premultiplied);
+		if (image.isNull()) {
+			return;
+		}
 		image.fill(Qt::transparent);
 		{
 			auto q = QPainter(&image);
+			if (!q.isActive()) {
+				return;
+			}
 			list->render(
 				&q,
 				visible.topLeft() - source.topLeft(),
@@ -115,9 +121,15 @@ inline void PaintSeeThroughBand(
 	auto image = QImage(
 		small + QSize(2 * pad, 2 * pad),
 		QImage::Format_ARGB32_Premultiplied);
+	if (image.isNull()) {
+		return;
+	}
 	image.fill(Qt::transparent);
 	{
 		auto q = QPainter(&image);
+		if (!q.isActive()) {
+			return;
+		}
 		q.scale(1. / kDown, 1. / kDown);
 		list->render(
 			&q,
@@ -127,12 +139,18 @@ inline void PaintSeeThroughBand(
 	}
 	const auto crop = QRect(QPoint(pad, pad), small);
 	const auto sharp = image.copy(crop);
+	if (sharp.isNull()) {
+		return;
+	}
 	auto blurred = Images::BlurLargeImage(QImage(image), blurRadius);
 	auto lower = (fraction > 0.)
 		? Images::BlurLargeImage(std::move(image), lowerRadius).copy(crop)
 		: QImage();
 	auto original = sharp;
 	blurred = blurred.copy(crop);
+	if (blurred.isNull()) {
+		return;
+	}
 	// Gradually blend the blur out as the band gets farther from its bar.
 	// This also softens the rectangular edge where the rendered band ends.
 	const auto height = original.height();
