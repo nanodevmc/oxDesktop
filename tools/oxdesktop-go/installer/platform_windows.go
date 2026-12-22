@@ -93,6 +93,12 @@ func Integrate(root, version, language string) error {
 		if err != nil {
 			return err
 		}
+		if location == windows.FOLDERID_Programs {
+			dir = filepath.Join(dir, "oxDesktop")
+			if err := os.MkdirAll(dir, 0755); err != nil {
+				return err
+			}
+		}
 		if err := createShortcut(filepath.Join(dir, "oxDesktop.lnk"), filepath.Join(root, "oxDesktop.exe"), root); err != nil {
 			return err
 		}
@@ -169,9 +175,15 @@ func RemoveIntegration(root string) error {
 	}
 	for _, location := range []*windows.KNOWNFOLDERID{windows.FOLDERID_Desktop, windows.FOLDERID_Programs} {
 		if dir, err := windows.KnownFolderPath(location, 0); err == nil {
+			if location == windows.FOLDERID_Programs {
+				dir = filepath.Join(dir, "oxDesktop")
+			}
 			name := filepath.Join(dir, "oxDesktop.lnk")
 			if data, err := os.ReadFile(name); err == nil && shortcutContainsPath(data, root) {
 				os.Remove(name)
+			}
+			if location == windows.FOLDERID_Programs {
+				os.Remove(dir)
 			}
 		}
 	}

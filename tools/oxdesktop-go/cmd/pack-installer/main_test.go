@@ -1,0 +1,44 @@
+package main
+
+import (
+	"archive/zip"
+	"os"
+	"path/filepath"
+	"testing"
+)
+
+func TestPackLinuxPayload(t *testing.T) {
+	source := t.TempDir()
+	for _, name := range []string{"oxDesktop.AppImage", "version.txt", "git-revision.txt"} {
+		if err := os.WriteFile(filepath.Join(source, name), []byte(name), 0755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	output := filepath.Join(t.TempDir(), "client.zip")
+	if err := pack(source, output); err != nil {
+		t.Fatal(err)
+	}
+	archive, err := zip.OpenReader(output)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer archive.Close()
+	if len(archive.File) != 3 {
+		t.Fatalf("got %d entries", len(archive.File))
+	}
+	for _, file := range archive.File {
+		if file.Name == "oxDesktop.AppImage" && file.Method != zip.Store {
+			t.Fatal("AppImage should be stored without recompression")
+		}
+	}
+}
+
+func TestPackRejectsIncompletePayload(t *testing.T) {
+	output := filepath.Join(t.TempDir(), "client.zip")
+	if err := pack(t.TempDir(), output); err == nil {
+		t.Fatal("accepted empty payload")
+	}
+	if _, err := os.Stat(output); !os.IsNotExist(err) {
+		t.Fatal("created incomplete archive")
+	}
+}

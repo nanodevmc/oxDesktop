@@ -195,6 +195,12 @@ func dialogProc(hwnd, msg, wp, lp uintptr) uintptr {
 	}
 	switch msg {
 	case 0x0110:
+		module, _, _ := windows.NewLazySystemDLL("kernel32.dll").NewProc("GetModuleHandleW").Call(0)
+		icon := uiCall("LoadIconW", module, 1)
+		if icon != 0 {
+			uiCall("SendMessageW", hwnd, 0x0080, 0, icon)
+			uiCall("SendMessageW", hwnd, 0x0080, 1, icon)
+		}
 		for _, l := range s.languages {
 			uiCall("SendDlgItemMessageW", hwnd, 107, 0x0143, 0, uintptr(unsafe.Pointer(wide(l["name"]))))
 			if l["code"] == s.locale["code"] {

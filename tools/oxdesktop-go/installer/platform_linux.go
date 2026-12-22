@@ -22,8 +22,7 @@ func systemLocaleCode() string {
 }
 
 func DefaultRoot() string {
-	home, _ := os.UserHomeDir()
-	return filepath.Join(home, ".local", "opt", "oxDesktop")
+	return filepath.Join(dataHome(), "oxDesktop")
 }
 
 func EnsureClientClosed(root string) error {
@@ -58,15 +57,23 @@ func dataHome() string {
 func desktopEntry(root string) []byte {
 	exe := filepath.Join(root, "oxDesktop.AppImage")
 	exe = strings.NewReplacer(`\`, `\\`, `"`, `\"`, "`", "\\`", "$", `\$`, "%", "%%").Replace(exe)
-	return []byte("[Desktop Entry]\nType=Application\nName=oxDesktop\nExec=\"" + exe + "\" %u\nIcon=oxDesktop\nTerminal=false\nCategories=Network;InstantMessaging;\n")
+	return []byte("[Desktop Entry]\nVersion=1.0\nType=Application\nName=oxDesktop\nComment=Fast and Secure Telegram Client\nExec=\"" + exe + "\" -- %u\nIcon=oxDesktop\nTerminal=false\nCategories=Network;InstantMessaging;Chat;\nMimeType=x-scheme-handler/tg;\nKeywords=tg;telegram;chat;oxdesktop;\n")
 }
 
 func integrationFiles(root string) map[string][]byte {
 	data := dataHome()
-	return map[string][]byte{
+	files := map[string][]byte{
 		filepath.Join(data, "applications", "oxDesktop.desktop"):                    desktopEntry(root),
 		filepath.Join(data, "icons", "hicolor", "256x256", "apps", "oxDesktop.png"): desktopIcon,
+		filepath.Join(data, "pixmaps", "oxDesktop.png"):                             desktopIcon,
 	}
+	if home, err := os.UserHomeDir(); err == nil {
+		desktop := filepath.Join(home, "Desktop")
+		if info, err := os.Stat(desktop); err == nil && info.IsDir() {
+			files[filepath.Join(desktop, "oxDesktop.desktop")] = desktopEntry(root)
+		}
+	}
+	return files
 }
 
 func Integrate(root, version, language string) error {

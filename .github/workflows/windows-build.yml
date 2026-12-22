@@ -98,7 +98,7 @@ jobs:
         run: |
           set -euo pipefail
           run_id=$(python -B tools/ci_proxy_reuse.py windows "$GITHUB_REPOSITORY" "$GITHUB_REF_NAME")
-          target=Telegram/SourceFiles/oxdesk/rust/ox_ws_proxy_v2/target/release
+          target=proxy-output
           mkdir -p "$target"
           if [ -n "$run_id" ] && gh run download "$run_id" -R "$GITHUB_REPOSITORY" -n oxWsProxy-windows-x64 --dir proxy-reuse && [ -f proxy-reuse/oxWsProxy.exe ]; then
             cp proxy-reuse/oxWsProxy.exe "$target/"
@@ -108,25 +108,23 @@ jobs:
             echo "Proxy will be built from source"
             echo "reused=false" >> "$GITHUB_OUTPUT"
           fi
-      - name: Restore Cargo cache
+      - uses: actions/setup-go@v5
         if: steps.proxy_reuse.outputs.reused != 'true'
-        uses: actions/cache@v4
         with:
-          path: |
-            ~/.cargo/registry
-            ~/.cargo/git
-            Telegram/SourceFiles/oxdesk/rust/ox_ws_proxy_v2/target
-          key: proxy-windows-${{ hashFiles('Telegram/SourceFiles/oxdesk/rust/ox_ws_proxy_v2/Cargo.lock') }}-${{ hashFiles('Telegram/SourceFiles/oxdesk/rust/ox_ws_proxy_v2/Cargo.toml', 'Telegram/SourceFiles/oxdesk/rust/ox_ws_proxy_v2/src/**') }}
-          restore-keys: |
-            proxy-windows-${{ hashFiles('Telegram/SourceFiles/oxdesk/rust/ox_ws_proxy_v2/Cargo.lock') }}-
+          go-version: '1.24.x'
+          cache-dependency-path: tools/oxdesktop-go/go.sum
       - name: Build native proxy
         if: steps.proxy_reuse.outputs.reused != 'true'
-        run: cargo build --release --locked --manifest-path Telegram/SourceFiles/oxdesk/rust/ox_ws_proxy_v2/Cargo.toml
+        shell: bash
+        env:
+          CGO_ENABLED: '0'
+        run: |
+          go -C tools/oxdesktop-go build -trimpath -ldflags="-s -w" -o "$GITHUB_WORKSPACE/proxy-output/oxWsProxy.exe" ./cmd/oxWsProxy
       - name: Upload proxy
         uses: actions/upload-artifact@v4
         with:
           name: oxWsProxy-windows-build
-          path: Telegram/SourceFiles/oxdesk/rust/ox_ws_proxy_v2/target/release/oxWsProxy.exe
+          path: proxy-output/oxWsProxy.exe
           if-no-files-found: error
           retention-days: 1
 
@@ -139,7 +137,6 @@ jobs:
     timeout-minutes: 360
     env:
       SCCACHE_DIR: "${{ github.workspace }}\\.sccache"
-      CARGO_HOME: "${{ github.workspace }}\\.cargo"
       # Keep enough compiled objects for the desktop target. Two gigabytes
       # evicted most of the cache between runs and caused near-full rebuilds.
       SCCACHE_CACHE_SIZE: "8G"
@@ -490,52 +487,6 @@ jobs:
             windows-sccache-v2-${{ runner.os }}-
             windows-sccache-${{ runner.os }}-
 
-      - name: Restore Cargo cache from Release
-        id: cargo_release
-        background: true
-        shell: pwsh
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-        run: |
-          $archive = 'oxDesktop-Cargo-win64-v1.7z'
-          # Dependencies only change with the lock files or the toolchain;
-          # the publish step skips the upload while this key matches.
-          $locks = @(
-            'tdesktop\Telegram\SourceFiles\oxdesk\rust\ox_ws_proxy_v2\Cargo.lock',
-            'tdesktop\tools\ox_installer\Cargo.lock'
-          ) | Where-Object { Test-Path $_ }
-          $keyText = ((@($locks | ForEach-Object { (Get-FileHash $_ -Algorithm SHA256).Hash }) + @(& rustc -V)) -join '|')
-          $cargoKey = (Get-FileHash -InputStream ([IO.MemoryStream]::new([Text.Encoding]::UTF8.GetBytes($keyText))) -Algorithm SHA256).Hash
-          "CARGO_CACHE_KEY=$cargoKey" >> $env:GITHUB_ENV
-          $download = & gh release download ci-cache -R $env:GH_REPO --pattern $archive --dir . 2>&1
-          if (-not (Test-Path $archive) -and $env:GH_REPO -ne $env:CI_CACHE_UPSTREAM) {
-            $download = & gh release download ci-cache -R $env:CI_CACHE_UPSTREAM --pattern $archive --dir . 2>&1
-          }
-          if ($LASTEXITCODE -eq 0 -and (Test-Path $archive)) {
-            7z x $archive -y | Out-Null
-            if ($LASTEXITCODE -eq 0 -and (Test-Path '.cargo\registry')) {
-              'CARGO_CACHE_SOURCE=release' >> $env:GITHUB_ENV
-              if (Test-Path '.cargo\ox_cache_key.txt') {
-                "CARGO_CACHE_KEY_RESTORED=$((Get-Content '.cargo\ox_cache_key.txt' -Raw).Trim())" >> $env:GITHUB_ENV
-              }
-              if (Test-Path 'tdesktop\Telegram\SourceFiles\oxdesk\rust\ox_ws_proxy_v2\target') {
-                Write-Host 'Restored Cargo registry and oxWsProxy v2 target from ci-cache release.'
-              } else {
-                Write-Host 'Restored Cargo registry; no v2 target was cached yet, so the proxy will compile from source.'
-              }
-            } else {
-              throw 'Cargo cache archive extracted incompletely.'
-            }
-            Remove-Item $archive -Force
-          } else {
-            'CARGO_CACHE_SOURCE=none' >> $env:GITHUB_ENV
-            Write-Host 'No Cargo cache release asset found; Cargo will populate it after packaging.'
-          }
-          # A cache miss is normal on the first run; do not propagate gh's
-          # non-zero "asset not found" exit code to the workflow.
-          exit 0
-
       - name: Configure GitHub compiler cache
         if: steps.diff_check.outputs.skip_cpp_build != 'true'
         uses: actions/github-script@v7
@@ -592,7 +543,7 @@ jobs:
         run: python tdesktop\tools\ci_source_mtimes.py apply tdesktop tdesktop\out\ox_src_manifest.json
 
       - name: Wait for restore all caches
-        wait: [cargo_release, source_mtimes, check_restored_sccache]
+        wait: [source_mtimes, check_restored_sccache]
 
       - name: Configure and build
         id: build
@@ -742,7 +693,7 @@ jobs:
           key: windows-cmake-tree-v2-${{ runner.os }}-${{ hashFiles('tdesktop/Telegram/build/qt_version.py') }}-${{ steps.diff_check.outputs.libs_cache_key }}-${{ github.sha }}
 
       - name: Wait for packaging dependencies
-        wait: [prepare_ocr, cargo_release]
+        wait: [prepare_ocr]
 
       - name: Download proxy
         uses: actions/download-artifact@v4
@@ -750,6 +701,10 @@ jobs:
           name: oxWsProxy-windows-build
           path: proxy-bin
 
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.24.x'
+          cache-dependency-path: tdesktop/tools/oxdesktop-go/go.sum
       - name: Package
         shell: pwsh
         run: |
@@ -790,10 +745,10 @@ jobs:
           Copy-Item (Join-Path $release 'oxDesktop.exe') (Join-Path $portable 'oxDesktop.exe') -Force
           python tdesktop/tools/stamp_git_revision.py metadata (Join-Path $portable 'git-revision.txt')
           if ($LASTEXITCODE -ne 0) { throw 'Revision metadata creation failed.' }
-          $rustBin = 'proxy-bin\oxWsProxy.exe'
-          if (-not (Test-Path $rustBin)) { throw "Rust oxWsProxy binary was not produced: $rustBin" }
-          Copy-Item $rustBin (Join-Path $release 'oxWsProxy.exe') -Force
-          Copy-Item $rustBin (Join-Path $portable 'oxWsProxy.exe') -Force
+          $proxyBin = 'proxy-bin\oxWsProxy.exe'
+          if (-not (Test-Path $proxyBin)) { throw "Go oxWsProxy binary was not produced: $proxyBin" }
+          Copy-Item $proxyBin (Join-Path $release 'oxWsProxy.exe') -Force
+          Copy-Item $proxyBin (Join-Path $portable 'oxWsProxy.exe') -Force
           $pythonSrc = Join-Path $env:GITHUB_WORKSPACE 'tdesktop\Telegram\SourceFiles\oxdesk\python'
           $pythonEmbed = Join-Path $env:GITHUB_WORKSPACE 'Libraries\win64\python311\embed'
           if ('${{ steps.diff_check.outputs.skip_cpp_build }}' -ne 'true') {
@@ -861,66 +816,29 @@ jobs:
           } else {
             Compress-Archive -Path (Join-Path $portable '*') -DestinationPath $destZip -Force
           }
-          Write-Host "Building custom Rust oxDesktop installer..."
-          $installerDir = Join-Path $env:GITHUB_WORKSPACE 'tdesktop\tools\ox_installer'
-          $payloadDir = Join-Path $installerDir 'payload'
+          Write-Host "Building Go oxDesktop installer..."
+          $goDir = Join-Path $env:GITHUB_WORKSPACE 'tdesktop\tools\oxdesktop-go'
+          $payloadDir = Join-Path $goDir 'build\payload'
+          $outputDir = Join-Path $goDir 'build'
           if (Test-Path $payloadDir) { Remove-Item -Recurse -Force $payloadDir }
           New-Item -ItemType Directory -Path $payloadDir -Force | Out-Null
           Copy-Item (Join-Path $portable '*') $payloadDir -Recurse -Force
           Copy-Item -LiteralPath (Join-Path $env:GITHUB_WORKSPACE 'ocr_runtime') -Destination (Join-Path $payloadDir 'ocr') -Recurse
-
-          Push-Location $installerDir
-          try {
-            $env:OX_UNINSTALLER_ONLY = '1'
-            cargo build --release --locked --bin ox_uninstaller
-            if ($LASTEXITCODE -ne 0) { throw 'Uninstaller build failed' }
-          } finally {
-            Remove-Item Env:OX_UNINSTALLER_ONLY -ErrorAction SilentlyContinue
-          }
-          $remover = Join-Path $installerDir 'target\release\ox_uninstaller.exe'
-          if ((Get-Item -LiteralPath $remover).Length -gt 5MB) {
-            throw 'Uninstaller unexpectedly exceeds 5 MiB; check for embedded payload'
-          }
+          $env:CGO_ENABLED = '0'
+          go -C $goDir build -trimpath '-ldflags=-s -w -H=windowsgui' -o (Join-Path $outputDir 'ox_uninstaller.exe') ./cmd/ox_uninstaller
+          if ($LASTEXITCODE -ne 0) { throw 'Uninstaller build failed' }
+          $remover = Join-Path $outputDir 'ox_uninstaller.exe'
+          if ((Get-Item -LiteralPath $remover).Length -gt 5MB) { throw 'Uninstaller unexpectedly exceeds 5 MiB' }
           Copy-Item -LiteralPath $remover -Destination (Join-Path $payloadDir 'uninstall.exe') -Force
-          cargo build --release --locked --bin ox_installer
+          go -C $goDir run ./cmd/pack-installer $payloadDir (Join-Path $goDir 'bundle\payload\client.zip')
+          if ($LASTEXITCODE -ne 0) { throw 'Payload packing failed' }
+          go -C $goDir build -trimpath '-ldflags=-s -w -H=windowsgui' -o (Join-Path $outputDir 'ox_installer.exe') ./cmd/ox_installer
           if ($LASTEXITCODE -ne 0) { throw 'Installer build failed' }
-          Pop-Location
-
-          $builtInstaller = Join-Path $installerDir 'target\release\ox_installer.exe'
+          $builtInstaller = Join-Path $outputDir 'ox_installer.exe'
           $finalInstaller = Join-Path $release "oxDesktop-setup-x64.$packageVersion.exe"
           Copy-Item $builtInstaller $finalInstaller -Force
+          Remove-Item Env:CGO_ENABLED
           "BUILD_VERSION=$packageVersion" >> $env:GITHUB_ENV
-
-      - name: Publish Cargo cache to Release
-        id: publish_cargo_cache
-        background: true
-        # Re-uploading the same dependencies every run took ~3 minutes.
-        if: success() && (env.CARGO_CACHE_KEY == '' || env.CARGO_CACHE_KEY != env.CARGO_CACHE_KEY_RESTORED)
-        continue-on-error: true
-        shell: pwsh
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-        run: |
-          $archive = 'oxDesktop-Cargo-win64-v1.7z'
-          $paths = @(
-            '.cargo',
-            'tdesktop\Telegram\SourceFiles\oxdesk\rust\ox_ws_proxy_v2\target',
-            'tdesktop\tools\ox_installer\target'
-          ) | Where-Object { Test-Path $_ }
-          if ($paths.Count -eq 0) { throw 'Cargo produced no cacheable directories.' }
-          Set-Content -LiteralPath '.cargo\ox_cache_key.txt' -Value $env:CARGO_CACHE_KEY -NoNewline
-          # The installer crate embeds the whole client as its payload and is
-          # rebuilt every run anyway: keep its outputs out of the archive.
-          7z a -t7z -mx=1 -mmt=on $archive @paths '-xr!ox_installer*' '-xr!ox_uninstaller*' '-xr!incremental' | Out-Null
-          if ($LASTEXITCODE -ne 0) { throw 'Failed to package Cargo cache.' }
-          $view = & gh release view ci-cache -R $env:GH_REPO 2>&1
-          if ($LASTEXITCODE -ne 0) {
-            & gh release create ci-cache -R $env:GH_REPO --title 'CI Cache (Automated Prebuilt Assets)' --notes 'Automated permanent prebuilt libraries and Cargo cache' --prerelease
-            if ($LASTEXITCODE -ne 0) { throw 'Failed to create ci-cache release.' }
-          }
-          & gh release upload ci-cache $archive -R $env:GH_REPO --clobber
-          if ($LASTEXITCODE -ne 0) { throw 'Failed to upload Cargo cache.' }
 
       - name: Upload linker map for crash reports
         id: linker_map

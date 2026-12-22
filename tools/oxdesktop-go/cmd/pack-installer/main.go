@@ -10,6 +10,22 @@ import (
 )
 
 func pack(source, destination string) error {
+	required := []string{"version.txt", "git-revision.txt"}
+	if _, err := os.Stat(filepath.Join(source, "oxDesktop.exe")); err == nil {
+		required = append(required, "oxDesktop.exe", "uninstall.exe", "changelog.txt",
+			"oxWsProxy.exe", "python/python311.dll", "python/python.manifest", "python/python311.zip",
+			"python/extera/extera_host.py", "ocr/RapidOcrOnnx.exe", "ocr/models/det.onnx",
+			"ocr/models/cls.onnx", "ocr/models/cyr_rec.onnx", "ocr/models/latin_rec.onnx",
+			"ocr/models/cyr_keys.txt", "ocr/models/latin_keys.txt")
+	} else {
+		required = append(required, "oxDesktop.AppImage")
+	}
+	for _, name := range required {
+		info, err := os.Stat(filepath.Join(source, filepath.FromSlash(name)))
+		if err != nil || !info.Mode().IsRegular() || info.Size() == 0 {
+			return fmt.Errorf("missing or empty payload file: %s", name)
+		}
+	}
 	out, err := os.Create(destination)
 	if err != nil {
 		return err
@@ -39,6 +55,9 @@ func pack(source, destination string) error {
 		}
 		header.Name = filepath.ToSlash(relative)
 		header.Method = zip.Deflate
+		if filepath.Ext(path) == ".AppImage" || filepath.Ext(path) == ".zip" {
+			header.Method = zip.Store
+		}
 		writer, err := archive.CreateHeader(header)
 		if err != nil {
 			return err
