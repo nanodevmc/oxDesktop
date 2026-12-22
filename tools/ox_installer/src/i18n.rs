@@ -2,6 +2,10 @@ include!(concat!(env!("OUT_DIR"), "/locales_gen.rs"));
 
 pub static FALLBACK_LOCALE: LocaleStrings = LocaleStrings {
     code: "en",
+    revision_installer_label: "Installer: ",
+    revision_installed_newer: "Installed build is newer. Use the installer for the installed commit to verify its files.",
+    revision_installer_newer: "This installer is newer. Install it to update the client, or use the installed commit's installer to verify files.",
+    revision_unordered: "The builds have different commits with the same timestamp. Use the installer matching the installed commit to verify files.",
     name: "English",
     tag: "EN",
     slogan: "Fast and secure Telegram desktop client with anti-censorship",

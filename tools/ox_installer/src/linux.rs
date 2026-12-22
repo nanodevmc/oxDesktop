@@ -454,6 +454,14 @@ fn payload() -> Result<Payload, String> {
 
 fn verify_installation(dir: &Path) -> Result<(), String> {
     let root = fs::canonicalize(dir).map_err(|e| e.to_string())?;
+    let installed = crate::revision::Revision::from_appimage(&root.join(IMAGE));
+    let installer = crate::revision::Revision::bundled();
+    let locale = &crate::i18n::AVAILABLE_LOCALES[crate::i18n::LocaleStrings::default_system()];
+    if let Some(message) = crate::revision::Revision::difference_message(
+        installed.as_ref(), installer.as_ref(), locale,
+    ) {
+        return Err(message);
+    }
     let mut archive = payload()?;
     for name in [IMAGE, VERSION, REVISION] {
         let path = root.join(name);

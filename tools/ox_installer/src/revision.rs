@@ -102,6 +102,30 @@ impl Revision {
         matches!((a, b), (Some(a), Some(b)) if a.hash == b.hash)
     }
 
+    pub fn difference_message(
+        installed: Option<&Self>,
+        installer: Option<&Self>,
+        locale: &crate::i18n::LocaleStrings,
+    ) -> Option<String> {
+        let (installed, installer) = (installed?, installer?);
+        if installed.hash == installer.hash {
+            return None;
+        }
+        let message = match installed.date.cmp(&installer.date) {
+            std::cmp::Ordering::Greater => locale.revision_installed_newer,
+            std::cmp::Ordering::Less => locale.revision_installer_newer,
+            std::cmp::Ordering::Equal => locale.revision_unordered,
+        };
+        Some(format!(
+            "{}\n\n{}{}\n{}{}",
+            message,
+            locale.current,
+            Self::display(Some(installed)),
+            locale.revision_installer_label,
+            Self::display(Some(installer))
+        ))
+    }
+
     pub fn older(a: Option<&Self>, b: Option<&Self>) -> bool {
         matches!((a, b), (Some(a), Some(b)) if a.hash != b.hash && a.date < b.date)
     }
@@ -126,6 +150,26 @@ mod tests {
         assert!(!Revision::older(Some(&b), Some(&a)));
         assert!(Revision::from_record(&record("000000000000", "0000-00-00")).is_none());
         assert!(Revision::from_record(&record("ZZZZZZZZZZZZ", "2026-12-18T12:00:00Z")).is_none());
+    }
+
+    #[test]
+    fn explains_different_commits_without_treating_them_as_corruption() {
+        let older = Revision::from_record(&record("123456789abc", "2026-12-18T12:00:00Z")).unwrap();
+        let newer = Revision::from_record(&record("abcdef123456", "2026-12-18T13:00:00Z")).unwrap();
+        let tied = Revision::from_record(&record("fedcba654321", "2026-12-18T12:00:00Z")).unwrap();
+        let locale = &crate::i18n::FALLBACK_LOCALE;
+        assert!(Revision::difference_message(Some(&older), Some(&older), locale).is_none());
+        assert!(Revision::difference_message(None, Some(&older), locale).is_none());
+        for (installed, installer, expected) in [
+            (&newer, &older, locale.revision_installed_newer),
+            (&older, &newer, locale.revision_installer_newer),
+            (&older, &tied, locale.revision_unordered),
+        ] {
+            let message = Revision::difference_message(Some(installed), Some(installer), locale).unwrap();
+            assert!(message.starts_with(expected));
+            assert!(message.contains(&installed.hash));
+            assert!(message.contains(&installer.hash));
+        }
     }
 
     #[test]

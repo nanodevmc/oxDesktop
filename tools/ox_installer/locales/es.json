@@ -34,5 +34,9 @@
   "folder_installed": "Cliente instalado en esta carpeta",
   "folder_empty": "Cliente no instalado en esta carpeta",
   "client_running": "Cierra oxDesktop, incluido el icono de la bandeja (clic derecho → «Cerrar oxDesktop»), y vuelve a pulsar Instalar o Reparar.",
-  "process_check_failed": "No se pudo comprobar si oxDesktop está abierto. La instalación se ha detenido."
+  "process_check_failed": "No se pudo comprobar si oxDesktop está abierto. La instalación se ha detenido.",
+  "revision_installed_newer": "La compilación instalada es más reciente. Para verificar los archivos, use el instalador del commit instalado.",
+  "revision_installer_newer": "Este instalador es más reciente. Instálelo para actualizar el cliente o verifique los archivos con el instalador del commit instalado.",
+  "revision_unordered": "Los commits son distintos y tienen la misma fecha. Para verificar los archivos, use el instalador del commit instalado.",
+  "revision_installer_label": "Instalador: "
 }

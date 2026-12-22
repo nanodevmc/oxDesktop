@@ -29,6 +29,7 @@ static INSTALL_ERROR: Mutex<Option<InstallError>> = Mutex::new(None);
 pub enum InstallError {
     Failed,
     Mismatch(PathBuf),
+    RevisionMismatch { installed: crate::revision::Revision, installer: crate::revision::Revision },
     Rollback(PathBuf),
     Integration,
     FileOperation { path: PathBuf, error: std::io::Error },
@@ -43,6 +44,10 @@ impl InstallError {
     pub fn message(&self, locale: &crate::i18n::LocaleStrings) -> String {
         match self {
             Self::Failed => locale.error_install.to_string(),
+            Self::RevisionMismatch { installed, installer } => {
+                crate::revision::Revision::difference_message(Some(installed), Some(installer), locale)
+                    .unwrap_or_else(|| locale.error_install.to_string())
+            }
             Self::Mismatch(path) => locale
                 .verify_failed
                 .replace("{path}", &path.display().to_string()),
@@ -498,6 +503,15 @@ pub fn run_install(options: &InstallOptions, cancel_flag: &AtomicBool) -> Result
         ZipArchive::new(Cursor::new(PAYLOAD_ZIP)).map_err(|_| InstallError::Failed)?;
     let root = install_root(&options.target_dir, options.verify_only)?;
     if options.verify_only {
+        use crate::revision::Revision;
+        if let (Some(installed), Some(installer)) = (
+            Revision::from_executable(&root.join("oxDesktop.exe")),
+            Revision::bundled(),
+        ) {
+            if !Revision::same(Some(&installed), Some(&installer)) {
+                return Err(InstallError::RevisionMismatch { installed, installer });
+            }
+        }
         stage_payload(&root, None, options, cancel_flag, &mut archive)?;
         return Ok(());
     }
