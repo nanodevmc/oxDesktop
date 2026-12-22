@@ -174,7 +174,7 @@ std::optional<Estimation> Estimate(quint64 userId) {
 
 	const auto date = QDateTime::fromSecsSinceEpoch(
 		timestamp,
-		Qt::UTC).date();
+		QTimeZone::utc()).date();
 	if (!date.isValid()) {
 		return EstimateFromFallback(userId);
 	}

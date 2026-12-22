@@ -3783,8 +3783,6 @@ void HistoryWidget::showHistory(
 						).arg(showAtMsgId.bare));
 
 					const auto to = std::clamp(countInitialScrollTop(), 0, _scroll->scrollTopMax());
-					const auto item = getItemFromHistoryOrMigrated(
-						_showAtMsgId);
 					synteticScrollToY(to);
 				} else {
 					historyLoaded();
