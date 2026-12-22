@@ -1,4 +1,5 @@
 #include "oxdesk/oxdesk_config.h"
+#include "oxdesk/oxdesk_portable_settings.h"
 
 #include <QtCore/QCoreApplication>
 #include <QtCore/QJsonDocument>
@@ -249,141 +250,6 @@ constexpr auto kSaveDelay = crl::time(1000);
 	return result;
 }
 
-// Only explicitly portable preferences belong in a file users may share.
-struct PortableOption {
-	QString key;
-	int min = 0;
-	int max = 0;
-	int step = 1;
-
-	[[nodiscard]] bool accepts(const QJsonValue &value) const {
-		if (key == u"video_seek_step"_q) {
-			const auto seconds = value.toInt();
-			return seconds == 5 || seconds == 10 || seconds == 15 || seconds == 30;
-		}
-		if (!max) {
-			return value.isBool();
-		}
-		const auto number = value.toInt(-1);
-		return number >= min && number <= max && (number - min) % step == 0;
-	}
-};
-
-[[nodiscard]] const auto &PortableOptions() {
-	static const PortableOption result[] = {
-		{ u"disable_number_rounding"_q },
-		{ u"time_with_seconds"_q },
-		{ u"filter_zalgo"_q },
-		{ u"relative_last_seen"_q },
-		{ u"lastseen_local"_q },
-		{ u"monet_colors"_q },
-		{ u"monet_theme_accent"_q },
-		{ u"monet_image_enabled"_q },
-		{ u"monet_image_seed"_q, -1, 0xFFFFFF },
-		{ u"hide_archive"_q },
-		{ u"avatar_corners"_q, 0, 28 },
-		{ u"single_corner_radius"_q },
-		{ u"hide_status"_q },
-		{ u"hide_stories"_q },
-		{ u"sender_mini_avatars"_q },
-		{ u"folder_title_style"_q, 0, 2 },
-		{ u"folder_counter"_q, 0, 1 },
-		{ u"folder_unmuted_only"_q },
-		{ u"hide_all_chats"_q },
-		{ u"feed_in_menu"_q },
-		{ u"feed_wide_posts"_q },
-		{ u"wide_posts_group"_q },
-		{ u"feed_unread_counter"_q },
-		{ u"ox_md3_chats"_q },
-		{ u"ox_md3_glow"_q },
-		{ u"md3_glass_media"_q },
-		{ u"md3_glass_profiles"_q },
-		{ u"md3_glass_headers"_q },
-		{ u"md3_glass_player"_q },
-		{ u"md3_expressive_cards"_q },
-		{ u"md3_settings_catalog"_q },
-		{ u"md3_chat_list"_q },
-		{ u"md3_profile_gifts"_q },
-		{ u"md3_menus_media"_q },
-		{ u"rounded_menu_panels"_q },
-		{ u"sticker_size"_q, 4, 20 },
-		{ u"sticker_time"_q, 0, 2 },
-		{ u"unlimited_recent_stickers"_q },
-		{ u"hide_reactions_private"_q },
-		{ u"hide_reactions_groups"_q },
-		{ u"hide_reactions_channels"_q },
-		{ u"double_click_incoming"_q, 0, 5 },
-		{ u"double_click_outgoing"_q, 0, 5 },
-		{ u"disable_greeting_sticker"_q },
-		{ u"disable_markdown"_q },
-		{ u"comma_after_mention"_q },
-		{ u"hide_copy_toast"_q },
-		{ u"chars_counter"_q },
-		{ u"select_service"_q },
-		{ u"name_accent"_q },
-		{ u"inline_math"_q },
-		{ u"remove_message_tail"_q },
-		{ u"edited_icon"_q },
-		{ u"online_indicator"_q },
-		{ u"forward_count"_q },
-		{ u"hide_share_button"_q },
-		{ u"menu_copy_photo"_q },
-		{ u"menu_save"_q },
-		{ u"menu_repeat"_q },
-		{ u"menu_quick_row"_q },
-		{ u"menu_history"_q },
-		{ u"menu_details"_q },
-		{ u"menu_clean_link"_q },
-		{ u"show_report_button"_q },
-		{ u"video_seek_step"_q },
-		{ u"pause_on_minimize_video"_q },
-		{ u"pause_on_minimize_voice"_q },
-		{ u"pause_on_minimize_round"_q },
-		{ u"md3_switches"_q },
-		{ u"md3_motion"_q },
-		{ u"md3_sliders"_q },
-		{ u"material_design"_q },
-		{ u"custom_chat_themes"_q },
-		{ u"bottom_button"_q, 0, 2 },
-		{ u"wide_posts"_q },
-		{ u"mini_player_always_on_top"_q },
-		{ u"mini_player_compact"_q },
-		{ u"gapless_playback"_q },
-		{ u"lyrics_quote_card"_q },
-		{ u"hud_quick_switcher"_q },
-		{ u"audio_looper_enabled"_q },
-		{ u"pitch_preserved_speed"_q },
-		{ u"deleted_opacity"_q, 0, 80, 10 },
-		{ u"amoled_pure_black"_q },
-	};
-	return result;
-}
-
-[[nodiscard]] QJsonObject ReadBackup(const QByteArray &data) {
-	if (data.size() > Config::kMaxBackupBytes) {
-		return {};
-	}
-	const auto root = QJsonDocument::fromJson(data).object();
-	auto values = root;
-	if (root.contains(u"format"_q)) {
-		if (root.value(u"format"_q).toString() != u"oxDesktop-settings"_q
-			|| root.value(u"version"_q).toInt() != 1) {
-			return {};
-		}
-		values = root.value(u"settings"_q).toObject();
-	}
-	auto result = QJsonObject();
-	for (const auto &option : PortableOptions()) {
-		const auto value = values.value(option.key);
-		if (!value.isUndefined()) {
-			if (!option.accepts(value)) {
-				return {};
-			}
-			result.insert(option.key, value);
-		}
-	}
-	return result;
-}
 
 } // namespace
 
@@ -611,13 +477,12 @@ bool Config::exportToFile(const QString &destination) const {
 		|| (config.exists() && target == config)) {
 		return false;
 	}
-	auto settings = QJsonObject();
-	for (const auto &option : PortableOptions()) {
-		const auto current = value(option.key);
-		if (option.accepts(current)) {
-			settings.insert(option.key, current);
-		}
+	const_cast<Config*>(this)->load();
+	auto values = Defaults();
+	for (auto i = _values.constBegin(); i != _values.constEnd(); ++i) {
+		values.insert(i.key(), i.value());
 	}
+	const auto settings = SelectPortableSettings(values);
 	const auto data = QJsonDocument(QJsonObject{
 		{ u"format"_q, u"oxDesktop-settings"_q },
 		{ u"version"_q, 1 },
@@ -630,11 +495,11 @@ bool Config::exportToFile(const QString &destination) const {
 }
 
 bool Config::CanImportJson(const QByteArray &data) {
-	return !ReadBackup(data).isEmpty();
+	return !ReadPortableSettings(data).isEmpty();
 }
 
 bool Config::importJson(const QByteArray &data) {
-	const auto imported = ReadBackup(data);
+	const auto imported = ReadPortableSettings(data);
 	if (imported.isEmpty()) {
 		return false;
 	}

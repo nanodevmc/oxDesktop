@@ -1,5 +1,7 @@
 #pragma once
 
+#include "oxdesk/oxdesk_companion_rules.h"
+
 #include <QtCore/QRectF>
 #include <QtCore/QString>
 #include <QtGui/QColor>
@@ -10,21 +12,6 @@
 class QPainter;
 
 namespace Extera {
-
-enum class BadgeKind;
-
-inline constexpr auto kCompanionModelCount = 15;
-inline constexpr auto kCompanionOutfitCount = 8;
-inline constexpr auto kCompanionPaletteCount = 9;
-
-struct CompanionAppearance {
-	int model = 0;
-	int outfit = 1;
-	int palette = 0;
-	int customColor = -1;
-	bool motion = true;
-	int size = 1;
-};
 
 struct CompanionPose {
 	float phase;
@@ -69,17 +56,6 @@ private:
 	std::vector<Face> _faces;
 };
 
-struct CompanionLimits {
-	int models = 0;
-	int outfits = 0;
-	int palettes = 0;
-	bool customColor = false;
-};
-
 [[nodiscard]] QColor CompanionPaletteColor(int index);
-[[nodiscard]] CompanionAppearance CompanionForBadge(BadgeKind kind);
-[[nodiscard]] CompanionLimits CompanionLimitsForBadge(BadgeKind kind);
-[[nodiscard]] QString CompanionRole(BadgeKind kind);
-[[nodiscard]] bool CompanionAllowed(BadgeKind kind, CompanionAppearance value);
 
 } // namespace Extera

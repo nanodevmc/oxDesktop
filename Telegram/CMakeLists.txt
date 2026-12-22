@@ -2210,8 +2210,12 @@ PRIVATE
     oxdesk/oxdesk_app_icon.h
     oxdesk/oxdesk_icon_pack_validation.cpp
     oxdesk/oxdesk_icon_pack_validation.h
+    oxdesk/oxdesk_icon_pack_metadata.cpp
+    oxdesk/oxdesk_icon_pack_metadata.h
     oxdesk/oxdesk_icon_pack.cpp
     oxdesk/oxdesk_icon_pack.h
+    oxdesk/oxdesk_portable_settings.cpp
+    oxdesk/oxdesk_portable_settings.h
     oxdesk/oxdesk_config.h
     extera/extera_lastseen.cpp
     extera/extera_lastseen.h
@@ -2222,6 +2226,8 @@ PRIVATE
     extera/extera_ghost.h
     oxdesk/oxdesk_full_player.cpp
     oxdesk/oxdesk_full_player.h
+    extera/extera_strings_parser.cpp
+    extera/extera_strings_parser.h
     extera/extera_lang.h
     oxdesk/oxdesk_pdf_viewer.cpp
     oxdesk/oxdesk_pdf_viewer.h
@@ -2239,10 +2245,15 @@ PRIVATE
     oxdesk/oxdesk_arrow_3d.h
     oxdesk/oxdesk_ocr.cpp
     oxdesk/oxdesk_ocr.h
+    oxdesk/oxdesk_badge_kind.h
     oxdesk/oxdesk_badges.cpp
     oxdesk/oxdesk_badges.h
+    oxdesk/oxdesk_companion_profile.cpp
+    oxdesk/oxdesk_companion_profile.h
     oxdesk/oxdesk_companion.cpp
     oxdesk/oxdesk_companion.h
+    oxdesk/oxdesk_companion_rules.cpp
+    oxdesk/oxdesk_companion_rules.h
     oxdesk/oxdesk_companion_model.cpp
     oxdesk/oxdesk_companion_model.h
     extera/extera_ai_chat.cpp
@@ -2259,7 +2270,11 @@ PRIVATE
     oxdesk/oxdesk_update_version.h
     oxdesk/oxdesk_update.cpp
     oxdesk/oxdesk_update.h
+    extera/extera_url_cleaner.cpp
+    extera/extera_url_cleaner.h
     extera/extera_utils.h
+    oxdesk/oxdesk_changelog_parser.cpp
+    oxdesk/oxdesk_changelog_parser.h
     oxdesk/oxdesk_changelog.cpp
     oxdesk/oxdesk_changelog.h
     oxdesk/oxdesk_cross_send.cpp
@@ -2270,6 +2285,8 @@ PRIVATE
     oxdesk/oxdesk_memory_trim.h
     extera/extera_menu.cpp
     extera/extera_menu.h
+    oxdesk/oxdesk_shot_image.cpp
+    oxdesk/oxdesk_shot_image.h
     oxdesk/oxdesk_shot.cpp
     oxdesk/oxdesk_shot.h
     extera/extera_plugins.cpp

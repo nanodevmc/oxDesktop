@@ -3,7 +3,7 @@ project(oxdesktop_cpp_tests LANGUAGES CXX)
 
 include(CTest)
 include(FetchContent)
-find_package(Qt6 REQUIRED COMPONENTS Core)
+find_package(Qt6 REQUIRED COMPONENTS Core Gui)
 find_package(GTest CONFIG QUIET)
 if (NOT GTest_FOUND)
     set(BUILD_GMOCK OFF CACHE BOOL "" FORCE)
@@ -19,15 +19,24 @@ endif()
 
 set(ox_source "${CMAKE_CURRENT_LIST_DIR}/../../Telegram/SourceFiles")
 add_library(oxdesktop_testable STATIC
+    "${ox_source}/oxdesk/oxdesk_shot_image.cpp"
+    "${ox_source}/oxdesk/oxdesk_changelog_parser.cpp"
     "${ox_source}/oxdesk/oxdesk_icon_pack_validation.cpp"
     "${ox_source}/oxdesk/oxdesk_update_version.cpp"
     "${ox_source}/oxdesk/oxdesk_plugin_qt_types.cpp"
     "${ox_source}/oxdesk/oxdesk_plugin_hash.cpp"
     "${ox_source}/oxdesk/oxdesk_lyrics_parser.cpp"
     "${ox_source}/oxdesk/oxdesk_media_hash.cpp"
+    "${ox_source}/oxdesk/oxdesk_icon_pack_metadata.cpp"
+    "${ox_source}/oxdesk/oxdesk_portable_settings.cpp"
+    "${ox_source}/extera/extera_strings_parser.cpp"
+    "${ox_source}/extera/extera_url_cleaner.cpp"
+    "${ox_source}/oxdesk/oxdesk_companion_rules.cpp"
+    "${ox_source}/oxdesk/oxdesk_companion_profile.cpp"
+    "${ox_source}/oxdesk/oxdesk_companion_model.cpp"
 )
 target_include_directories(oxdesktop_testable PUBLIC "${ox_source}")
-target_link_libraries(oxdesktop_testable PUBLIC Qt6::Core)
+target_link_libraries(oxdesktop_testable PUBLIC Qt6::Core Qt6::Gui)
 target_compile_features(oxdesktop_testable PUBLIC cxx_std_20)
 if (MSVC)
     target_compile_options(oxdesktop_testable PUBLIC /utf-8)
@@ -37,6 +46,7 @@ set(OX_SANITIZER "none" CACHE STRING "none, address, undefined or thread")
 set_property(CACHE OX_SANITIZER PROPERTY STRINGS none address undefined thread)
 option(OX_COVERAGE "Instrument own code for LLVM source coverage" OFF)
 option(OX_FUZZ "Build the libFuzzer harness" OFF)
+option(OX_EXTENDED_TESTS "Build deterministic stress tests" OFF)
 if (NOT OX_SANITIZER MATCHES "^(none|address|undefined|thread)$")
     message(FATAL_ERROR "Unknown sanitizer: ${OX_SANITIZER}")
 endif()
@@ -60,12 +70,18 @@ if (OX_COVERAGE)
     target_link_options(oxdesktop_testable PUBLIC -fprofile-instr-generate -fcoverage-mapping)
 endif()
 
-add_executable(oxdesktop_cpp_tests validation_test.cpp version_test.cpp plugin_types_test.cpp hash_test.cpp lyrics_test.cpp media_hash_test.cpp)
+add_executable(oxdesktop_cpp_tests shot_image_test.cpp changelog_test.cpp validation_test.cpp version_test.cpp plugin_types_test.cpp hash_test.cpp lyrics_test.cpp media_hash_test.cpp portable_settings_test.cpp pack_metadata_test.cpp strings_url_test.cpp companion_test.cpp companion_render_test.cpp)
 target_link_libraries(oxdesktop_cpp_tests PRIVATE oxdesktop_testable GTest::gtest_main)
 find_package(Threads REQUIRED)
 target_link_libraries(oxdesktop_cpp_tests PRIVATE Threads::Threads)
 include(GoogleTest)
 gtest_discover_tests(oxdesktop_cpp_tests DISCOVERY_MODE PRE_TEST)
+
+if (OX_EXTENDED_TESTS)
+    add_executable(oxdesktop_stress_tests stress_test.cpp)
+    target_link_libraries(oxdesktop_stress_tests PRIVATE oxdesktop_testable GTest::gtest_main Threads::Threads)
+    gtest_discover_tests(oxdesktop_stress_tests DISCOVERY_MODE PRE_TEST PROPERTIES LABELS extended)
+endif()
 
 if (OX_FUZZ)
     target_compile_options(oxdesktop_testable PRIVATE -fsanitize=fuzzer-no-link,address,undefined)

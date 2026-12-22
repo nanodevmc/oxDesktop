@@ -38,7 +38,7 @@ jobs:
           if-no-files-found: warn
 
   tests:
-    name: C++ tests · ${{ matrix.name }}
+    name: C++ tests Р В РІР‚в„ўР вЂ™Р’В· ${{ matrix.name }}
     needs: analyze
     runs-on: ${{ matrix.os }}
     strategy:
@@ -85,7 +85,7 @@ jobs:
           if-no-files-found: warn
 
   sanitizers:
-    name: Clang · ${{ matrix.sanitizer }}
+    name: Clang Р В РІР‚в„ўР вЂ™Р’В· ${{ matrix.sanitizer }}
     needs: analyze
     runs-on: ubuntu-latest
     strategy:
@@ -124,7 +124,7 @@ jobs:
           cmake --build build/cpp --target oxdesktop_fuzz --parallel
       - name: Fuzz parsers
         env:
-          FUZZ_SECONDS: ${{ github.event_name == 'schedule' && '600' || '30' }}
+          FUZZ_SECONDS: ${{ github.event_name == 'schedule' && '1800' || '30' }}
         run: |
           mkdir -p build/cpp/corpus build/cpp/fuzz-artifacts
           cp tests/cpp/corpus/* build/cpp/corpus/
@@ -137,6 +137,29 @@ jobs:
           path: |
             build/cpp/corpus/
             build/cpp/fuzz-artifacts/
+          if-no-files-found: warn
+
+  extended:
+    name: Extended stress tests
+    needs: analyze
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install dependencies
+        run: sudo apt-get update && sudo apt-get install -y qt6-base-dev clang libclang-rt-dev ninja-build
+      - name: Build stress tests with AddressSanitizer
+        run: |
+          cmake -S tests/cpp -B build/cpp -G Ninja -DCMAKE_CXX_COMPILER=clang++ -DCMAKE_BUILD_TYPE=Debug -DOX_SANITIZER=address -DOX_EXTENDED_TESTS=ON
+          cmake --build build/cpp --target oxdesktop_stress_tests --parallel
+      - name: Run extended tests
+        run: ctest --test-dir build/cpp -L extended --output-on-failure --no-tests=error
+      - name: Upload stress logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cpp-extended-logs
+          path: build/cpp/Testing/Temporary/
           if-no-files-found: warn
 
   coverage:
@@ -158,8 +181,8 @@ jobs:
       - name: Report own instrumented sources
         run: |
           llvm-profdata merge -sparse build/cpp/profiles/*.profraw -o build/cpp/coverage.profdata
-          llvm-cov report build/cpp/oxdesktop_cpp_tests -instr-profile=build/cpp/coverage.profdata Telegram/SourceFiles/oxdesk/oxdesk_icon_pack_validation.cpp Telegram/SourceFiles/oxdesk/oxdesk_update_version.cpp Telegram/SourceFiles/oxdesk/oxdesk_plugin_qt_types.cpp Telegram/SourceFiles/oxdesk/oxdesk_plugin_hash.cpp Telegram/SourceFiles/oxdesk/oxdesk_lyrics_parser.cpp Telegram/SourceFiles/oxdesk/oxdesk_media_hash.cpp | tee build/cpp/coverage.txt
-          llvm-cov export -format=lcov build/cpp/oxdesktop_cpp_tests -instr-profile=build/cpp/coverage.profdata Telegram/SourceFiles/oxdesk/oxdesk_icon_pack_validation.cpp Telegram/SourceFiles/oxdesk/oxdesk_update_version.cpp Telegram/SourceFiles/oxdesk/oxdesk_plugin_qt_types.cpp Telegram/SourceFiles/oxdesk/oxdesk_plugin_hash.cpp Telegram/SourceFiles/oxdesk/oxdesk_lyrics_parser.cpp Telegram/SourceFiles/oxdesk/oxdesk_media_hash.cpp > build/cpp/coverage.info
+          llvm-cov report build/cpp/oxdesktop_cpp_tests -instr-profile=build/cpp/coverage.profdata Telegram/SourceFiles/oxdesk/oxdesk_shot_image.cpp Telegram/SourceFiles/oxdesk/oxdesk_changelog_parser.cpp Telegram/SourceFiles/oxdesk/oxdesk_icon_pack_validation.cpp Telegram/SourceFiles/oxdesk/oxdesk_update_version.cpp Telegram/SourceFiles/oxdesk/oxdesk_plugin_qt_types.cpp Telegram/SourceFiles/oxdesk/oxdesk_plugin_hash.cpp Telegram/SourceFiles/oxdesk/oxdesk_lyrics_parser.cpp Telegram/SourceFiles/oxdesk/oxdesk_media_hash.cpp Telegram/SourceFiles/oxdesk/oxdesk_icon_pack_metadata.cpp Telegram/SourceFiles/oxdesk/oxdesk_portable_settings.cpp Telegram/SourceFiles/extera/extera_strings_parser.cpp Telegram/SourceFiles/extera/extera_url_cleaner.cpp Telegram/SourceFiles/oxdesk/oxdesk_companion_rules.cpp Telegram/SourceFiles/oxdesk/oxdesk_companion_profile.cpp Telegram/SourceFiles/oxdesk/oxdesk_companion_model.cpp | tee build/cpp/coverage.txt
+          llvm-cov export -format=lcov build/cpp/oxdesktop_cpp_tests -instr-profile=build/cpp/coverage.profdata Telegram/SourceFiles/oxdesk/oxdesk_shot_image.cpp Telegram/SourceFiles/oxdesk/oxdesk_changelog_parser.cpp Telegram/SourceFiles/oxdesk/oxdesk_icon_pack_validation.cpp Telegram/SourceFiles/oxdesk/oxdesk_update_version.cpp Telegram/SourceFiles/oxdesk/oxdesk_plugin_qt_types.cpp Telegram/SourceFiles/oxdesk/oxdesk_plugin_hash.cpp Telegram/SourceFiles/oxdesk/oxdesk_lyrics_parser.cpp Telegram/SourceFiles/oxdesk/oxdesk_media_hash.cpp Telegram/SourceFiles/oxdesk/oxdesk_icon_pack_metadata.cpp Telegram/SourceFiles/oxdesk/oxdesk_portable_settings.cpp Telegram/SourceFiles/extera/extera_strings_parser.cpp Telegram/SourceFiles/extera/extera_url_cleaner.cpp Telegram/SourceFiles/oxdesk/oxdesk_companion_rules.cpp Telegram/SourceFiles/oxdesk/oxdesk_companion_profile.cpp Telegram/SourceFiles/oxdesk/oxdesk_companion_model.cpp > build/cpp/coverage.info
           cat build/cpp/coverage.txt >> "$GITHUB_STEP_SUMMARY"
       - name: Upload coverage and logs
         if: always()

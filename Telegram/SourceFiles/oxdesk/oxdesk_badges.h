@@ -1,20 +1,11 @@
 #pragma once
 
+#include "oxdesk/oxdesk_badge_kind.h"
+
 class PeerData;
 
 namespace Extera {
 
-enum class BadgeKind {
-	None,
-	Owner,
-	Developer,
-	Official,
-	Extera,
-	Bughelper,
-	Donor,
-	Custom,
-	Trusted,
-};
 
 struct TrustedSource {
 	uint64 id = 0;

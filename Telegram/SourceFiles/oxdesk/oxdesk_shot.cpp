@@ -1,4 +1,5 @@
 #include "oxdesk/oxdesk_shot.h"
+#include "oxdesk/oxdesk_shot_image.h"
 
 #include "history/history_item.h"
 #include "history/history.h"
@@ -84,36 +85,6 @@ private:
 	const std::unique_ptr<Ui::PathShiftGradient> _pathGradient;
 };
 
-QImage CropTransparentBounds(const QImage &image, float64 ratio) {
-	if (image.isNull()) {
-		return {};
-	}
-	auto minX = image.width();
-	auto minY = image.height();
-	auto maxX = -1;
-	auto maxY = -1;
-	for (auto y = 0; y != image.height(); ++y) {
-		const auto line = image.constScanLine(y);
-		for (auto x = 0; x != image.width(); ++x) {
-			if (qAlpha(reinterpret_cast<const QRgb*>(line)[x])) {
-				minX = std::min(minX, x);
-				minY = std::min(minY, y);
-				maxX = std::max(maxX, x);
-				maxY = std::max(maxY, y);
-			}
-		}
-	}
-	if (maxX < minX || maxY < minY) {
-		return {};
-	}
-	const auto left = std::max(0, minX - int(std::lround(4. * ratio)));
-	const auto top = std::max(0, minY - int(std::lround(4. * ratio)));
-	const auto right = std::min(image.width() - 1, maxX + int(std::lround(4. * ratio)));
-	const auto bottom = std::min(image.height() - 1, maxY + int(std::lround(4. * ratio)));
-	auto result = image.copy(left, top, right - left + 1, bottom - top + 1);
-	result.setDevicePixelRatio(ratio);
-	return result;
-}
 
 } // namespace
 
