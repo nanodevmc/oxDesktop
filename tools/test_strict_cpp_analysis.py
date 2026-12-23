@@ -7,7 +7,7 @@ import unittest
 from unittest.mock import patch
 
 from strict_cpp_analysis import (
-    analyze, analyze_with_retries, check_output, diagnostic_key, load_baseline, normalize_message, run_tool,
+    analyze, analyze_with_retries, check_output, diagnostic_counts, diagnostic_key, load_baseline, normalize_message, run_tool,
     select_commands, windows_analysis_args,
 )
 
@@ -40,6 +40,18 @@ class StrictCppAnalysisTests(unittest.TestCase):
         known, external, new, compiler_error = check_output(line + "\n" + line, baseline)
         self.assertEqual((known, external, len(new), compiler_error), (1, 0, 1, False))
         self.assertEqual(baseline[key], 0)
+
+    def test_counts_separate_owned_and_external_diagnostics(self):
+        lines = [
+            r"C:\work\Telegram\SourceFiles\oxdesk\a.cpp:1:2: error: issue [bugprone-test,-warnings-as-errors]",
+            r"C:\work\Telegram\lib_base\a.h:1:2: error: issue [bugprone-test,-warnings-as-errors]",
+            "file.cpp:1:2: note: allocation happened here",
+            "file.cpp:1:2: error: invalid code [clang-diagnostic-error]",
+        ]
+        self.assertEqual(diagnostic_counts("\n".join(lines)), Counter({
+            ("owned", "bugprone-test"): 1,
+            ("external", "bugprone-test"): 1,
+        }))
 
     def test_lambda_locations_do_not_change_diagnostic_identity(self):
         self.assertEqual(normalize_message(r"issue (lambda at C:\repo\a.cpp:12:3)"),
