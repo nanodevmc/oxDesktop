@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+	"sync"
 )
 
 const manifestName = "install_manifest.txt"
@@ -355,36 +356,56 @@ func Verify(archive *zip.Reader, options Options) error {
 				installed.Hash, installed.Date, bundled.Hash, bundled.Date, order, known)
 		}
 	}
-	for _, file := range files {
-		target, err := checkedPath(root, file.Name)
+	results := make([]error, len(files))
+	jobs := make(chan int)
+	var workers sync.WaitGroup
+	for i := 0; i < min(4, runtime.GOMAXPROCS(0), len(files)); i++ {
+		workers.Add(1)
+		go func() {
+			defer workers.Done()
+			a, b := make([]byte, 65536), make([]byte, 65536)
+			for index := range jobs {
+				results[index] = verifyFile(root, files[index], a, b)
+			}
+		}()
+	}
+	for i := range files {
+		jobs <- i
+	}
+	close(jobs)
+	workers.Wait()
+	for _, err := range results {
 		if err != nil {
 			return err
 		}
-		disk, err := os.Open(target)
-		if err != nil {
-			return fmt.Errorf("verify %s: %w", file.Name, err)
-		}
-		expected, err := file.Open()
-		if err != nil {
-			disk.Close()
-			return err
-		}
-		a, b := make([]byte, 65536), make([]byte, 65536)
-		for {
-			n, e := io.ReadFull(expected, a)
-			m, f := io.ReadFull(disk, b)
-			if n != m || !bytes.Equal(a[:n], b[:m]) || (e != nil && e != io.ErrUnexpectedEOF && e != io.EOF) ||
-				(f != nil && f != io.ErrUnexpectedEOF && f != io.EOF) {
-				expected.Close()
-				disk.Close()
-				return fmt.Errorf("file missing, unreadable or different: %s", file.Name)
-			}
-			if e != nil {
-				break
-			}
-		}
-		expected.Close()
-		disk.Close()
 	}
 	return nil
+}
+
+func verifyFile(root string, file *zip.File, a, b []byte) error {
+	target, err := checkedPath(root, file.Name)
+	if err != nil {
+		return err
+	}
+	disk, err := os.Open(target)
+	if err != nil {
+		return fmt.Errorf("verify %s: %w", file.Name, err)
+	}
+	defer disk.Close()
+	expected, err := file.Open()
+	if err != nil {
+		return err
+	}
+	defer expected.Close()
+	for {
+		n, e := io.ReadFull(expected, a)
+		m, f := io.ReadFull(disk, b)
+		if n != m || !bytes.Equal(a[:n], b[:m]) || (e != nil && e != io.ErrUnexpectedEOF && e != io.EOF) ||
+			(f != nil && f != io.ErrUnexpectedEOF && f != io.EOF) {
+			return fmt.Errorf("file missing, unreadable or different: %s", file.Name)
+		}
+		if e != nil {
+			return nil
+		}
+	}
 }
