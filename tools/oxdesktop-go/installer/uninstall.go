@@ -17,7 +17,7 @@ func Uninstall(root string) error {
 	if err := EnsureClientClosed(root); err != nil {
 		return err
 	}
-	manifest, err := checkedPath(root, manifestName)
+	manifest, err := installedInfoPath(root, manifestName)
 	if err != nil {
 		return err
 	}
@@ -35,7 +35,7 @@ func Uninstall(root string) error {
 		if name == client {
 			found = true
 		}
-		if name != componentsName && !safeRelative(name) {
+		if name != componentsName && name != legacyComponentsName && !safeRelative(name) {
 			return fmt.Errorf("invalid manifest entry: %q", name)
 		}
 		if _, err := checkedPath(root, name); err != nil {

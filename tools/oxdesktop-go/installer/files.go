@@ -4,6 +4,7 @@ import (
 	"archive/zip"
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -15,8 +16,14 @@ import (
 	"sync"
 )
 
-const manifestName = "install_manifest.txt"
-const componentsName = "ox-components.ini"
+const infoDir = "modules/infos/"
+const manifestName = infoDir + "install_manifest.txt"
+const componentsName = infoDir + "ox-components.ini"
+const versionName = infoDir + "version.txt"
+const revisionName = infoDir + "git-revision.txt"
+const changelogName = infoDir + "changelog.txt"
+const legacyManifestName = "install_manifest.txt"
+const legacyComponentsName = "ox-components.ini"
 
 type Options struct {
 	Root       string
@@ -31,7 +38,8 @@ func safeRelative(name string) bool {
 	parts := strings.Split(name, "/")
 	first := strings.ToLower(parts[0])
 	if first == "." || first == ".." || first == "tdata" || first == "profiles" || first == "old_logs" ||
-		first == manifestName || first == componentsName || strings.HasPrefix(first, ".ox-install-") {
+		first == legacyManifestName || first == legacyComponentsName || strings.HasPrefix(first, ".ox-install-") ||
+		strings.EqualFold(name, manifestName) || strings.EqualFold(name, componentsName) {
 		return false
 	}
 	for _, part := range parts {
@@ -66,6 +74,21 @@ func checkedPath(root, relative string) (string, error) {
 		}
 	}
 	return target, nil
+}
+
+func installedInfoPath(root, name string) (string, error) {
+	for _, candidate := range []string{name, path.Base(name)} {
+		target, err := checkedPath(root, candidate)
+		if err != nil {
+			return "", err
+		}
+		if _, err := os.Lstat(target); err == nil {
+			return target, nil
+		} else if !errors.Is(err, os.ErrNotExist) {
+			return "", err
+		}
+	}
+	return checkedPath(root, name)
 }
 
 func installRoot(root string, create bool) (string, error) {
@@ -125,9 +148,9 @@ func payloadEntries(archive *zip.Reader, options Options) ([]*zip.File, error) {
 			files = append(files, file)
 		}
 	}
-	required := []string{"oxDesktop.AppImage", "version.txt", "git-revision.txt"}
+	required := []string{"oxDesktop.AppImage", versionName, revisionName}
 	if platform == "windows" {
-		required = []string{"oxDesktop.exe", "uninstall.exe", "version.txt", "changelog.txt", "git-revision.txt"}
+		required = []string{"oxDesktop.exe", "uninstall.exe", versionName, changelogName, revisionName}
 	} else if platform != "linux" {
 		return nil, fmt.Errorf("unsupported platform: %s", platform)
 	}
@@ -153,6 +176,10 @@ type change struct {
 
 func Install(ctx context.Context, archive *zip.Reader, options Options) error {
 	files, err := payloadEntries(archive, options)
+	if err != nil {
+		return err
+	}
+	files, downloaded, err := componentArchive(ctx, files, options.Components)
 	if err != nil {
 		return err
 	}
@@ -235,11 +262,24 @@ func Install(ctx context.Context, archive *zip.Reader, options Options) error {
 		}
 		names = append(names, file.Name)
 	}
-	if err := os.WriteFile(filepath.Join(stage, componentsName), options.Components[:], 0600); err != nil {
+	if err := os.MkdirAll(filepath.Join(stage, filepath.FromSlash(infoDir)), 0755); err != nil {
+		return err
+	}
+	if err := os.WriteFile(filepath.Join(stage, filepath.FromSlash(componentsName)), options.Components[:], 0600); err != nil {
 		return err
 	}
 	names = append(names, componentsName)
-	if err := os.WriteFile(filepath.Join(stage, manifestName), []byte(strings.Join(names, "\n")), 0600); err != nil {
+	if downloaded != nil {
+		data, err := json.Marshal(downloaded)
+		if err != nil {
+			return err
+		}
+		if err := os.WriteFile(filepath.Join(stage, filepath.FromSlash(downloadedManifest)), data, 0600); err != nil {
+			return err
+		}
+		names = append(names, downloadedManifest)
+	}
+	if err := os.WriteFile(filepath.Join(stage, filepath.FromSlash(manifestName)), []byte(strings.Join(names, "\n")), 0600); err != nil {
 		return err
 	}
 	names = append(names, manifestName)
@@ -265,14 +305,17 @@ func Install(ctx context.Context, archive *zip.Reader, options Options) error {
 		}
 		return cause
 	}
-	if options.Components[0] != '1' {
-		manifest, err := checkedPath(root, manifestName)
+	if options.Components[0] != '1' || downloaded != nil {
+		manifest, err := installedInfoPath(root, manifestName)
 		if err != nil {
 			return err
 		}
 		if previous, err := os.ReadFile(manifest); err == nil {
 			for _, name := range strings.Split(string(previous), "\n") {
-				if !strings.HasPrefix(name, "ocr/") || !safeRelative(name) {
+				removeOCR := options.Components[0] != '1' && strings.HasPrefix(name, "ocr/")
+				_, retained := downloaded[name]
+				removeSDK := downloaded != nil && strings.HasPrefix(name, "python/extera/") && !retained
+				if (!removeOCR && !removeSDK) || !safeRelative(name) {
 					continue
 				}
 				target, err := checkedPath(root, name)
@@ -296,6 +339,48 @@ func Install(ctx context.Context, archive *zip.Reader, options Options) error {
 		} else if !errors.Is(err, os.ErrNotExist) {
 			return err
 		}
+	}
+	legacyManifest, err := checkedPath(root, legacyManifestName)
+	if err != nil {
+		return rollback(err)
+	}
+	if _, err := os.Stat(filepath.Join(root, filepath.FromSlash(manifestName))); errors.Is(err, os.ErrNotExist) {
+		if previous, err := os.ReadFile(legacyManifest); err == nil {
+			entries := strings.Split(strings.TrimSpace(string(previous)), "\n")
+			client := "oxDesktop.exe"
+			if options.Platform == "linux" || options.Platform == "" && runtime.GOOS == "linux" {
+				client = "oxDesktop.AppImage"
+			}
+			if containsName(entries, client) {
+				for _, name := range []string{"version.txt", "changelog.txt", "git-revision.txt", legacyComponentsName, legacyManifestName} {
+					if name != legacyManifestName && !containsName(entries, name) {
+						continue
+					}
+					target, err := checkedPath(root, name)
+					if err != nil {
+						return rollback(err)
+					}
+					info, err := os.Lstat(target)
+					if errors.Is(err, os.ErrNotExist) {
+						continue
+					} else if err != nil || !info.Mode().IsRegular() {
+						return rollback(fmt.Errorf("invalid legacy metadata: %s", name))
+					}
+					saved := filepath.Join(backup, name)
+					if err := os.MkdirAll(backup, 0755); err != nil {
+						return rollback(err)
+					}
+					if err := os.Rename(target, saved); err != nil {
+						return rollback(err)
+					}
+					changes = append(changes, change{target: target, backup: saved, existed: true})
+				}
+			}
+		} else if !errors.Is(err, os.ErrNotExist) {
+			return rollback(err)
+		}
+	} else if err != nil {
+		return rollback(err)
 	}
 	for _, name := range names {
 		if err := ctx.Err(); err != nil {
@@ -333,6 +418,15 @@ func Install(ctx context.Context, archive *zip.Reader, options Options) error {
 	return nil
 }
 
+func containsName(names []string, name string) bool {
+	for _, candidate := range names {
+		if candidate == name {
+			return true
+		}
+	}
+	return false
+}
+
 func Verify(archive *zip.Reader, options Options) error {
 	files, err := payloadEntries(archive, options)
 	if err != nil {
@@ -342,13 +436,16 @@ func Verify(archive *zip.Reader, options Options) error {
 	if err != nil {
 		return err
 	}
+	if err := verifyDownloaded(root, files, options.Components); err != nil {
+		return err
+	}
 	image := "oxDesktop.exe"
 	if options.Platform == "linux" || options.Platform == "" && runtime.GOOS == "linux" {
 		image = "oxDesktop.AppImage"
 	}
 	if target, err := checkedPath(root, image); err == nil {
 		installed, ok := ReadExecutableRevision(target, image == "oxDesktop.AppImage")
-		data, err := ReadPayloadFile(archive, "git-revision.txt")
+		data, err := ReadPayloadFile(archive, revisionName)
 		bundled, valid := ParseRevisionFile(data)
 		if err == nil && ok && valid && installed.Hash != bundled.Hash {
 			order, known := CompareRevisions(installed, bundled)

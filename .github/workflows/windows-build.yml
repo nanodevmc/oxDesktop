@@ -737,14 +737,14 @@ jobs:
           if ($env:GITHUB_EVENT_NAME -eq 'release') { $packageVersion = $env:GITHUB_REF_NAME.TrimStart('v') }
           $portable = Join-Path $env:GITHUB_WORKSPACE 'oxDesktop-windows-x64'
           New-Item -ItemType Directory -Path $portable -Force | Out-Null
+          $infos = Join-Path $portable 'modules\infos'
+          New-Item -ItemType Directory -Path $infos -Force | Out-Null
           if (Test-Path (Join-Path $release 'Telegram.exe')) {
             Copy-Item (Join-Path $release 'Telegram.exe') (Join-Path $release 'oxDesktop.exe') -Force
           }
           python tdesktop/tools/stamp_git_revision.py stamp (Join-Path $release 'oxDesktop.exe')
           if ($LASTEXITCODE -ne 0) { throw 'Client revision stamping failed.' }
           Copy-Item (Join-Path $release 'oxDesktop.exe') (Join-Path $portable 'oxDesktop.exe') -Force
-          python tdesktop/tools/stamp_git_revision.py metadata (Join-Path $portable 'git-revision.txt')
-          if ($LASTEXITCODE -ne 0) { throw 'Revision metadata creation failed.' }
           $proxyBin = 'proxy-bin\oxWsProxy.exe'
           if (-not (Test-Path $proxyBin)) { throw "Go oxWsProxy binary was not produced: $proxyBin" }
           Copy-Item $proxyBin (Join-Path $release 'oxWsProxy.exe') -Force
@@ -797,16 +797,16 @@ jobs:
                 (Get-Item -LiteralPath $source).Length -eq 0) {
               throw "Required package metadata is missing or empty: $source"
             }
-            Copy-Item -LiteralPath $source -Destination $portable -Force
+            Copy-Item -LiteralPath $source -Destination $infos -Force
           }
-          Copy-Item -LiteralPath (Join-Path $portable 'changelog.txt') -Destination $release -Force
-          Copy-Item -LiteralPath (Join-Path $portable 'version.txt') -Destination $release -Force
+          python tdesktop/tools/stamp_git_revision.py metadata (Join-Path $infos 'git-revision.txt')
+          if ($LASTEXITCODE -ne 0) { throw 'Revision metadata creation failed.' }
           $portableZip = "oxDesktop-portable-x64.$packageVersion.zip"
           python tdesktop/tools/check_windows_python_runtime.py $portable
           if ($LASTEXITCODE -ne 0) { throw 'Packaged Python activation-context check failed.' }
           $hashOutput = Join-Path $env:RUNNER_TEMP 'oxdesktop-git-hash.txt'
           $clientCheck = Start-Process -FilePath (Join-Path $portable 'oxDesktop.exe') -ArgumentList '-hash-git' -RedirectStandardOutput $hashOutput -Wait -PassThru
-          $expectedHash = Get-Content (Join-Path $portable 'git-revision.txt') | Select-Object -First 1
+          $expectedHash = Get-Content (Join-Path $infos 'git-revision.txt') | Select-Object -First 1
           if ($clientCheck.ExitCode -ne 0 -or (Get-Content $hashOutput -Raw).Trim() -ne $expectedHash) {
             throw 'Packaged client reports an incorrect Git revision.'
           }
@@ -823,7 +823,12 @@ jobs:
           if (Test-Path $payloadDir) { Remove-Item -Recurse -Force $payloadDir }
           New-Item -ItemType Directory -Path $payloadDir -Force | Out-Null
           Copy-Item (Join-Path $portable '*') $payloadDir -Recurse -Force
-          Copy-Item -LiteralPath (Join-Path $env:GITHUB_WORKSPACE 'ocr_runtime') -Destination (Join-Path $payloadDir 'ocr') -Recurse
+          $sdkPayload = Join-Path $payloadDir 'python\extera'
+          if (Test-Path -LiteralPath $sdkPayload) { Remove-Item -LiteralPath $sdkPayload -Recurse -Force }
+          $sdkMetadata = Join-Path $env:RUNNER_TEMP 'installer-sdk-metadata'
+          python -B tdesktop/tools/package_sdk.py --output $sdkMetadata
+          if ($LASTEXITCODE -ne 0) { throw 'SDK compatibility metadata generation failed' }
+          Copy-Item (Join-Path $sdkMetadata 'oxdesktop-sdk.json') (Join-Path $payloadDir 'modules\infos\sdk-compatibility.json')
           $env:CGO_ENABLED = '0'
           go -C $goDir build -trimpath '-ldflags=-s -w -H=windowsgui' -o (Join-Path $outputDir 'ox_uninstaller.exe') ./cmd/ox_uninstaller
           if ($LASTEXITCODE -ne 0) { throw 'Uninstaller build failed' }

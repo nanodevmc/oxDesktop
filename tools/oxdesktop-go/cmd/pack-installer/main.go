@@ -10,9 +10,9 @@ import (
 )
 
 func pack(source, destination string) error {
-	required := []string{"version.txt", "git-revision.txt"}
+	required := []string{"modules/infos/version.txt", "modules/infos/git-revision.txt"}
 	if _, err := os.Stat(filepath.Join(source, "oxDesktop.exe")); err == nil {
-		required = append(required, "oxDesktop.exe", "uninstall.exe", "changelog.txt")
+		required = append(required, "oxDesktop.exe", "uninstall.exe", "modules/infos/changelog.txt")
 	} else {
 		required = append(required, "oxDesktop.AppImage")
 	}

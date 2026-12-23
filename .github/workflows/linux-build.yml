@@ -504,10 +504,11 @@ jobs:
           rm -rf pkg/oxDesktop/python/extera/dextrace
           cp -r Telegram/ThirdParty/DexTrace/src/dextrace pkg/oxDesktop/python/extera/dextrace
           cp Telegram/ThirdParty/DexTrace/LICENSE pkg/oxDesktop/python/extera/dextrace/LICENSE.md
-          cp version.txt pkg/oxDesktop/version.txt
+          mkdir -p pkg/oxDesktop/modules/infos
+          cp version.txt changelog.txt pkg/oxDesktop/modules/infos/
           python3 tools/stamp_git_revision.py stamp pkg/oxDesktop/.oxDesktop-bin
-          python3 tools/stamp_git_revision.py metadata pkg/oxDesktop/git-revision.txt
-          test "$(pkg/oxDesktop/oxDesktop -hash-git)" = "$(head -n 1 pkg/oxDesktop/git-revision.txt)"
+          python3 tools/stamp_git_revision.py metadata pkg/oxDesktop/modules/infos/git-revision.txt
+          test "$(pkg/oxDesktop/oxDesktop -hash-git)" = "$(head -n 1 pkg/oxDesktop/modules/infos/git-revision.txt)"
           bash tools/audit_linux_runtime.sh pkg/oxDesktop
           # Rebuild the tarball after any runtime libraries were bundled.
           tar -I 'gzip -1' -cf "oxDesktop-linux-x64.$VERSION.tar.gz" -C pkg oxDesktop
@@ -572,13 +573,15 @@ jobs:
           python3 tools/stamp_git_revision.py append "oxDesktop-linux-x64.$VERSION.AppImage"
           CHECK_DIR=$(mktemp -d)
           (cd "$CHECK_DIR" && "$GITHUB_WORKSPACE/oxDesktop-linux-x64.$VERSION.AppImage" --appimage-extract >/dev/null)
-          test "$("$CHECK_DIR/squashfs-root/AppRun" -hash-git)" = "$(head -n 1 pkg/oxDesktop/git-revision.txt)"
+          test "$("$CHECK_DIR/squashfs-root/AppRun" -hash-git)" = "$(head -n 1 pkg/oxDesktop/modules/infos/git-revision.txt)"
           go_dir="$GITHUB_WORKSPACE/tools/oxdesktop-go"
           payload="$go_dir/build/payload"
           mkdir -p "$payload"
+          mkdir -p "$payload/modules/infos"
           cp "oxDesktop-linux-x64.$VERSION.AppImage" "$payload/oxDesktop.AppImage"
-          { printf '%s\n' "$VERSION"; tail -n +2 version.txt; } > "$payload/version.txt"
-          python3 tools/stamp_git_revision.py metadata "$payload/git-revision.txt"
+          { printf '%s\n' "$VERSION"; tail -n +2 version.txt; } > "$payload/modules/infos/version.txt"
+          cp changelog.txt "$payload/modules/infos/changelog.txt"
+          python3 tools/stamp_git_revision.py metadata "$payload/modules/infos/git-revision.txt"
           CGO_ENABLED=0 go -C "$go_dir" run ./cmd/pack-installer "$payload" "$go_dir/bundle/payload/client.zip"
           CGO_ENABLED=0 go -C "$go_dir" build -trimpath -ldflags="-s -w" -o "$GITHUB_WORKSPACE/oxDesktop-setup-linux-x64.$VERSION" ./cmd/ox_installer
           chmod +x "oxDesktop-setup-linux-x64.$VERSION"

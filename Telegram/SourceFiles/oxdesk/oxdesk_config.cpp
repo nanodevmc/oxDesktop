@@ -326,7 +326,11 @@ void Config::load() {
 		? QFileInfo(image).absolutePath()
 		: QString();
 #endif
-	auto components = QFile(QDir(installDir).filePath(u"ox-components.ini"_q));
+	auto components = QFile(QDir(installDir).filePath(
+		u"modules/infos/ox-components.ini"_q));
+	if (!components.exists() && !installDir.isEmpty()) {
+		components.setFileName(QDir(installDir).filePath(u"ox-components.ini"_q));
+	}
 	if (!installDir.isEmpty() && components.open(QIODevice::ReadOnly)) {
 		const auto choices = components.read(8).trimmed();
 		const auto marker = u"installer_components"_q;

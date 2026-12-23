@@ -59,10 +59,11 @@ def get_app_version() -> str:
         import os
         cur = os.path.dirname(os.path.abspath(__file__))
         for _ in range(6):
-            vpath = os.path.join(cur, "version.txt")
-            if os.path.isfile(vpath):
-                with open(vpath, "r", encoding="utf-8") as vf:
-                    version = vf.readline().strip()
+            for relative in ("modules/infos/version.txt", "version.txt"):
+                vpath = os.path.join(cur, relative)
+                if os.path.isfile(vpath):
+                    with open(vpath, "r", encoding="utf-8") as vf:
+                        version = vf.readline().strip()
                     if version:
                         return version
             parent = os.path.dirname(cur)

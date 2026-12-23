@@ -17,7 +17,10 @@ func TestParseCommand(t *testing.T) {
 			t.Errorf("accepted %v", args)
 		}
 	}
-	if err := os.WriteFile(filepath.Join(root, componentsName), []byte("010"), 0600); err != nil {
+	if err := os.MkdirAll(filepath.Join(root, filepath.FromSlash(infoDir)), 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, filepath.FromSlash(componentsName)), []byte("010"), 0600); err != nil {
 		t.Fatal(err)
 	}
 	c, err = ParseCommand([]string{"--verify"}, root)
@@ -39,6 +42,9 @@ func TestClientUpdaterArguments(t *testing.T) {
 func TestUninstallRejectsUnsafeManifest(t *testing.T) {
 	root := t.TempDir()
 	manifest := filepath.Join(root, manifestName)
+	if err := os.MkdirAll(filepath.Dir(manifest), 0755); err != nil {
+		t.Fatal(err)
+	}
 	if err := os.WriteFile(manifest, []byte("../outside\ntdata/profile"), 0600); err != nil {
 		t.Fatal(err)
 	}
