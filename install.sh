@@ -397,8 +397,12 @@ if [ "$IS_LINUX" = 1 ]; then
 	[ -n "$NEW_VER" ] || NEW_VER="unknown"
 	mkdir -p "$PREFIX/modules/infos"
 	for _name in version.txt changelog.txt git-revision.txt; do
-		if [ -f "$PREFIX/$_name" ] && [ ! -L "$PREFIX/$_name" ] && [ ! -e "$PREFIX/modules/infos/$_name" ]; then
-			mv "$PREFIX/$_name" "$PREFIX/modules/infos/$_name"
+		if [ -f "$PREFIX/$_name" ] && [ ! -L "$PREFIX/$_name" ] && [ ! -L "$PREFIX/modules/infos/$_name" ]; then
+			if [ ! -e "$PREFIX/modules/infos/$_name" ]; then
+				mv "$PREFIX/$_name" "$PREFIX/modules/infos/$_name"
+			elif [ -f "$PREFIX/modules/infos/$_name" ]; then
+				rm -f "$PREFIX/$_name"
+			fi
 		fi
 	done
 	if [ -f "$PREFIX/modules/infos/version.txt" ]; then

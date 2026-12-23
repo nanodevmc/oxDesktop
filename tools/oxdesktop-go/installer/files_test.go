@@ -208,3 +208,47 @@ func TestFailedMigrationRestoresLegacyMetadata(t *testing.T) {
 		}
 	}
 }
+
+func TestInstallCleansDuplicateLegacyMetadata(t *testing.T) {
+	root := t.TempDir()
+	options := Options{Root: root, Components: Components{'1', '1', '1'}, Platform: "windows"}
+	archive := testArchive(t, windowsFixture())
+	if err := Install(context.Background(), archive, options); err != nil {
+		t.Fatal(err)
+	}
+	for name, data := range map[string]string{
+		"version.txt": "7.5.1", "changelog.txt": "old", "git-revision.txt": "old",
+		legacyComponentsName: "111", legacyManifestName: "oxDesktop.exe\r\nversion.txt\r\nchangelog.txt\r\ngit-revision.txt\r\nox-components.ini\r\n",
+		"personal.txt": "keep",
+	} {
+		if err := os.WriteFile(filepath.Join(root, name), []byte(data), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := Install(context.Background(), archive, options); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"version.txt", "changelog.txt", "git-revision.txt", legacyComponentsName, legacyManifestName} {
+		if _, err := os.Stat(filepath.Join(root, name)); !os.IsNotExist(err) {
+			t.Errorf("legacy file remains: %s (%v)", name, err)
+		}
+	}
+	if data, err := os.ReadFile(filepath.Join(root, "personal.txt")); err != nil || string(data) != "keep" {
+		t.Fatalf("personal file changed: %q, %v", data, err)
+	}
+	if err := Verify(archive, options); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestPayloadRejectsRootMetadata(t *testing.T) {
+	for _, name := range []string{"version.txt", "changelog.txt", "git-revision.txt", "install_manifest.txt", "ox-components.ini"} {
+		t.Run(name, func(t *testing.T) {
+			files := append(windowsFixture(), [2]string{name, "duplicate"})
+			options := Options{Root: t.TempDir(), Components: Components{'1', '1', '1'}, Platform: "windows"}
+			if err := Install(context.Background(), testArchive(t, files), options); err == nil {
+				t.Fatal("accepted root metadata")
+			}
+		})
+	}
+}

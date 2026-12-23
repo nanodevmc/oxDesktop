@@ -76,3 +76,23 @@ func TestPackWindowsIncludesComponentFilesWithoutFixedNames(t *testing.T) {
 		}
 	}
 }
+
+func TestPackRejectsRootMetadata(t *testing.T) {
+	source := t.TempDir()
+	for _, name := range []string{"oxDesktop.AppImage", "modules/infos/version.txt", "modules/infos/git-revision.txt", "version.txt"} {
+		path := filepath.Join(source, filepath.FromSlash(name))
+		if err := os.MkdirAll(filepath.Dir(path), 0755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(name), 0644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	output := filepath.Join(t.TempDir(), "client.zip")
+	if err := pack(source, output); err == nil {
+		t.Fatal("accepted duplicate root metadata")
+	}
+	if _, err := os.Stat(output); !os.IsNotExist(err) {
+		t.Fatal("left incomplete archive")
+	}
+}

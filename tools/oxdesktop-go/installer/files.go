@@ -31,6 +31,14 @@ type Options struct {
 	Platform   string
 }
 
+func legacyInfoName(name string) bool {
+	switch strings.ToLower(name) {
+	case "version.txt", "changelog.txt", "git-revision.txt", legacyManifestName, legacyComponentsName:
+		return true
+	}
+	return false
+}
+
 func safeRelative(name string) bool {
 	if name == "" || strings.ContainsAny(name, "\\:\x00\r\n") || path.IsAbs(name) || path.Clean(name) != name {
 		return false
@@ -135,6 +143,9 @@ func payloadEntries(archive *zip.Reader, options Options) ([]*zip.File, error) {
 		}
 		if file.FileInfo().IsDir() {
 			continue
+		}
+		if legacyInfoName(name) {
+			return nil, fmt.Errorf("legacy metadata in payload root: %s", name)
 		}
 		key := name
 		if platform == "windows" {
@@ -344,42 +355,41 @@ func Install(ctx context.Context, archive *zip.Reader, options Options) error {
 	if err != nil {
 		return rollback(err)
 	}
-	if _, err := os.Stat(filepath.Join(root, filepath.FromSlash(manifestName))); errors.Is(err, os.ErrNotExist) {
-		if previous, err := os.ReadFile(legacyManifest); err == nil {
-			entries := strings.Split(strings.TrimSpace(string(previous)), "\n")
-			client := "oxDesktop.exe"
-			if options.Platform == "linux" || options.Platform == "" && runtime.GOOS == "linux" {
-				client = "oxDesktop.AppImage"
-			}
-			if containsName(entries, client) {
-				for _, name := range []string{"version.txt", "changelog.txt", "git-revision.txt", legacyComponentsName, legacyManifestName} {
-					if name != legacyManifestName && !containsName(entries, name) {
-						continue
-					}
-					target, err := checkedPath(root, name)
-					if err != nil {
-						return rollback(err)
-					}
-					info, err := os.Lstat(target)
-					if errors.Is(err, os.ErrNotExist) {
-						continue
-					} else if err != nil || !info.Mode().IsRegular() {
-						return rollback(fmt.Errorf("invalid legacy metadata: %s", name))
-					}
-					saved := filepath.Join(backup, name)
-					if err := os.MkdirAll(backup, 0755); err != nil {
-						return rollback(err)
-					}
-					if err := os.Rename(target, saved); err != nil {
-						return rollback(err)
-					}
-					changes = append(changes, change{target: target, backup: saved, existed: true})
-				}
-			}
-		} else if !errors.Is(err, os.ErrNotExist) {
-			return rollback(err)
+	if previous, err := os.ReadFile(legacyManifest); err == nil {
+		entries := strings.Split(string(previous), "\n")
+		for i := range entries {
+			entries[i] = strings.TrimSpace(entries[i])
 		}
-	} else if err != nil {
+		client := "oxDesktop.exe"
+		if options.Platform == "linux" || options.Platform == "" && runtime.GOOS == "linux" {
+			client = "oxDesktop.AppImage"
+		}
+		if containsName(entries, client) {
+			for _, name := range []string{"version.txt", "changelog.txt", "git-revision.txt", legacyComponentsName, legacyManifestName} {
+				if name != legacyManifestName && !containsName(entries, name) {
+					continue
+				}
+				target, err := checkedPath(root, name)
+				if err != nil {
+					return rollback(err)
+				}
+				info, err := os.Lstat(target)
+				if errors.Is(err, os.ErrNotExist) {
+					continue
+				} else if err != nil || !info.Mode().IsRegular() {
+					return rollback(fmt.Errorf("invalid legacy metadata: %s", name))
+				}
+				saved := filepath.Join(backup, name)
+				if err := os.MkdirAll(backup, 0755); err != nil {
+					return rollback(err)
+				}
+				if err := os.Rename(target, saved); err != nil {
+					return rollback(err)
+				}
+				changes = append(changes, change{target: target, backup: saved, existed: true})
+			}
+		}
+	} else if !errors.Is(err, os.ErrNotExist) {
 		return rollback(err)
 	}
 	for _, name := range names {
