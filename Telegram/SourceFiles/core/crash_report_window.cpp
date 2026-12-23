@@ -19,6 +19,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "base/zlib_help.h"
 
 #include <QtWidgets/QFileDialog>
+#include <QtWidgets/QAbstractButton>
 #include <QtWidgets/QMessageBox>
 #include <QtWidgets/QMenu>
 #include <QtGui/QClipboard>
@@ -543,8 +544,34 @@ LastCrashedWindow::LastCrashedWindow(
 			const auto prompt = ru
 				? u"Отчёт будет отправлен боту @oxsup_bot от текущего аккаунта.\n\n"_q
 				: u"A short report will be sent to @oxsup_bot from the current account.\n\n"_q;
-			if (QMessageBox::question(this, u"Telegram"_q, prompt + clean)
-				== QMessageBox::Yes) {
+			auto confirm = QMessageBox(
+				QMessageBox::Question,
+				u"oxDesktop"_q,
+				prompt + clean,
+				QMessageBox::Yes | QMessageBox::No,
+				this);
+			confirm.setTextFormat(Qt::PlainText);
+			confirm.button(QMessageBox::Yes)->setText(
+				ru ? u"Отправить"_q : u"Send"_q);
+			confirm.button(QMessageBox::No)->setText(
+				ru ? u"Отмена"_q : u"Cancel"_q);
+			confirm.setDefaultButton(QMessageBox::No);
+			confirm.setEscapeButton(QMessageBox::No);
+			confirm.setStyleSheet(uR"(
+QMessageBox { background-color: #20252b; color: #f2f4f6; }
+QMessageBox QLabel { color: #f2f4f6; }
+QMessageBox QPushButton {
+	background-color: #343c46;
+	color: #ffffff;
+	border: 1px solid #59636f;
+	border-radius: 6px;
+	padding: 7px 16px;
+	min-width: 70px;
+}
+QMessageBox QPushButton:hover { background-color: #475361; }
+QMessageBox QPushButton:focus { border-color: #ff7653; }
+)"_q);
+			if (confirm.exec() == QMessageBox::Yes) {
 				Core::Sandbox::Instance().setPendingCrashReport(clean);
 				processContinue();
 			}

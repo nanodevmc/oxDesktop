@@ -23,7 +23,6 @@ constexpr auto kRefreshInterval = 3600 * crl::time(1000);
 AiComposeTones::AiComposeTones(not_null<Main::Session*> session)
 : _session(session)
 , _refreshTimer([=] { refresh(); }) {
-	refresh();
 	_refreshTimer.callEach(kRefreshInterval);
 }
 
