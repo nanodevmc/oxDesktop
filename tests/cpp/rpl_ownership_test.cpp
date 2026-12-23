@@ -1,4 +1,5 @@
 #include <cstdio>
+#include <functional>
 #include <memory>
 #include <utility>
 #include <vector>
@@ -56,5 +57,28 @@ int main() {
 			return 2;
 		}
 	}
-	return weak.expired() ? 0 : 3;
+	if (!weak.expired()) {
+		return 3;
+	}
+	{
+		auto updates = rpl::event_stream<int>();
+		auto offset = std::make_shared<int>(11);
+		weak = offset;
+		auto producer = MakeValue(offset, updates);
+		offset.reset();
+		auto dialog = std::function<void()>([producer]() mutable {
+			auto subscription = std::move(producer).start(
+				[](int) {},
+				[](rpl::no_error) {},
+				[] {});
+		});
+		auto copy = dialog;
+		dialog = nullptr;
+		if (weak.expired()) {
+			return 4;
+		}
+		copy();
+		copy = nullptr;
+	}
+	return weak.expired() ? 0 : 5;
 }
