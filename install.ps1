@@ -233,7 +233,10 @@ try {
 } catch {}
 
 if (-not $installedVer) {
-    $appDataLog = Join-Path $env:APPDATA "oxDesktop\changelog.txt"
+    $appDataLog = Join-Path $env:APPDATA "oxDesktop\modules\infos\version.txt"
+    if (-not (Test-Path $appDataLog)) {
+        $appDataLog = Join-Path $env:APPDATA "oxDesktop\changelog.txt"
+    }
     if (Test-Path $appDataLog) {
         try {
             $firstLine = (Get-Content -Path $appDataLog -TotalCount 1).Trim()

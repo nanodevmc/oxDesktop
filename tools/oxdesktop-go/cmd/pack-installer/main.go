@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"strings"
 )
 
 func pack(source, destination string) error {
@@ -40,6 +41,10 @@ func pack(source, destination string) error {
 		relative, err := filepath.Rel(source, path)
 		if err != nil {
 			return err
+		}
+		switch strings.ToLower(filepath.ToSlash(relative)) {
+		case "version.txt", "changelog.txt", "git-revision.txt", "install_manifest.txt", "ox-components.ini":
+			return fmt.Errorf("legacy metadata in payload root: %s", relative)
 		}
 		info, err := entry.Info()
 		if err != nil {
