@@ -1,9 +1,9 @@
-#include <rpl/rpl.h>
-
 #include <cstdio>
 #include <memory>
 #include <utility>
 #include <vector>
+
+#include <rpl/rpl.h>
 
 namespace base::assertion {
 
