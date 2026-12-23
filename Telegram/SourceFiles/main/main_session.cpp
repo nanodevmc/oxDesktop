@@ -33,6 +33,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "data/components/top_peers.h"
 #include "data/components/welcome_messages.h"
 #include "data/stickers/data_stickers.h"
+#include "data/data_ai_compose_tones.h"
 #include "data/data_changes.h"
 #include "data/data_download_manager.h"
 #include "data/data_session.h"
@@ -189,6 +190,8 @@ Session::Session(
 , _fastButtonsBots(std::make_unique<Support::FastButtonsBots>(this))
 , _saveSettingsTimer([=] { saveSettings(); }) {
 	Expects(_settings != nullptr);
+
+	crl::on_main(this, [=] { _data->aiComposeTones().refresh(); });
 
 	_api->peerColors().start(_user->isBot());
 
