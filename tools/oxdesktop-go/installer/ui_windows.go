@@ -60,27 +60,28 @@ func dialogTemplate() []byte {
 		}
 	}
 	items := []dialogItem{
-		{101, 10, 9, 260, 14, 0x82, 0x50000000},
-		{102, 10, 27, 260, 23, 0x82, 0x50000000},
-		{115, 10, 49, 260, 12, 0x82, 0x50000000},
-		{103, 10, 61, 65, 12, 0x82, 0x50000000},
-		{104, 10, 74, 207, 15, 0x81, 0x50810080},
-		{105, 220, 73, 50, 17, 0x80, 0x50010000},
-		{106, 10, 96, 100, 12, 0x82, 0x50000000},
-		{107, 116, 94, 154, 90, 0x85, 0x50210003},
-		{108, 10, 118, 258, 12, 0x82, 0x50000000},
-		{109, 10, 131, 258, 13, 0x80, 0x50010003},
-		{110, 10, 145, 258, 13, 0x80, 0x50010003},
-		{111, 10, 159, 258, 13, 0x80, 0x50010003},
-		{112, 10, 184, 58, 18, 0x80, 0x50010000},
-		{113, 72, 184, 55, 18, 0x80, 0x50010000},
-		{114, 132, 184, 65, 18, 0x80, 0x50010001},
-		{2, 205, 184, 65, 18, 0x80, 0x50010000},
+		{101, 0, 0, 420, 100, 0x82, 0x5000010d},
+		{102, 16, 110, 388, 16, 0x82, 0x50000000},
+		{117, 16, 132, 190, 15, 0x82, 0x50000000},
+		{115, 218, 132, 186, 15, 0x82, 0x50000000},
+		{103, 16, 156, 388, 13, 0x82, 0x50000000},
+		{104, 16, 172, 315, 20, 0x81, 0x50810080},
+		{105, 338, 170, 66, 23, 0x80, 0x5001000b},
+		{106, 16, 201, 140, 14, 0x82, 0x50000000},
+		{107, 218, 198, 186, 90, 0x85, 0x50210003},
+		{108, 16, 226, 190, 15, 0x82, 0x50000000},
+		{109, 16, 243, 388, 15, 0x80, 0x50010003},
+		{110, 16, 261, 388, 15, 0x80, 0x50010003},
+		{111, 16, 279, 388, 15, 0x80, 0x50010003},
+		{112, 16, 309, 82, 25, 0x80, 0x5001000b},
+		{113, 105, 309, 88, 25, 0x80, 0x5001000b},
+		{114, 218, 309, 98, 25, 0x80, 0x5001000b},
+		{2, 323, 309, 81, 25, 0x80, 0x5001000b},
 	}
-	put(uint32(0x80C800C0))
+	put(uint32(0x82C800C0))
 	put(uint32(0))
 	put(uint16(len(items)))
-	for _, v := range []int16{0, 0, 280, 214} {
+	for _, v := range []int16{0, 0, 420, 350} {
 		put(v)
 	}
 	put(uint16(0))
@@ -122,8 +123,8 @@ var activeDialog *dialogState
 func (s *dialogState) refresh(hwnd uintptr) {
 	l := s.locale
 	labels := ComponentLabels(l["code"])
-	setText(hwnd, 101, "oxDesktop")
-	setText(hwnd, 102, l["slogan"]+"\n"+l["new_version"]+BundleVersion(s.archive))
+	setText(hwnd, 102, l["slogan"])
+	setText(hwnd, 117, l["new_version"]+BundleVersion(s.archive))
 	setText(hwnd, 103, l["folder"])
 	setText(hwnd, 105, l["browse"])
 	setText(hwnd, 106, labels[4])
@@ -136,6 +137,7 @@ func (s *dialogState) refresh(hwnd uintptr) {
 	setText(hwnd, 114, l["install"])
 	setText(hwnd, 2, l["cancel"])
 	s.refreshStatus(hwnd)
+	uiCall("InvalidateRect", uiCall("GetDlgItem", hwnd, 101), 0, 1)
 }
 
 func (s *dialogState) refreshStatus(hwnd uintptr) {
@@ -185,13 +187,14 @@ func (s *dialogState) start(hwnd uintptr, action string) {
 	}()
 }
 
-func dialogProc(hwnd, msg, wp, lp uintptr) uintptr {
+func dialogProc(hwnd, msg, wp uintptr, lp unsafe.Pointer) uintptr {
 	s := activeDialog
 	if s == nil {
 		return 0
 	}
 	switch msg {
 	case 0x0110:
+		setupDialogTheme(hwnd)
 		module, _, _ := windows.NewLazySystemDLL("kernel32.dll").NewProc("GetModuleHandleW").Call(0)
 		icon := uiCall("LoadIconW", module, 1)
 		if icon != 0 {
@@ -215,6 +218,8 @@ func dialogProc(hwnd, msg, wp, lp uintptr) uintptr {
 	case 0x0111:
 		id, notification := int(wp&0xffff), wp>>16
 		switch {
+		case id == 101 && notification == 0:
+			openProjectPage(hwnd)
 		case id == 104 && notification == 0x0300:
 			s.refreshStatus(hwnd)
 		case id == 107 && notification == 1:
@@ -237,6 +242,15 @@ func dialogProc(hwnd, msg, wp, lp uintptr) uintptr {
 			uiCall("EndDialog", hwnd, 1)
 		}
 		return 1
+	case 0x002b:
+		if drawDialogItem(lp, s.locale["code"]) {
+			return 1
+		}
+	case 0x0014:
+		fillDialogBackground(hwnd, wp)
+		return 1
+	case 0x0133, 0x0134, 0x0135, 0x0136, 0x0138:
+		return dialogControlColors(msg, wp)
 	case 0x8001:
 		err := <-s.completed
 		s.busy = false
