@@ -3,30 +3,35 @@
     "path": "telegram/sourcefiles/extera/extera_feed.cpp",
     "check": "clang-analyzer-cplusplus.NewDeleteLeaks",
     "message": "Potential memory leak",
-    "count": 1
+    "count": 1,
+    "rationale": "The trace allocates inside the language producer?s type-erased std::function. The producer owns it by value and is moved into the UI. A standalone MSVC AddressSanitizer ownership probe passed; full UI lifetime verification remains needed."
   },
   {
     "path": "telegram/sourcefiles/extera/extera_streamer.cpp",
     "check": "performance-no-int-to-ptr",
     "message": "integer to pointer cast pessimizes optimization opportunities",
-    "count": 1
+    "count": 1,
+    "rationale": "SetWindowDisplayAffinity requires an HWND; Qt supplies the native window ID as an integer on Windows."
   },
   {
     "path": "telegram/sourcefiles/oxdesk/oxdesk_icon_pack.cpp",
     "check": "bugprone-easily-swappable-parameters",
     "message": "2 adjacent parameters of 'ReadZipFile' of similar type are easily swapped by mistake",
-    "count": 1
+    "count": 1,
+    "rationale": "ReadZipFile and SeekZipFile must match the minizip callback signatures, including argument order and types."
   },
   {
     "path": "telegram/sourcefiles/oxdesk/oxdesk_icon_pack.cpp",
     "check": "bugprone-easily-swappable-parameters",
     "message": "2 adjacent parameters of 'SeekZipFile' of convertible types are easily swapped by mistake",
-    "count": 1
+    "count": 1,
+    "rationale": "ReadZipFile and SeekZipFile must match the minizip callback signatures, including argument order and types."
   },
   {
     "path": "telegram/sourcefiles/oxdesk/oxdesk_settings.cpp",
     "check": "clang-analyzer-cplusplus.NewDeleteLeaks",
     "message": "Potential memory leak",
-    "count": 25
+    "count": 25,
+    "rationale": "The trace allocates inside the language producer?s type-erased std::function. The producer owns it by value and is moved into the UI. A standalone MSVC AddressSanitizer ownership probe passed; full UI lifetime verification remains needed."
   }
 ]
