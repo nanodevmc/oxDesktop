@@ -18,7 +18,7 @@ func TestWouldDowngradeSameVersionByCommit(t *testing.T) {
 		t.Fatal(err)
 	}
 	archive := testArchive(t, [][2]string{
-		{"version.txt", "7.5.3.1"}, {"git-revision.txt", "123456789abc\n2026-12-18T12:00:00Z\n"},
+		{versionName, "7.5.3.1"}, {revisionName, "123456789abc\n2026-12-18T12:00:00Z\n"},
 	})
 	for _, tc := range []struct {
 		date string

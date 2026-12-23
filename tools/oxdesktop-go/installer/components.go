@@ -30,7 +30,11 @@ func ParseComponents(list string) (Components, error) {
 }
 
 func LoadComponents(root string) Components {
-	data, err := os.ReadFile(filepath.Join(root, "ox-components.ini"))
+	path, err := installedInfoPath(root, componentsName)
+	if err != nil {
+		return Components{'1', '1', '1'}
+	}
+	data, err := os.ReadFile(path)
 	if err == nil && len(data) == 3 && strings.Trim(string(data), "01") == "" {
 		return Components{data[0], data[1], data[2]}
 	}

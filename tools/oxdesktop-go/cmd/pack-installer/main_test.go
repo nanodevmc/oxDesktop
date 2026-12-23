@@ -9,8 +9,12 @@ import (
 
 func TestPackLinuxPayload(t *testing.T) {
 	source := t.TempDir()
-	for _, name := range []string{"oxDesktop.AppImage", "version.txt", "git-revision.txt"} {
-		if err := os.WriteFile(filepath.Join(source, name), []byte(name), 0755); err != nil {
+	for _, name := range []string{"oxDesktop.AppImage", "modules/infos/version.txt", "modules/infos/git-revision.txt"} {
+		path := filepath.Join(source, filepath.FromSlash(name))
+		if err := os.MkdirAll(filepath.Dir(path), 0755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(name), 0755); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -46,8 +50,8 @@ func TestPackRejectsIncompletePayload(t *testing.T) {
 func TestPackWindowsIncludesComponentFilesWithoutFixedNames(t *testing.T) {
 	source := t.TempDir()
 	for _, name := range []string{
-		"oxDesktop.exe", "uninstall.exe", "changelog.txt", "version.txt",
-		"git-revision.txt", "python/new-runtime/module.py", "ocr/models/new-model.bin",
+		"oxDesktop.exe", "uninstall.exe", "modules/infos/changelog.txt", "modules/infos/version.txt",
+		"modules/infos/git-revision.txt", "python/new-runtime/module.py", "ocr/models/new-model.bin",
 	} {
 		path := filepath.Join(source, filepath.FromSlash(name))
 		if err := os.MkdirAll(filepath.Dir(path), 0755); err != nil {

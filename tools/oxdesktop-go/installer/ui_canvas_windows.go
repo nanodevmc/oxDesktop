@@ -4,7 +4,6 @@ import (
 	_ "embed"
 	"math"
 	"os"
-	"path/filepath"
 	"strings"
 	"sync"
 	"time"
@@ -114,14 +113,7 @@ func (s *dialogState) setupCanvas(hwnd uintptr) {
 			s.dpi = int(dpi)
 		}
 	}
-	var bounds = uiRect{right: int32(s.scale(600)), bottom: int32(s.scale(440))}
-	style := uiCall("GetWindowLongW", hwnd, ^uintptr(15))
-	exstyle := uiCall("GetWindowLongW", hwnd, ^uintptr(19))
-	uiCall("AdjustWindowRectEx", uintptr(unsafe.Pointer(&bounds)), style, 0, exstyle)
-	width, height := int(bounds.right-bounds.left), int(bounds.bottom-bounds.top)
-	x := (int(uiCall("GetSystemMetrics", 0)) - width) / 2
-	y := (int(uiCall("GetSystemMetrics", 1)) - height) / 2
-	uiCall("SetWindowPos", hwnd, 0, uintptr(x), uintptr(y), uintptr(width), uintptr(height), 0x14)
+	s.setCanvasSize(hwnd, 600, 440)
 	dwm := windows.NewLazySystemDLL("dwmapi.dll")
 	dark := uint32(1)
 	canvasCall(dwm, "DwmSetWindowAttribute", hwnd, 20, uintptr(unsafe.Pointer(&dark)), 4)
@@ -133,6 +125,17 @@ func (s *dialogState) setupCanvas(hwnd uintptr) {
 		uiCall("SendDlgItemMessageW", hwnd, id, 0x0030, font, 1)
 	}
 	uiCall("SetTimer", hwnd, 1, 30, 0)
+}
+
+func (s *dialogState) setCanvasSize(hwnd uintptr, w, h int) {
+	var bounds = uiRect{right: int32(s.scale(w)), bottom: int32(s.scale(h))}
+	style := uiCall("GetWindowLongW", hwnd, ^uintptr(15))
+	exstyle := uiCall("GetWindowLongW", hwnd, ^uintptr(19))
+	uiCall("AdjustWindowRectEx", uintptr(unsafe.Pointer(&bounds)), style, 0, exstyle)
+	width, height := int(bounds.right-bounds.left), int(bounds.bottom-bounds.top)
+	x := (int(uiCall("GetSystemMetrics", 0)) - width) / 2
+	y := (int(uiCall("GetSystemMetrics", 1)) - height) / 2
+	uiCall("SetWindowPos", hwnd, 0, uintptr(x), uintptr(y), uintptr(width), uintptr(height), 0x14)
 }
 
 func (s *dialogState) showControls(hwnd uintptr, show bool) {
@@ -150,8 +153,9 @@ func (s *dialogState) showControls(hwnd uintptr, show bool) {
 }
 
 func (s *dialogState) showFinished(hwnd uintptr) {
-	s.place(hwnd, 109, canvasRect{120, 270, 360, 28})
-	s.place(hwnd, 114, canvasRect{220, 320, 160, 42})
+	s.setCanvasSize(hwnd, 600, 346)
+	s.place(hwnd, 109, canvasRect{52, 228, 490, 28})
+	s.place(hwnd, 114, canvasRect{416, 286, 148, 40})
 	setText(hwnd, 109, s.locale["launch_now"])
 	setText(hwnd, 114, s.locale["finish"])
 	s.showControls(hwnd, true)
@@ -418,19 +422,23 @@ func (s *dialogState) paint(hwnd uintptr) {
 	canvasCall(canvasGDI, "DeleteDC", mem)
 }
 
-func (s *dialogState) paintWelcome(dc uintptr) {
+func (s *dialogState) paintHeader(dc uintptr) {
 	s.round(dc, s.rect(canvasRect{0, -20, 600, 158}), 0, canvasSurface, canvasSurface)
 	s.ellipse(dc, canvasRect{428, -62, 208, 208}, 0x33273a50)
 	s.ellipse(dc, canvasRect{474, -16, 116, 116}, 0x44273a50)
 	s.round(dc, s.rect(canvasRect{0, 138, 600, 32}), 0, canvasBackground, canvasBackground)
-	s.logo(dc, 32, 30, 76)
-	s.text(dc, s.rect(canvasRect{130, 32, 380, 28}), "oxDesktop", 22, 700, canvasText, 0x24)
-	s.text(dc, s.rect(canvasRect{130, 64, 410, 20}), s.locale["slogan"], 11, 400, canvasSecondary, 0x8024)
-	s.text(dc, s.rect(canvasRect{130, 92, 350, 20}), "github.com/nanodevmc/oxDesktop", 11, 400, canvasAccent, 0x24)
 	for i := 0; i < 24; i++ {
 		color := mixColor(canvasSurface, canvasBackground, float64(i+1)/24)
 		s.round(dc, s.rect(canvasRect{0, 114 + i, 600, 1}), 0, color, color)
 	}
+}
+
+func (s *dialogState) paintWelcome(dc uintptr) {
+	s.paintHeader(dc)
+	s.logo(dc, 32, 30, 76)
+	s.text(dc, s.rect(canvasRect{130, 32, 380, 28}), "oxDesktop", 22, 700, canvasText, 0x24)
+	s.text(dc, s.rect(canvasRect{130, 64, 410, 20}), s.locale["slogan"], 11, 400, canvasSecondary, 0x8024)
+	s.text(dc, s.rect(canvasRect{130, 92, 350, 20}), "github.com/nanodevmc/oxDesktop", 11, 400, canvasAccent, 0x24)
 	border := uintptr(canvasAccent)
 	if s.status == s.locale["folder_installed"] {
 		border = canvasGreen
@@ -444,7 +452,11 @@ func (s *dialogState) paintWelcome(dc uintptr) {
 }
 
 func (s *dialogState) installedVersion() string {
-	data, err := os.ReadFile(filepath.Join(s.command.Root, "version.txt"))
+	versionPath, err := installedInfoPath(s.command.Root, versionName)
+	if err != nil {
+		return "—"
+	}
+	data, err := os.ReadFile(versionPath)
 	if err != nil {
 		return "—"
 	}
@@ -456,23 +468,34 @@ func (s *dialogState) installedVersion() string {
 }
 
 func (s *dialogState) paintProgress(dc uintptr) {
+	if s.finished {
+		s.paintFinished(dc)
+		return
+	}
 	s.logo(dc, 264, 118, 72)
 	title, subtitle := s.locale["title_installing"], s.locale["unpacking"]
-	if s.finished {
-		title, subtitle = s.locale["title_finished"], s.locale["installed_sub"]
-	} else if s.action == "verify" {
+	if s.action == "verify" {
 		title, subtitle = s.locale["verify"], s.locale["checking"]
 	}
 	s.text(dc, s.rect(canvasRect{0, 205, 600, 30}), title, 22, 700, canvasText, 0x25)
 	s.text(dc, s.rect(canvasRect{0, 238, 600, 24}), subtitle, 12, 400, canvasSecondary, 0x25)
-	if !s.finished {
-		s.round(dc, s.rect(canvasRect{110, 282, 380, 8}), 4, canvasSurface, canvasBorder)
-		x := int(time.Now().UnixMilli()/8%440) - 60
-		left, right := max(110, 110+x), min(490, 170+x)
-		if right > left {
-			s.round(dc, s.rect(canvasRect{left, 282, right - left, 8}), 4, canvasAccent, canvasAccent)
-		}
+	s.round(dc, s.rect(canvasRect{110, 282, 380, 8}), 4, canvasSurface, canvasBorder)
+	x := int(time.Now().UnixMilli()/8%440) - 60
+	left, right := max(110, 110+x), min(490, 170+x)
+	if right > left {
+		s.round(dc, s.rect(canvasRect{left, 282, right - left, 8}), 4, canvasAccent, canvasAccent)
 	}
+}
+
+func (s *dialogState) paintFinished(dc uintptr) {
+	s.paintHeader(dc)
+	s.logo(dc, 36, 26, 72)
+	s.text(dc, s.rect(canvasRect{130, 32, 410, 30}), s.locale["title_finished"], 20, 700, canvasText, 0x8024)
+	s.text(dc, s.rect(canvasRect{130, 66, 410, 24}), s.locale["installed_sub"], 12, 400, canvasSecondary, 0x8024)
+	s.round(dc, s.rect(canvasRect{36, 154, 528, 58}), 8, canvasSurface, canvasBorder)
+	s.text(dc, s.rect(canvasRect{52, 160, 496, 19}), s.locale["folder"], 11, 400, canvasSecondary, 0x24)
+	s.text(dc, s.rect(canvasRect{52, 180, 496, 24}), s.command.Root, 12, 400, canvasText, 0x8024)
+	s.round(dc, s.rect(canvasRect{36, 272, 528, 1}), 0, canvasBorder, canvasBorder)
 }
 
 func openProjectPage(hwnd uintptr, telegram bool) {

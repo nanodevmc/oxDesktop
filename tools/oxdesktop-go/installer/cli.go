@@ -72,7 +72,7 @@ func ParseCommand(args []string, defaultRoot string) (Command, error) {
 }
 
 func BundleVersion(archive *zip.Reader) string {
-	data, err := ReadPayloadFile(archive, "version.txt")
+	data, err := ReadPayloadFile(archive, versionName)
 	if err != nil {
 		return ""
 	}

@@ -127,6 +127,8 @@ State &Instance() {
 
 [[nodiscard]] QString ReadLocalChangelogText() {
 	for (const auto &loc : {
+		cWorkingDir() + u"modules/infos/changelog.txt"_q,
+		QCoreApplication::applicationDirPath() + u"/modules/infos/changelog.txt"_q,
 		u":/gui/changelog.txt"_q,
 		cWorkingDir() + u"changelog.txt"_q,
 		QDir::currentPath() + u"/changelog.txt"_q,

@@ -38,8 +38,8 @@ func windowsFixture() [][2]string {
 	revision := "123456789abc\n2026-12-18T12:00:00Z\n"
 	return [][2]string{
 		{"oxDesktop.exe", fmt.Sprintf("client%s123456789abc|2026-12-18T12:00:00Z]", revisionPrefix)},
-		{"uninstall.exe", "uninstaller"}, {"version.txt", "7.5.3"},
-		{"changelog.txt", "changes"}, {"git-revision.txt", revision},
+		{"uninstall.exe", "uninstaller"}, {versionName, "7.5.3"},
+		{changelogName, "changes"}, {revisionName, revision},
 		{"ocr/model.bin", "model"}, {"python/runtime.bin", "runtime"},
 	}
 }
@@ -62,7 +62,7 @@ func TestInstallVerifyRepairPreservesUserData(t *testing.T) {
 	if err := os.WriteFile(profile, []byte("keep"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(root, "version.txt"), []byte("broken"), 0600); err != nil {
+	if err := os.WriteFile(filepath.Join(root, filepath.FromSlash(versionName)), []byte("broken"), 0600); err != nil {
 		t.Fatal(err)
 	}
 	if err := Verify(archive, options); err == nil {
@@ -145,5 +145,66 @@ func TestVerifyManyFilesAndDetectCorruption(t *testing.T) {
 	}
 	if err := Verify(archive, options); err == nil || !strings.Contains(err.Error(), "data/17.bin") {
 		t.Fatalf("expected corruption report, got %v", err)
+	}
+}
+
+func TestInstallMigratesLegacyMetadata(t *testing.T) {
+	root := t.TempDir()
+	legacy := map[string]string{
+		"oxDesktop.exe": "old client", "version.txt": "7.5.1", "changelog.txt": "old changes",
+		"git-revision.txt": "old revision", legacyComponentsName: "111",
+		legacyManifestName: "oxDesktop.exe\nversion.txt\nchangelog.txt\ngit-revision.txt\nox-components.ini\nocr/model.bin",
+	}
+	for name, data := range legacy {
+		if err := os.WriteFile(filepath.Join(root, name), []byte(data), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.Mkdir(filepath.Join(root, "ocr"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "ocr", "model.bin"), []byte("old"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	options := Options{Root: root, Components: Components{'0', '1', '1'}, Platform: "windows"}
+	archive := testArchive(t, windowsFixture())
+	if err := Install(context.Background(), archive, options); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"version.txt", "changelog.txt", "git-revision.txt", legacyComponentsName, legacyManifestName, "ocr/model.bin"} {
+		if _, err := os.Stat(filepath.Join(root, filepath.FromSlash(name))); !os.IsNotExist(err) {
+			t.Errorf("legacy file remains: %s (%v)", name, err)
+		}
+	}
+	if got := LoadComponents(root); got != options.Components {
+		t.Fatalf("components: %v", got)
+	}
+	if err := Verify(archive, options); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestFailedMigrationRestoresLegacyMetadata(t *testing.T) {
+	root := t.TempDir()
+	for name, data := range map[string]string{
+		"oxDesktop.exe": "old client", "version.txt": "7.5.1",
+		legacyManifestName: "oxDesktop.exe\nversion.txt\nox-components.ini", legacyComponentsName: "111",
+	} {
+		if err := os.WriteFile(filepath.Join(root, name), []byte(data), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.Mkdir(filepath.Join(root, "uninstall.exe"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	options := Options{Root: root, Components: Components{'1', '1', '1'}, Platform: "windows"}
+	if err := Install(context.Background(), testArchive(t, windowsFixture()), options); err == nil {
+		t.Fatal("expected installation conflict")
+	}
+	for name, want := range map[string]string{"oxDesktop.exe": "old client", "version.txt": "7.5.1", legacyComponentsName: "111", legacyManifestName: "oxDesktop.exe\nversion.txt\nox-components.ini"} {
+		data, err := os.ReadFile(filepath.Join(root, name))
+		if err != nil || string(data) != want {
+			t.Errorf("%s: %q, %v", name, data, err)
+		}
 	}
 }

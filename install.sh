@@ -145,6 +145,7 @@ if [ "$IS_LINUX" = 1 ]; then
 	# Never launch the GUI just to read its version.
 	# Read it from files that the installer maintains, in order of preference.
 	for _vf in \
+		"$PREFIX/modules/infos/version.txt" \
 		"$PREFIX/version.txt" \
 		"$DATA_DIR/version.txt" \
 		"$PREFIX/changelog.txt"; do
@@ -154,7 +155,9 @@ if [ "$IS_LINUX" = 1 ]; then
 		fi
 	done
 elif [ "$IS_WIN" = 1 ]; then
-	if [ -f "$PREFIX/changelog.txt" ]; then
+	if [ -f "$PREFIX/modules/infos/version.txt" ]; then
+		INSTALLED_VER="$(head -n 1 "$PREFIX/modules/infos/version.txt" 2>/dev/null || true)"
+	elif [ -f "$PREFIX/changelog.txt" ]; then
 		INSTALLED_VER="$(head -n 1 "$PREFIX/changelog.txt" 2>/dev/null || true)"
 	fi
 elif [ "$IS_MAC" = 1 ]; then
@@ -322,7 +325,7 @@ if [ "$IS_LINUX" = 1 ]; then
 	[ "$PREFIX" != "$(CDPATH= cd -- "$HOME" && pwd -P)" ] \
 		|| log_fail "Cannot replace your home directory" "Нельзя заменять домашний каталог"
 	if [ -e "$PREFIX" ] || [ -L "$PREFIX" ]; then
-		[ ! -L "$PREFIX" ] && [ -d "$PREFIX" ] && [ -f "$PREFIX/version.txt" ] \
+		[ ! -L "$PREFIX" ] && [ -d "$PREFIX" ] && { [ -f "$PREFIX/modules/infos/version.txt" ] || [ -f "$PREFIX/version.txt" ]; } \
 			&& { [ -x "$PREFIX/oxDesktop" ] || [ -x "$PREFIX/oxDesktop-bin" ] || [ -x "$PREFIX/exDesktop" ]; } \
 			|| log_fail "Install path is not managed by oxDesktop: $PREFIX" "Каталог установки не принадлежит oxDesktop: $PREFIX"
 	fi
@@ -389,16 +392,22 @@ if [ "$IS_LINUX" = 1 ]; then
 	# Persist version for future upgrade checks (no GUI invocation needed)
 	NEW_VER="${FILENAME#oxDesktop-linux-x64.}"
 	NEW_VER="${NEW_VER%.tar.gz}"
-	[ ! -L "$PREFIX/version.txt" ] && [ ! -L "$PREFIX/lib" ] \
+	[ ! -L "$PREFIX/modules" ] && [ ! -L "$PREFIX/modules/infos" ] && [ ! -L "$PREFIX/modules/infos/version.txt" ] && [ ! -L "$PREFIX/lib" ] \
 		|| log_fail "Package contains an unsafe link" "Недопустимая ссылка в пакете"
 	[ -n "$NEW_VER" ] || NEW_VER="unknown"
-	if [ -f "$PREFIX/version.txt" ]; then
-		_version_tmp=$(mktemp "$PREFIX/.version.XXXXXX")
-		{ printf '%s\n' "$NEW_VER"; tail -n +2 "$PREFIX/version.txt"; } > "$_version_tmp"
+	mkdir -p "$PREFIX/modules/infos"
+	for _name in version.txt changelog.txt git-revision.txt; do
+		if [ -f "$PREFIX/$_name" ] && [ ! -L "$PREFIX/$_name" ] && [ ! -e "$PREFIX/modules/infos/$_name" ]; then
+			mv "$PREFIX/$_name" "$PREFIX/modules/infos/$_name"
+		fi
+	done
+	if [ -f "$PREFIX/modules/infos/version.txt" ]; then
+		_version_tmp=$(mktemp "$PREFIX/modules/infos/.version.XXXXXX")
+		{ printf '%s\n' "$NEW_VER"; tail -n +2 "$PREFIX/modules/infos/version.txt"; } > "$_version_tmp"
 		chmod 644 "$_version_tmp"
-		mv -f "$_version_tmp" "$PREFIX/version.txt"
+		mv -f "$_version_tmp" "$PREFIX/modules/infos/version.txt"
 	else
-		printf '%s\n' "$NEW_VER" > "$PREFIX/version.txt"
+		printf '%s\n' "$NEW_VER" > "$PREFIX/modules/infos/version.txt"
 	fi
 	
 	# --- OpenSSL 1.1 compatibility for bundled Python 3.11 ---

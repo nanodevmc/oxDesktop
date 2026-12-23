@@ -34,7 +34,7 @@ func TestLinuxUninstallKeepsUnmanagedData(t *testing.T) {
 	t.Setenv("XDG_DATA_HOME", t.TempDir())
 	root := filepath.Join(t.TempDir(), "client")
 	archive := testArchive(t, [][2]string{
-		{"oxDesktop.AppImage", "image"}, {"version.txt", "7.5.3"}, {"git-revision.txt", "revision"},
+		{"oxDesktop.AppImage", "image"}, {versionName, "7.5.3"}, {revisionName, "revision"},
 	})
 	if err := Install(context.Background(), archive, Options{Root: root, Components: Components{'1', '1', '1'}}); err != nil {
 		t.Fatal(err)

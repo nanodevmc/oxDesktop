@@ -25,8 +25,10 @@ otherwise the terminal, with XDG desktop integration.
 
 Build the uninstaller first on Windows and copy it to the payload as
 `uninstall.exe`. Populate the payload with the client, version, revision,
-changelog and runtime files. Linux requires `oxDesktop.AppImage`,
-`version.txt` and `git-revision.txt`.
+changelog and runtime files. Package version, revision and changelog under
+`modules/infos/`. Linux requires `oxDesktop.AppImage` and the version and
+revision files there. The installer writes its manifest and component choices
+to the same directory and migrates metadata from older installations.
 
 ```sh
 go run ./cmd/pack-installer build/payload bundle/payload/client.zip

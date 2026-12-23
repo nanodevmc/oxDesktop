@@ -9,7 +9,11 @@ import (
 )
 
 func WouldDowngrade(root string, archive *zip.Reader) bool {
-	data, err := os.ReadFile(filepath.Join(root, "version.txt"))
+	versionPath, err := installedInfoPath(root, versionName)
+	if err != nil {
+		return false
+	}
+	data, err := os.ReadFile(versionPath)
 	if err != nil {
 		return false
 	}
@@ -33,7 +37,7 @@ func WouldDowngrade(root string, archive *zip.Reader) bool {
 	if !ok {
 		return false
 	}
-	data, err = ReadPayloadFile(archive, "git-revision.txt")
+	data, err = ReadPayloadFile(archive, revisionName)
 	if err != nil {
 		return false
 	}
