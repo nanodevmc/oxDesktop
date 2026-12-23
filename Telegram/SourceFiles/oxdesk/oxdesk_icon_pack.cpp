@@ -181,11 +181,11 @@ void MigrateLegacyPacks(const QString &path) {
 // Minizip's default Windows fopen path conversion is locale-dependent. These
 // callbacks keep the original Unicode QFile path and give minizip a binary
 // seekable stream on every platform.
-voidpf ZCALLBACK OpenZipFile(voidpf opaque, const void*, int mode) {
-	if (!opaque || (mode & ZLIB_FILEFUNC_MODE_WRITE)) {
+voidpf ZCALLBACK OpenZipFile(voidpf, const void *filename, int mode) {
+	if (!filename || (mode & ZLIB_FILEFUNC_MODE_WRITE)) {
 		return nullptr;
 	}
-	const auto path = static_cast<const QString*>(opaque);
+	const auto path = static_cast<const QString*>(filename);
 	auto file = std::make_unique<QFile>(*path);
 	if (!file->open(QIODevice::ReadOnly)) {
 		return nullptr;
@@ -261,8 +261,7 @@ unzFile OpenZip(const QString &path) {
 	functions.zseek64_file = SeekZipFile;
 	functions.zclose_file = CloseZipFile;
 	functions.zerror_file = ErrorZipFile;
-	functions.opaque = const_cast<QString*>(&path);
-	return unzOpen2_64(nullptr, &functions);
+	return unzOpen2_64(&path, &functions);
 }
 
 bool ReadCurrentEntry(
