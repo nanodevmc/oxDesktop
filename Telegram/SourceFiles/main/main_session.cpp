@@ -190,6 +190,8 @@ Session::Session(
 , _saveSettingsTimer([=] { saveSettings(); }) {
 	Expects(_settings != nullptr);
 
+	_api->peerColors().start(_user->isBot());
+
 	_api->requestTermsUpdate();
 	_api->requestFullPeer(_user);
 
