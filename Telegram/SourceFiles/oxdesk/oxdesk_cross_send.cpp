@@ -116,7 +116,7 @@ void ChooseAndSend(
 		return;
 	}
 	const auto parts = state->parts;
-	Window::ShowChooseRecipientBox(controller, [=](
+	Window::ShowChooseRecipientBox(controller, [=, parts = parts](
 			not_null<Data::Thread*> thread) {
 		SendParts(parts, thread);
 		controller->showPeerHistory(thread->peer());

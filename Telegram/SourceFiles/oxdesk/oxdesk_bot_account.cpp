@@ -952,16 +952,16 @@ void LoadDialogEntries(
 		}
 	}
 	const auto pending = std::make_shared<int>(1 + int(channels.size()));
-	const auto finishOne = crl::guard(session, [=] {
+	const auto finishOne = crl::guard(session, [pending = pending, deliver = deliver] {
 		if (--*pending == 0) {
 			deliver();
 		}
 	});
-	FetchIds(session, nullptr, std::move(common), [=](const Collected&) {
+	FetchIds(session, nullptr, std::move(common), [finishOne = finishOne](const Collected&) {
 		finishOne();
 	});
 	for (const auto &[channel, id] : channels) {
-		FetchIds(session, channel, { id }, [=](const Collected&) {
+		FetchIds(session, channel, { id }, [finishOne = finishOne](const Collected&) {
 			finishOne();
 		});
 	}
