@@ -90,20 +90,8 @@ LoadedModels LoadRecognizer(
 		};
 	}
 	tinyasr_set_threads(models, Threads());
-	const auto paragraphed = !paragraphs.isEmpty()
-		&& (tinyasr_set_para(
-			models,
-			Bytes(paragraphs),
-			size_t(paragraphs.size()),
-			error.data(),
-			error.size()) == 1);
-	if (!paragraphs.isEmpty() && !paragraphed) {
-		LOG(("Speech Error: tinyasr_set_para failed: %1."
-			).arg(QString::fromUtf8(error.data())));
-	}
 	auto result = LoadedModels{
 		.recognizer = std::shared_ptr<tinyasr_models>(models, tinyasr_free),
-		.paragraphs = paragraphed,
 	};
 	const auto count = tinyasr_lang_count(models);
 	for (auto i = uint32(); i != count; ++i) {
@@ -170,8 +158,7 @@ RecognitionSession::RecognitionSession(
 		codes.constData(),
 		nullptr,
 		nullptr,
-		Beam(),
-		0);
+		Beam());
 }
 
 RecognitionSession::~RecognitionSession() {

@@ -30,7 +30,6 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "storage/serialize_peer.h"
 #include "storage/storage_account.h"
 #include "storage/storage_domain.h" // Storage::StartResult.
-#include "test/test_session_end.h"
 #include "tgw/tgw_storage.h"
 #include "ui/ui_utility.h"
 #include "window/window_controller.h"
@@ -64,8 +63,6 @@ Account::~Account() {
 		// path and session are still alive. The normal save is debounced, so a
 		// quick application exit could otherwise lose the last few seconds.
 		Extera::Lastseen::Save(local().accountPath());
-		session->saveSettingsNowIfNeeded();
-		_local->writeSearchSuggestionsIfNeeded();
 	}
 	destroySession(DestroyReason::Quitting);
 }
@@ -95,9 +92,6 @@ void Account::start(std::unique_ptr<MTP::Config> config) {
 	_appConfig->start();
 	watchProxyChanges();
 	watchSessionChanges();
-	Test::PublishSessionEnder([](Account &account) {
-		account.destroySession(DestroyReason::Quitting);
-	});
 }
 
 void Account::prepareToStartAdded(
