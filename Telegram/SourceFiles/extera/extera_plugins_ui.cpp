@@ -226,7 +226,7 @@ void ShowInput(
 		not_null<Window::SessionController*> controller,
 		const InputDetails &input,
 		const Fn<void(QString)>& done) {
-	controller->show(Box([=](not_null<Ui::GenericBox*> box) {
+	controller->show(Box([=, path = path, threats = threats](not_null<Ui::GenericBox*> box) {
 		box->setTitle(rpl::single(input.title));
 		const auto field = box->addRow(object_ptr<Ui::InputField>(
 			box,
@@ -1640,7 +1640,7 @@ void FillPluginsList(
 				&& ((indexB < 0) || (indexA < indexB));
 		});
 		if (list.size() >= 3) {
-			const auto options = std::vector<QString>{
+			auto options = std::vector<QString>{
 				tr::lng_oxd_plugins_sort_pinned(tr::now),
 				tr::lng_oxd_plugins_sort_name(tr::now),
 				tr::lng_oxd_plugins_sort_enabled(tr::now),
@@ -2796,7 +2796,7 @@ void AddThreatsSummary(
 	}
 	card->add(object_ptr<ChipsRow>(card, std::move(chips)));
 	const auto weak = base::make_weak(controller);
-	row->setClickedCallback([=] {
+	row->setClickedCallback([=, path = path, threats = threats] {
 		if (const auto strong = weak.get()) {
 			ShowThreatsBox(strong, path, threats);
 		}
