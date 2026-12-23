@@ -18,12 +18,6 @@
     "count": 1
   },
   {
-    "path": "telegram/sourcefiles/extera/extera_utils.cpp",
-    "check": "bugprone-exception-escape",
-    "message": "an exception may be thrown in function 'CurrencyDb' which should not throw exceptions",
-    "count": 1
-  },
-  {
     "path": "telegram/sourcefiles/oxdesk/oxdesk_bot_account.cpp",
     "check": "bugprone-exception-escape",
     "message": "an exception may be thrown in function '(lambda)' which should not throw exceptions",
@@ -58,12 +52,6 @@
     "check": "bugprone-exception-escape",
     "message": "an exception may be thrown in function '(lambda)' which should not throw exceptions",
     "count": 23
-  },
-  {
-    "path": "telegram/sourcefiles/oxdesk/oxdesk_settings.cpp",
-    "check": "clang-analyzer-cplusplus.NewDeleteLeaks",
-    "message": "Potential leak of memory pointed to by field '_alive'",
-    "count": 2
   },
   {
     "path": "telegram/sourcefiles/oxdesk/oxdesk_settings.cpp",
