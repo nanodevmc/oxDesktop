@@ -907,7 +907,7 @@ void LoadDialogEntries(
 		const std::vector<PeerId>& peers,
 		const Fn<void(const MTPmessages_PeerDialogs &)>& done) {
 	Track(session);
-	const auto deliver = [=] {
+	const auto deliver = [session, peers = peers, done = done] {
 		const auto tracker = Find(session);
 		const auto dialogs = tracker
 			? tracker->cachedDialogs(peers)
@@ -952,18 +952,14 @@ void LoadDialogEntries(
 		}
 	}
 	const auto pending = std::make_shared<int>(1 + int(channels.size()));
-	const auto finishOne = crl::guard(session, [pending = pending, deliver = deliver] {
+	const auto finishOne = crl::guard(session, [pending, deliver = deliver](const Collected&) {
 		if (--*pending == 0) {
 			deliver();
 		}
 	});
-	FetchIds(session, nullptr, std::move(common), [finishOne = finishOne](const Collected&) {
-		finishOne();
-	});
+	FetchIds(session, nullptr, std::move(common), finishOne);
 	for (const auto &[channel, id] : channels) {
-		FetchIds(session, channel, { id }, [finishOne = finishOne](const Collected&) {
-			finishOne();
-		});
+		FetchIds(session, channel, { id }, finishOne);
 	}
 }
 
