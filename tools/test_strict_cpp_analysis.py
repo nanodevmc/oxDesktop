@@ -7,7 +7,7 @@ import unittest
 from unittest.mock import patch
 
 from strict_cpp_analysis import (
-    analyze, check_output, diagnostic_key, load_baseline, normalize_message, run_tool,
+    analyze, analyze_with_retries, check_output, diagnostic_key, load_baseline, normalize_message, run_tool,
     select_commands, windows_analysis_args,
 )
 
@@ -68,6 +68,19 @@ class StrictCppAnalysisTests(unittest.TestCase):
             database.write_text(json.dumps([]), encoding="utf-8")
             with self.assertRaises(ValueError):
                 analyze(database, "clang-tidy")
+
+    def test_timed_out_files_are_retried_after_parallel_analysis(self):
+        calls = []
+
+        def run(path, timeout):
+            calls.append((path, timeout))
+            timed_out = path == "slow" and timeout == 300
+            return path, 124 if timed_out else 0, "", timed_out
+
+        results = list(analyze_with_retries(["fast", "slow"], run))
+        self.assertEqual(len(results), 2)
+        self.assertEqual(calls[-1], ("slow", 900))
+        self.assertTrue(all(not result[3] for result in results))
 
     def test_tool_timeout_is_reported_as_incomplete(self):
         with patch("strict_cpp_analysis.subprocess.run",
