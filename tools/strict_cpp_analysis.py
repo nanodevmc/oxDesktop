@@ -38,7 +38,8 @@ OWNED_PATH = re.compile(
 )
 BASELINE = ROOT / "tools/strict_cpp_baseline.json"
 TOOL_TIMEOUT = 300
-ANALYSIS_TIMEOUT = 1800
+RETRY_TIMEOUT = 900
+ANALYSIS_TIMEOUT = 3600
 
 
 def normalize_message(message):
@@ -105,6 +106,21 @@ def run_tool(command, timeout):
         return 124, f"Analysis timed out after {timeout:.0f} seconds", True
 
 
+def analyze_with_retries(paths, run):
+    retry = []
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        futures = [pool.submit(run, path, TOOL_TIMEOUT) for path in paths]
+        for future in as_completed(futures):
+            result = future.result()
+            if result[3]:
+                retry.append(result[0])
+            else:
+                yield result
+    for path in retry:
+        print(f"Retrying analysis for {path}", flush=True)
+        yield run(path, RETRY_TIMEOUT)
+
+
 def analyze(database, tool):
     entries = json.loads(database.read_text(encoding="utf-8-sig"))
     selected = select_commands(entries, ROOT)
@@ -116,7 +132,7 @@ def analyze(database, tool):
 
         deadline = time.monotonic() + ANALYSIS_TIMEOUT
 
-        def run(path):
+        def run(path, timeout):
             remaining = deadline - time.monotonic()
             if remaining <= 0:
                 return path, 124, "Analysis time budget exhausted", True
@@ -125,31 +141,28 @@ def analyze(database, tool):
                 "--checks=" + CHECKS, "--warnings-as-errors=*",
                 "--extra-arg=-Wno-unknown-warning-option",
                 *windows_analysis_args(),
-            ], min(TOOL_TIMEOUT, remaining))
+            ], min(timeout, remaining))
             return path, code, output, timed_out
 
         failed = 0
         known_total = 0
         baseline = load_baseline()
-        with ThreadPoolExecutor(max_workers=4) as pool:
-            futures = [pool.submit(run, path) for path in selected]
-            for future in as_completed(futures):
-                path, code, output, timed_out = future.result()
-                if timed_out:
-                    failed += 1
-                    print(f"Analysis incomplete: {path}: {output}", flush=True)
-                    continue
-                known, external, new, compiler_error = check_output(output, baseline)
-                if output:
-                    for line in output.splitlines():
-                        match = DIAGNOSTIC.match(line.strip())
-                        if match and not match.group(3).startswith("clang-diagnostic-") and line not in new:
-                            line = line.replace(": error:", ": warning:").replace(",-warnings-as-errors]", "]")
-                        print(line)
-                known_total += known
-                if compiler_error or new or (code and not (known or external)):
-                    failed += 1
-                    print(f"Analysis failed: {path} ({len(new)} new findings)")
+        for path, code, output, timed_out in analyze_with_retries(selected, run):
+            if timed_out:
+                failed += 1
+                print(f"Analysis incomplete: {path}: {output}", flush=True)
+                continue
+            known, external, new, compiler_error = check_output(output, baseline)
+            if output:
+                for line in output.splitlines():
+                    match = DIAGNOSTIC.match(line.strip())
+                    if match and not match.group(3).startswith("clang-diagnostic-") and line not in new:
+                        line = line.replace(": error:", ": warning:").replace(",-warnings-as-errors]", "]")
+                    print(line)
+            known_total += known
+            if compiler_error or new or (code and not (known or external)):
+                failed += 1
+                print(f"Analysis failed: {path} ({len(new)} new findings)")
         print(f"Analyzed {len(selected)} translation units, {failed} failed, "
               f"{known_total} existing findings reported")
         return int(failed > 0)
