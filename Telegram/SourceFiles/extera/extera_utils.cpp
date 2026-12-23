@@ -123,154 +123,156 @@ struct CurrencyEntry {
 };
 
 struct CurrencyDb {
+	CurrencyDb();
+
 	std::map<QString, CurrencyEntry> byCode;
 	std::map<QString, QString> aliases;
 };
 
-[[nodiscard]] const CurrencyDb &GetCurrencyDb() {
-	static const auto db = [] {
-		CurrencyDb result;
-		const auto addEntry = [&](const CurrencyEntry &entry) {
-			const auto &[code, outputTag, perUsd, exp] = entry;
-			if (perUsd <= 0.0) {
-				return;
-			}
-			const auto upper = code.toUpper();
-			result.byCode[upper] = CurrencyEntry{
-				.code = upper,
-				.outputTag = outputTag,
-				.perUsd = perUsd,
-				.exp = exp,
-			};
-			result.aliases[code.toLower()] = upper;
+CurrencyDb::CurrencyDb() {
+	const auto addEntry = [&](const CurrencyEntry &entry) {
+		const auto &[code, outputTag, perUsd, exp] = entry;
+		if (perUsd <= 0.0) {
+			return;
+		}
+		const auto upper = code.toUpper();
+		byCode[upper] = CurrencyEntry{
+			.code = upper,
+			.outputTag = outputTag,
+			.perUsd = perUsd,
+			.exp = exp,
 		};
+		aliases[code.toLower()] = upper;
+	};
 
-		QFile file(u":/extera/currencies.json"_q);
-		if (file.open(QIODevice::ReadOnly)) {
-			const auto doc = QJsonDocument::fromJson(file.readAll());
-			if (doc.isObject()) {
-				const auto obj = doc.object();
-				for (auto it = obj.begin(); it != obj.end(); ++it) {
-					if (!it.value().isObject()) {
-						continue;
-					}
-					const auto item = it.value().toObject();
-					const auto code = item.value(u"code"_q).toString(it.key()).toUpper();
-					const auto exp = item.value(u"exp"_q).toInt(2);
-					const auto minVal = item.value(u"min_amount"_q);
-					auto ok = false;
-					const auto minAmount = minVal.isString()
-						? minVal.toString().toDouble(&ok)
-						: minVal.toDouble();
-					if (minVal.isDouble()) {
-						ok = true;
-					}
-					if (!ok || minAmount <= 0.0) {
-						continue;
-					}
-					const auto perUsd = minAmount / std::pow(10.0, exp);
-					const auto native = item.value(u"native"_q).toString();
-					const auto symbol = item.value(u"symbol"_q).toString(code);
-					const auto outputTag = (code == u"USD"_q)
-						? u"$"_q
-						: (code == u"EUR"_q)
-							? u"EUR"_q
-							: code;
-					addEntry({ code, outputTag, perUsd, exp });
+	QFile file(u":/extera/currencies.json"_q);
+	if (file.open(QIODevice::ReadOnly)) {
+		const auto doc = QJsonDocument::fromJson(file.readAll());
+		if (doc.isObject()) {
+			const auto obj = doc.object();
+			for (auto it = obj.begin(); it != obj.end(); ++it) {
+				if (!it.value().isObject()) {
+					continue;
+				}
+				const auto item = it.value().toObject();
+				const auto code = item.value(u"code"_q).toString(it.key()).toUpper();
+				const auto exp = item.value(u"exp"_q).toInt(2);
+				const auto minVal = item.value(u"min_amount"_q);
+				auto ok = false;
+				const auto minAmount = minVal.isString()
+					? minVal.toString().toDouble(&ok)
+					: minVal.toDouble();
+				if (minVal.isDouble()) {
+					ok = true;
+				}
+				if (!ok || minAmount <= 0.0) {
+					continue;
+				}
+				const auto perUsd = minAmount / std::pow(10.0, exp);
+				const auto native = item.value(u"native"_q).toString();
+				const auto symbol = item.value(u"symbol"_q).toString(code);
+				const auto outputTag = (code == u"USD"_q)
+					? u"$"_q
+					: (code == u"EUR"_q)
+						? u"EUR"_q
+						: code;
+				addEntry({ code, outputTag, perUsd, exp });
 
-					const auto titleLower = item.value(u"title"_q).toString().toLower();
-					if (!titleLower.isEmpty()) {
-						result.aliases.try_emplace(titleLower, code);
-					}
-					if (!symbol.isEmpty()
-							&& symbol != u"$"_q
-							&& symbol != u"kr"_q) {
-						result.aliases.try_emplace(symbol.toLower(), code);
-					}
-					if (!native.isEmpty()
-							&& native != u"$"_q
-							&& native != u"kr"_q
-							&& native != u"\u00a3"_q) {
-						result.aliases.try_emplace(native.toLower(), code);
-					}
+				const auto titleLower = item.value(u"title"_q).toString().toLower();
+				if (!titleLower.isEmpty()) {
+					aliases.try_emplace(titleLower, code);
+				}
+				if (!symbol.isEmpty()
+						&& symbol != u"$"_q
+						&& symbol != u"kr"_q) {
+					aliases.try_emplace(symbol.toLower(), code);
+				}
+				if (!native.isEmpty()
+						&& native != u"$"_q
+						&& native != u"kr"_q
+						&& native != u"\u00a3"_q) {
+					aliases.try_emplace(native.toLower(), code);
 				}
 			}
 		}
+	}
 
-		if (result.byCode.empty()) {
-			addEntry({ u"USD"_q, u"$"_q, 1.0, 2 });
-			addEntry({ u"EUR"_q, u"EUR"_q, 0.92, 2 });
-			addEntry({ u"RUB"_q, u"RUB"_q, 89.22, 2 });
-			addEntry({ u"GBP"_q, u"GBP"_q, 0.78, 2 });
-		}
-		addEntry({ u"GRAM"_q, u"GRAM"_q, 50.0, 2 });
+	if (byCode.empty()) {
+		addEntry({ u"USD"_q, u"$"_q, 1.0, 2 });
+		addEntry({ u"EUR"_q, u"EUR"_q, 0.92, 2 });
+		addEntry({ u"RUB"_q, u"RUB"_q, 89.22, 2 });
+		addEntry({ u"GBP"_q, u"GBP"_q, 0.78, 2 });
+	}
+	addEntry({ u"GRAM"_q, u"GRAM"_q, 50.0, 2 });
 
-		const std::pair<const char*, const char*> kExtraAliases[] = {
-			{ "$", "USD" },
-			{ "\xe2\x82\xac", "EUR" },
-			{ "\xe2\x82\xbd", "RUB" },
-			{ "\xc2\xa3", "GBP" },
-			{ "\xe2\x82\xb4", "UAH" },
-			{ "\xe2\x82\xb8", "KZT" },
-			{ "\xe2\x82\xba", "TRY" },
-			{ "\xe2\x82\xb9", "INR" },
-			{ "\xe2\x82\xa9", "KRW" },
-			{ "\xe2\x82\xab", "VND" },
-			{ "\xe2\x82\xaa", "ILS" },
-			{ "\xe0\xb8\xbf", "THB" },
-			{ "\xe2\x82\xb1", "PHP" },
-			{ "\xc2\xa5", "JPY" },
-			{ "\xef\xbf\xa5", "JPY" },
-			{ "z\xc5\x82", "PLN" },
-			{ "\xd0\xb4\xd0\xbe\xd0\xbb\xd0\xbb\xd0\xb0\xd1\x80", "USD" },
-			{ "\xd0\xb4\xd0\xbe\xd0\xbb\xd0\xbb\xd0\xb0\xd1\x80\xd0\xb0", "USD" },
-			{ "\xd0\xb4\xd0\xbe\xd0\xbb\xd0\xbb\xd0\xb0\xd1\x80\xd0\xbe\xd0\xb2", "USD" },
-			{ "\xd0\xb4\xd0\xbe\xd0\xbb\xd0\xbb\xd0\xb0\xd1\x80\xd1\x8b", "USD" },
-			{ "dollar", "USD" },
-			{ "dollars", "USD" },
-			{ "\xd0\xb5\xd0\xb2\xd1\x80\xd0\xbe", "EUR" },
-			{ "euro", "EUR" },
-			{ "euros", "EUR" },
-			{ "\xd1\x80\xd1\x83\xd0\xb1", "RUB" },
-			{ "\xd1\x80\xd1\x83\xd0\xb1\xd0\xbb\xd1\x8c", "RUB" },
-			{ "\xd1\x80\xd1\x83\xd0\xb1\xd0\xbb\xd1\x8f", "RUB" },
-			{ "\xd1\x80\xd1\x83\xd0\xb1\xd0\xbb\xd0\xb5\xd0\xb9", "RUB" },
-			{ "\xd1\x80\xd1\x83\xd0\xb1\xd0\xbb\xd0\xb8", "RUB" },
-			{ "\xd1\x84\xd1\x83\xd0\xbd\xd1\x82", "GBP" },
-			{ "\xd1\x84\xd1\x83\xd0\xbd\xd1\x82\xd0\xb0", "GBP" },
-			{ "\xd1\x84\xd1\x83\xd0\xbd\xd1\x82\xd0\xbe\xd0\xb2", "GBP" },
-			{ "pound", "GBP" },
-			{ "pounds", "GBP" },
-			{ "\xd0\xb3\xd1\x80\xd0\xb8\xd0\xb2\xd0\xbd\xd0\xb0", "UAH" },
-			{ "\xd0\xb3\xd1\x80\xd0\xb8\xd0\xb2\xd0\xb5\xd0\xbd", "UAH" },
-			{ "\xd0\xb3\xd1\x80\xd0\xb8\xd0\xb2\xd0\xbd\xd1\x8b", "UAH" },
-			{ "\xd1\x82\xd0\xb5\xd0\xbd\xd0\xb3\xd0\xb5", "KZT" },
-			{ "\xd0\xbb\xd0\xb8\xd1\x80", "TRY" },
-			{ "\xd0\xbb\xd0\xb8\xd1\x80\xd0\xb0", "TRY" },
-			{ "\xd0\xbb\xd0\xb8\xd1\x80\xd1\x8b", "TRY" },
-			{ "\xd1\x8e\xd0\xb0\xd0\xbd\xd1\x8c", "CNY" },
-			{ "\xd1\x8e\xd0\xb0\xd0\xbd\xd0\xb5\xd0\xb9", "CNY" },
-			{ "\xd0\xb8\xd0\xb5\xd0\xbd", "JPY" },
-			{ "\xd0\xb9\xd0\xb5\xd0\xbd", "JPY" },
-			{ "\xd1\x84\xd1\x80\xd0\xb0\xd0\xbd\xd0\xba", "CHF" },
-			{ "\xd0\xb7\xd0\xbb\xd0\xbe\xd1\x82\xd1\x8b\xd0\xb9", "PLN" },
-			{ "\xd0\xb7\xd0\xbb\xd0\xbe\xd1\x82\xd1\x8b\xd1\x85", "PLN" },
-			{ "\xd0\xbb\xd0\xb0\xd1\x80\xd0\xb8", "GEL" },
-			{ "\xd0\xb4\xd0\xb8\xd1\x80\xd1\x85\xd0\xb0\xd0\xbc", "AED" },
-			{ "\xd0\xb4\xd0\xb8\xd1\x80\xd1\x85\xd0\xb0\xd0\xbc\xd0\xbe\xd0\xb2", "AED" },
-			{ "\xd1\x81\xd1\x83\xd0\xbc", "UZS" },
-			{ "\xd1\x81\xd0\xbe\xd0\xbc", "KGS" },
-			{ "\xd0\xbc\xd0\xb0\xd0\xbd\xd0\xb0\xd1\x82", "AZN" },
-			{ "ton", "GRAM" },
-		};
-		for (const auto &[alias, code] : kExtraAliases) {
-			const auto upper = QString::fromLatin1(code);
-			if (result.byCode.contains(upper)) {
-				result.aliases[QString::fromUtf8(alias)] = upper;
-			}
+	const std::pair<const char*, const char*> kExtraAliases[] = {
+		{ "$", "USD" },
+		{ "\xe2\x82\xac", "EUR" },
+		{ "\xe2\x82\xbd", "RUB" },
+		{ "\xc2\xa3", "GBP" },
+		{ "\xe2\x82\xb4", "UAH" },
+		{ "\xe2\x82\xb8", "KZT" },
+		{ "\xe2\x82\xba", "TRY" },
+		{ "\xe2\x82\xb9", "INR" },
+		{ "\xe2\x82\xa9", "KRW" },
+		{ "\xe2\x82\xab", "VND" },
+		{ "\xe2\x82\xaa", "ILS" },
+		{ "\xe0\xb8\xbf", "THB" },
+		{ "\xe2\x82\xb1", "PHP" },
+		{ "\xc2\xa5", "JPY" },
+		{ "\xef\xbf\xa5", "JPY" },
+		{ "z\xc5\x82", "PLN" },
+		{ "\xd0\xb4\xd0\xbe\xd0\xbb\xd0\xbb\xd0\xb0\xd1\x80", "USD" },
+		{ "\xd0\xb4\xd0\xbe\xd0\xbb\xd0\xbb\xd0\xb0\xd1\x80\xd0\xb0", "USD" },
+		{ "\xd0\xb4\xd0\xbe\xd0\xbb\xd0\xbb\xd0\xb0\xd1\x80\xd0\xbe\xd0\xb2", "USD" },
+		{ "\xd0\xb4\xd0\xbe\xd0\xbb\xd0\xbb\xd0\xb0\xd1\x80\xd1\x8b", "USD" },
+		{ "dollar", "USD" },
+		{ "dollars", "USD" },
+		{ "\xd0\xb5\xd0\xb2\xd1\x80\xd0\xbe", "EUR" },
+		{ "euro", "EUR" },
+		{ "euros", "EUR" },
+		{ "\xd1\x80\xd1\x83\xd0\xb1", "RUB" },
+		{ "\xd1\x80\xd1\x83\xd0\xb1\xd0\xbb\xd1\x8c", "RUB" },
+		{ "\xd1\x80\xd1\x83\xd0\xb1\xd0\xbb\xd1\x8f", "RUB" },
+		{ "\xd1\x80\xd1\x83\xd0\xb1\xd0\xbb\xd0\xb5\xd0\xb9", "RUB" },
+		{ "\xd1\x80\xd1\x83\xd0\xb1\xd0\xbb\xd0\xb8", "RUB" },
+		{ "\xd1\x84\xd1\x83\xd0\xbd\xd1\x82", "GBP" },
+		{ "\xd1\x84\xd1\x83\xd0\xbd\xd1\x82\xd0\xb0", "GBP" },
+		{ "\xd1\x84\xd1\x83\xd0\xbd\xd1\x82\xd0\xbe\xd0\xb2", "GBP" },
+		{ "pound", "GBP" },
+		{ "pounds", "GBP" },
+		{ "\xd0\xb3\xd1\x80\xd0\xb8\xd0\xb2\xd0\xbd\xd0\xb0", "UAH" },
+		{ "\xd0\xb3\xd1\x80\xd0\xb8\xd0\xb2\xd0\xb5\xd0\xbd", "UAH" },
+		{ "\xd0\xb3\xd1\x80\xd0\xb8\xd0\xb2\xd0\xbd\xd1\x8b", "UAH" },
+		{ "\xd1\x82\xd0\xb5\xd0\xbd\xd0\xb3\xd0\xb5", "KZT" },
+		{ "\xd0\xbb\xd0\xb8\xd1\x80", "TRY" },
+		{ "\xd0\xbb\xd0\xb8\xd1\x80\xd0\xb0", "TRY" },
+		{ "\xd0\xbb\xd0\xb8\xd1\x80\xd1\x8b", "TRY" },
+		{ "\xd1\x8e\xd0\xb0\xd0\xbd\xd1\x8c", "CNY" },
+		{ "\xd1\x8e\xd0\xb0\xd0\xbd\xd0\xb5\xd0\xb9", "CNY" },
+		{ "\xd0\xb8\xd0\xb5\xd0\xbd", "JPY" },
+		{ "\xd0\xb9\xd0\xb5\xd0\xbd", "JPY" },
+		{ "\xd1\x84\xd1\x80\xd0\xb0\xd0\xbd\xd0\xba", "CHF" },
+		{ "\xd0\xb7\xd0\xbb\xd0\xbe\xd1\x82\xd1\x8b\xd0\xb9", "PLN" },
+		{ "\xd0\xb7\xd0\xbb\xd0\xbe\xd1\x82\xd1\x8b\xd1\x85", "PLN" },
+		{ "\xd0\xbb\xd0\xb0\xd1\x80\xd0\xb8", "GEL" },
+		{ "\xd0\xb4\xd0\xb8\xd1\x80\xd1\x85\xd0\xb0\xd0\xbc", "AED" },
+		{ "\xd0\xb4\xd0\xb8\xd1\x80\xd1\x85\xd0\xb0\xd0\xbc\xd0\xbe\xd0\xb2", "AED" },
+		{ "\xd1\x81\xd1\x83\xd0\xbc", "UZS" },
+		{ "\xd1\x81\xd0\xbe\xd0\xbc", "KGS" },
+		{ "\xd0\xbc\xd0\xb0\xd0\xbd\xd0\xb0\xd1\x82", "AZN" },
+		{ "ton", "GRAM" },
+	};
+	for (const auto &[alias, code] : kExtraAliases) {
+		const auto upper = QString::fromLatin1(code);
+		if (byCode.contains(upper)) {
+			aliases[QString::fromUtf8(alias)] = upper;
 		}
-		return result;
-	}();
+	}
+}
+
+[[nodiscard]] const CurrencyDb &GetCurrencyDb() {
+	static const auto db = CurrencyDb();
 	return db;
 }
 
