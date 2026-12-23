@@ -12,11 +12,7 @@ import (
 func pack(source, destination string) error {
 	required := []string{"version.txt", "git-revision.txt"}
 	if _, err := os.Stat(filepath.Join(source, "oxDesktop.exe")); err == nil {
-		required = append(required, "oxDesktop.exe", "uninstall.exe", "changelog.txt",
-			"oxWsProxy.exe", "python/python311.dll", "python/python.manifest", "python/python311.zip",
-			"python/extera/extera_host.py", "ocr/RapidOcrOnnx.exe", "ocr/models/det.onnx",
-			"ocr/models/cls.onnx", "ocr/models/cyr_rec.onnx", "ocr/models/latin_rec.onnx",
-			"ocr/models/cyr_keys.txt", "ocr/models/latin_keys.txt")
+		required = append(required, "oxDesktop.exe", "uninstall.exe", "changelog.txt")
 	} else {
 		required = append(required, "oxDesktop.AppImage")
 	}

@@ -9,7 +9,6 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
-	"strings"
 	"syscall"
 	"unicode/utf16"
 	"unsafe"
@@ -60,28 +59,23 @@ func dialogTemplate() []byte {
 		}
 	}
 	items := []dialogItem{
-		{101, 0, 0, 420, 100, 0x82, 0x5000010d},
-		{102, 16, 110, 388, 16, 0x82, 0x50000000},
-		{117, 16, 132, 190, 15, 0x82, 0x50000000},
-		{115, 218, 132, 186, 15, 0x82, 0x50000000},
-		{103, 16, 156, 388, 13, 0x82, 0x50000000},
-		{104, 16, 172, 315, 20, 0x81, 0x50810080},
-		{105, 338, 170, 66, 23, 0x80, 0x5001000b},
-		{106, 16, 201, 140, 14, 0x82, 0x50000000},
-		{107, 218, 198, 186, 90, 0x85, 0x50210003},
-		{108, 16, 226, 190, 15, 0x82, 0x50000000},
-		{109, 16, 243, 388, 15, 0x80, 0x50010003},
-		{110, 16, 261, 388, 15, 0x80, 0x50010003},
-		{111, 16, 279, 388, 15, 0x80, 0x50010003},
-		{112, 16, 309, 82, 25, 0x80, 0x5001000b},
-		{113, 105, 309, 88, 25, 0x80, 0x5001000b},
-		{114, 218, 309, 98, 25, 0x80, 0x5001000b},
-		{2, 323, 309, 81, 25, 0x80, 0x5001000b},
+		{104, 0, 0, 10, 10, 0x81, 0x50010080},
+		{105, 0, 0, 10, 10, 0x80, 0x5001000b},
+		{107, 0, 0, 10, 10, 0x80, 0x5001000b},
+		{109, 0, 0, 10, 10, 0x80, 0x5001000b},
+		{110, 0, 0, 10, 10, 0x80, 0x5001000b},
+		{111, 0, 0, 10, 10, 0x80, 0x5001000b},
+		{112, 0, 0, 10, 10, 0x80, 0x5001000b},
+		{113, 0, 0, 10, 10, 0x80, 0x5001000b},
+		{114, 0, 0, 10, 10, 0x80, 0x5001000b},
+		{2, 0, 0, 10, 10, 0x80, 0x5001000b},
+		{118, 0, 0, 10, 10, 0x80, 0x5001000b},
+		{119, 0, 0, 10, 10, 0x80, 0x5001000b},
 	}
-	put(uint32(0x82C800C0))
+	put(uint32(0x82CA00C0))
 	put(uint32(0))
 	put(uint16(len(items)))
-	for _, v := range []int16{0, 0, 420, 350} {
+	for _, v := range []int16{0, 0, 344, 236} {
 		put(v)
 	}
 	put(uint16(0))
@@ -116,6 +110,11 @@ type dialogState struct {
 	result    int
 	completed chan error
 	action    string
+	dpi       int
+	hover     map[int]float64
+	status    string
+	finished  bool
+	launch    bool
 }
 
 var activeDialog *dialogState
@@ -123,12 +122,8 @@ var activeDialog *dialogState
 func (s *dialogState) refresh(hwnd uintptr) {
 	l := s.locale
 	labels := ComponentLabels(l["code"])
-	setText(hwnd, 102, l["slogan"])
-	setText(hwnd, 117, l["new_version"]+BundleVersion(s.archive))
-	setText(hwnd, 103, l["folder"])
 	setText(hwnd, 105, l["browse"])
-	setText(hwnd, 106, labels[4])
-	setText(hwnd, 108, labels[0])
+	setText(hwnd, 107, "[ "+l["tag"]+" ]")
 	for i := 0; i < 3; i++ {
 		setText(hwnd, 109+i, labels[1+i])
 	}
@@ -136,20 +131,20 @@ func (s *dialogState) refresh(hwnd uintptr) {
 	setText(hwnd, 113, l["repair"])
 	setText(hwnd, 114, l["install"])
 	setText(hwnd, 2, l["cancel"])
+	setText(hwnd, 118, "t.me/oxDesktop")
+	setText(hwnd, 119, "GitHub")
 	s.refreshStatus(hwnd)
-	uiCall("InvalidateRect", uiCall("GetDlgItem", hwnd, 101), 0, 1)
+	uiCall("InvalidateRect", hwnd, 0, 1)
 }
 
 func (s *dialogState) refreshStatus(hwnd uintptr) {
 	root := getText(hwnd, 104)
 	status := s.locale["folder_empty"]
-	if data, err := os.ReadFile(filepath.Join(root, "version.txt")); err == nil {
-		header, _, _ := strings.Cut(string(data), "\n")
-		if version, ok := VersionFromHeader(header); ok {
-			status = s.locale["current"] + version
-		}
+	if info, err := os.Stat(filepath.Join(root, "oxDesktop.exe")); err == nil && info.Mode().IsRegular() {
+		status = s.locale["folder_installed"]
 	}
-	setText(hwnd, 115, status)
+	s.status = status
+	uiCall("InvalidateRect", hwnd, 0, 0)
 }
 
 func (s *dialogState) start(hwnd uintptr, action string) {
@@ -157,12 +152,6 @@ func (s *dialogState) start(hwnd uintptr, action string) {
 		return
 	}
 	s.command.Root = getText(hwnd, 104)
-	for i := 0; i < 3; i++ {
-		s.command.Components[i] = '0'
-		if uiCall("SendDlgItemMessageW", hwnd, uintptr(109+i), 0x00F0, 0, 0) == 1 {
-			s.command.Components[i] = '1'
-		}
-	}
 	s.command.Verify = action == "verify"
 	if action != "verify" {
 		if WouldDowngrade(s.command.Root, s.archive) {
@@ -177,9 +166,8 @@ func (s *dialogState) start(hwnd uintptr, action string) {
 	}
 	s.busy = true
 	s.action = action
-	for _, id := range []uintptr{104, 105, 107, 109, 110, 111, 112, 113, 114, 2} {
-		uiCall("EnableWindow", uiCall("GetDlgItem", hwnd, id), 0)
-	}
+	s.showControls(hwnd, false)
+	uiCall("InvalidateRect", hwnd, 0, 0)
 	command, locale := s.command, s.locale["code"]
 	go func() {
 		s.completed <- Execute(context.Background(), s.archive, command, locale)
@@ -194,40 +182,36 @@ func dialogProc(hwnd, msg, wp uintptr, lp unsafe.Pointer) uintptr {
 	}
 	switch msg {
 	case 0x0110:
-		setupDialogTheme(hwnd)
+		s.setupCanvas(hwnd)
 		module, _, _ := windows.NewLazySystemDLL("kernel32.dll").NewProc("GetModuleHandleW").Call(0)
 		icon := uiCall("LoadIconW", module, 1)
 		if icon != 0 {
 			uiCall("SendMessageW", hwnd, 0x0080, 0, icon)
 			uiCall("SendMessageW", hwnd, 0x0080, 1, icon)
 		}
-		for _, l := range s.languages {
-			uiCall("SendDlgItemMessageW", hwnd, 107, 0x0143, 0, uintptr(unsafe.Pointer(wide(l["name"]))))
-			if l["code"] == s.locale["code"] {
-				uiCall("SendDlgItemMessageW", hwnd, 107, 0x014E, uintptr(indexLocale(s.languages, l["code"])), 0)
-			}
-		}
 		setText(hwnd, 104, s.command.Root)
-		for i, flag := range s.command.Components {
-			if flag == '1' {
-				uiCall("SendDlgItemMessageW", hwnd, uintptr(109+i), 0x00F1, 1, 0)
-			}
-		}
 		s.refresh(hwnd)
-		return 1
+		uiCall("SetFocus", uiCall("GetDlgItem", hwnd, 114))
+		return 0
 	case 0x0111:
 		id, notification := int(wp&0xffff), wp>>16
 		switch {
-		case id == 101 && notification == 0:
-			openProjectPage(hwnd)
 		case id == 104 && notification == 0x0300:
 			s.refreshStatus(hwnd)
-		case id == 107 && notification == 1:
-			index := int(int32(uiCall("SendDlgItemMessageW", hwnd, 107, 0x0147, 0, 0)))
-			if index >= 0 && index < len(s.languages) {
-				s.locale = s.languages[index]
-				s.refresh(hwnd)
+		case id == 107:
+			s.chooseLanguage(hwnd)
+		case id >= 109 && id <= 111:
+			if s.finished && id == 109 {
+				s.launch = !s.launch
+			} else if !s.busy && !s.finished {
+				index := id - 109
+				if s.command.Components[index] == '1' {
+					s.command.Components[index] = '0'
+				} else {
+					s.command.Components[index] = '1'
+				}
 			}
+			uiCall("InvalidateRect", uiCall("GetDlgItem", hwnd, uintptr(id)), 0, 1)
 		case id == 105:
 			if folder := browseFolder(hwnd); folder != "" {
 				setText(hwnd, 104, folder)
@@ -237,54 +221,72 @@ func dialogProc(hwnd, msg, wp uintptr, lp unsafe.Pointer) uintptr {
 		case id == 113:
 			s.start(hwnd, "repair")
 		case id == 114:
-			s.start(hwnd, "install")
+			if s.finished {
+				if s.launch {
+					if err := Launch(s.command.Root); err != nil {
+						message(hwnd, "oxDesktop", err.Error(), 0x10)
+					}
+				}
+				s.result = 0
+				uiCall("EndDialog", hwnd, 0)
+			} else {
+				s.start(hwnd, "install")
+			}
+		case id == 118 || id == 119:
+			openProjectPage(hwnd, id == 118)
 		case id == 2 && !s.busy:
+			if s.finished {
+				s.result = 0
+			}
 			uiCall("EndDialog", hwnd, 1)
 		}
 		return 1
 	case 0x002b:
-		if drawDialogItem(lp, s.locale["code"]) {
+		if s.drawControl(lp) {
 			return 1
 		}
+	case 0x000f:
+		s.paint(hwnd)
+		return 1
+	case 0x0018:
+		if wp != 0 {
+			uiCall("PostMessageW", hwnd, 0x8002, 0, 0)
+		}
+	case 0x8002:
+		uiCall("RedrawWindow", hwnd, 0, 0, 0x185)
+		return 1
+	case 0x0113:
+		s.animate(hwnd)
+		return 1
 	case 0x0014:
-		fillDialogBackground(hwnd, wp)
 		return 1
 	case 0x0133, 0x0134, 0x0135, 0x0136, 0x0138:
-		return dialogControlColors(msg, wp)
+		return s.controlColors(msg, wp)
 	case 0x8001:
 		err := <-s.completed
 		s.busy = false
-		for _, id := range []uintptr{104, 105, 107, 109, 110, 111, 112, 113, 114, 2} {
-			uiCall("EnableWindow", uiCall("GetDlgItem", hwnd, id), 1)
-		}
 		if err != nil {
+			s.showControls(hwnd, true)
 			message(hwnd, s.locale["error_title"], err.Error(), 0x10)
 		} else if s.action == "verify" {
+			s.showControls(hwnd, true)
 			message(hwnd, s.locale["verify"], s.locale["verify_ok"], 0x40)
 		} else {
-			if message(hwnd, s.locale["title_finished"], s.locale["installed_sub"]+"\n\n"+s.locale["launch_now"]+"?", 0x24) == 6 {
-				if err := Launch(s.command.Root); err != nil {
-					message(hwnd, "oxDesktop", err.Error(), 0x10)
-				}
-			}
-			s.result = 0
-			uiCall("EndDialog", hwnd, 0)
+			s.finished, s.launch = true, true
+			s.showFinished(hwnd)
 		}
+		uiCall("InvalidateRect", hwnd, 0, 1)
 		return 1
 	case 0x0010:
 		if !s.busy {
+			if s.finished {
+				s.result = 0
+			}
 			uiCall("EndDialog", hwnd, 1)
 		}
 		return 1
-	}
-	return 0
-}
-
-func indexLocale(languages []Locale, code string) int {
-	for i, l := range languages {
-		if l["code"] == code {
-			return i
-		}
+	case 0x0002:
+		uiCall("KillTimer", hwnd, 1)
 	}
 	return 0
 }
@@ -315,7 +317,7 @@ func browseFolder(hwnd uintptr) string {
 func RunUI(archive *zip.Reader, c Command) int {
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
-	state := &dialogState{archive: archive, command: c, languages: Languages(), locale: GetLocale(SystemLocale()), result: 1, completed: make(chan error, 1)}
+	state := &dialogState{archive: archive, command: c, languages: Languages(), locale: GetLocale(SystemLocale()), result: 1, completed: make(chan error, 1), hover: make(map[int]float64)}
 	activeDialog = state
 	defer func() { activeDialog = nil }()
 	template := dialogTemplate()
