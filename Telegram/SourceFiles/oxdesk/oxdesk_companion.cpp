@@ -696,7 +696,7 @@ void AddEditorChoice(
 
 void AddModelGrid(Ui::GenericBox *box, Editor *editor, int count) {
 	constexpr auto columns = 3;
-	const auto names = ModelNames();
+	auto names = ModelNames();
 	const auto rows = (count + columns - 1) / columns;
 	const auto grid = box->addRow(
 		object_ptr<Ui::FixedHeightWidget>(
