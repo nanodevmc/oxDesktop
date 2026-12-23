@@ -57,6 +57,16 @@ def diagnostic_key(line):
     return (owned.group(1).lower(), check, normalize_message(message))
 
 
+def diagnostic_counts(output):
+    counts = Counter()
+    for line in output.splitlines():
+        match = DIAGNOSTIC.match(line.strip())
+        if match and not match.group(3).startswith("clang-diagnostic-"):
+            scope = "owned" if diagnostic_key(line) else "external"
+            counts[(scope, match.group(3))] += 1
+    return counts
+
+
 def load_baseline():
     entries = json.loads(BASELINE.read_text(encoding="utf-8"))
     result = Counter()
@@ -146,6 +156,7 @@ def analyze(database, tool):
 
         failed = 0
         known_total = 0
+        counts = Counter()
         baseline = load_baseline()
         for path, code, output, timed_out in analyze_with_retries(selected, run):
             if timed_out:
@@ -160,9 +171,12 @@ def analyze(database, tool):
                         line = line.replace(": error:", ": warning:").replace(",-warnings-as-errors]", "]")
                     print(line)
             known_total += known
+            counts.update(diagnostic_counts(output))
             if compiler_error or new or (code and not (known or external)):
                 failed += 1
                 print(f"Analysis failed: {path} ({len(new)} new findings)")
+        for (scope, check), count in sorted(counts.items()):
+            print(f"Diagnostic count: {scope} {check}: {count}")
         print(f"Analyzed {len(selected)} translation units, {failed} failed, "
               f"{known_total} existing findings reported")
         return int(failed > 0)
