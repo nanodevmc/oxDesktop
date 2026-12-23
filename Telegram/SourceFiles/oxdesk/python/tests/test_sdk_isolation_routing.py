@@ -24,6 +24,24 @@ import hook_utils
 import oxd_java
 
 
+class PluginEngineCompatibilityTests(unittest.TestCase):
+    def test_controller_returns_live_plugin_instances(self):
+        import oxd_android
+
+        instance = object()
+        records = {
+            "profile": types.SimpleNamespace(instance=instance),
+            "disabled": types.SimpleNamespace(instance=None),
+        }
+        with patch.object(oxd_android, "_host", return_value=types.SimpleNamespace(_records=records)):
+            controller = oxd_android.PluginsController.getInstance()
+            engine = controller.getPluginEngine("profile")
+            self.assertIs(engine.getPluginInstances().get("profile"), instance)
+            self.assertIsNone(controller.getPluginEngine("disabled"))
+            self.assertIsNone(controller.getPluginEngine("missing"))
+            self.assertIsNotNone(controller.getPluginEngine())
+
+
 class JavaSdkTests(unittest.TestCase):
     def test_constructor_hooks_match_overloads(self):
         import android_api
