@@ -16,11 +16,15 @@ import (
 //go:embed assets/delta_avatar.png
 var logoBytes []byte
 
+//go:embed assets/material-symbols.ttf
+var materialSymbols []byte
+
 var canvasGDI = windows.NewLazySystemDLL("gdi32.dll")
 var canvasPlus = windows.NewLazySystemDLL("gdiplus.dll")
 var canvasShell = windows.NewLazySystemDLL("shlwapi.dll")
 var canvasOnce sync.Once
 var canvasBrush, fieldBrush, plusToken, plusLogo, logoStream uintptr
+var materialFont uintptr
 
 const (
 	canvasBackground = 0x17120e
@@ -43,6 +47,9 @@ func initCanvas() {
 	canvasOnce.Do(func() {
 		canvasBrush = canvasCall(canvasGDI, "CreateSolidBrush", canvasBackground)
 		fieldBrush = canvasCall(canvasGDI, "CreateSolidBrush", canvasSurface)
+		var count uint32
+		materialFont = canvasCall(canvasGDI, "AddFontMemResourceEx", uintptr(unsafe.Pointer(&materialSymbols[0])),
+			uintptr(len(materialSymbols)), 0, uintptr(unsafe.Pointer(&count)))
 		input := struct {
 			version uint32
 			debug   uintptr
@@ -258,6 +265,20 @@ func (s *dialogState) text(dc uintptr, r uiRect, value string, size, weight int,
 	canvasCall(canvasGDI, "DeleteObject", font)
 }
 
+func (s *dialogState) materialIcon(dc uintptr, r uiRect, codepoint rune, color uintptr) {
+	if materialFont == 0 {
+		return
+	}
+	font := canvasCall(canvasGDI, "CreateFontW", uintptr(-s.scale(16)), 0, 0, 0, 400, 0, 0, 0, 1, 0, 0, 5, 0,
+		uintptr(unsafe.Pointer(wide("Material Symbols Sharp"))))
+	old := canvasCall(canvasGDI, "SelectObject", dc, font)
+	canvasCall(canvasGDI, "SetBkMode", dc, 1)
+	canvasCall(canvasGDI, "SetTextColor", dc, color)
+	uiCall("DrawTextW", dc, uintptr(unsafe.Pointer(wide(string(codepoint)))), ^uintptr(0), uintptr(unsafe.Pointer(&r)), 0x25)
+	canvasCall(canvasGDI, "SelectObject", dc, old)
+	canvasCall(canvasGDI, "DeleteObject", font)
+}
+
 func (s *dialogState) drawControl(ptr unsafe.Pointer) bool {
 	if ptr == nil {
 		return false
@@ -292,6 +313,16 @@ func (s *dialogState) drawControl(ptr unsafe.Pointer) bool {
 	}
 	if id == 118 || id == 119 {
 		color := mixColor(canvasMuted, canvasAccent, s.hover[id])
+		icon := rune(0xe163)
+		if id == 119 {
+			icon = 0xe86f
+		}
+		if materialFont != 0 {
+			iconRect := r
+			iconRect.right = iconRect.left + int32(s.scale(18))
+			s.materialIcon(item.dc, iconRect, icon, color)
+			r.left += int32(s.scale(22))
+		}
 		s.text(item.dc, r, controlText(item.window), 11, 400, color, 0x24)
 		return true
 	}

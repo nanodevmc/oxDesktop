@@ -126,3 +126,24 @@ func TestVerifyDistinguishesOtherCommit(t *testing.T) {
 		t.Fatalf("unexpected result: %v", err)
 	}
 }
+
+func TestVerifyManyFilesAndDetectCorruption(t *testing.T) {
+	files := windowsFixture()
+	for i := 0; i < 32; i++ {
+		files = append(files, [2]string{fmt.Sprintf("data/%02d.bin", i), strings.Repeat(fmt.Sprint(i), 40000)})
+	}
+	options := Options{Root: t.TempDir(), Components: Components{'1', '1', '1'}, Platform: "windows"}
+	archive := testArchive(t, files)
+	if err := Install(context.Background(), archive, options); err != nil {
+		t.Fatal(err)
+	}
+	if err := Verify(archive, options); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(options.Root, "data", "17.bin"), []byte("damaged"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := Verify(archive, options); err == nil || !strings.Contains(err.Error(), "data/17.bin") {
+		t.Fatalf("expected corruption report, got %v", err)
+	}
+}
