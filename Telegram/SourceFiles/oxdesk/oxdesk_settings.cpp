@@ -192,7 +192,7 @@ void AddChoice(
 		const std::vector<const Phrase*>& options,
 		QStringList keywords = {}) {
 	const auto controller = base::make_weak(builder.controller());
-	const auto optionText = [=](int index) {
+	const auto optionText = [options = options](int index) {
 		return (index >= 0 && index < int(options.size()))
 			? (*options[index])(tr::now)
 			: QString();
@@ -202,7 +202,8 @@ void AddChoice(
 		.title = title(),
 		.st = &st::settingsButtonNoIcon,
 		.label = Config().intChanges(key) | rpl::map(optionText),
-		.onClick = [=] {
+		.onClick = [=, options = options, optionText = optionText, title = title,
+			key = key] {
 			if (!controller) {
 				return;
 			}
@@ -251,7 +252,7 @@ void AddValueChoice(
 		.title = title(),
 		.st = &st::settingsButtonNoIcon,
 		.label = Config().intChanges(key) | rpl::map(text),
-		.onClick = [=] {
+		.onClick = [=, values = values, text = text, title = title, key = key] {
 			if (!controller) {
 				return;
 			}
@@ -297,7 +298,7 @@ void AddLink(
 		.title = std::move(title),
 		.icon = std::move(icon),
 		.label = rpl::single(link.label),
-		.onClick = [=] { UrlClickHandler::Open(link.url); },
+		.onClick = [link = link] { UrlClickHandler::Open(link.url); },
 	});
 }
 
@@ -330,7 +331,8 @@ void AddSlider(
 		});
 	}
 	builder.addControl({
-		.factory = [=](not_null<Ui::VerticalLayout*> container) {
+		.factory = [=, values = values, captions = captions, text = text, key = key](
+				not_null<Ui::VerticalLayout*> container) {
 			auto result = object_ptr<Ui::VerticalLayout>(container);
 			const auto raw = result.data();
 			auto labelWidth = 0;
@@ -432,7 +434,8 @@ void AddSwitchGroup(
 		const Phrase &title,
 		const std::vector<GroupEntry>& entries) {
 	builder.addControl({
-		.factory = [=](not_null<Ui::VerticalLayout*> container) {
+		.factory = [=, entries = entries, id = id, title = title](
+				not_null<Ui::VerticalLayout*> container) {
 			auto result = object_ptr<Ui::VerticalLayout>(container);
 			const auto raw = result.data();
 			auto wrap = object_ptr<Ui::SlideWrap<Ui::VerticalLayout>>(
@@ -506,7 +509,8 @@ void AddPreview(
 		int height,
 		const Fn<void(QPainter&, QRect, int)>& paint,
 		const Fn<int()>& heightValue = nullptr) {
-	builder.add([=](const WidgetContext &ctx) {
+	builder.add([=, key = key, paint = paint, heightValue = heightValue](
+			const WidgetContext &ctx) {
 		auto result = object_ptr<Ui::FixedHeightWidget>(
 			ctx.container,
 			heightValue ? heightValue() : height);
@@ -565,7 +569,7 @@ void AddLivePreview(
 		const Fn<int()>& height,
 		const Fn<void(QPainter&, QRect)>& paint,
 		const std::vector<QString>& keys) {
-	builder.add([=](const WidgetContext &ctx) {
+	builder.add([height = height, paint = paint, keys = keys](const WidgetContext &ctx) {
 		auto result = object_ptr<Ui::FixedHeightWidget>(
 			ctx.container,
 			height());
