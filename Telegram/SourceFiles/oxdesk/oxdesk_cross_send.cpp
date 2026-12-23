@@ -193,7 +193,7 @@ void AddSendFromAccountActions(
 		const auto name = account->session().user()->name();
 		menu->addAction(
 			tr::lng_oxd_send_from(tr::now, lt_name, name),
-			[=] {
+			[=, ids = ids, closeBox = closeBox] {
 				closeBox();
 				SendFromAccount(from, ids, account);
 			},
