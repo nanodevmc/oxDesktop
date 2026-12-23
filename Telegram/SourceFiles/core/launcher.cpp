@@ -37,11 +37,13 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 
 extern "C" {
 #include <libavutil/log.h>
+#include <libavutil/mem.h>
 } // extern "C"
 
 namespace Core {
 namespace {
 
+constexpr auto kFFmpegMaxAllocation = size_t(320) * 1024 * 1024;
 const volatile char kGitRevision[] =
 	"OXDESKTOP_GIT_REVISION_V1[000000000000|0000-00-00T00:00:00Z]";
 constexpr auto kGitRevisionOffset = sizeof("OXDESKTOP_GIT_REVISION_V1[") - 1;
@@ -453,6 +455,7 @@ int Launcher::exec() {
 	// Must be called after options are inited.
 	initHighDpi();
 	initFFmpegMessageLogging();
+	av_max_alloc(kFFmpegMaxAllocation);
 
 	if (Logs::DebugEnabled()) {
 		const auto openalLogPath = QDir::toNativeSeparators(

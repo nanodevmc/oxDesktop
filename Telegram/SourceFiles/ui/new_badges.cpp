@@ -13,7 +13,6 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 
 #include "styles/style_info.h"
 #include "styles/style_settings.h"
-#include "styles/style_window.h"
 
 namespace Ui {
 

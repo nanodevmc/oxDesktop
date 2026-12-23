@@ -14,6 +14,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "calls/calls_call.h"
 #include "calls/calls_instance.h"
 #include "calls/calls_signal_bars.h"
+#include "calls/calls_top_bar_waves.h"
 #include "core/application.h"
 #include "oxdesk/oxdesk_material_surface.h"
 #include "data/data_changes.h"
@@ -52,8 +53,6 @@ namespace {
 
 constexpr auto kUpdateDebugTimeoutMs = crl::time(500);
 
-constexpr auto kMinorBlobAlpha = 76. / 255.;
-
 constexpr auto kHideBlobsDuration = crl::time(500);
 constexpr auto kBlobLevelDuration = crl::time(250);
 constexpr auto kBlobUpdateInterval = crl::time(100);
@@ -76,7 +75,7 @@ auto BarStateFromMuteState(
 auto LinearBlobs() {
 	return std::vector<Ui::Paint::LinearBlobs::BlobData>{
 		{
-			.segmentsCount = 5,
+			.segmentsCount = kWaveSegments[0],
 			.minRadius = 0.,
 			.maxRadius = (float)st::groupCallMajorBlobMaxRadius,
 			.idleRadius = (float)st::groupCallMinorBlobIdleRadius,
@@ -84,7 +83,7 @@ auto LinearBlobs() {
 			.alpha = 1.,
 		},
 		{
-			.segmentsCount = 7,
+			.segmentsCount = kWaveSegments[1],
 			.minRadius = 0.,
 			.maxRadius = (float)st::groupCallMinorBlobMaxRadius,
 			.idleRadius = (float)st::groupCallMinorBlobIdleRadius,
@@ -92,7 +91,7 @@ auto LinearBlobs() {
 			.alpha = kMinorBlobAlpha,
 		},
 		{
-			.segmentsCount = 8,
+			.segmentsCount = kWaveSegments[2],
 			.minRadius = 0.,
 			.maxRadius = (float)st::groupCallMinorBlobMaxRadius,
 			.idleRadius = (float)st::groupCallMinorBlobIdleRadius,
@@ -457,6 +456,7 @@ void TopBar::initBlobsUnder(
 			1.,
 			Ui::Paint::LinearBlob::Direction::TopDown
 		};
+		TopBarWaves waves;
 		Ui::Animations::Simple hideAnimation;
 		Ui::Animations::Basic animation;
 		base::Timer levelTimer;
@@ -487,7 +487,11 @@ void TopBar::initBlobsUnder(
 		state->paint.updateLevel(now - state->lastTime);
 		state->lastTime = now;
 
-		_blobs->update();
+		state->waves.refresh(
+			_blobs,
+			state->paint,
+			_groupBrush,
+			!state->hideLastTime && !state->hideAnimation.animating());
 		return true;
 	});
 
@@ -517,6 +521,7 @@ void TopBar::initBlobsUnder(
 			state->animation.start();
 		}
 		if (hide) {
+			state->waves.refresh(_blobs, state->paint, _groupBrush, false);
 			state->levelTimer.cancel();
 		} else {
 			state->lastLevel = 0.;
@@ -547,7 +552,7 @@ void TopBar::initBlobsUnder(
 	) | rpl::on_next([=](QRect clip) {
 		const auto hidden = state->hideAnimation.value(
 			state->hideLastTime ? 1. : 0.);
-		if (hidden == 1.) {
+		if (state->waves.shown() || hidden == 1.) {
 			return;
 		}
 
