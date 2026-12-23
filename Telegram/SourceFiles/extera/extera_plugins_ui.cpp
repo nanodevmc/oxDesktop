@@ -226,7 +226,7 @@ void ShowInput(
 		not_null<Window::SessionController*> controller,
 		const InputDetails &input,
 		const Fn<void(QString)>& done) {
-	controller->show(Box([=, path = path, threats = threats](not_null<Ui::GenericBox*> box) {
+	controller->show(Box([=](not_null<Ui::GenericBox*> box) {
 		box->setTitle(rpl::single(input.title));
 		const auto field = box->addRow(object_ptr<Ui::InputField>(
 			box,
@@ -2640,7 +2640,7 @@ void ShowThreatsBox(
 	const auto locations = Call(u"capability_lines"_q, QJsonObject{
 		{ u"path"_q, path },
 	}).toObject();
-	controller->show(Box([=](not_null<Ui::GenericBox*> box) {
+	controller->show(Box([=, path = path, threats = threats](not_null<Ui::GenericBox*> box) {
 		box->setStyle(st::exteraInstallBox);
 		box->setWidth(st::exteraInstallWidth);
 		box->setNoContentMargin(true);
