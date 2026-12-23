@@ -1,0 +1,454 @@
+package installer
+
+import (
+	_ "embed"
+	"math"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync"
+	"time"
+	"unsafe"
+
+	"golang.org/x/sys/windows"
+)
+
+//go:embed assets/delta_avatar.png
+var logoBytes []byte
+
+var canvasGDI = windows.NewLazySystemDLL("gdi32.dll")
+var canvasPlus = windows.NewLazySystemDLL("gdiplus.dll")
+var canvasShell = windows.NewLazySystemDLL("shlwapi.dll")
+var canvasOnce sync.Once
+var canvasBrush, fieldBrush, plusToken, plusLogo, logoStream uintptr
+
+const (
+	canvasBackground = 0x17120e
+	canvasSurface    = 0x241c16
+	canvasHover      = 0x30251e
+	canvasBorder     = 0x3f3127
+	canvasText       = 0xffffff
+	canvasSecondary  = 0x9b8b7e
+	canvasMuted      = 0x695a50
+	canvasAccent     = 0x255cf5
+	canvasGreen      = 0x95c753
+)
+
+func canvasCall(dll *windows.LazyDLL, name string, args ...uintptr) uintptr {
+	result, _, _ := dll.NewProc(name).Call(args...)
+	return result
+}
+
+func initCanvas() {
+	canvasOnce.Do(func() {
+		canvasBrush = canvasCall(canvasGDI, "CreateSolidBrush", canvasBackground)
+		fieldBrush = canvasCall(canvasGDI, "CreateSolidBrush", canvasSurface)
+		input := struct {
+			version uint32
+			debug   uintptr
+			thread  uint32
+			codecs  uint32
+		}{version: 1}
+		if canvasCall(canvasPlus, "GdiplusStartup", uintptr(unsafe.Pointer(&plusToken)), uintptr(unsafe.Pointer(&input)), 0) != 0 {
+			return
+		}
+		logoStream = canvasCall(canvasShell, "SHCreateMemStream", uintptr(unsafe.Pointer(&logoBytes[0])), uintptr(len(logoBytes)))
+		if logoStream != 0 {
+			canvasCall(canvasPlus, "GdipCreateBitmapFromStream", logoStream, uintptr(unsafe.Pointer(&plusLogo)))
+		}
+	})
+}
+
+type canvasRect struct {
+	x, y, w, h int
+}
+
+var welcomeControls = map[int]canvasRect{
+	104: {100, 193, 340, 23},
+	105: {460, 190, 76, 28},
+	107: {524, 12, 64, 24},
+	109: {40, 305, 520, 20},
+	110: {40, 325, 520, 20},
+	111: {40, 345, 520, 20},
+	112: {184, 382, 90, 40},
+	113: {280, 382, 106, 40},
+	2:   {392, 382, 86, 40},
+	114: {484, 382, 102, 40},
+	118: {36, 382, 140, 20},
+	119: {36, 406, 110, 20},
+}
+
+func (s *dialogState) scale(n int) int {
+	if n < 0 {
+		return -s.scale(-n)
+	}
+	return (n*s.dpi + 48) / 96
+}
+
+func (s *dialogState) rect(r canvasRect) uiRect {
+	return uiRect{int32(s.scale(r.x)), int32(s.scale(r.y)), int32(s.scale(r.x + r.w)), int32(s.scale(r.y + r.h))}
+}
+
+type uiRect struct {
+	left, top, right, bottom int32
+}
+
+func (s *dialogState) place(hwnd uintptr, id int, r canvasRect) {
+	uiCall("MoveWindow", uiCall("GetDlgItem", hwnd, uintptr(id)), uintptr(s.scale(r.x)), uintptr(s.scale(r.y)),
+		uintptr(s.scale(r.w)), uintptr(s.scale(r.h)), 1)
+}
+
+func (s *dialogState) setupCanvas(hwnd uintptr) {
+	initCanvas()
+	s.dpi = 96
+	dpiProc := user32.NewProc("GetDpiForWindow")
+	if dpiProc.Find() == nil {
+		if dpi, _, _ := dpiProc.Call(hwnd); dpi != 0 {
+			s.dpi = int(dpi)
+		}
+	}
+	var bounds = uiRect{right: int32(s.scale(600)), bottom: int32(s.scale(440))}
+	style := uiCall("GetWindowLongW", hwnd, ^uintptr(15))
+	exstyle := uiCall("GetWindowLongW", hwnd, ^uintptr(19))
+	uiCall("AdjustWindowRectEx", uintptr(unsafe.Pointer(&bounds)), style, 0, exstyle)
+	width, height := int(bounds.right-bounds.left), int(bounds.bottom-bounds.top)
+	x := (int(uiCall("GetSystemMetrics", 0)) - width) / 2
+	y := (int(uiCall("GetSystemMetrics", 1)) - height) / 2
+	uiCall("SetWindowPos", hwnd, 0, uintptr(x), uintptr(y), uintptr(width), uintptr(height), 0x14)
+	dwm := windows.NewLazySystemDLL("dwmapi.dll")
+	dark := uint32(1)
+	canvasCall(dwm, "DwmSetWindowAttribute", hwnd, 20, uintptr(unsafe.Pointer(&dark)), 4)
+	for id, r := range welcomeControls {
+		s.place(hwnd, id, r)
+	}
+	font := s.makeFont(12, 400)
+	for _, id := range []uintptr{104, 105, 107, 109, 110, 111, 112, 113, 114, 2, 118, 119} {
+		uiCall("SendDlgItemMessageW", hwnd, id, 0x0030, font, 1)
+	}
+	uiCall("SetTimer", hwnd, 1, 30, 0)
+}
+
+func (s *dialogState) showControls(hwnd uintptr, show bool) {
+	for id := range welcomeControls {
+		visible := show
+		if s.finished {
+			visible = show && (id == 109 || id == 114)
+		}
+		flag := uintptr(0)
+		if visible {
+			flag = 5
+		}
+		uiCall("ShowWindow", uiCall("GetDlgItem", hwnd, uintptr(id)), flag)
+	}
+}
+
+func (s *dialogState) showFinished(hwnd uintptr) {
+	s.place(hwnd, 109, canvasRect{120, 270, 360, 28})
+	s.place(hwnd, 114, canvasRect{220, 320, 160, 42})
+	setText(hwnd, 109, s.locale["launch_now"])
+	setText(hwnd, 114, s.locale["finish"])
+	s.showControls(hwnd, true)
+}
+
+func (s *dialogState) chooseLanguage(hwnd uintptr) {
+	menu := uiCall("CreatePopupMenu")
+	if menu == 0 {
+		return
+	}
+	defer uiCall("DestroyMenu", menu)
+	for i, l := range s.languages {
+		flags := uintptr(0)
+		if l["code"] == s.locale["code"] {
+			flags = 8
+		}
+		uiCall("AppendMenuW", menu, flags, uintptr(2000+i), uintptr(unsafe.Pointer(wide(l["name"]))))
+	}
+	var r uiRect
+	uiCall("GetWindowRect", uiCall("GetDlgItem", hwnd, 107), uintptr(unsafe.Pointer(&r)))
+	id := uiCall("TrackPopupMenu", menu, 0x0102, uintptr(r.left), uintptr(r.bottom), 0, hwnd, 0)
+	if index := int(id) - 2000; index >= 0 && index < len(s.languages) {
+		s.locale = s.languages[index]
+		s.refresh(hwnd)
+	}
+}
+
+func (s *dialogState) controlColors(msg, dc uintptr) uintptr {
+	canvasCall(canvasGDI, "SetTextColor", dc, canvasText)
+	if msg == 0x0133 {
+		canvasCall(canvasGDI, "SetBkColor", dc, canvasSurface)
+		return fieldBrush
+	}
+	canvasCall(canvasGDI, "SetBkColor", dc, canvasBackground)
+	return canvasBrush
+}
+
+func (s *dialogState) makeFont(size, weight int) uintptr {
+	height := -s.scale(size)
+	return canvasCall(canvasGDI, "CreateFontW", uintptr(height), 0, 0, 0, uintptr(weight), 0, 0, 0, 1, 0, 0, 5, 0, uintptr(unsafe.Pointer(wide("Segoe UI"))))
+}
+
+func (s *dialogState) animate(hwnd uintptr) {
+	var point struct{ x, y int32 }
+	uiCall("GetCursorPos", uintptr(unsafe.Pointer(&point)))
+	for id := range welcomeControls {
+		if id == 104 {
+			continue
+		}
+		control := uiCall("GetDlgItem", hwnd, uintptr(id))
+		if uiCall("IsWindowVisible", control) == 0 {
+			continue
+		}
+		var r uiRect
+		uiCall("GetWindowRect", control, uintptr(unsafe.Pointer(&r)))
+		hover := point.x >= r.left && point.x < r.right && point.y >= r.top && point.y < r.bottom
+		target := 0.0
+		if hover {
+			target = 1
+		}
+		current := s.hover[id]
+		if math.Abs(target-current) > 0.02 {
+			s.hover[id] = current + (target-current)*0.3
+			uiCall("InvalidateRect", control, 0, 0)
+		} else if current != target {
+			s.hover[id] = target
+			uiCall("InvalidateRect", control, 0, 0)
+		}
+	}
+	if s.busy {
+		uiCall("InvalidateRect", hwnd, 0, 0)
+	}
+}
+
+type canvasDrawItem struct {
+	controlType, controlID, itemID, action, state uint32
+	window, dc                                    uintptr
+	rect                                          uiRect
+	data                                          uintptr
+}
+
+func mixColor(a, b uintptr, t float64) uintptr {
+	var out uintptr
+	for shift := uint(0); shift < 24; shift += 8 {
+		x, y := float64((a>>shift)&255), float64((b>>shift)&255)
+		out |= uintptr(x+(y-x)*t) << shift
+	}
+	return out
+}
+
+func (s *dialogState) round(dc uintptr, r uiRect, radius int, fill, border uintptr) {
+	brush := canvasCall(canvasGDI, "CreateSolidBrush", fill)
+	pen := canvasCall(canvasGDI, "CreatePen", 0, 1, border)
+	oldBrush := canvasCall(canvasGDI, "SelectObject", dc, brush)
+	oldPen := canvasCall(canvasGDI, "SelectObject", dc, pen)
+	d := uintptr(s.scale(radius * 2))
+	canvasCall(canvasGDI, "RoundRect", dc, uintptr(r.left), uintptr(r.top), uintptr(r.right), uintptr(r.bottom), d, d)
+	canvasCall(canvasGDI, "SelectObject", dc, oldPen)
+	canvasCall(canvasGDI, "SelectObject", dc, oldBrush)
+	canvasCall(canvasGDI, "DeleteObject", pen)
+	canvasCall(canvasGDI, "DeleteObject", brush)
+}
+
+func (s *dialogState) text(dc uintptr, r uiRect, value string, size, weight int, color uintptr, flags uintptr) {
+	font := s.makeFont(size, weight)
+	old := canvasCall(canvasGDI, "SelectObject", dc, font)
+	canvasCall(canvasGDI, "SetBkMode", dc, 1)
+	canvasCall(canvasGDI, "SetTextColor", dc, color)
+	uiCall("DrawTextW", dc, uintptr(unsafe.Pointer(wide(value))), ^uintptr(0), uintptr(unsafe.Pointer(&r)), flags)
+	canvasCall(canvasGDI, "SelectObject", dc, old)
+	canvasCall(canvasGDI, "DeleteObject", font)
+}
+
+func (s *dialogState) drawControl(ptr unsafe.Pointer) bool {
+	if ptr == nil {
+		return false
+	}
+	item := (*canvasDrawItem)(ptr)
+	id := int(item.controlID)
+	r := item.rect
+	background := uintptr(canvasBackground)
+	if id == 105 || id == 107 {
+		background = canvasSurface
+	}
+	brush := canvasCall(canvasGDI, "CreateSolidBrush", background)
+	uiCall("FillRect", item.dc, uintptr(unsafe.Pointer(&r)), brush)
+	canvasCall(canvasGDI, "DeleteObject", brush)
+	if id >= 109 && id <= 111 {
+		checked := s.launch
+		if !s.finished {
+			checked = s.command.Components[id-109] == '1'
+		}
+		box := uiRect{0, int32(s.scale(2)), int32(s.scale(16)), int32(s.scale(18))}
+		fill, border := uintptr(canvasHover), uintptr(canvasBorder)
+		if checked {
+			fill, border = canvasAccent, canvasAccent
+		}
+		s.round(item.dc, box, 4, fill, border)
+		if checked {
+			s.text(item.dc, box, "✓", 12, 600, canvasText, 0x25)
+		}
+		r.left = int32(s.scale(24))
+		s.text(item.dc, r, controlText(item.window), 12, 400, canvasText, 0x24)
+		return true
+	}
+	if id == 118 || id == 119 {
+		color := mixColor(canvasMuted, canvasAccent, s.hover[id])
+		s.text(item.dc, r, controlText(item.window), 11, 400, color, 0x24)
+		return true
+	}
+	fill := mixColor(canvasHover, 0x41352a, s.hover[id])
+	border := uintptr(canvasBorder)
+	if id == 114 {
+		fill = mixColor(canvasAccent, 0x3d6fff, s.hover[id])
+		border = fill
+	}
+	if item.state&1 != 0 {
+		fill = 0x1a44de
+	}
+	s.round(item.dc, r, 6, fill, border)
+	size := 13
+	if id == 105 || id == 107 {
+		size = 11
+	}
+	s.text(item.dc, r, controlText(item.window), size, 600, canvasText, 0x25)
+	return true
+}
+
+func controlText(hwnd uintptr) string {
+	length := uiCall("GetWindowTextLengthW", hwnd)
+	buf := make([]uint16, length+1)
+	uiCall("GetWindowTextW", hwnd, uintptr(unsafe.Pointer(&buf[0])), uintptr(len(buf)))
+	return windows.UTF16ToString(buf)
+}
+
+func (s *dialogState) logo(dc uintptr, x, y, w int) {
+	if plusLogo == 0 {
+		return
+	}
+	var graphics uintptr
+	if canvasCall(canvasPlus, "GdipCreateFromHDC", dc, uintptr(unsafe.Pointer(&graphics))) != 0 {
+		return
+	}
+	canvasCall(canvasPlus, "GdipSetInterpolationMode", graphics, 7)
+	canvasCall(canvasPlus, "GdipDrawImageRectI", graphics, plusLogo, uintptr(s.scale(x)), uintptr(s.scale(y)), uintptr(s.scale(w)), uintptr(s.scale(w)))
+	canvasCall(canvasPlus, "GdipDeleteGraphics", graphics)
+}
+
+func (s *dialogState) ellipse(dc uintptr, r canvasRect, color uintptr) {
+	var graphics, brush uintptr
+	if canvasCall(canvasPlus, "GdipCreateFromHDC", dc, uintptr(unsafe.Pointer(&graphics))) != 0 {
+		return
+	}
+	defer canvasCall(canvasPlus, "GdipDeleteGraphics", graphics)
+	canvasCall(canvasPlus, "GdipSetSmoothingMode", graphics, 4)
+	if canvasCall(canvasPlus, "GdipCreateSolidFill", color, uintptr(unsafe.Pointer(&brush))) != 0 {
+		return
+	}
+	defer canvasCall(canvasPlus, "GdipDeleteBrush", brush)
+	canvasCall(canvasPlus, "GdipFillEllipseI", graphics, brush, uintptr(s.scale(r.x)),
+		uintptr(s.scale(r.y)), uintptr(s.scale(r.w)), uintptr(s.scale(r.h)))
+}
+
+func (s *dialogState) paint(hwnd uintptr) {
+	var ps struct {
+		dc              uintptr
+		erase           int32
+		rect            uiRect
+		restore, update int32
+		reserved        [32]byte
+	}
+	dc := uiCall("BeginPaint", hwnd, uintptr(unsafe.Pointer(&ps)))
+	if dc == 0 {
+		return
+	}
+	defer uiCall("EndPaint", hwnd, uintptr(unsafe.Pointer(&ps)))
+	var client uiRect
+	uiCall("GetClientRect", hwnd, uintptr(unsafe.Pointer(&client)))
+	mem := canvasCall(canvasGDI, "CreateCompatibleDC", dc)
+	bitmap := canvasCall(canvasGDI, "CreateCompatibleBitmap", dc, uintptr(client.right), uintptr(client.bottom))
+	if mem == 0 || bitmap == 0 {
+		if bitmap != 0 {
+			canvasCall(canvasGDI, "DeleteObject", bitmap)
+		}
+		if mem != 0 {
+			canvasCall(canvasGDI, "DeleteDC", mem)
+		}
+		return
+	}
+	old := canvasCall(canvasGDI, "SelectObject", mem, bitmap)
+	uiCall("FillRect", mem, uintptr(unsafe.Pointer(&client)), canvasBrush)
+	if s.busy || s.finished {
+		s.paintProgress(mem)
+	} else {
+		s.paintWelcome(mem)
+	}
+	canvasCall(canvasGDI, "BitBlt", dc, 0, 0, uintptr(client.right), uintptr(client.bottom), mem, 0, 0, 0x00cc0020)
+	canvasCall(canvasGDI, "SelectObject", mem, old)
+	canvasCall(canvasGDI, "DeleteObject", bitmap)
+	canvasCall(canvasGDI, "DeleteDC", mem)
+}
+
+func (s *dialogState) paintWelcome(dc uintptr) {
+	s.round(dc, s.rect(canvasRect{0, -20, 600, 158}), 0, canvasSurface, canvasSurface)
+	s.ellipse(dc, canvasRect{428, -62, 208, 208}, 0x33273a50)
+	s.ellipse(dc, canvasRect{474, -16, 116, 116}, 0x44273a50)
+	s.round(dc, s.rect(canvasRect{0, 138, 600, 32}), 0, canvasBackground, canvasBackground)
+	s.logo(dc, 32, 30, 76)
+	s.text(dc, s.rect(canvasRect{130, 32, 380, 28}), "oxDesktop", 22, 700, canvasText, 0x24)
+	s.text(dc, s.rect(canvasRect{130, 64, 410, 20}), s.locale["slogan"], 11, 400, canvasSecondary, 0x8024)
+	s.text(dc, s.rect(canvasRect{130, 92, 350, 20}), "github.com/nanodevmc/oxDesktop", 11, 400, canvasAccent, 0x24)
+	for i := 0; i < 24; i++ {
+		color := mixColor(canvasSurface, canvasBackground, float64(i+1)/24)
+		s.round(dc, s.rect(canvasRect{0, 114 + i, 600, 1}), 0, color, color)
+	}
+	border := uintptr(canvasAccent)
+	if s.status == s.locale["folder_installed"] {
+		border = canvasGreen
+	}
+	s.round(dc, s.rect(canvasRect{36, 184, 528, 40}), 6, canvasSurface, border)
+	s.text(dc, s.rect(canvasRect{50, 193, 49, 23}), s.locale["folder"], 11, 400, canvasSecondary, 0x24)
+	s.text(dc, s.rect(canvasRect{40, 234, 250, 20}), s.locale["current"]+s.installedVersion(), 11, 400, canvasMuted, 0x24)
+	s.text(dc, s.rect(canvasRect{296, 234, 270, 20}), s.locale["new_version"]+"v"+BundleVersion(s.archive), 11, 400, canvasMuted, 0x24)
+	s.text(dc, s.rect(canvasRect{40, 258, 520, 22}), s.status, 12, 400, border, 0x24)
+	s.text(dc, s.rect(canvasRect{40, 284, 520, 19}), ComponentLabels(s.locale["code"])[0], 11, 600, canvasSecondary, 0x24)
+}
+
+func (s *dialogState) installedVersion() string {
+	data, err := os.ReadFile(filepath.Join(s.command.Root, "version.txt"))
+	if err != nil {
+		return "—"
+	}
+	header, _, _ := strings.Cut(string(data), "\n")
+	if version, ok := VersionFromHeader(header); ok {
+		return "v" + version
+	}
+	return "—"
+}
+
+func (s *dialogState) paintProgress(dc uintptr) {
+	s.logo(dc, 264, 118, 72)
+	title, subtitle := s.locale["title_installing"], s.locale["unpacking"]
+	if s.finished {
+		title, subtitle = s.locale["title_finished"], s.locale["installed_sub"]
+	} else if s.action == "verify" {
+		title, subtitle = s.locale["verify"], s.locale["checking"]
+	}
+	s.text(dc, s.rect(canvasRect{0, 205, 600, 30}), title, 22, 700, canvasText, 0x25)
+	s.text(dc, s.rect(canvasRect{0, 238, 600, 24}), subtitle, 12, 400, canvasSecondary, 0x25)
+	if !s.finished {
+		s.round(dc, s.rect(canvasRect{110, 282, 380, 8}), 4, canvasSurface, canvasBorder)
+		x := int(time.Now().UnixMilli()/8%440) - 60
+		left, right := max(110, 110+x), min(490, 170+x)
+		if right > left {
+			s.round(dc, s.rect(canvasRect{left, 282, right - left, 8}), 4, canvasAccent, canvasAccent)
+		}
+	}
+}
+
+func openProjectPage(hwnd uintptr, telegram bool) {
+	url := "https://github.com/nanodevmc/oxDesktop"
+	if telegram {
+		url = "https://t.me/oxDesktop"
+	}
+	shell32.NewProc("ShellExecuteW").Call(hwnd, uintptr(unsafe.Pointer(wide("open"))),
+		uintptr(unsafe.Pointer(wide(url))), 0, 0, 1)
+}
