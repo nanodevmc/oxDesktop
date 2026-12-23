@@ -4,7 +4,7 @@
     "check": "clang-analyzer-cplusplus.NewDeleteLeaks",
     "message": "Potential memory leak",
     "count": 1,
-    "rationale": "The trace allocates inside the language producer?s type-erased std::function. The producer owns it by value and is moved into the UI. A standalone MSVC AddressSanitizer ownership probe passed; full UI lifetime verification remains needed."
+    "rationale": "The trace allocates inside the language producer type-erased std::function. The producer owns it by value and is moved into the UI. A standalone MSVC AddressSanitizer ownership probe passed; full UI lifetime verification remains needed."
   },
   {
     "path": "telegram/sourcefiles/extera/extera_streamer.cpp",
@@ -32,6 +32,6 @@
     "check": "clang-analyzer-cplusplus.NewDeleteLeaks",
     "message": "Potential memory leak",
     "count": 25,
-    "rationale": "The trace allocates inside the language producer?s type-erased std::function. The producer owns it by value and is moved into the UI. A standalone MSVC AddressSanitizer ownership probe passed; full UI lifetime verification remains needed."
+    "rationale": "The trace allocates inside the language producer type-erased std::function. The producer owns it by value and is moved into the UI. A standalone MSVC AddressSanitizer ownership probe passed; full UI lifetime verification remains needed."
   }
 ]
