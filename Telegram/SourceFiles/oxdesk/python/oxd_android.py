@@ -1282,7 +1282,11 @@ class _Controller(JavaObject):
         except Exception:
             return default
 
-    def getPluginEngine(self):
+    def getPluginEngine(self, plugin_id=None):
+        if plugin_id is not None:
+            record = _host()._records.get(str(plugin_id))
+            if record is None or record.instance is None:
+                return None
         return PythonPluginsEngine
 
     def getEngine(self):
@@ -1310,6 +1314,13 @@ class PythonPluginsEngine(JavaObject):
     @staticmethod
     def getPlugin(plugin_id):
         return PluginsController.getInstance().getPlugin(plugin_id)
+
+    @staticmethod
+    def getPluginInstances():
+        import oxd_java
+        return oxd_java.HashMap({key: record.instance
+                                 for key, record in _host()._records.items()
+                                 if record.instance is not None})
 
     @staticmethod
     def isInitialized():

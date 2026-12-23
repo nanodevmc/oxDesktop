@@ -49,6 +49,10 @@ _CORE_COLLISION_NAMES: Set[str] = {
     "sys", "os", "builtins", "_compat", "extera_host", "oxd_java", "base_plugin",
 }
 _MAX_STANDALONE_PLUGIN_SOURCE = 16 * 1024 * 1024
+_CLIENT_MODULES = (
+    "android", "androidx", "java", "org.telegram", "org.oxdesktop",
+    "com.exteragram", "com.oxdesktop",
+)
 
 _metadata_cache: Dict[str, Tuple[Tuple[int, int], Dict[str, Any]]] = {}
 
@@ -94,7 +98,7 @@ def _module_is_available(name: str) -> bool:
 
 
 def _optional_imports(tree: ast.AST) -> Set[int]:
-    """Imports protected by an ImportError handler are optional at runtime."""
+    """Exclude conditional and guarded imports from automatic package installation."""
     try_types = (ast.Try, getattr(ast, "TryStar", ast.Try))
     optional = set()
 
@@ -112,6 +116,9 @@ def _optional_imports(tree: ast.AST) -> Set[int]:
             collect_eager_imports(child)
 
     for node in ast.walk(tree):
+        if isinstance(node, ast.If):
+            for statement in (*node.body, *node.orelse):
+                collect_eager_imports(statement)
         if not isinstance(node, try_types):
             continue
         catches_import_error = any(
@@ -126,6 +133,11 @@ def _optional_imports(tree: ast.AST) -> Set[int]:
         for statement in node.body:
             collect_eager_imports(statement)
     return optional
+
+
+def _client_module(module: str) -> bool:
+    return any(module == prefix or module.startswith(prefix + ".")
+               for prefix in _CLIENT_MODULES)
 
 
 def _inferred_requirements(
@@ -150,6 +162,7 @@ def _inferred_requirements(
         for module in modules:
             name = module.split(".", 1)[0]
             if (not name
+                    or _client_module(module)
                     or name in local_modules
                     or _module_is_available(name)):
                 continue

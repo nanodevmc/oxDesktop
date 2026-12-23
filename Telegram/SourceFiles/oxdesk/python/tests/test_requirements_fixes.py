@@ -5,6 +5,7 @@ Run with the client's embedded Python (3.11) or any Python 3.8+:
     python tests/test_requirements_fixes.py
 """
 
+import ast
 import hashlib
 import io
 import json
@@ -173,6 +174,27 @@ class RequirementsInstallerTests(unittest.TestCase):
 
 
 class MetadataParserTests(unittest.TestCase):
+    def test_client_and_conditional_fallback_imports_are_not_pypi_packages(self):
+        source = """
+from android.graphics import Paint
+from org.telegram.messenger import MessagesController
+import requests
+def resolve(engine):
+    if engine.getPluginInstances is not None:
+        return engine.getPluginInstances()
+    else:
+        from alternate_engine import bridge
+        return bridge
+"""
+        with mock.patch.object(metadata_parser, "_module_is_available", return_value=False):
+            self.assertEqual(metadata_parser._inferred_requirements(ast.parse(source)),
+                             ["requests"])
+
+    def test_explicit_conditional_dependency_is_preserved(self):
+        source = "if enabled:\n    import optional_package\n"
+        self.assertEqual(metadata_parser._merge_inferred_requirements(
+            source, ["optional-package>=1"]), ["optional-package>=1"])
+
     def read_archive(self, requirements):
         fd, path = tempfile.mkstemp(suffix=".plugin")
         os.close(fd)
