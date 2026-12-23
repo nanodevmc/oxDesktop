@@ -112,6 +112,8 @@ MessagesSearch::~MessagesSearch() {
 }
 
 void MessagesSearch::searchMessages(Request request) {
+	_history->owner().histories().cancelRequest(
+		base::take(_searchInHistoryRequest));
 	_request = std::move(request);
 	_offsetId = {};
 	searchRequest();

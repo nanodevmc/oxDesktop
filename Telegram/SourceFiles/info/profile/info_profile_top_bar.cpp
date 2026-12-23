@@ -120,6 +120,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/color_contrast.h"
 #include "ui/empty_userpic.h"
 #include "ui/painter.h"
+#include "ui/power_saving.h"
 #include "ui/widgets/checkbox.h"
 
 #include <QtGui/QLinearGradient>
@@ -922,7 +923,11 @@ TopBar::TopBar(
 			_gifPausedChecker,
 			[=] { update(); });
 	} else if (!_savedMessages) {
-		updateVideoUserpic();
+		PowerSaving::OnValue(
+			PowerSaving::kChatUserpics
+		) | rpl::on_next([=] {
+			updateVideoUserpic();
+		}, lifetime());
 	}
 	rpl::merge(
 		windowActiveValue() | rpl::to_empty,
