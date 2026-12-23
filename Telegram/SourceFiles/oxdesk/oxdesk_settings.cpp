@@ -1004,9 +1004,9 @@ void ShowAppIconBox(not_null<Window::SessionController*> controller) {
 		box->setTitle(tr::lng_extera_app_icon());
 		box->setWidth(st::exteraAppIconBoxWidth);
 		box->addTopButton(st::boxTitleClose, [=] { box->closeBox(); });
-		const auto variants = Extera::AppIcon::Variants();
+		auto variants = Extera::AppIcon::Variants();
 		const auto count = int(variants.size());
-		const auto titleFor = [=](int index) {
+		auto titleFor = [=](int index) {
 			return (index >= 0 && index < count) ? variants[index].title : QString();
 		};
 		const auto currentId = Extera::String(u"app_icon"_q);
@@ -1035,7 +1035,7 @@ void ShowAppIconBox(not_null<Window::SessionController*> controller) {
 		state->color = currentColor.isValid() ? currentColor : QColor(121, 85, 200);
 		const auto ratio = style::DevicePixelRatio();
 		const auto size = st::exteraAppIconSize;
-		const auto render = [=] {
+		auto render = [=] {
 			state->images.clear();
 			for (const auto &variant : variants) {
 				auto image = Extera::AppIcon::Render(
@@ -1668,7 +1668,7 @@ void PartGeneral4(SectionBuilder &builder) {
 			tr::lng_extera_speed_boost,
 			{ 0, 1, 2 },
 			speeds,
-			[=](int value) { return (*speeds[value])(tr::now); },
+			[speeds = speeds](int value) { return (*speeds[value])(tr::now); },
 			false);
 		AddToggle(
 			builder,
@@ -2368,7 +2368,7 @@ void PartChats3(SectionBuilder &builder) {
 				return st::exteraPreviewBubble * 2
 					+ st::exteraPreviewSkip * 3;
 			},
-			[=](QPainter &p, QRect frame) {
+			[actions = actions](QPainter &p, QRect frame) {
 				PaintGesturesPreview(p, frame, actions);
 			},
 			{ u"double_click_incoming"_q, u"double_click_outgoing"_q });
@@ -3389,7 +3389,7 @@ void AddCategorySearch(
 	const auto query = std::make_shared<rpl::variable<QString>>();
 	if (const auto controller = builder.controller()) {
 		const auto showOther = builder.showOther();
-		builder.add([=](const WidgetContext &ctx) {
+		builder.add([=, sections = sections](const WidgetContext &ctx) {
 			auto result = object_ptr<Ui::VerticalLayout>(ctx.container);
 			const auto container = result.data();
 			auto search = CreateSectionSearchRow(container);
