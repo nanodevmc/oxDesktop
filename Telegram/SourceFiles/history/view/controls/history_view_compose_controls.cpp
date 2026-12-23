@@ -3968,7 +3968,6 @@ void ComposeControls::fieldChanged() {
 			registerDraftSource();
 		}
 	}
-	const auto key = draftKeyCurrent();
 	if (key
 		&& (key == _draftHeldByRecording)
 		&& _hasSendText.current()

@@ -60,7 +60,6 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "storage/storage_clear_legacy.h"
 #include "storage/storage_domain.h"
 #include "storage/storage_encryption.h"
-#include "test/test_session_end.h"
 #include "webview/webview_interface.h"
 #include "window/themes/window_theme.h"
 
@@ -1226,9 +1225,6 @@ std::unique_ptr<Main::SessionSettings> Account::applyReadContext(
 void Account::writeMtpData() {
 	Expects(_localKey != nullptr);
 
-	if (Test::KeepAuthorizationAfterSessionEnd(_owner)) {
-		return;
-	}
 	const auto serialized = _owner->serializeMtpAuthorization();
 	const auto size = sizeof(quint32) + Serialize::bytearraySize(serialized);
 
