@@ -12,12 +12,6 @@
     "count": 1
   },
   {
-    "path": "telegram/sourcefiles/oxdesk/oxdesk_bot_account.cpp",
-    "check": "bugprone-exception-escape",
-    "message": "an exception may be thrown in function '(lambda)' which should not throw exceptions",
-    "count": 3
-  },
-  {
     "path": "telegram/sourcefiles/oxdesk/oxdesk_icon_pack.cpp",
     "check": "bugprone-easily-swappable-parameters",
     "message": "2 adjacent parameters of 'ReadZipFile' of similar type are easily swapped by mistake",
