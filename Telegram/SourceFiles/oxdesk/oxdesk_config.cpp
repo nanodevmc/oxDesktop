@@ -155,6 +155,7 @@ constexpr auto kSaveDelay = crl::time(1000);
 		{ u"md3_profile_gifts"_q, true },
 		{ u"md3_menus_media"_q, true },
 		{ u"rounded_menu_panels"_q, true },
+		{ u"menu_item_separators"_q, true },
 		{ u"ox_md3_chats"_q, true },
 		{ u"ox_md3_glow"_q, true },
 		{ u"ox_md3_glow_blur_percent"_q, 35 },
