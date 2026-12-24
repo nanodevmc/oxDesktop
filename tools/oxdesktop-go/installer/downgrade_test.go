@@ -14,11 +14,11 @@ func TestWouldDowngradeSameVersionByCommit(t *testing.T) {
 	if runtime.GOOS == "linux" {
 		image = "oxDesktop.AppImage"
 	}
-	if err := os.WriteFile(filepath.Join(root, "version.txt"), []byte("7.5.3.1"), 0600); err != nil {
+	if err := os.WriteFile(filepath.Join(root, "version.txt"), []byte("7.5.4.1"), 0600); err != nil {
 		t.Fatal(err)
 	}
 	archive := testArchive(t, [][2]string{
-		{versionName, "7.5.3.1"}, {revisionName, "123456789abc\n2026-12-18T12:00:00Z\n"},
+		{versionName, "7.5.4.1"}, {revisionName, "123456789abc\n2026-12-18T12:00:00Z\n"},
 	})
 	for _, tc := range []struct {
 		date string

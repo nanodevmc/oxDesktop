@@ -1,7 +1,7 @@
-7.5.3.1 (20.12.2026)
+7.5.4.1 (24.12.2026)
 
 Ru:
-- Клиент обновлен до версии 7.5.3 Telegram Desktop ([Изменения TDesktop](https://github.com/telegramdesktop/tdesktop/compare/v7.5.1...v7.5.3))
+- Клиент обновлен до версии 7.5.4 Telegram Desktop ([Изменения TDesktop](https://github.com/telegramdesktop/tdesktop/compare/v7.5.1...v7.5.4))
 
 - Скругления аватаров и настройки стекла обновляются на экране сразу при измении параметра. ([Скругления](tg://settings/extera/appearance?=avatar_corners) [Сила размытия](tg://settings/extera/appearance?=ox_md3_glow_blur_percent))
 - В выборе значка приложения доступны новые цвета, свой цвет и настройка радиуса углов с предпросмотром. ([Значок приложения](tg://settings/extera/appearance?=app_icon))
@@ -26,7 +26,7 @@ Ru:
 - Обновления SDK проверяются каждые 5 минут. Новая версия отображается в окне с кнопкой установки и доступна в настройках плагинов. ([SDK плагинов](tg://settings/extera/plugins?=plugins_sdk))
 - Добавлен Material You, жидкое стекло расширено на шапки чатов, профилей и звонков, а также на плееры. ([Material You](tg://settings/extera/appearance?=monet_colors) [Жидкое стекло](tg://settings/extera/appearance?=md3_glass_surfaces))
 - Расширены expressive-состояния MD3 для кнопок интерфейса клиента. ([Material Design 3](tg://settings/extera/appearance?=material_design) [Expressive motion](tg://settings/extera/appearance?=md3_motion))
-- Установщик показывает состояние выбранной папки и проверяет, закрыт ли клиент перед обновлением. ([Установщик](https://github.com/nanodevmc/oxDesktop/blob/main/tools/ox_installer/src/app.rs))
+- Установщик показывает состояние выбранной папки и проверяет, закрыт ли клиент перед обновлением. ([Установщик](https://github.com/nanodevmc/oxDesktop/tree/main/tools/oxdesktop-go/installer))
 
 - Главное окно клиента теперь открывается развёрнутым на весь экран. ([Код окна](https://github.com/nanodevmc/oxDesktop/blob/main/Telegram/SourceFiles/window/main_window.cpp))
 - Улучшены навигация с клавиатуры и читаемость документации. ([Документация](https://github.com/nanodevmc/oxDesktop/tree/main/docs))
@@ -37,7 +37,7 @@ Ru:
 - Исправлены отступы значков, размер НФТ в профилях, иконка снимка и подсветка меню уведомлений. ([Мой бейджик](tg://settings?=extera/badge_mine))
 
 En:
-- Updated the client to Telegram Desktop 7.5.3. ([TDesktop changes](https://github.com/telegramdesktop/tdesktop/compare/v7.5.1...v7.5.3))
+- Updated the client to Telegram Desktop 7.5.4. ([TDesktop changes](https://github.com/telegramdesktop/tdesktop/compare/v7.5.1...v7.5.4))
 
 - Avatar corners and glass settings now update on screen as you change them. ([Avatar corners](tg://settings/extera/appearance?=avatar_corners) [Glass blur](tg://settings/extera/appearance?=ox_md3_glow_blur_percent))
 - The app icon picker now offers new colors, a custom color and a live corner radius preview. ([App icon](tg://settings/extera/appearance?=app_icon))
@@ -62,7 +62,7 @@ En:
 - SDK updates are checked every five minutes. Available versions appear in an installation dialog and in plugin settings. ([Plugin SDK](tg://settings/extera/plugins?=plugins_sdk))
 - Added Material You and extended Liquid Glass to chat, profile and call headers and to players. ([Material You](tg://settings/extera/appearance?=monet_colors) [Liquid Glass](tg://settings/extera/appearance?=md3_glass_surfaces))
 - Expanded MD3 expressive states for client interface buttons. ([Material Design 3](tg://settings/extera/appearance?=material_design) [Expressive motion](tg://settings/extera/appearance?=md3_motion))
-- The installer shows the selected folder's status and checks that the client is closed before updating. ([Installer](https://github.com/nanodevmc/oxDesktop/blob/main/tools/ox_installer/src/app.rs))
+- The installer shows the selected folder's status and checks that the client is closed before updating. ([Installer](https://github.com/nanodevmc/oxDesktop/tree/main/tools/oxdesktop-go/installer))
 
 - The main client window now opens maximized. ([Window code](https://github.com/nanodevmc/oxDesktop/blob/main/Telegram/SourceFiles/window/main_window.cpp))
 - Improved keyboard navigation and documentation readability. ([Documentation](https://github.com/nanodevmc/oxDesktop/tree/main/docs))
