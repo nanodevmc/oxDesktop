@@ -2706,7 +2706,11 @@ void HistoryInner::mouseActionFinish(
 			{ button, QVariant::fromValue(std::move(context)) });
 		return;
 	}
-	if (needItemSelectionToggle) {
+	if (needItemSelectionToggle
+		&& _mouseActionItem
+		&& !isSelectedAsGroup(&_selected, _mouseActionItem)
+		&& extendSelectionTo(_mouseActionItem)) {
+	} else if (needItemSelectionToggle) {
 		clearTextSelection();
 		const auto pointState = Element::Moused()
 			? Element::Moused()->pointState(
@@ -3340,6 +3344,9 @@ void HistoryInner::showContextMenu(QContextMenuEvent *e, bool showFromTouch) {
 			_menu->addAction(tr::lng_context_select_msg(tr::now), [=] {
 				if (const auto item = session->data().message(itemId)) {
 					if ([[maybe_unused]] const auto view = viewByItem(item)) {
+						if (extendSelectionTo(item)) {
+							return;
+						}
 						clearTextSelection();
 						if (asGroup) {
 							changeSelectionAsGroup(
@@ -3426,6 +3433,7 @@ void HistoryInner::showContextMenu(QContextMenuEvent *e, bool showFromTouch) {
 								i,
 								SelectAction::Select);
 						}
+						_extendSelectedRange = true;
 						_accessibilitySelectionAnchor = nullptr;
 						update();
 						_widget->updateTopBarSelection();
@@ -5471,6 +5479,7 @@ void HistoryInner::clearSelected(bool onlyTextSelection) {
 	auto changed = false;
 	if (!onlyTextSelection && !_selected.empty()) {
 		_selected.clear();
+		_extendSelectedRange = false;
 		_accessibilitySelectionAnchor = nullptr;
 		changed = true;
 	}
@@ -6173,6 +6182,69 @@ void HistoryInner::notifyMigrateUpdated() {
 	}
 }
 
+bool HistoryInner::extendSelectionTo(not_null<HistoryItem*> item) {
+	if (!_extendSelectedRange || _selected.empty() || hasSelectRestriction()) {
+		return false;
+	}
+	const auto target = viewByItem(item);
+	if (!target) {
+		return false;
+	}
+	auto before = target;
+	auto after = target;
+	auto earlier = std::vector<Element*>();
+	auto later = std::vector<Element*>();
+	while (before || after) {
+		if (before) {
+			if (_selected.contains(before->data())) {
+				break;
+			}
+			earlier.push_back(before);
+			before = prevItem(before);
+		}
+		if (after) {
+			if (_selected.contains(after->data())) {
+				earlier = std::move(later);
+				break;
+			}
+			later.push_back(after);
+			after = nextItem(after);
+		}
+	}
+	if (!before && !after) {
+		return false;
+	}
+	clearTextSelection();
+	for (auto i = earlier.rbegin(); i != earlier.rend(); ++i) {
+		const auto current = (*i)->data();
+		if (!current->canBeSelected()) {
+			continue;
+		}
+		const auto group = session().data().groups().find(current);
+		auto needed = 0;
+		auto valid = true;
+		if (group) {
+			for (const auto other : group->items) {
+				if (!other->canBeSelected()) {
+					valid = false;
+					break;
+				}
+				needed += !_selected.contains(other);
+			}
+		} else {
+			needed = !_selected.contains(current);
+		}
+		if (!valid || int(_selected.size()) + needed > MaxSelectedItems) {
+			break;
+		}
+		changeSelectionAsGroup(&_selected, current, SelectAction::Select);
+	}
+	_accessibilitySelectionAnchor = nullptr;
+	update();
+	_widget->updateTopBarSelection();
+	return true;
+}
+
 void HistoryInner::applyDragSelection() {
 	if (!hasSelectRestriction()) {
 		applyDragSelection(&_selected);
@@ -6323,6 +6395,11 @@ void HistoryInner::changeAccessibilitySelection(
 		return;
 	}
 	const auto item = elements[elementIndex]->data();
+	if (action == SelectAction::Invert
+		&& !isSelectedAsGroup(&_selected, item)
+		&& extendSelectionTo(item)) {
+		return;
+	}
 	// Growing the selection respects the same restriction the mouse
 	// paths check; deselecting an already selected message stays
 	// possible even after a restriction became active, matching them.
