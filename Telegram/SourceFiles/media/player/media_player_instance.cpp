@@ -54,8 +54,7 @@ constexpr auto kIdsPreloadAfter = 28;
 constexpr auto kShufflePlaylistLimit = 10'000;
 constexpr auto kRememberShuffledOrderItems = 16;
 
-constexpr auto kMinLengthForSavePositionVideo = TimeId(60); // 1 minute.
-constexpr auto kMinLengthForSavePositionMusic = 20 * TimeId(60); // 20.
+constexpr auto kPlaybackCheckpointInterval = crl::time(5000);
 
 base::options::toggle OptionDisableAutoplayNext({
 	.id = kOptionDisableAutoplayNext,
@@ -127,20 +126,35 @@ void finish(not_null<Audio::Instance*> instance) {
 
 void SaveLastPlaybackPosition(
 		not_null<DocumentData*> document,
-		const TrackState &state) {
-	const auto limit = document->isVideoFile()
-		? kMinLengthForSavePositionVideo
-		: kMinLengthForSavePositionMusic;
-	const auto time = (state.position == kTimeUnknown
-		|| state.length == kTimeUnknown
-		|| state.state == State::PausedAtEnd
-		|| IsStopped(state.state))
-		? TimeId(0)
-		: (state.length >= limit * state.frequency)
-		? (state.position / state.frequency) * crl::time(1000)
-		: TimeId(0);
+		const TrackState &state,
+		bool checkpoint) {
+	const auto item = state.id.contextId()
+		? document->owner().message(state.id.contextId())
+		: nullptr;
+	if (const auto media = item ? item->media() : nullptr; media && media->ttlSeconds()) {
+		return;
+	}
+	if (state.frequency <= 0 || state.position == kTimeUnknown
+		|| state.length == kTimeUnknown || state.length <= 0) {
+		return;
+	}
+	const auto finished = (state.state == State::PausedAtEnd)
+		|| (state.state == State::StoppedAtEnd);
+	if (IsStopped(state.state) && !finished) {
+		return;
+	}
+	const auto position = (state.position / state.frequency) * crl::time(1000)
+		+ (state.position % state.frequency) * crl::time(1000) / state.frequency;
+	const auto duration = (state.length / state.frequency) * crl::time(1000)
+		+ (state.length % state.frequency) * crl::time(1000) / state.frequency;
+	const auto time = (finished || position >= duration - 1000)
+		? crl::time(0)
+		: std::clamp(position, crl::time(0), duration);
 	const auto &session = document->session();
-	if (session.local().mediaLastPlaybackPosition(document->id) != time) {
+	const auto saved = session.local().mediaLastPlaybackPosition(document->id);
+	if (saved != time
+		&& (!checkpoint || !time
+			|| std::abs(saved - time) >= kPlaybackCheckpointInterval)) {
 		session.local().setMediaLastPlaybackPosition(document->id, time);
 	}
 }
@@ -1030,7 +1044,6 @@ Streaming::PlaybackOptions Instance::streamingOptions(
 	} else if (document) {
 		auto &local = document->session().local();
 		result.position = local.mediaLastPlaybackPosition(document->id);
-		local.setMediaLastPlaybackPosition(document->id, 0);
 	} else {
 		result.position = 0;
 	}
@@ -1668,12 +1681,21 @@ void Instance::handleStreamingUpdate(
 	}, [&](PreloadedAudio) {
 		//emitUpdate(data->type, [](AudioMsgId) { return true; });
 	}, [&](UpdateAudio) {
+		if (const auto document = data->streamed->id.audio()) {
+			SaveLastPlaybackPosition(document,
+				data->streamed->instance.player().prepareLegacyState(), true);
+		}
 		emitUpdate(data->type);
 	}, [&](WaitingForData) {
 		emitUpdate(data->type);
 	}, [](SpeedEstimate) {
 	}, [](MutedByOther) {
 	}, [&](Finished) {
+		if (data->streamed && data->streamed->instance.player().finished()) {
+			if (const auto document = data->streamed->id.audio()) {
+				document->session().local().setMediaLastPlaybackPosition(document->id, 0);
+			}
+		}
 		emitUpdate(data->type);
 		if (data->streamed && data->streamed->instance.player().finished()) {
 			clearStreamed(data);

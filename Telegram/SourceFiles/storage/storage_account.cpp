@@ -3203,6 +3203,7 @@ Export::Settings Account::readExportSettings() {
 }
 
 void Account::setMediaLastPlaybackPosition(DocumentId id, crl::time time) {
+	readMediaLastPlaybackPositions();
 	auto &map = _mediaLastPlaybackPosition;
 	const auto i = ranges::find(
 		map,

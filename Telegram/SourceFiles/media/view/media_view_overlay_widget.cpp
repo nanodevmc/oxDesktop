@@ -1702,7 +1702,8 @@ bool OverlayWidget::opaqueContentShown() const {
 void OverlayWidget::clearStreaming(bool savePosition) {
 	cancelPendingFrameSteps();
 	finishSystemMediaControls();
-	if (_streamed && _document && savePosition) {
+	if (_streamed && _document && savePosition && !_stories
+		&& !(_message && _message->media() && _message->media()->ttlSeconds())) {
 		Media::Player::SaveLastPlaybackPosition(
 			_document,
 			_streamed->instance.player().prepareLegacyState());
@@ -5053,6 +5054,15 @@ void OverlayWidget::show(OpenRequest request) {
 			_callJoinMessageId = request.callJoinMessageId();
 			displayVideoStream(call, anim::activation::normal);
 		} else {
+			const auto media = contextItem ? contextItem->media() : nullptr;
+			const auto start = request.startTime();
+			const auto resume = document && !story && !continuing
+				&& !request.continueStreaming() && !request.seekToStartTime()
+				&& !start && !(media && media->ttlSeconds())
+				&& (document->isVideoFile() || document->isAudioFile());
+			const auto position = resume
+				? document->session().local().mediaLastPlaybackPosition(document->id)
+				: start.value_or(0);
 			displayDocument(
 				document,
 				anim::activation::normal,
@@ -5062,7 +5072,7 @@ void OverlayWidget::show(OpenRequest request) {
 					: Data::CloudTheme()),
 				StartStreaming(
 					request.continueStreaming(),
-					request.startTime().value_or(0),
+					position,
 					request.seekToStartTime()));
 		}
 		if (!isHidden()) {
@@ -5769,6 +5779,11 @@ void OverlayWidget::handleStreamingUpdate(Streaming::Update &&update) {
 	}, [&](PreloadedVideo) {
 		updatePlaybackState();
 	}, [&](UpdateVideo update) {
+		if (_document && _streamed && !_stories
+			&& !(_message && _message->media() && _message->media()->ttlSeconds())) {
+			Media::Player::SaveLastPlaybackPosition(_document,
+				_streamed->instance.player().prepareLegacyState(), true);
+		}
 		updateContentRect();
 		Core::App().updateNonIdle();
 		updatePlaybackState();
@@ -5776,11 +5791,21 @@ void OverlayWidget::handleStreamingUpdate(Streaming::Update &&update) {
 	}, [&](PreloadedAudio) {
 		updatePlaybackState();
 	}, [&](UpdateAudio) {
+		if (_document && _streamed && !_stories
+			&& !(_message && _message->media() && _message->media()->ttlSeconds())) {
+			Media::Player::SaveLastPlaybackPosition(_document,
+				_streamed->instance.player().prepareLegacyState(), true);
+		}
 		updatePlaybackState();
 	}, [](WaitingForData) {
 	}, [](SpeedEstimate) {
 	}, [](MutedByOther) {
 	}, [&](Finished) {
+		if (_document && _streamed && !_stories
+			&& _streamed->instance.player().finished()
+			&& !(_message && _message->media() && _message->media()->ttlSeconds())) {
+			_document->session().local().setMediaLastPlaybackPosition(_document->id, 0);
+		}
 		updatePlaybackState();
 		if (base::take(_ttlDeferredClose) == _displayGeneration) {
 			close();
