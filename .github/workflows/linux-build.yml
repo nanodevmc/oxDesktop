@@ -511,7 +511,7 @@ jobs:
           test "$(pkg/oxDesktop/oxDesktop -hash-git)" = "$(head -n 1 pkg/oxDesktop/modules/infos/git-revision.txt)"
           bash tools/audit_linux_runtime.sh pkg/oxDesktop
           # Rebuild the tarball after any runtime libraries were bundled.
-          tar -I 'gzip -1' -cf "oxDesktop-linux-x64.$VERSION.tar.gz" -C pkg oxDesktop
+          tar -I 'gzip -4' -cf "oxDesktop-linux-x64.$VERSION.tar.gz" -C pkg oxDesktop
           ls -la "oxDesktop-linux-x64.$VERSION.tar.gz"
 
       - name: Upload Linux dependency audit
