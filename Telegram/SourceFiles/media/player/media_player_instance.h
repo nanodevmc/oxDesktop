@@ -65,7 +65,8 @@ void finish(not_null<Audio::Instance*> instance);
 
 void SaveLastPlaybackPosition(
 	not_null<DocumentData*> document,
-	const TrackState &state);
+	const TrackState &state,
+	bool checkpoint = false);
 
 [[nodiscard]] bool IsRealPlaybackContext(not_null<const HistoryItem*> item);
 
