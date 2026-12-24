@@ -922,6 +922,7 @@ private:
 		SelectAction action) const;
 	void changeAccessibilitySelection(int index, SelectAction action);
 	void extendAccessibilitySelection(int oldIndex, int newIndex);
+	[[nodiscard]] bool extendSelectionTo(not_null<HistoryItem*> item);
 	[[nodiscard]] std::vector<not_null<HistoryItem*>> selectionUpTo(
 		not_null<HistoryItem*> item) const;
 	[[nodiscard]] std::vector<not_null<HistoryItem*>> collectBetween(
@@ -1168,6 +1169,7 @@ private:
 	bool _announceFirstMessages = false;
 	HistoryItem *_accessibilityFocusedItem = nullptr;
 	HistoryItem *_accessibilitySelectionAnchor = nullptr;
+	bool _extendSelectedRange = false;
 	mutable base::flat_map<
 		not_null<const HistoryItem*>,
 		quintptr> _accessibilityIdentities;

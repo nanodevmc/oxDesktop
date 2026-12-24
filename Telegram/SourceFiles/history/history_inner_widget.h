@@ -515,6 +515,7 @@ private:
 	void scrollDateHide();
 	void keepScrollDateForNow();
 
+	[[nodiscard]] bool extendSelectionTo(not_null<HistoryItem*> item);
 	void applyDragSelection();
 	void applyDragSelection(not_null<SelectedItems*> toItems) const;
 	void addSelectionRange(
@@ -597,6 +598,7 @@ private:
 	int _accessibilityFocusedIndex = -1;
 	HistoryItem *_accessibilityFocusedItem = nullptr;
 	HistoryItem *_accessibilitySelectionAnchor = nullptr;
+	bool _extendSelectedRange = false;
 	bool _announceFirstMessages = false;
 	mutable base::flat_map<
 		not_null<const HistoryItem*>,

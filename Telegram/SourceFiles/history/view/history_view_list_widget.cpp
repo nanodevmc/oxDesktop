@@ -2253,6 +2253,9 @@ void ListWidget::selectItem(not_null<HistoryItem*> item) {
 	if (hasSelectRestriction()) {
 		return;
 	} else if ([[maybe_unused]] const auto view = viewForItem(item)) {
+		if (extendSelectionTo(item)) {
+			return;
+		}
 		clearTextSelection();
 		changeSelection(
 			_selected,
@@ -2267,6 +2270,9 @@ void ListWidget::selectItemAsGroup(not_null<HistoryItem*> item) {
 	if (hasSelectRestriction()) {
 		return;
 	} else if ([[maybe_unused]] const auto view = viewForItem(item)) {
+		if (extendSelectionTo(item)) {
+			return;
+		}
 		clearTextSelection();
 		changeSelectionAsGroup(
 			_selected,
@@ -2276,6 +2282,74 @@ void ListWidget::selectItemAsGroup(not_null<HistoryItem*> item) {
 		pushSelectedItems();
 		update();
 	}
+}
+
+bool ListWidget::extendSelectionTo(not_null<HistoryItem*> item) {
+	if (!_extendSelectedRange || _selected.empty() || hasSelectRestriction()) {
+		return false;
+	}
+	const auto view = viewForItem(item);
+	const auto target = view
+		? ranges::find(_items, not_null{ view })
+		: end(_items);
+	if (target == end(_items)) {
+		return false;
+	}
+	auto before = target;
+	auto after = target;
+	auto anchor = end(_items);
+	auto step = 0;
+	while (before != end(_items) || after != end(_items)) {
+		if (before != end(_items)) {
+			if (_selected.contains((*before)->data()->fullId())) {
+				anchor = before;
+				step = 1;
+				break;
+			}
+			before = (before == begin(_items)) ? end(_items) : before - 1;
+		}
+		if (after != end(_items)) {
+			if (_selected.contains((*after)->data()->fullId())) {
+				anchor = after;
+				step = -1;
+				break;
+			}
+			++after;
+		}
+	}
+	if (!step) {
+		return false;
+	}
+	clearTextSelection();
+	while (anchor != target) {
+		anchor += step;
+		const auto current = (*anchor)->data();
+		if (!_delegate->listIsItemGoodForSelection(current)) {
+			continue;
+		}
+		const auto group = session().data().groups().find(current);
+		auto needed = 0;
+		auto valid = true;
+		if (group) {
+			for (const auto other : group->items) {
+				if (!_delegate->listIsItemGoodForSelection(other)) {
+					valid = false;
+					break;
+				}
+				needed += !_selected.contains(other->fullId());
+			}
+		} else {
+			needed = !_selected.contains(current->fullId());
+		}
+		if (!valid || int(_selected.size()) + needed > MaxSelectedItems) {
+			break;
+		}
+		changeSelectionAsGroup(_selected, current, SelectAction::Select);
+	}
+	_accessibilitySelectionAnchor = nullptr;
+	pushSelectedItems();
+	update();
+	return true;
 }
 
 std::vector<not_null<HistoryItem*>> ListWidget::collectBetween(
@@ -2359,6 +2433,7 @@ void ListWidget::selectItemsUpTo(not_null<HistoryItem*> item) {
 	for (const auto &i : list) {
 		changeSelectionAsGroup(_selected, i, SelectAction::Select);
 	}
+	_extendSelectedRange = true;
 	pushSelectedItems();
 	update();
 }
@@ -2376,6 +2451,7 @@ void ListWidget::clearSelected() {
 		return;
 	}
 	_accessibilitySelectionAnchor = nullptr;
+	_extendSelectedRange = false;
 	if (hasSelectedText()) {
 		repaintItem(_selected.begin()->first);
 		_selected.clear();
@@ -5677,7 +5753,13 @@ void ListWidget::mouseActionFinish(
 		});
 		return;
 	}
-	if (needItemSelectionToggle) {
+	if (needItemSelectionToggle
+		&& [&] {
+			const auto item = session().data().message(pressState.itemId);
+			return item && !isSelectedAsGroup(_selected, item)
+				&& extendSelectionTo(item);
+		}()) {
+	} else if (needItemSelectionToggle) {
 		if (const auto item = session().data().message(pressState.itemId)) {
 			clearTextSelection();
 			if (pressState.pointState == PointState::GroupPart) {
@@ -6958,6 +7040,12 @@ void ListWidget::changeAccessibilitySelection(
 	}
 	const auto view = elements[elementIndex];
 	const auto item = view->data();
+	if (_selectEnabled
+		&& action == SelectAction::Invert
+		&& !isSelectedAsGroup(_selected, item)
+		&& extendSelectionTo(item)) {
+		return;
+	}
 	// Growing the selection respects the same restrictions the mouse
 	// paths check; deselecting an already selected message stays
 	// possible even after a restriction became active, matching them.
