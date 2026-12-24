@@ -6,7 +6,7 @@ using namespace Extera::Changelog;
 
 TEST(Changelog, ParsesVersionsLanguagesAndSections) {
     const auto text = QStringLiteral(
-        "7.5.3.1 (20.12.2026)\r\n"
+        "7.5.4.1 (20.12.2026)\r\n"
         "Ru:\r\n- Первый пункт\r\n"
         "Добавлено:\r\n- Новый экран\r\n"
         "Исправлено:\r\n- Error\r\n"
@@ -16,7 +16,7 @@ TEST(Changelog, ParsesVersionsLanguagesAndSections) {
         "7.5.2 (01.12.2026)\r\nEn:\r\n- Older\r\n");
     const auto releases = ParseReleases(text, { .fallbackVersion = QStringLiteral("fallback") });
     ASSERT_EQ(releases.size(), 2U);
-    EXPECT_EQ(releases[0].version, QStringLiteral("7.5.3.1"));
+    EXPECT_EQ(releases[0].version, QStringLiteral("7.5.4.1"));
     EXPECT_EQ(releases[0].date, QDate(2026, 12, 20));
     ASSERT_EQ(releases[0].languages.size(), 2U);
     const auto &ru = releases[0].languages[0];
