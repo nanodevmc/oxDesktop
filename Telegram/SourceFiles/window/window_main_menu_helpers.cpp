@@ -9,19 +9,23 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 
 #include "apiwrap.h"
 #include "base/platform/base_platform_info.h"
+#include "base/flat_set.h"
 #include "data/data_channel.h"
 #include "data/data_chat.h"
 #include "data/data_document.h"
 #include "data/data_document_media.h"
 #include "data/data_file_origin.h"
+#include "data/data_folder.h"
 #include "data/data_session.h"
 #include "data/data_user.h"
+#include "dialogs/dialogs_main_list.h"
 #include "inline_bots/bot_attach_web_view.h"
 #include "lang/lang_keys.h"
 #include "lottie/lottie_icon.h"
 #include "main/main_session.h"
 #include "ui/controls/userpic_button.h"
 #include "ui/layers/generic_box.h"
+#include "ui/widgets/buttons.h"
 #include "ui/widgets/popup_menu.h"
 #include "ui/widgets/tooltip.h"
 #include "ui/wrap/slide_wrap.h"
@@ -35,7 +39,89 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "styles/style_menu_icons.h"
 #include "styles/style_window.h"
 
+#include <QtGui/QFontMetrics>
+#include <QtGui/QPainter>
+
 namespace Window {
+
+void ShowAdministratedChats(not_null<SessionController*> controller) {
+	controller->show(Box([=](not_null<Ui::GenericBox*> box) {
+		box->setTitle(tr::lng_manage_peer_administrators());
+		box->addButton(tr::lng_close(), [=] { box->closeBox(); });
+		const auto seen = box->lifetime().make_state<base::flat_set<PeerId>>();
+		const auto &data = controller->session().data();
+		const auto empty = box->addRow(object_ptr<Ui::RpWidget>(box));
+		empty->resize(0, st::defaultPeerListItem.height);
+		empty->hide();
+		empty->paintRequest() | rpl::on_next([=] {
+			auto p = QPainter(empty);
+			p.setPen(st::windowSubTextFg);
+			p.drawText(empty->rect(), Qt::AlignCenter,
+				tr::lng_oxd_no_administered_chats(tr::now));
+		}, empty->lifetime());
+		const auto refresh = [=, &data] {
+			auto peers = std::vector<not_null<PeerData*>>();
+			const auto add = [&](not_null<PeerData*> peer) {
+				peer = peer->migrateToOrMe();
+				const auto chat = peer->asChat();
+				const auto channel = peer->asChannel();
+				const auto admin = chat
+					? (chat->amIn() && (chat->amCreator() || chat->hasAdminRights()))
+					: (channel && channel->amIn()
+						&& (channel->amCreator() || channel->hasAdminRights()));
+				if (admin && seen->emplace(peer->id).second) {
+					peers.push_back(peer);
+				}
+			};
+			data.enumerateGroups(add);
+			data.enumerateBroadcasts([&](not_null<ChannelData*> channel) {
+				add(channel);
+			});
+			ranges::sort(peers, [](auto a, auto b) {
+				return QString::localeAwareCompare(a->name(), b->name()) < 0;
+			});
+			for (const auto peer : peers) {
+				const auto row = box->addRow(object_ptr<Ui::RpWidget>(box));
+				row->resize(0, st::defaultPeerListItem.height);
+				row->paintRequest() | rpl::on_next([=] {
+					auto p = QPainter(row);
+					p.setFont(st::semiboldFont);
+					p.setPen(st::windowFg);
+					const auto text = QFontMetrics(p.font()).elidedText(
+						peer->name(), Qt::ElideRight, row->width());
+					p.drawText(row->rect(), Qt::AlignVCenter | Qt::AlignLeft, text);
+				}, row->lifetime());
+				const auto button = Ui::CreateChild<Ui::AbstractButton>(row);
+				row->sizeValue() | rpl::on_next([=](QSize size) {
+					button->setGeometry(QRect(QPoint(), size));
+				}, button->lifetime());
+				button->setClickedCallback([=] {
+					box->closeBox();
+					controller->showPeerHistory(peer);
+				});
+			}
+			const auto archive = data.folderLoaded(Data::Folder::kId);
+			empty->setVisible(seen->empty() && data.chatsList()->loaded()
+				&& (!archive || data.chatsList(archive)->loaded()));
+		};
+		const auto requestArchive = [=, &data] {
+			if (const auto archive = data.folderLoaded(Data::Folder::kId)) {
+				if (!data.chatsList(archive)->loaded()) {
+					controller->session().api().requestDialogs(archive);
+				}
+			}
+		};
+		data.chatsListChanges() | rpl::on_next([=](Data::Folder*) {
+			refresh();
+			requestArchive();
+		}, box->lifetime());
+		data.chatsListLoadedEvents() | rpl::on_next([=](Data::Folder*) {
+			refresh();
+		}, box->lifetime());
+		refresh();
+		requestArchive();
+	}));
+}
 
 [[nodiscard]] not_null<Ui::FlatLabel*> AddVersionLabel(
 		not_null<Ui::RpWidget*> parent) {

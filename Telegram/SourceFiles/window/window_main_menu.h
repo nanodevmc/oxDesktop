@@ -97,6 +97,7 @@ private:
 	const not_null<SessionController*> _controller;
 	std::unique_ptr<MdStyles> _mdStyles;
 	object_ptr<Ui::UserpicButton> _userpicButton;
+	object_ptr<Ui::IconButton> _adminButton = { nullptr };
 	Ui::Text::String _name;
 	int _nameVersion = 0;
 	object_ptr<ToggleAccountsButton> _toggleAccounts;

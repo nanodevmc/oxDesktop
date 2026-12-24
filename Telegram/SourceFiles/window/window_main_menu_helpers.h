@@ -22,6 +22,8 @@ namespace Window {
 
 class SessionController;
 
+void ShowAdministratedChats(not_null<SessionController*> controller);
+
 [[nodiscard]] not_null<Ui::FlatLabel*> AddVersionLabel(
 	not_null<Ui::RpWidget*>);
 

@@ -447,6 +447,12 @@ void AddDocumentActions(
 	const auto controller = list->controller();
 	const auto contextId = item ? item->fullId() : FullMsgId();
 	const auto session = &document->session();
+	if (!document->sticker()) {
+		menu->addAction(tr::lng_logout_clear_cache(tr::now), [=] {
+			document->clearLocalCache();
+			controller->showToast(tr::lng_oxd_cache_cleared(tr::now));
+		}, &st::menuIconClear);
+	}
 	if (item && document->isGifv()) {
 		const auto notAutoplayedGif = !Data::AutoDownload::ShouldAutoPlay(
 			document->session().settings().autoDownload(),
