@@ -202,6 +202,9 @@ inline void PaintSeeThroughBands(
 		QRect clip,
 		QRectF headerSurface,
 		QRectF composerSurface) {
+	if (!SeeThroughBars()) {
+		return;
+	}
 	p.save();
 	p.setClipRect(clip, Qt::IntersectClip);
 	const auto band = [&](QRect target, QRectF surface, bool strongerAtBottom) {
@@ -234,9 +237,7 @@ inline void PaintSeeThroughBands(
 			target);
 		p.restore();
 	};
-	if (Bool(u"md3_glass_headers"_q, true)) {
-		band(QRect(0, 0, width, viewport.y()), headerSurface, true);
-	}
+	band(QRect(0, 0, width, viewport.y()), headerSurface, true);
 	band(QRect(
 		0,
 		viewport.y() + viewport.height(),

@@ -619,6 +619,7 @@ QImage DecodeIcon(const QString &path, QSize target) {
 		if (!renderer.isValid()) {
 			return {};
 		}
+		renderer.setAspectRatioMode(Qt::KeepAspectRatio);
 		auto result = QImage(target, QImage::Format_ARGB32_Premultiplied);
 		result.fill(Qt::transparent);
 		auto painter = QPainter(&result);
@@ -864,15 +865,23 @@ bool Paint(QPainter &painter, const QString &resourceName, const QRectF &target)
 	if (!target.isValid() || target.isEmpty()) {
 		return false;
 	}
+	const auto inset = std::min(target.width(), target.height()) / 12.;
+	const auto box = target.adjusted(inset, inset, -inset, -inset);
 	const auto dpr = painter.device() ? painter.device()->devicePixelRatioF() : 1.0;
 	const auto size = QSize(
-		std::clamp(int(std::ceil(target.width() * dpr)), 1, kMaxRenderedSide),
-		std::clamp(int(std::ceil(target.height() * dpr)), 1, kMaxRenderedSide));
+		std::clamp(int(std::ceil(box.width() * dpr)), 1, kMaxRenderedSide),
+		std::clamp(int(std::ceil(box.height() * dpr)), 1, kMaxRenderedSide));
 	const auto image = Resolve(resourceName, size);
 	if (image.isNull()) {
 		return false;
 	}
-	painter.drawImage(target, image);
+	const auto fitted = QSizeF(image.size()).scaled(box.size(), Qt::KeepAspectRatio);
+	const auto destination = QRectF(box.center() - QPointF(
+		fitted.width() / 2., fitted.height() / 2.), fitted);
+	painter.save();
+	painter.setRenderHint(QPainter::SmoothPixmapTransform);
+	painter.drawImage(destination, image);
+	painter.restore();
 	return true;
 }
 

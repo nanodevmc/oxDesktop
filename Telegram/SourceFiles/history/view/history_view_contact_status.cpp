@@ -179,8 +179,13 @@ void FinalizeSetBotPhotoFirstOpenState(not_null<PeerData*> peer) {
 		auto p = QPainter(raw);
 		p.fillRect(raw->rect(), st::historyContactStatusButton.bgColor);
 		raw->paintRipple(p, 0, 0);
+		const auto iconRect = QRect(
+			(raw->width() - icon.width()) / 2,
+			(raw->height() - icon.height()) / 2,
+			icon.width(),
+			icon.height());
 		if (resourceName.isEmpty()
-				|| !Extera::IconPacks::Paint(p, resourceName, raw->rect())) {
+				|| !Extera::IconPacks::Paint(p, resourceName, iconRect)) {
 			icon.paintInCenter(p, raw->rect());
 		}
 	}, raw->lifetime());

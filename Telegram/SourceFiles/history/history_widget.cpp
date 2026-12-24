@@ -11,6 +11,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/wrap/fade_wrap.h"
 
 #include "oxdesk/oxdesk_see_through.h"
+#include "ui/oxdesk/material.h"
 #include "extera/extera_utils.h"
 #include "oxdesk/oxdesk_bot_account.h"
 #include "oxdesk/oxdesk_shot.h"
@@ -6101,9 +6102,7 @@ bool HistoryWidget::seeThroughBars() const {
 		&& !_list->isHidden()
 		&& !_scroll->isHidden()
 		&& !_firstLoadRequest
-		&& Extera::Bool(u"material_design"_q)
-		&& Extera::Bool(u"ox_md3_chats"_q, true)
-		&& Extera::Bool(u"ox_md3_glow"_q, true);
+		&& Extera::SeeThroughBars();
 }
 
 void HistoryWidget::preloadHistoryIfNeeded() {
@@ -10902,11 +10901,15 @@ void HistoryWidget::checkPinnedBarState() {
 			p.fillRect(target, fill);
 			return;
 		}
-		Window::SectionWidget::PaintBlurredBackdrop(
-			p,
-			controller(),
-			widget,
-			target);
+		if (Ui::MaterialDesign()) {
+			p.fillRect(target, st::historyPinnedBg);
+		} else {
+			Window::SectionWidget::PaintBlurredBackdrop(
+				p,
+				controller(),
+				widget,
+				target);
+		}
 	});
 	auto pinnedRefreshed = Info::Profile::SharedMediaCountValue(
 		_peer,
@@ -12717,7 +12720,7 @@ void HistoryWidget::drawField(QPainter &p, const QRect &rect) {
 	const auto material = Extera::Bool(u"material_design"_q)
 		&& Extera::Bool(u"ox_md3_chats"_q, true)
 		&& !_field->isHidden();
-	const auto glass = Extera::Bool(u"ox_md3_glow"_q, true);
+	const auto glass = Extera::SeeThroughBars();
 	if (!material) {
 		p.fillRect(myrtlrect(0, backy, width(), backh), st::historyReplyBg);
 		if (!_field->isHidden()) {
