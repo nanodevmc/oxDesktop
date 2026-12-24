@@ -7,6 +7,10 @@
 #include "base/unixtime.h"
 #include <QtCore/QFileInfo>
 #include <QtCore/QFile>
+#include <QtCore/QCryptographicHash>
+#include <QtCore/QTemporaryDir>
+#include <QtCore/QTemporaryFile>
+#include "oxdesk/oxdesk_config.h"
 
 #include "data/data_document.h"
 #include "data/data_document_media.h"
@@ -118,6 +122,7 @@ enum class Button : unsigned char {
 	ShowMessage,
 	CopyLyrics,
 	Cover,
+	SaveCover,
 };
 
 [[nodiscard]] std::vector<Line> ParseSynced(const QString &text) {
@@ -205,6 +210,8 @@ private:
 	void loadTrack();
 	void checkCover();
 	void applyCover(const QImage& image);
+	void openCover();
+	void saveCover();
 	void requestLyrics();
 	void tryLyrics(
 		int requestId,
@@ -433,6 +440,67 @@ void View::applyCover(const QImage& image) {
 	}
 	_colors.stop();
 	_colors.start([=] { update(); }, 0., 1., 450, anim::easeOutCirc);
+}
+
+void View::openCover() {
+	if (_cover.isNull()) {
+		return;
+	}
+	if (Extera::Bool(u"player_cover_system_viewer"_q, true)) {
+		static const auto directory = QTemporaryDir();
+		if (!directory.isValid()) {
+			_controller->showToast(tr::lng_oxd_player_cover_failed(tr::now));
+			return;
+		}
+		auto file = QTemporaryFile(directory.path() + u"/cover-XXXXXX.png"_q);
+		if (!file.open() || !_cover.save(&file, "PNG") || !file.flush()) {
+			_controller->showToast(tr::lng_oxd_player_cover_failed(tr::now));
+			return;
+		}
+		const auto path = file.fileName();
+		file.setAutoRemove(false);
+		file.close();
+		File::Launch(path, File::LaunchMode::OnlyIfUnlocked);
+		return;
+	}
+	const auto image = _cover;
+	_controller->show(Box([=](not_null<Ui::GenericBox*> box) {
+		box->setTitle(tr::lng_oxd_player_cover());
+		box->setWidth(st::boxWideWidth);
+		const auto row = box->addRow(object_ptr<Ui::RpWidget>(box));
+		row->resize(0, S(340));
+		row->paintRequest() | rpl::on_next([=] {
+			auto p = QPainter(row);
+			p.setRenderHint(QPainter::SmoothPixmapTransform);
+			const auto size = image.size().scaled(row->size(), Qt::KeepAspectRatio);
+			p.drawImage(QRect(
+				(row->width() - size.width()) / 2,
+				(row->height() - size.height()) / 2,
+				size.width(), size.height()), image);
+		}, row->lifetime());
+		box->addButton(tr::lng_close(), [=] { box->closeBox(); });
+	}));
+}
+
+void View::saveCover() {
+	if (_cover.isNull()) {
+		return;
+	}
+	const auto image = _cover;
+	const auto controller = base::make_weak(_controller);
+	FileDialog::GetWritePath(
+		Core::App().getFileDialogParent(),
+		tr::lng_context_save_image(tr::now),
+		u"PNG (*.png)"_q,
+		u"cover.png"_q,
+		[=](QString &&path) {
+			if (path.isEmpty()) {
+				return;
+			}
+			if (!image.save(path, "PNG") && controller) {
+				controller->showToast(tr::lng_oxd_player_cover_failed(tr::now));
+			}
+		});
 }
 
 void View::requestLyrics() {
@@ -691,6 +759,7 @@ QPoint View::buttonCenter(Button button) const {
 	case Button::Repeat: return QPoint(x - S(35), row);
 	case Button::ShowMessage: return QPoint(x + S(35), row);
 	case Button::CopyLyrics: return QPoint(x + S(105), row);
+	case Button::SaveCover: return QPoint(cover.right() - S(22), cover.top() + S(22));
 	default: return QPoint(x, y);
 	}
 }
@@ -779,7 +848,11 @@ Button View::buttonAt(QPoint point, int *line) const {
 		return Button::Slider;
 	}
 	const auto compact = (width() < S(520));
-	if (compact && coverRect().contains(point)) {
+	if ((!compact || !_showLyricsInCompact) && !_cover.isNull()
+		&& coverRect().contains(point)) {
+		if ((point - buttonCenter(Button::SaveCover)).manhattanLength() <= S(22)) {
+			return Button::SaveCover;
+		}
 		return Button::Cover;
 	}
 	const auto rect = lyricsRect();
@@ -907,8 +980,10 @@ void View::mouseReleaseEvent(QMouseEvent *e) {
 		}
 		break;
 	case Button::Cover:
-		_showLyricsInCompact = !_showLyricsInCompact;
-		update();
+		openCover();
+		break;
+	case Button::SaveCover:
+		saveCover();
 		break;
 	case Button::Line:
 		if (line >= 0 && length() > 0) {
@@ -942,7 +1017,19 @@ void View::playLocalFile(const QString &filePath) {
 	attributes.push_back(MTP_documentAttributeFilename(
 		MTP_string(fileInfo.fileName())));
 
-	const auto docId = DocumentId(0x7F00000000000000ULL | (uint64(qHash(filePath)) & 0xFFFFFFFFULL));
+	auto path = fileInfo.canonicalFilePath();
+	if (path.isEmpty()) {
+		path = fileInfo.absoluteFilePath();
+	}
+#ifdef Q_OS_WIN
+	path = path.toCaseFolded();
+#endif
+	const auto hash = QCryptographicHash::hash(path.toUtf8(), QCryptographicHash::Sha256);
+	auto id = uint64(0x7F00000000000000ULL);
+	for (auto i = 0; i != 7; ++i) {
+		id |= uint64(uchar(hash[i])) << (8 * i);
+	}
+	const auto docId = DocumentId(id);
 	const auto doc = _controller->session().data().document(docId);
 	doc->setattributes(attributes);
 	doc->size = fileInfo.size();
@@ -1062,6 +1149,14 @@ void View::paintEvent(QPaintEvent *e) {
 					scaled.height()),
 				_cover);
 			p.restore();
+			const auto center = buttonCenter(Button::SaveCover);
+			p.setPen(Qt::NoPen);
+			p.setBrush(QColor(0, 0, 0, (_over == Button::SaveCover) ? 190 : 130));
+			p.drawEllipse(center, S(16), S(16));
+			st::menuIconSaveImage.paintInCenter(
+				p,
+				QRect(center.x() - S(16), center.y() - S(16), S(32), S(32)),
+				Qt::white);
 		} else {
 			p.fillPath(path, QColor(255, 255, 255, 28));
 			p.setPen(QColor(255, 255, 255, 150));

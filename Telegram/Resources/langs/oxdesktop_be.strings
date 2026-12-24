@@ -384,6 +384,10 @@
 "lng_oxd_feed_category_premium" = "Прэміум-эмодзі";
 "lng_oxd_feed_shown_count" = "{shown} з {total}";
 "lng_oxd_player_lyrics_copied" = "Тэкст песні скапіяваны";
+"lng_oxd_player_cover" = "Вокладка альбома";
+"lng_oxd_player_cover_system" = "Адкрываць у сістэмным праглядальніку";
+"lng_oxd_player_cover_system_about" = "Адкрываць вокладкі ў сістэмным праглядальніку. Калі выключана, адкрываць іх у oxDesktop.";
+"lng_oxd_player_cover_failed" = "Не ўдалося захаваць вокладку альбома";
 "lng_oxd_pdf_loading" = "Спампоўванне дакумента";
 "lng_oxd_pdf_failed" = "Не ўдалося адкрыць дакумент";
 "lng_oxd_pdf_open_external" = "Адкрыць у іншай праграме";

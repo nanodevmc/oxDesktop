@@ -2663,6 +2663,17 @@ void PartChats7(SectionBuilder &builder) {
 	};
 
 	builder.addSkip();
+	builder.addSubsectionTitle(tr::lng_oxd_player_cover());
+	builder.card([&] {
+		AddToggle(
+			builder,
+			u"player_cover_system_viewer"_q,
+			tr::lng_oxd_player_cover_system(),
+			{ u"audio"_q, u"cover"_q, u"viewer"_q },
+			tr::lng_oxd_player_cover_system_about());
+	});
+	builder.addDivider();
+	builder.addSkip();
 	builder.addSubsectionTitle(tr::lng_extera_videos());
 	builder.card([&] {
 		AddValueChoice(

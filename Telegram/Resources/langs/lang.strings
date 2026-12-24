@@ -9866,6 +9866,10 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 "lng_oxd_feed_category_premium" = "Premium emoji";
 "lng_oxd_feed_shown_count" = "{shown} of {total}";
 "lng_oxd_player_lyrics_copied" = "Lyrics copied";
+"lng_oxd_player_cover" = "Album cover";
+"lng_oxd_player_cover_system" = "Open in system image viewer";
+"lng_oxd_player_cover_system_about" = "Open audio covers in the system viewer. When off, open them in oxDesktop.";
+"lng_oxd_player_cover_failed" = "Could not save the album cover";
 "lng_oxd_pdf_loading" = "Loading document";
 "lng_oxd_pdf_failed" = "Failed to open the document";
 "lng_oxd_pdf_open_external" = "Open in Another App";
