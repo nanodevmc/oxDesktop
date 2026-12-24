@@ -260,6 +260,8 @@
 "lng_oxd_player_cover_system" = "Открывать в системном просмотрщике";
 "lng_oxd_player_cover_system_about" = "Открывать обложки в системном просмотрщике. Если выключено, обложки открываются в oxDesktop.";
 "lng_oxd_player_cover_failed" = "Не удалось сохранить обложку альбома";
+"lng_oxd_no_administered_chats" = "Нет групп или каналов, где вы администратор";
+"lng_oxd_cache_cleared" = "Кеш очищен";
 "lng_oxd_pdf_loading" = "Загрузка документа";
 "lng_oxd_pdf_failed" = "Не удалось открыть документ";
 "lng_oxd_pdf_open_external" = "Открыть в другом приложении";

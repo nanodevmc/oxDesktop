@@ -63,6 +63,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/widgets/checkbox.h"
 #include "ui/widgets/popup_menu.h"
 #include "ui/widgets/scroll_area.h"
+#include "ui/widgets/buttons.h"
+#include "ui/widgets/tooltip.h"
 #include "ui/widgets/shadow.h"
 #include "ui/wrap/slide_wrap.h"
 #include "ui/delayed_activation.h"
@@ -439,6 +441,18 @@ MainMenu::MainMenu(
 	setupAccounts();
 	setupArchive();
 	setupMenu();
+	if (!controller->session().supportMode()
+		&& !Extera::BotAccount::Is(&controller->session())) {
+		_adminButton.create(this, st::mainMenuAdminButton);
+		_adminButton->setAccessibleName(tr::lng_manage_peer_administrators(tr::now));
+		Ui::InstallTooltip(_adminButton.get(), [] {
+			return tr::lng_manage_peer_administrators(tr::now);
+		});
+		_adminButton->setClickedCallback([=] {
+			ShowAdministratedChats(controller);
+		});
+		_adminButton->show();
+	}
 
 	const auto shadow = Ui::CreateChild<Ui::PlainShadow>(this);
 	widthValue(
@@ -1137,6 +1151,9 @@ void MainMenu::resizeEvent(QResizeEvent *e) {
 }
 
 void MainMenu::updateControlsGeometry() {
+	if (_adminButton) {
+		_adminButton->moveToRight(st::mainMenuAdminRight, st::mainMenuUserpicTop);
+	}
 	_userpicButton->moveToLeft(
 		st::mainMenuUserpicLeft,
 		st::mainMenuUserpicTop);

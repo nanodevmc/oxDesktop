@@ -265,6 +265,8 @@
 "lng_oxd_player_cover_system" = "Abrir en el visor del sistema";
 "lng_oxd_player_cover_system_about" = "Abrir las portadas en el visor del sistema. Si está desactivado, abrirlas en oxDesktop.";
 "lng_oxd_player_cover_failed" = "No se pudo guardar la portada";
+"lng_oxd_no_administered_chats" = "No administras ningún grupo ni canal";
+"lng_oxd_cache_cleared" = "Caché borrada";
 "lng_oxd_pdf_loading" = "Cargando documento";
 "lng_oxd_pdf_failed" = "Error al abrir el documento";
 "lng_oxd_pdf_open_external" = "Abrir en otra app";

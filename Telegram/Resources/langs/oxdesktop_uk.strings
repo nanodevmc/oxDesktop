@@ -388,6 +388,8 @@
 "lng_oxd_player_cover_system" = "Відкривати в системному переглядачі";
 "lng_oxd_player_cover_system_about" = "Відкривати обкладинки в системному переглядачі. Якщо вимкнено, відкривати їх в oxDesktop.";
 "lng_oxd_player_cover_failed" = "Не вдалося зберегти обкладинку альбому";
+"lng_oxd_no_administered_chats" = "Немає груп або каналів, де ви адміністратор";
+"lng_oxd_cache_cleared" = "Кеш очищено";
 "lng_oxd_pdf_loading" = "Завантаження документа";
 "lng_oxd_pdf_failed" = "Не вдалося відкрити документ";
 "lng_oxd_pdf_open_external" = "Відкрити в іншому застосунку";
