@@ -2193,6 +2193,7 @@ void PartAppearance4(SectionBuilder &builder) {
 			.onClick = [=] { ChooseMonetImage(controller); },
 		});
 		AddToggle(builder, u"rounded_menu_panels"_q, tr::lng_oxd_rounded_menu_panels());
+		AddToggle(builder, u"menu_item_separators"_q, tr::lng_oxd_menu_item_separators());
 		AddToggle(builder, u"ox_md3_glow"_q, tr::lng_oxd_md3_glow());
 		AddSwitchGroup(
 			builder,

@@ -25,6 +25,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 
 #include "ui/widgets/checkbox.h"
 #include "ui/layers/layer_widget.h"
+#include "ui/widgets/menu/menu.h"
 
 #include "oxdesk/oxdesk_config.h"
 #include "oxdesk/oxdesk_welcome.h"
@@ -371,6 +372,7 @@ Application::Application()
 	Ui::Integration::Set(&_private->uiIntegration);
 	Extera::Config::Instance().setWorkingDir(cWorkingDir());
 	Ui::SetRoundedLayers(Extera::Bool(u"rounded_menu_panels"_q, true));
+	Ui::Menu::SetItemSeparators(Extera::Bool(u"menu_item_separators"_q, true));
 	Ui::SetMaterialSwitches(Extera::Bool(u"md3_switches"_q));
 	Ui::SetMaterialDesign(Extera::Bool(u"material_design"_q));
 	Ui::SetMaterialMotion(Extera::Bool(u"md3_motion"_q, true));
@@ -402,6 +404,11 @@ Application::Application()
 		u"rounded_menu_panels"_q
 	) | rpl::on_next([](bool enabled) {
 		Ui::SetRoundedLayers(enabled);
+	}, _lifetime);
+	Extera::Config::Instance().boolChanges(
+		u"menu_item_separators"_q
+	) | rpl::on_next([](bool enabled) {
+		Ui::Menu::SetItemSeparators(enabled);
 	}, _lifetime);
 	Extera::Config::Instance().boolChanges(
 		u"md3_switches"_q
