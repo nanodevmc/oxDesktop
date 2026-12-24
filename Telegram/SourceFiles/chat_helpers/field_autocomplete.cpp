@@ -66,6 +66,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "styles/style_widgets.h"
 
 #include <QtWidgets/QApplication>
+#include <algorithm>
 
 namespace ChatHelpers {
 namespace {
@@ -599,9 +600,21 @@ void FieldAutocomplete::updateFiltered(bool resetScroll) {
 			}
 			pushMentionRow(user, Source::GuestChatTopPeer);
 		}
+		const auto idQuery = _channel && _channel->isMegagroup()
+			&& !_channel->canViewMembers()
+			&& !_filter.isEmpty()
+			&& _filter.front() >= u'0' && _filter.front() <= u'9'
+			&& std::all_of(_filter.cbegin(), _filter.cend(), [](QChar ch) {
+				return ch >= u'0' && ch <= u'9';
+			});
+		auto validId = false;
+		const auto requestedId = idQuery ? _filter.toLongLong(&validId) : 0;
 		const auto skipUser = [&](not_null<UserData*> user) {
 			return user->isInaccessible()
-				|| (!listAllSuggestions && filterNotPassedByName(user));
+				|| (idQuery
+					? (!validId || requestedId <= 0
+						|| user->id.value != uint64(requestedId))
+					: (!listAllSuggestions && filterNotPassedByName(user)));
 		};
 		if (_chat) {
 			auto sorted = base::flat_multi_map<TimeId, not_null<UserData*>>();
@@ -638,6 +651,13 @@ void FieldAutocomplete::updateFiltered(bool resetScroll) {
 			const auto owner = &_channel->owner();
 			auto &participants = _channel->session().api().chatParticipants();
 			if (!_channel->canViewMembers()) {
+				if (idQuery && validId && requestedId > 0) {
+					if (const auto user = owner->userLoaded(UserId(requestedId))) {
+						if (!user->isInaccessible()) {
+							pushMentionRow(user, Source::MentionCandidate);
+						}
+					}
+				}
 				if (!info->adminsLoaded) {
 					participants.requestAdmins(_channel);
 				} else {
@@ -672,7 +692,7 @@ void FieldAutocomplete::updateFiltered(bool resetScroll) {
 						pushMentionRow(user, Source::MentionCandidate);
 					}
 				}
-				if (!_filter.isEmpty()) {
+				if (!_filter.isEmpty() && !idQuery) {
 					if (_oxdSearchQuery != _filter) {
 						_oxdSearchQuery = _filter;
 						_oxdSearchUsers.clear();
