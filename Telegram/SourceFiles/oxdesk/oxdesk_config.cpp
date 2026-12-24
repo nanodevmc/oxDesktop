@@ -230,6 +230,7 @@ constexpr auto kSaveDelay = crl::time(1000);
 		{ u"deleted_mark_color"_q, u"#e53935"_q },
 		{ u"deleted_opacity"_q, 30 },
 		{ u"local_audio_player"_q, true },
+		{ u"player_cover_system_viewer"_q, true },
 		{ u"custom_font_enabled"_q, false },
 		{ u"custom_font_family"_q, QString() },
 		{ u"custom_font_path"_q, QString() },

@@ -256,6 +256,10 @@
 "lng_oxd_feed_category_premium" = "Премиум-эмодзи";
 "lng_oxd_feed_shown_count" = "{shown} из {total}";
 "lng_oxd_player_lyrics_copied" = "Текст песни скопирован";
+"lng_oxd_player_cover" = "Обложка альбома";
+"lng_oxd_player_cover_system" = "Открывать в системном просмотрщике";
+"lng_oxd_player_cover_system_about" = "Открывать обложки в системном просмотрщике. Если выключено, обложки открываются в oxDesktop.";
+"lng_oxd_player_cover_failed" = "Не удалось сохранить обложку альбома";
 "lng_oxd_pdf_loading" = "Загрузка документа";
 "lng_oxd_pdf_failed" = "Не удалось открыть документ";
 "lng_oxd_pdf_open_external" = "Открыть в другом приложении";

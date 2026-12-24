@@ -261,6 +261,10 @@
 "lng_oxd_feed_category_premium" = "Emojis premium";
 "lng_oxd_feed_shown_count" = "{shown} de {total}";
 "lng_oxd_player_lyrics_copied" = "Letras copiadas";
+"lng_oxd_player_cover" = "Portada del álbum";
+"lng_oxd_player_cover_system" = "Abrir en el visor del sistema";
+"lng_oxd_player_cover_system_about" = "Abrir las portadas en el visor del sistema. Si está desactivado, abrirlas en oxDesktop.";
+"lng_oxd_player_cover_failed" = "No se pudo guardar la portada";
 "lng_oxd_pdf_loading" = "Cargando documento";
 "lng_oxd_pdf_failed" = "Error al abrir el documento";
 "lng_oxd_pdf_open_external" = "Abrir en otra app";
