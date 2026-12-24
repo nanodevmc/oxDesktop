@@ -149,7 +149,7 @@ void SaveLastPlaybackPosition(
 		+ (state.length % state.frequency) * crl::time(1000) / state.frequency;
 	const auto time = (finished || position >= duration - 1000)
 		? crl::time(0)
-		: std::clamp(position, crl::time(0), duration);
+		: std::clamp<crl::time>(position, 0, duration);
 	const auto &session = document->session();
 	const auto saved = session.local().mediaLastPlaybackPosition(document->id);
 	if (saved != time
