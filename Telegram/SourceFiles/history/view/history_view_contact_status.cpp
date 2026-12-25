@@ -1461,31 +1461,8 @@ void BusinessBotStatus::Bar::paintEvent(QPaintEvent *e) {
 	p.setRenderHint(QPainter::Antialiasing);
 	p.setPen(Qt::NoPen);
 	auto fill = st::historyContactStatusButton.bgColor->c;
-	const auto glass = Extera::Bool(u"ox_md3_glow"_q, true)
-		&& Extera::Bool(u"md3_glass_headers"_q, true);
-	fill.setAlpha(glass ? 124 : 255);
+	fill.setAlpha(255);
 	p.setBrush(fill);
-	p.drawRoundedRect(surface, radius, radius);
-	if (!glass) {
-		return;
-	}
-
-	auto tint = st::windowBgActive->c;
-	tint.setAlpha(14);
-	auto wash = QLinearGradient(surface.topLeft(), surface.bottomLeft());
-	wash.setColorAt(0., tint);
-	tint.setAlpha(0);
-	wash.setColorAt(1., tint);
-	p.setBrush(wash);
-	p.drawRoundedRect(
-		surface.adjusted(1., 1., -1., -1.),
-		std::max(0., radius - 1.),
-		std::max(0., radius - 1.));
-
-	auto outline = st::windowBgActive->c;
-	outline.setAlpha(48);
-	p.setBrush(Qt::NoBrush);
-	p.setPen(QPen(outline, 1.));
 	p.drawRoundedRect(surface, radius, radius);
 }
 

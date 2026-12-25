@@ -23,8 +23,7 @@ namespace Extera {
 [[nodiscard]] inline bool SeeThroughBars() {
 	return Bool(u"material_design"_q)
 		&& Bool(u"ox_md3_chats"_q, true)
-		&& Bool(u"ox_md3_glow"_q, true)
-		&& Bool(u"md3_glass_headers"_q, true);
+		&& Bool(u"ox_md3_glow"_q, true);
 }
 
 inline constexpr auto kSeeThroughDownsample = 4;
@@ -43,15 +42,11 @@ inline void UpdateSeeThroughBandsForItem(
 		itemTop - scrollTop + viewport.y(),
 		widget->width(),
 		itemHeight);
-	const auto top = QRect(0, 0, widget->width(), viewport.y());
 	const auto bottom = QRect(
 		0,
 		viewport.y() + viewport.height(),
 		widget->width(),
 		widget->height() - viewport.y() - viewport.height());
-	if (Bool(u"md3_glass_headers"_q, true)) {
-		widget->update(item.intersected(top));
-	}
 	widget->update(item.intersected(bottom));
 }
 
@@ -237,7 +232,7 @@ inline void PaintSeeThroughBands(
 			target);
 		p.restore();
 	};
-	band(QRect(0, 0, width, viewport.y()), headerSurface, true);
+	Q_UNUSED(headerSurface);
 	band(QRect(
 		0,
 		viewport.y() + viewport.height(),

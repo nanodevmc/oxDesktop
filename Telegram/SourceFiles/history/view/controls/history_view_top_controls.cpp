@@ -90,14 +90,6 @@ rpl::producer<Ui::MessageBarContent> RootViewContent(
 Ui::PinnedBar::BackdropPainter PinnedBarBackdrop(
 		not_null<Window::SessionController*> controller) {
 	return [=](QPainter &p, not_null<QWidget*> widget, QRect target) {
-		if (Extera::SeeThroughBars()
-			&& Extera::Bool(u"md3_glass_headers"_q, true)) {
-			// The chat paints the blurred messages under the bar.
-			auto fill = st::historyPinnedBg->c;
-			fill.setAlpha(118);
-			p.fillRect(target, fill);
-			return;
-		}
 		if (Ui::MaterialDesign()) {
 			p.fillRect(target, st::historyPinnedBg);
 		} else {

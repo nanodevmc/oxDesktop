@@ -553,27 +553,7 @@ void TopBar::paintEvent(QPaintEvent *e) {
 		return;
 	}
 
-	const auto glass = Extera::MaterialHeaders()
-		&& Ui::MaterialProfiles();
-	if (glass) {
-		const auto wrap = dynamic_cast<WrapWidget*>(parentWidget());
-		const auto panel = Ui::RoundedLayers()
-			&& wrap
-			&& (wrap->wrap() == Wrap::Layer);
-		const auto surface = panel
-			? QRectF(rect())
-			: QRectF(rect()).adjusted(
-				st::lineWidth, st::lineWidth, -st::lineWidth, -st::lineWidth);
-		auto color = _st.bg->c;
-		color.setAlpha(190);
-		p.setRenderHint(QPainter::Antialiasing);
-		p.setPen(Qt::NoPen);
-		p.setBrush(color);
-		const auto radius = panel ? 0. : height() / 2.;
-		p.drawRoundedRect(surface, radius, radius);
-		Extera::PaintMaterialWash(p, surface, radius,
-			st::windowActiveTextFg->c);
-	} else if (!_roundRect) {
+	if (!_roundRect) {
 		p.fillRect(e->rect(), _st.bg);
 	} else {
 		_roundRect->paintSomeRounded(

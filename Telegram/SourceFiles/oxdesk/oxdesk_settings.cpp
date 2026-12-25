@@ -2202,7 +2202,6 @@ void PartAppearance4(SectionBuilder &builder) {
 			{
 				{ u"md3_glass_media"_q, &tr::lng_oxd_md3_glass_media },
 				{ u"md3_glass_profiles"_q, &tr::lng_oxd_md3_glass_profiles },
-				{ u"md3_glass_headers"_q, &tr::lng_oxd_md3_glass_headers },
 				{ u"md3_glass_player"_q, &tr::lng_oxd_md3_glass_player },
 			});
 		auto blurPercentValues = std::vector<int>();

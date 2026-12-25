@@ -628,11 +628,8 @@ void TopBarWidget::paintEvent(QPaintEvent *e) {
 			surface.height() / 2.,
 			double(style::ConvertScale(22)));
 		p.setRenderHint(QPainter::Antialiasing);
-		const auto seeThrough = Extera::MaterialHeaders();
 		p.setPen(Qt::NoPen);
-		auto background = st::topBarBg->c;
-		background.setAlpha(seeThrough ? 128 : 255);
-		p.setBrush(background);
+		p.setBrush(st::topBarBg);
 		p.drawRoundedRect(surface, radius, radius);
 		if (topOverride) {
 			auto overrideTint = topOverride->bgColor
@@ -646,13 +643,6 @@ void TopBarWidget::paintEvent(QPaintEvent *e) {
 				surface.adjusted(1., 1., -1., -1.),
 				std::max(0., radius - 1.),
 				std::max(0., radius - 1.));
-		}
-
-		if (seeThrough) {
-			Extera::PaintMaterialWash(p,
-				surface.adjusted(1., 1., -1., -1.),
-				std::max(0., radius - 1.),
-				st::windowActiveTextFg->c);
 		}
 
 		if (topOverride && topOverride->borderColor) {
