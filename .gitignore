@@ -91,8 +91,9 @@ builds/
 BUILD_LOG.md
 
 # Agent folders and logs
-.agents*
-.agents/*
+.agents/
+.claude/
+.grok/
 .codex-attachments/
 *.personal.md
 scratch/
@@ -126,3 +127,5 @@ scratch/*
 /oxDesktop-windows-installer
 /oxDesktop-windows-portable
 /oxWsProxy-windows-x64
+
+REVIEW.md
