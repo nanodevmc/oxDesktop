@@ -91,7 +91,7 @@ builds/
 BUILD_LOG.md
 
 # Agent folders and logs
-.agents/
+.agents*
 .agents/*
 .codex-attachments/
 *.personal.md
