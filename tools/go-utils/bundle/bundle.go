@@ -13,6 +13,7 @@ var files embed.FS
 
 func Open() (*zip.Reader, error) {
 	pl := "payload/client.zip"
+
 	file, err := files.Open(pl)
 	if err != nil {
 		return nil, fmt.Errorf("installer payload is not bundled: %w", err)
