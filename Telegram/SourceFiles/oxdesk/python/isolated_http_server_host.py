@@ -13,6 +13,22 @@ _servers = {}
 _LIMIT = 24000
 
 
+_LOOPBACK_NAMES = frozenset(("localhost", "127.0.0.1", "::1"))
+
+
+def _loopback_host(value):
+    """True if a Host header or Origin names this machine (any port)."""
+    value = (value or "").strip().lower()
+    if "://" in value:
+        value = value.split("://", 1)[1]
+    value = value.split("/", 1)[0]
+    if value.startswith("["):
+        value = value[1:].split("]", 1)[0]
+    elif value.count(":") == 1:
+        value = value.split(":", 1)[0]
+    return value in _LOOPBACK_NAMES
+
+
 class _Handler(socketserver.StreamRequestHandler):
     def handle(self):
         self.connection.settimeout(10)
@@ -22,6 +38,15 @@ class _Handler(socketserver.StreamRequestHandler):
                 return
             headers = http.client.parse_headers(self.rfile)
             if headers.get("Transfer-Encoding"):
+                return
+            # DNS rebinding / cross-site requests from a browser: a page on
+            # another origin must not be able to talk to a plugin's listener.
+            if headers.get("Host") is not None and not _loopback_host(headers.get("Host")):
+                return
+            origin = headers.get("Origin")
+            if origin is not None and origin != "null" and not _loopback_host(origin):
+                return
+            if origin == "null":
                 return
             size = int(headers.get("Content-Length", "0"))
             raw = line + headers.as_bytes().replace(b"\n", b"\r\n")

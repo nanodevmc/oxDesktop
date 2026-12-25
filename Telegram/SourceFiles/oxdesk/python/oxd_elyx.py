@@ -296,6 +296,33 @@ def _wheel_path_has_loaded_modules(path):
     return False
 
 
+_MAX_ARCHIVE_FILES = 20000
+_MAX_ARCHIVE_BYTES = 1024 * 1024 * 1024
+
+
+def _check_archive_limits(infos, what="archive"):
+    """Refuse zip bombs: bound file count and total declared size."""
+    infos = list(infos)
+    if len(infos) > _MAX_ARCHIVE_FILES:
+        raise ElyxError("%s has too many files (%d)" % (what, len(infos)))
+    total = sum(max(0, int(getattr(i, "file_size", 0) or 0)) for i in infos)
+    if total > _MAX_ARCHIVE_BYTES:
+        raise ElyxError("%s is too large when unpacked (%d bytes)" % (what, total))
+
+
+def _copy_limited(source, out, limit):
+    """Copy at most `limit` bytes; the declared size in a header can lie."""
+    copied = 0
+    while True:
+        chunk = source.read(65536)
+        if not chunk:
+            return copied
+        copied += len(chunk)
+        if copied > limit:
+            raise ElyxError("archive member exceeds its declared size")
+        out.write(chunk)
+
+
 def extract(path, plugin_id):
     root = plugin_root(plugin_id)
     stamp = os.path.join(root, ".oxd_stamp")
@@ -311,6 +338,7 @@ def extract(path, plugin_id):
     os.makedirs(root, exist_ok=True)
     real_root = os.path.realpath(root)
     with _open_archive(path) as archive:
+        _check_archive_limits(archive.infolist())
         for info in archive.infolist():
             name = info.filename.replace("\\", "/")
             if name.startswith("/") or ".." in name.split("/") or ":" in name:
@@ -323,7 +351,7 @@ def extract(path, plugin_id):
                 continue
             os.makedirs(os.path.dirname(target), exist_ok=True)
             with archive.open(info) as source, open(target, "wb") as out:
-                shutil.copyfileobj(source, out)
+                _copy_limited(source, out, max(0, int(info.file_size)))
     with open(stamp, "w", encoding="utf-8") as f:
         f.write(digest)
     return root
@@ -388,6 +416,7 @@ def _install_wheels(context):
         try:
             with zipfile.ZipFile(wheel_path) as wheel:
                 root = os.path.realpath(staging)
+                _check_archive_limits(wheel.infolist(), "wheel")
                 for member in wheel.infolist():
                     relative = member.filename.replace("\\", "/")
                     parts = relative.split("/")
