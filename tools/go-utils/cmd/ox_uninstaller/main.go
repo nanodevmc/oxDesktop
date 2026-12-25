@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/nanodevmc/oxdesktop/tools/go-utils/installer"
+	"github.com/nanodevmc/oxDesktop/tools/go-utils/installer"
 )
 
 func main() {
