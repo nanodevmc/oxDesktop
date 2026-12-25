@@ -1,5 +1,4 @@
-/* oxDesktop Python runtime strings (English source) */
-/* Placeholders in {braces} are filled by Python str.format(). */
+/* oxDesktop Python runtime strings (be) */
 "ox_py_sandbox_net_title" = "Доступ да інтэрнэту";
 "ox_py_sandbox_net_text" = "Плагін «{name}» запрашвае падключэнне да {target}.";
 "ox_py_sandbox_net_always" = "Дазволіць заўсёды";
