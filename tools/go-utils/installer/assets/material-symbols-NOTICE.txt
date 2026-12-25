@@ -1,0 +1,6 @@
+Material Symbols Sharp
+Copyright 2024 Google LLC. All Rights Reserved.
+Licensed under the Apache License, Version 2.0. See material-symbols-LICENSE.txt.
+
+Subset of the font distributed by google_material_symbols 0.3.1, containing
+the Send and Code glyphs used by the installer.
