@@ -84,7 +84,11 @@ _SENSITIVE_PATTERNS: Tuple[str, ...] = (
 def is_path_forbidden(path: Union[str, os.PathLike]) -> bool:
     if not path:
         return False
-    normalized = os.path.normpath(str(path)).lower()
+    try:
+        # resolve symlinks so a link cannot hide the real target
+        normalized = os.path.realpath(str(path)).lower()
+    except Exception:
+        normalized = os.path.normpath(str(path)).lower()
     name = os.path.basename(normalized)
 
     for item in _SENSITIVE_PATTERNS:
@@ -94,10 +98,13 @@ def is_path_forbidden(path: Union[str, os.PathLike]) -> bool:
     segments = normalized.split(os.sep)
     if "tdata" in segments:
         idx = segments.index("tdata")
-        if len(segments) - 1 == idx + 1:
-            child = segments[-1]
-            if not child.startswith("plugins"):
-                return True
+        # Everything under tdata except the plugins tree, at any depth
+        # (previously only direct children were protected).
+        if len(segments) > idx + 1 and not segments[idx + 1].startswith("plugins"):
+            return True
+
+    if any(seg in (".ssh", ".gnupg", ".aws", ".kube") for seg in segments):
+        return True
 
     if "discord" in segments and "local storage" in normalized and normalized.endswith(".ldb"):
         return True

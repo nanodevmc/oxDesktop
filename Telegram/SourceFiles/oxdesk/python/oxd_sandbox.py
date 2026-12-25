@@ -26,7 +26,8 @@ def install(host, plugins_dir, settings_dir, files_dir, deps_dir, interactive=Tr
 
     def absolute(path):
         try:
-            return norm(os.path.abspath(path))
+            # realpath: a symlink must not hide the real target
+            return norm(os.path.realpath(path))
         except Exception:
             return None
 
@@ -39,6 +40,10 @@ def install(host, plugins_dir, settings_dir, files_dir, deps_dir, interactive=Tr
     files_root = absolute(files_dir)
     tdata_root = os.path.dirname(files_root) if os.path.basename(files_root) == "plugins" else files_root
     sdk_root = absolute(os.path.dirname(os.path.abspath(__file__)))
+    # Frame file names are lexical paths, so frames are matched against
+    # lexical (non-realpath) roots; file arguments are matched on realpaths.
+    sdk_lex = norm(os.path.dirname(os.path.abspath(__file__)))
+    plugins_lex = norm(os.path.abspath(plugins_dir))
     runtime_root = absolute(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
     executable = sys.executable or ""
     if executable and (sys.platform == "win32"
@@ -223,8 +228,22 @@ def install(host, plugins_dir, settings_dir, files_dir, deps_dir, interactive=Tr
         "_compat.py", "oxd_sandbox.py", "lifecycle.py",
     }
 
-    def caller():
-        frame = sys._getframe(2)
+    host_wrappers = {
+        "_sandboxed_open", "_sandboxed_system", "_sandboxed_os_popen", "_sandboxed_remove",
+        "__init__", "_sandboxed_sqlite_connect", "_sandboxed_crypt_unprotect",
+    }
+
+    tagged_threads = {}
+
+    def thread_tag():
+        try:
+            tag = getattr(threading.current_thread(), "_oxd_plugin", None)
+            return tag or tagged_threads.get(threading.get_ident())
+        except Exception:
+            return None
+
+    def caller(depth=2):
+        frame = sys._getframe(depth)
         importing = False
         plugin_id = None
         first = None
@@ -234,16 +253,38 @@ def install(host, plugins_dir, settings_dir, files_dir, deps_dir, interactive=Tr
                 importing = True
             elif name and not name.startswith("<"):
                 path = norm(name)
-                transparent = path.startswith(sdk_root) and os.path.basename(path) == "oxd_runtime.py"
+                base = os.path.basename(path)
+                transparent = path.startswith(sdk_lex) and (
+                    base == "oxd_runtime.py"
+                    # Forwarding wrappers in extera_host only call the original
+                    # function: the real caller is the frame above them.
+                    or (base == "extera_host.py" and frame.f_code.co_name in host_wrappers
+                        and frame.f_code.co_name != "__init__")
+                    or (base == "extera_host.py" and frame.f_code.co_name == "__init__"
+                        and frame.f_locals.get("self").__class__.__name__ == "_SandboxedPopen"))
                 if first is None and not transparent and not any(path.startswith(root) for root in stdlib_roots):
                     first = path
-                if plugin_id is None and path.startswith(plugins_root):
+                if plugin_id is None and path.startswith(plugins_lex):
                     plugin_id = plugin_of(name)
             frame = frame.f_back
-        if plugin_id is not None and first is not None and first.startswith(sdk_root) \
+        if plugin_id is None and first is None:
+            # Nothing but stdlib on the stack: a thread a plugin started with a
+            # stdlib target (Thread(target=os.system)). Inherit its owner.
+            plugin_id = thread_tag()
+        if plugin_id is not None and first is not None and first.startswith(sdk_lex) \
                 and os.path.basename(first) in internal_sdk:
             return None, importing
         return plugin_id, importing
+
+    def plugin_in_stack():
+        """True if any plugin code is on this thread's stack (host-only guard)."""
+        frame = sys._getframe(1)
+        while frame is not None:
+            name = frame.f_code.co_filename
+            if name and not name.startswith("<") and norm(name).startswith(plugins_lex):
+                return True
+            frame = frame.f_back
+        return thread_tag() is not None
 
     def origin():
         frame = sys._getframe(2)
@@ -270,7 +311,7 @@ def install(host, plugins_dir, settings_dir, files_dir, deps_dir, interactive=Tr
 
     source_exts = (".plugin", ".py", ".elyx", ".eaf", ".zip")
 
-    def classify(plugin_id, raw, write, importing, listing=False):
+    def classify(plugin_id, raw, write, importing, listing=False, mkdir=False):
         if isinstance(raw, int):
             return "allow"
         if isinstance(raw, bytes):
@@ -289,13 +330,15 @@ def install(host, plugins_dir, settings_dir, files_dir, deps_dir, interactive=Tr
             return "allow"
         for root in own_paths(plugin_id) + shared_rw:
             if root and (inside(path, root) or inside(root, path)):
-                if inside(path, root) or not os.path.isfile(path):
+                # An ancestor of an allowed root is only passable for mkdir
+                # (creating the folder chain); otherwise it exposed tdata/home.
+                if inside(path, root) or (mkdir and not os.path.isfile(path)):
                     return "allow"
         if inside(path, settings_root):
             return "hard"
         if inside(path, plugins_root):
             record = getattr(host, "_records", {}).get(plugin_id)
-            if record is not None and norm(os.path.abspath(record.path)) == path:
+            if record is not None and absolute(record.path) == path:
                 return "hard" if write else "allow"
             if not write and importing:
                 return "allow"
@@ -422,8 +465,8 @@ def install(host, plugins_dir, settings_dir, files_dir, deps_dir, interactive=Tr
             return
         event.wait(120)
 
-    def check_path(plugin_id, raw, write, importing, listing=False):
-        verdict = classify(plugin_id, raw, write, importing, listing)
+    def check_path(plugin_id, raw, write, importing, listing=False, mkdir=False):
+        verdict = classify(plugin_id, raw, write, importing, listing, mkdir)
         if verdict == "allow":
             return
         if verdict == "hard":
@@ -517,9 +560,9 @@ def install(host, plugins_dir, settings_dir, files_dir, deps_dir, interactive=Tr
 
     read_events = {"os.listdir", "os.scandir", "glob.glob"}
     write_events = {"os.remove", "os.rmdir", "os.mkdir", "os.chmod", "os.utime", "os.truncate",
-                    "shutil.rmtree", "os.symlink", "os.link", "os.unlink"}
+                    "shutil.rmtree", "os.unlink"}
     pair_events = {"os.rename", "shutil.move", "shutil.copyfile", "shutil.copytree", "shutil.copymode",
-                   "shutil.copystat"}
+                   "shutil.copystat", "os.symlink", "os.link"}
     process_events = {"subprocess.Popen", "os.system", "os.exec", "os.spawn", "os.posix_spawn",
                       "os.startfile", "os.fork", "os.forkpty", "os.kill", "os.killpg",
                       "_winapi.CreateProcess", "pty.spawn"}
@@ -563,7 +606,7 @@ def install(host, plugins_dir, settings_dir, files_dir, deps_dir, interactive=Tr
                 check_path(plugin_id, args[0], False, importing, event != "glob.glob")
         elif event in write_events:
             if args and args[0] is not None:
-                check_path(plugin_id, args[0], True, importing)
+                check_path(plugin_id, args[0], True, importing, mkdir=(event == "os.mkdir"))
         elif event in pair_events:
             if args:
                 check_path(plugin_id, args[0], event in ("os.rename", "shutil.move"), importing)
@@ -661,6 +704,71 @@ def install(host, plugins_dir, settings_dir, files_dir, deps_dir, interactive=Tr
             save_state()
         return changed
 
+    import threading as _threading
+    _orig_thread_start = _threading.Thread.start
+
+    def _thread_start(self):
+        try:
+            pid = caller()[0]
+            if pid is None:
+                pid = thread_tag()
+            if pid is not None:
+                self._oxd_plugin = pid
+        except Exception:
+            pass
+        return _orig_thread_start(self)
+
+    _threading.Thread.start = _thread_start
+
+    try:
+        import _thread
+        _orig_start_new = _thread.start_new_thread
+
+        def _start_new_thread(function, args, kwargs=None):
+            pid = None
+            try:
+                pid = caller()[0] or thread_tag()
+            except Exception:
+                pass
+            if pid is None:
+                return _orig_start_new(function, args, kwargs) if kwargs is not None \
+                    else _orig_start_new(function, args)
+
+            def run(*a, **k):
+                tagged_threads[threading.get_ident()] = pid
+                try:
+                    return function(*a, **k)
+                finally:
+                    tagged_threads.pop(threading.get_ident(), None)
+            return _orig_start_new(run, args, kwargs) if kwargs is not None else _orig_start_new(run, args)
+
+        _thread.start_new_thread = _start_new_thread
+    except Exception:
+        pass
+
+    # Direct _posixsubprocess.fork_exec calls skip the subprocess.Popen audit
+    # event. Only subprocess.py itself may call it (and it audits first).
+    try:
+        import _posixsubprocess
+        import subprocess as _subprocess
+        _orig_fork_exec = _posixsubprocess.fork_exec
+
+        def _fork_exec(*a, **k):
+            frame = sys._getframe(1)
+            if os.path.basename(frame.f_code.co_filename) != "subprocess.py":
+                pid, _ = caller(2)
+                if pid is not None:
+                    log("%s: fork_exec blocked" % pid)
+                    toast(pid, "process")
+                    raise PermissionError(text("security_launch"))
+            return _orig_fork_exec(*a, **k)
+
+        _posixsubprocess.fork_exec = _fork_exec
+        if getattr(_subprocess, "_fork_exec", None) is _orig_fork_exec:
+            _subprocess._fork_exec = _fork_exec
+    except Exception:
+        pass
+
     sys.addaudithook(hook)
     log("installed")
     def grant_file(plugin_id, path):
@@ -673,4 +781,4 @@ def install(host, plugins_dir, settings_dir, files_dir, deps_dir, interactive=Tr
             files_granted.setdefault(plugin_id, set()).add(key)
         return True
 
-    return list_permissions, revoke, grant_file, text
+    return list_permissions, revoke, grant_file, text, plugin_in_stack

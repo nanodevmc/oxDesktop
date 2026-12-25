@@ -617,6 +617,27 @@ def file_sha256(path):
     return digest.hexdigest()
 
 
+def _host_only(what):
+    """Trust/install decisions belong to the user (UI -> C++ dispatcher).
+    Refuse them when any plugin code is on the stack."""
+    plugin_on_stack = False
+    try:
+        plugin_on_stack = bool(_sandbox_api and len(_sandbox_api) > 4 and _sandbox_api[4]())
+    except Exception:
+        pass
+    if plugin_on_stack or is_in_plugin_context():
+        log("host-only call %s refused: plugin code on stack" % what)
+        raise PermissionError("%s is not available to plugins" % what)
+
+
+def _revoke_all(plugin_id):
+    try:
+        if _sandbox_api is not None and len(_sandbox_api) > 1:
+            _sandbox_api[1](str(plugin_id), "all", None)
+    except Exception as e:
+        log("permission revoke failed: %s" % e)
+
+
 def _trusted_path():
     return os.path.join(SETTINGS_DIR, "_trusted.json")
 
@@ -633,6 +654,7 @@ def _trusted_hashes():
 
 
 def _add_trusted(digest):
+    _host_only("_add_trusted")
     hashes = _trusted_hashes()
     if digest in hashes:
         return
@@ -671,6 +693,7 @@ def _forced_hashes():
 
 
 def _add_forced(digest):
+    _host_only("_add_forced")
     hashes = _forced_hashes()
     if not digest or digest in hashes:
         return
@@ -2097,6 +2120,7 @@ def _view_seek_event(args):
 
 
 def _install(args):
+    _host_only("_install")
     import shutil
     import capability_scan
     path = args["path"]
@@ -2109,6 +2133,13 @@ def _install(args):
     target = os.path.join(PLUGINS_DIR, meta["id"] + extension)
     old = _records.get(meta["id"])
     if old:
+        # A replacement under the same ID is a different program: it must not
+        # inherit what the user granted to the previous code.
+        try:
+            if file_sha256(old.path) != file_sha256(path):
+                _revoke_all(old.id)
+        except Exception:
+            _revoke_all(old.id)
         # Do not let an install replace the Record while its previous worker
         # is still being torn down. Otherwise the completion callback loses
         # ownership identity and the new worker can overlap the old process.
@@ -2145,6 +2176,8 @@ def _install(args):
 
 
 def _delete(args):
+    _host_only("_delete")
+    _revoke_all(args.get("id"))
     record = _records.pop(args["id"], None)
     if not record:
         return False
@@ -2267,6 +2300,7 @@ def _alert_click(args):
 
 
 def _force_install(args):
+    _host_only("_force_install")
     path = args.get("path")
     if not path:
         return {"error": "missing plugin path"}
@@ -2282,6 +2316,7 @@ def _force_install(args):
 
 
 def _trust(args):
+    _host_only("_trust")
     path = args.get("path")
     digest = args.get("hash") or (file_sha256(path) if path else None)
     if digest:
@@ -2294,6 +2329,7 @@ def _is_trusted(args):
 
 
 def _set_unknown_sources(args):
+    _host_only("_set_unknown_sources")
     global _unknown_allowed
     _unknown_allowed = bool(args.get("enabled"))
     for record in list(_records.values()):
