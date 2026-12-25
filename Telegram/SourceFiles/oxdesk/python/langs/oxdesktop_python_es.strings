@@ -1,4 +1,5 @@
-/* oxDesktop Python runtime strings (es) */
+/* oxDesktop Python runtime strings (English source) */
+/* Placeholders in {braces} are filled by Python str.format(). */
 "ox_py_sandbox_net_title" = "Acceso a Internet";
 "ox_py_sandbox_net_text" = "El plugin «{name}» solicita conectarse a {target}.";
 "ox_py_sandbox_net_always" = "Permitir siempre";

@@ -1,4 +1,5 @@
-/* oxDesktop Python runtime strings (ru) */
+/* oxDesktop Python runtime strings (English source) */
+/* Placeholders in {braces} are filled by Python str.format(). */
 "ox_py_sandbox_net_title" = "Доступ в интернет";
 "ox_py_sandbox_net_text" = "Плагин «{name}» запрашивает подключение к {target}.";
 "ox_py_sandbox_net_always" = "Разрешить всегда";
@@ -33,9 +34,7 @@
 "ox_py_worker_exited" = "Изолированный процесс плагина завершился.";
 "ox_py_requirements_failed" = "Не удалось установить зависимости плагина: {problems}";
 "ox_py_worker_still_stopping" = "Предыдущий процесс плагина ещё завершается. Попробуйте установить ещё раз.";
-
 "ox_py_isolation_runtime_unverified" = "Песочница плагинов {platform} отключена до завершения системных проверок безопасности.";
-
 "ox_py_auto_isolation_disabled" = "Автоматическая изоляция отключена в настройках плагинов.";
 "ox_py_iso_android" = "Android-интерфейс и Java-классы ({items}): в песочнице нет Android-окон";
 "ox_py_iso_telegram" = "Внутренние классы Telegram ({items})";
