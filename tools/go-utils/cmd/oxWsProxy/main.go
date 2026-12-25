@@ -6,7 +6,7 @@ import (
 	"os"
 	"os/signal"
 
-	"github.com/nanodevmc/oxdesktop/tools/go-utils/proxy"
+	"github.com/nanodevmc/oxDesktop/tools/go-utils/proxy"
 )
 
 func main() {
