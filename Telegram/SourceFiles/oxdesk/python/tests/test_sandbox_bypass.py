@@ -96,6 +96,31 @@ class SandboxBypassTests(unittest.TestCase):
                 -1, -1, -1, -1, -1, False, False, False, None, None, None, -1, None, False)
         """), "blocked:PermissionError")
 
+    def test_udp_sendto_to_unapproved_host_is_blocked(self):
+        self.assertEqual(scenario("""
+            import socket
+            s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+            s.sendto(b'x', ('192.0.2.1', 9))
+        """), "blocked:PermissionError")
+
+    def test_udp_sendto_loopback_still_allowed(self):
+        self.assertTrue(scenario("""
+            import socket
+            s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+            s.sendto(b'x', ('127.0.0.1', 9))
+            R = 'sent'
+        """).startswith("passed"))
+
+    def test_plugin_thread_cannot_read_secret_env(self):
+        result = scenario("""
+            import os, threading
+            seen = []
+            t = threading.Thread(target=lambda: seen.append(os.environ.get('GH_TOKEN')))
+            t.start(); t.join()
+            R = repr(seen)
+        """, setup="os.environ['GH_TOKEN'] = 'FAKE-SECRET'")
+        self.assertEqual(result, "passed:[None]")
+
     def test_plugin_cannot_self_trust(self):
         self.blocked("""
             import extera_host
