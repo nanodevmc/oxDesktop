@@ -576,6 +576,53 @@ def _scan_imports(source: str) -> Dict[str, List[str]]:
     return detected
 
 
+_OS_PROCESS_CALLS = frozenset((
+    "system", "popen", "startfile", "fork", "forkpty", "kill", "killpg", "posix_spawn", "posix_spawnp",
+    "execl", "execle", "execlp", "execlpe", "execv", "execve", "execvp", "execvpe",
+    "spawnl", "spawnle", "spawnlp", "spawnlpe", "spawnv", "spawnve", "spawnvp", "spawnvpe",
+))
+_IMPORT_FUNCS = frozenset(("__import__", "import_module"))
+
+
+def _add(detected: Dict[str, List[str]], perm_key: str, label: str) -> None:
+    bucket = detected.setdefault(perm_key, [])
+    if label not in bucket:
+        bucket.append(label)
+
+
+def _scan_calls(source: str) -> Dict[str, List[str]]:
+    """AST checks that the substring patterns and import scan miss:
+    os.system()/popen(), importlib.import_module("ctypes"), dynamic imports."""
+    detected: Dict[str, List[str]] = {}
+    try:
+        tree = ast.parse(source)
+    except Exception:
+        return detected
+    os_names = {"os", "posix", "nt"}
+    for node in ast.walk(tree):
+        if isinstance(node, ast.ImportFrom) and node.module in ("os", "posix", "nt") and not node.level:
+            for alias in node.names:
+                if alias.name in _OS_PROCESS_CALLS:
+                    _add(detected, PERM_NATIVE, "os." + alias.name)
+        if not isinstance(node, ast.Call):
+            continue
+        func = node.func
+        name = func.attr if isinstance(func, ast.Attribute) else func.id if isinstance(func, ast.Name) else ""
+        if (isinstance(func, ast.Attribute) and isinstance(func.value, ast.Name)
+                and func.value.id in os_names and name in _OS_PROCESS_CALLS):
+            _add(detected, PERM_NATIVE, "os." + name)
+        if name in _IMPORT_FUNCS and node.args:
+            first = node.args[0]
+            if isinstance(first, ast.Constant) and isinstance(first.value, str):
+                matched = _KNOWN_IMPORT_SCOPES.get(first.value.split(".")[0])
+                if matched:
+                    _add(detected, matched[0], matched[1])
+            else:
+                # the module name is computed at run time: cannot be judged
+                _add(detected, PERM_NATIVE, "dynamic import")
+    return detected
+
+
 def _merge_dictionaries(dest: Dict[str, List[str]], src: Dict[str, List[str]]) -> None:
     for key, values in src.items():
         bucket = dest.setdefault(key, [])
@@ -593,6 +640,7 @@ def _scan_source_string(source: str) -> Dict[str, List[str]]:
                 bucket.append(ev)
 
     _merge_dictionaries(findings, _scan_imports(source))
+    _merge_dictionaries(findings, _scan_calls(source))
     obf = _detect_obfuscation(source)
     if obf:
         findings[KEY_OBFUSCATION] = obf

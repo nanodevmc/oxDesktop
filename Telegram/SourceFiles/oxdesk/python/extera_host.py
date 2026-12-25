@@ -194,9 +194,26 @@ class _ShieldedEnviron:
     def __len__(self):
         return len(self.keys())
 
+    def copy(self):
+        return dict(self.items())
+
+    def __repr__(self):
+        return "environ(%r)" % (dict(self.items()),)
+
+
+def _plugin_thread():
+    """True on a thread a plugin started (oxd_sandbox tags it), where the
+    callback stack is empty and is_in_plugin_context() alone is False."""
+    try:
+        return getattr(threading.current_thread(), "_oxd_plugin", None) is not None
+    except Exception:
+        return False
+
+
 def _install_environment_shield():
     if not isinstance(os.environ, _ShieldedEnviron):
-        os.environ = _ShieldedEnviron(os.environ, is_in_plugin_context)
+        os.environ = _ShieldedEnviron(
+            os.environ, lambda: is_in_plugin_context() or _plugin_thread())
 
 _install_environment_shield()
 

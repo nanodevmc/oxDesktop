@@ -502,6 +502,24 @@ def install(host, plugins_dir, settings_dir, files_dir, deps_dir, interactive=Tr
         except ValueError:
             return False
 
+    shared_hosting_suffixes = frozenset((
+        "github.io", "gitlab.io", "pages.dev", "workers.dev", "vercel.app", "netlify.app",
+        "herokuapp.com", "blogspot.com", "cloudfront.net", "amazonaws.com", "azurewebsites.net",
+        "firebaseapp.com", "web.app", "ngrok.io", "ngrok-free.app", "trycloudflare.com",
+        "repl.co", "glitch.me", "onrender.com", "fly.dev", "railway.app", "r2.dev",
+        "appspot.com", "run.app", "githubusercontent.com", "s3.amazonaws.com",
+    ))
+
+    def resolves_to(domain, target):
+        """True if `target` is one of the addresses `domain` resolves to."""
+        try:
+            import socket as _socket
+            infos = _socket.getaddrinfo(domain, None)
+            wanted = ipaddress.ip_address(str(target).strip("[]").split("%")[0])
+            return any(ipaddress.ip_address(i[4][0].split("%")[0]) == wanted for i in infos)
+        except Exception:
+            return False
+
     def domain_key(host_name):
         name = str(host_name or "").strip("[]").lower().rstrip(".")
         try:
@@ -510,6 +528,10 @@ def install(host, plugins_dir, settings_dir, files_dir, deps_dir, interactive=Tr
         except ValueError:
             pass
         parts = name.split(".")
+        # Shared hosting: every customer lives under the same registrable
+        # domain, so allowing "github.io" would allow every GitHub page.
+        if len(parts) > 2 and ".".join(parts[-2:]) in shared_hosting_suffixes:
+            return ".".join(parts[-3:])
         if len(parts) > 2 and parts[-2] in ("co", "com", "org", "net", "gov", "edu", "ac") and len(parts[-1]) == 2:
             return ".".join(parts[-3:])
         return ".".join(parts[-2:]) if len(parts) >= 2 else name
@@ -571,7 +593,7 @@ def install(host, plugins_dir, settings_dir, files_dir, deps_dir, interactive=Tr
                  "gc.get_objects", "gc.get_referrers", "gc.get_referents", "sys._current_frames",
                  "sys.addaudithook", "cpython.PyInterpreterState_Clear", "os.chdir", "os.chroot"}
     watched = read_events | write_events | pair_events | process_events | internals | {
-        "open", "import", "sqlite3.connect", "socket.getaddrinfo", "socket.connect", "socket.bind", "socket.gethostbyname",
+        "open", "import", "sqlite3.connect", "socket.getaddrinfo", "socket.connect", "socket.sendto", "socket.sendmsg", "socket.bind", "socket.gethostbyname",
         "socket.gethostbyname_ex", "socket.getnameinfo", "urllib.Request", "http.client.connect",
         "winreg.CreateKey", "winreg.SetValue", "winreg.DeleteKey", "winreg.DeleteValue",
         "winreg.SaveKey", "winreg.LoadKey", "winreg.ConnectRegistry"}
@@ -666,8 +688,23 @@ def install(host, plugins_dir, settings_dir, files_dir, deps_dir, interactive=Tr
                 target = str(address[0])
                 if is_local_host(target):
                     return
+                # A recent allowed lookup only covers the addresses that domain
+                # really resolves to, not any IP the plugin picks afterwards.
                 last = getattr(recent_dns, "domain", None)
-                if last and time.time() - last[1] < 60:
+                if last and time.time() - last[1] < 60 and resolves_to(last[0], target):
+                    return
+                check_net(plugin_id, target)
+        elif event in ("socket.sendto", "socket.sendmsg"):
+            # UDP needs no connect(): sendto() goes straight to the address.
+            address = args[1] if len(args) > 1 else None
+            if event == "socket.sendmsg" and not isinstance(address, tuple):
+                return
+            if isinstance(address, tuple) and address:
+                target = str(address[0])
+                if is_local_host(target):
+                    return
+                last = getattr(recent_dns, "domain", None)
+                if last and time.time() - last[1] < 60 and resolves_to(last[0], target):
                     return
                 check_net(plugin_id, target)
         elif event == "socket.bind":
