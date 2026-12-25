@@ -1,4 +1,4 @@
-module github.com/nanodevmc/oxDesktop/go-utils
+module github.com/nanodevmc/oxDesktop/tools/go-utils
 
 go 1.24.0
 
