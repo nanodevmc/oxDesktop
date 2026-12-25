@@ -830,11 +830,6 @@ void TopBar::paintEvent(QPaintEvent *e) {
 		? _groupBrush
 		: (_muted ? st::callBarBgMuted : st::callBarBg);
 	p.fillRect(e->rect(), std::move(brush));
-	if (Extera::MaterialHeaders()) {
-		Extera::PaintMaterialWash(p, QRectF(rect()).adjusted(
-			st::lineWidth, st::lineWidth, -st::lineWidth, -st::lineWidth),
-			height() / 2., st::windowActiveTextFg->c);
-	}
 
 	if (_userpicsWidth) {
 		const auto size = st::groupCallTopBarUserpics.size;
