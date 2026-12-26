@@ -272,7 +272,7 @@ func (s *dialogState) drawControl(ptr unsafe.Pointer) bool {
 	id := int(item.controlID)
 	r := item.rect
 	background := uintptr(canvasBackground)
-	if id == idBrowse || id == idLanguage {
+	if id == idBrowse || id == idLanguage || id == idTelegram || id == idGitHub || id >= idVerify && id <= idInstall || id == idCancel {
 		background = canvasSurface
 	}
 	brush := canvasCall(canvasGDI, "CreateSolidBrush", background)
@@ -297,7 +297,7 @@ func (s *dialogState) drawControl(ptr unsafe.Pointer) bool {
 		return true
 	}
 	if id == idTelegram || id == idGitHub {
-		color := mixColor(canvasMuted, canvasAccent, s.hover[id])
+		color := mixColor(canvasSecondary, canvasAccent, s.hover[id])
 		icon := rune(0xe163)
 		if id == idGitHub {
 			icon = 0xe86f
@@ -308,7 +308,7 @@ func (s *dialogState) drawControl(ptr unsafe.Pointer) bool {
 			s.materialIcon(item.dc, iconRect, icon, color)
 			r.left += int32(s.scale(22))
 		}
-		s.text(item.dc, r, controlText(item.window), 11, 400, color, drawLeft)
+		s.text(item.dc, r, controlText(item.window), 12, 400, color, drawLeft)
 		return true
 	}
 	fill := mixColor(canvasHover, 0x41352a, s.hover[id])
@@ -321,12 +321,32 @@ func (s *dialogState) drawControl(ptr unsafe.Pointer) bool {
 		fill = 0x1a44de
 	}
 	s.round(item.dc, r, controlRadius, fill, border)
-	size := 13
+	size := 14
 	if id == idBrowse || id == idLanguage {
-		size = 11
+		size = 12
 	}
 	s.text(item.dc, r, controlText(item.window), size, 600, canvasText, drawCenter)
+	if item.state&0x10 != 0 && item.state&0x200 == 0 {
+		focus := r
+		inset := int32(s.scale(4))
+		focus.left += inset
+		focus.top += inset
+		focus.right -= inset
+		focus.bottom -= inset
+		uiCall("DrawFocusRect", item.dc, uintptr(unsafe.Pointer(&focus)))
+	}
 	return true
+}
+
+func (s *dialogState) checkMark(dc uintptr, box uiRect) {
+	pen := canvasCall(canvasGDI, "CreatePen", 0, uintptr(s.scale(2)), canvasText)
+	old := canvasCall(canvasGDI, "SelectObject", dc, pen)
+	x, y := int(box.left), int(box.top)
+	canvasCall(canvasGDI, "MoveToEx", dc, uintptr(x+s.scale(3)), uintptr(y+s.scale(8)), 0)
+	canvasCall(canvasGDI, "LineTo", dc, uintptr(x+s.scale(7)), uintptr(y+s.scale(12)))
+	canvasCall(canvasGDI, "LineTo", dc, uintptr(x+s.scale(14)), uintptr(y+s.scale(4)))
+	canvasCall(canvasGDI, "SelectObject", dc, old)
+	canvasCall(canvasGDI, "DeleteObject", pen)
 }
 
 func controlText(hwnd uintptr) string {
@@ -405,31 +425,26 @@ func (s *dialogState) paint(hwnd uintptr) {
 
 func (s *dialogState) paintHeader(dc uintptr) {
 	s.round(dc, s.rect(headerBackground), 0, canvasSurface, canvasSurface)
-	s.ellipse(dc, canvasRect{428, -62, 208, 208}, 0x33273a50)
-	s.ellipse(dc, canvasRect{474, -16, 116, 116}, 0x44273a50)
-	s.round(dc, s.rect(headerEnd), 0, canvasBackground, canvasBackground)
-	for i := 0; i < 24; i++ {
-		color := mixColor(canvasSurface, canvasBackground, float64(i+1)/24)
-		s.round(dc, s.rect(canvasRect{0, 114 + i, 600, 1}), 0, color, color)
-	}
+	s.round(dc, s.rect(canvasRect{32, 119, 576, 1}), 0, canvasBorder, canvasBorder)
 }
 
 func (s *dialogState) paintWelcome(dc uintptr) {
 	s.paintHeader(dc)
-	s.logo(dc, 32, 30, 76)
-	s.text(dc, s.rect(welcomeTitle), "oxDesktop", 22, 700, canvasText, drawLeft)
-	s.text(dc, s.rect(welcomeSubtitle), s.locale["slogan"], 11, 400, canvasSecondary, drawEllipsis)
-	s.text(dc, s.rect(welcomeProject), "github.com/nanodevmc/oxDesktop", 11, 400, canvasAccent, drawLeft)
-	border := uintptr(canvasAccent)
+	s.logo(dc, 32, 28, 56)
+	s.text(dc, s.rect(welcomeTitle), "oxDesktop", 26, 600, canvasText, drawLeft)
+	s.text(dc, s.rect(welcomeSubtitle), s.locale["slogan"], 13, 400, canvasSecondary, drawEllipsis)
+	s.text(dc, s.rect(folderLabel), s.locale["folder"], 13, 600, canvasSecondary, drawLeft)
+	s.round(dc, s.rect(folderBorder), controlRadius, canvasSurface, canvasBorder)
+	statusColor := uintptr(canvasSecondary)
 	if s.status == s.locale["folder_installed"] {
-		border = canvasGreen
+		statusColor = canvasGreen
 	}
-	s.round(dc, s.rect(folderBorder), 6, canvasSurface, border)
-	s.text(dc, s.rect(folderLabel), s.locale["folder"], 11, 400, canvasSecondary, drawLeft)
-	s.text(dc, s.rect(currentVersionLabel), s.locale["current"]+s.version, 11, 400, canvasMuted, drawLeft)
-	s.text(dc, s.rect(newVersionLabel), s.locale["new_version"]+"v"+BundleVersion(s.archive), 11, 400, canvasMuted, drawLeft)
-	s.text(dc, s.rect(folderStatusLabel), s.status, 12, 400, border, drawLeft)
-	s.text(dc, s.rect(componentsLabel), ComponentLabels(s.locale["code"])[0], 11, 600, canvasSecondary, drawLeft)
+	s.text(dc, s.rect(folderStatusLabel), s.status, 13, 400, statusColor, drawLeft)
+	s.text(dc, s.rect(currentVersionLabel), s.locale["current"]+s.version, 12, 400, canvasSecondary, drawEllipsis)
+	s.text(dc, s.rect(newVersionLabel), s.locale["new_version"]+"v"+BundleVersion(s.archive), 12, 400, canvasSecondary, drawEllipsis)
+	s.text(dc, s.rect(componentsLabel), ComponentLabels(s.locale["code"])[0], 14, 600, canvasText, drawLeft)
+	s.round(dc, s.rect(welcomeFooter), 0, canvasSurface, canvasSurface)
+	s.round(dc, s.rect(footerDivider), 0, canvasBorder, canvasBorder)
 }
 
 func (s *dialogState) installedVersion() string {
@@ -453,7 +468,7 @@ func (s *dialogState) paintProgress(dc uintptr) {
 		s.paintFinished(dc)
 		return
 	}
-	s.logo(dc, 264, 118, 72)
+	s.logo(dc, (canvasWidth-64)/2, 128, 64)
 	title, subtitle := s.locale["title_installing"], s.locale["unpacking"]
 	if s.action == "verify" {
 		title, subtitle = s.locale["verify"], s.locale["checking"]
@@ -461,16 +476,16 @@ func (s *dialogState) paintProgress(dc uintptr) {
 	s.text(dc, s.rect(progressTitle), title, 22, 700, canvasText, drawCenter)
 	s.text(dc, s.rect(progressSubtitle), subtitle, 12, 400, canvasSecondary, drawCenter)
 	s.round(dc, s.rect(progressTrack), 4, canvasSurface, canvasBorder)
-	x := int(time.Now().UnixMilli()/8%440) - 60
-	left, right := max(110, 110+x), min(490, 170+x)
+	x := int(time.Now().UnixMilli()/8%460) - 60
+	left, right := max(progressTrack.x, progressTrack.x+x), min(progressTrack.x+progressTrack.w, progressTrack.x+60+x)
 	if right > left {
-		s.round(dc, s.rect(canvasRect{left, 282, right - left, 8}), 4, canvasAccent, canvasAccent)
+		s.round(dc, s.rect(canvasRect{left, progressTrack.y, right - left, progressTrack.h}), 4, canvasAccent, canvasAccent)
 	}
 }
 
 func (s *dialogState) paintFinished(dc uintptr) {
 	s.paintHeader(dc)
-	s.logo(dc, 36, 26, 72)
+	s.logo(dc, 32, 28, 56)
 	s.text(dc, s.rect(finishedTitle), s.locale["title_finished"], 20, 700, canvasText, drawEllipsis)
 	s.text(dc, s.rect(finishedSubtitle), s.locale["installed_sub"], 12, 400, canvasSecondary, drawEllipsis)
 	s.round(dc, s.rect(finishedFolder), 8, canvasSurface, canvasBorder)

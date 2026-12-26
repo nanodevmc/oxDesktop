@@ -4,41 +4,41 @@ type canvasRect struct {
 	x, y, w, h int
 }
 
+// Coordinates use a 96 DPI grid and are scaled when the dialog is created.
 var welcomeControls = map[int]canvasRect{
-	idFolder:   {100, 193, 340, 23},
-	idBrowse:   {460, 190, 76, 28},
-	idLanguage: {524, 12, 64, 24},
-	idOCR:      {40, 305, 520, 20},
-	idPlugins:  {40, 325, 520, 20},
-	idProxy:    {40, 345, 520, 20},
-	idVerify:   {184, 382, 90, 40},
-	idRepair:   {280, 382, 106, 40},
-	idCancel:   {392, 382, 86, 40},
-	idInstall:  {484, 382, 102, 40},
-	idTelegram: {36, 382, 140, 20},
-	idGitHub:   {36, 406, 110, 20},
+	idFolder:   {44, 164, 460, 20},
+	idBrowse:   {520, 160, 80, 28},
+	idLanguage: {552, 24, 56, 32},
+	idOCR:      {32, 296, 576, 28},
+	idPlugins:  {32, 328, 576, 28},
+	idProxy:    {32, 360, 576, 28},
+	idVerify:   {32, 424, 88, 40},
+	idRepair:   {128, 424, 104, 40},
+	idCancel:   {344, 424, 96, 40},
+	idInstall:  {448, 424, 160, 40},
+	idTelegram: {104, 80, 136, 24},
+	idGitHub:   {248, 80, 88, 24},
 }
 
-// Logical coordinates are scaled from the 96 DPI design grid.
 var (
-	headerBackground    = canvasRect{0, -20, 600, 158}
-	headerEnd           = canvasRect{0, 138, 600, 32}
-	welcomeTitle        = canvasRect{130, 32, 380, 28}
-	welcomeSubtitle     = canvasRect{130, 64, 410, 20}
-	welcomeProject      = canvasRect{130, 92, 350, 20}
-	folderBorder        = canvasRect{36, 184, 528, 40}
-	folderLabel         = canvasRect{50, 193, 49, 23}
-	currentVersionLabel = canvasRect{40, 234, 250, 20}
-	newVersionLabel     = canvasRect{296, 234, 270, 20}
-	folderStatusLabel   = canvasRect{40, 258, 520, 22}
-	componentsLabel     = canvasRect{40, 284, 520, 19}
-	progressTitle       = canvasRect{0, 205, 600, 30}
-	progressSubtitle    = canvasRect{0, 238, 600, 24}
-	progressTrack       = canvasRect{110, 282, 380, 8}
-	finishedTitle       = canvasRect{130, 32, 410, 30}
-	finishedSubtitle    = canvasRect{130, 66, 410, 24}
-	finishedFolder      = canvasRect{36, 154, 528, 58}
-	finishedFolderLabel = canvasRect{52, 160, 496, 19}
-	finishedFolderPath  = canvasRect{52, 180, 496, 24}
-	finishedDivider     = canvasRect{36, 272, 528, 1}
+	headerBackground    = canvasRect{0, 0, canvasWidth, 120}
+	welcomeTitle        = canvasRect{104, 24, 400, 32}
+	welcomeSubtitle     = canvasRect{104, 56, 504, 24}
+	folderLabel         = canvasRect{32, 128, 576, 24}
+	folderBorder        = canvasRect{32, 156, 576, 36}
+	folderStatusLabel   = canvasRect{32, 200, 576, 24}
+	currentVersionLabel = canvasRect{32, 232, 280, 24}
+	newVersionLabel     = canvasRect{328, 232, 280, 24}
+	componentsLabel     = canvasRect{32, 264, 576, 24}
+	welcomeFooter       = canvasRect{0, 408, canvasWidth, 80}
+	footerDivider       = canvasRect{32, 408, 576, 1}
+	progressTitle       = canvasRect{0, 216, canvasWidth, 32}
+	progressSubtitle    = canvasRect{0, 252, canvasWidth, 24}
+	progressTrack       = canvasRect{120, 304, 400, 8}
+	finishedTitle       = canvasRect{104, 24, 504, 32}
+	finishedSubtitle    = canvasRect{104, 60, 504, 24}
+	finishedFolder      = canvasRect{32, 152, 576, 64}
+	finishedFolderLabel = canvasRect{48, 160, 544, 24}
+	finishedFolderPath  = canvasRect{48, 184, 544, 24}
+	finishedDivider     = canvasRect{32, 272, 576, 1}
 )

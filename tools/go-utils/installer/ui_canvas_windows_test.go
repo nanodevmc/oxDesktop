@@ -20,8 +20,8 @@ func TestCanvasLogoAndScale(t *testing.T) {
 		state := dialogState{dpi: dpi}
 		for id, rect := range welcomeControls {
 			r := state.rect(rect)
-			if r.left < 0 || r.top < 0 || r.right > int32(state.scale(600)) ||
-				r.bottom > int32(state.scale(440)) || r.left >= r.right || r.top >= r.bottom {
+			if r.left < 0 || r.top < 0 || r.right > int32(state.scale(canvasWidth)) ||
+				r.bottom > int32(state.scale(welcomeHeight)) || r.left >= r.right || r.top >= r.bottom {
 				t.Errorf("control %d is outside the canvas at %d DPI", id, dpi)
 			}
 		}
