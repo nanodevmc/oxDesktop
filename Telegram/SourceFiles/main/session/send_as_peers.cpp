@@ -13,6 +13,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "data/data_session.h"
 #include "data/data_user.h"
 #include "main/main_session.h"
+#include "oxdesk/oxdesk_bot_account.h"
 
 namespace Main {
 namespace {
@@ -60,6 +61,9 @@ bool SendAsPeers::shouldChoose(SendAsKey key) {
 }
 
 void SendAsPeers::refresh(SendAsKey key, bool force) {
+	if (Extera::BotAccount::Is(_session)) {
+		return;
+	}
 	if (key.type != SendAsType::VideoStream && !key.peer->isChannel()) {
 		return;
 	}

@@ -373,7 +373,7 @@ Application::Application()
 	Extera::Config::Instance().setWorkingDir(cWorkingDir());
 	Ui::SetRoundedLayerRadius(Extera::Int(u"rounded_panel_radius"_q));
 	Ui::SetRoundedLayers(Extera::Bool(u"rounded_menu_panels"_q, true));
-	Ui::Menu::SetItemSeparators(Extera::Bool(u"menu_item_separators"_q, true));
+	Ui::Menu::SetItemSeparators(Extera::Bool(u"menu_item_separators"_q, false));
 	Ui::SetMaterialSwitches(Extera::Bool(u"md3_switches"_q));
 	Ui::SetMaterialDesign(Extera::Bool(u"material_design"_q));
 	Ui::SetMaterialMotion(Extera::Bool(u"md3_motion"_q, true));
