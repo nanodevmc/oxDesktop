@@ -4,7 +4,6 @@ package installer
 
 import (
 	"testing"
-	"time"
 )
 
 // Exercise the actual Win32 drawing calls used after an update.
@@ -30,7 +29,6 @@ func TestFinishedPageDrawing(t *testing.T) {
 	saved := old_ver
 	old_ver = "v7.5.4"
 	defer func() { old_ver = saved }()
-	state := dialogState{dpi: baseDPI, locale: GetLocale("en"), newVersion: "v7.5.5", action: "update", flipStart: time.Now()}
+	state := dialogState{dpi: baseDPI, locale: GetLocale("en"), newVersion: "v7.5.5", action: "update"}
 	state.paintFinished(dc)
-	state.paintFlip(dc, uiRect{right: canvasWidth, bottom: finishedHeight})
 }

@@ -9,7 +9,6 @@ import (
 	"path/filepath"
 	"runtime"
 	"syscall"
-	"time"
 	"unsafe"
 
 	"golang.org/x/sys/windows"
@@ -64,7 +63,6 @@ type dialogState struct {
 	tooltip                                    uintptr
 	tipText                                    *uint16
 	tipAdded                                   bool
-	flipStart                                  time.Time
 	newVersion                                 string
 	revisionRoot                               string
 	revisionGeneration                         uint64
@@ -341,8 +339,8 @@ func dialogProc(hwnd, msg, wp uintptr, lp unsafe.Pointer) uintptr {
 			message(hwnd, s.locale["verify"], s.locale["verify_ok"], 0x40)
 		} else {
 			s.finished, s.launch = true, true
-			s.flipStart = time.Now()
 			s.showFinished(hwnd)
+			s.showControls(hwnd, true)
 		}
 		uiCall("InvalidateRect", hwnd, 0, 1)
 		return 1

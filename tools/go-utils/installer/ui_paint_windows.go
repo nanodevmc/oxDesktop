@@ -35,9 +35,7 @@ func (s *dialogState) paint(hwnd uintptr) {
 	}
 	old := canvasCall(canvasGDI, "SelectObject", mem, bitmap)
 	uiCall("FillRect", mem, uintptr(unsafe.Pointer(&client)), canvasBrush)
-	if !s.flipStart.IsZero() {
-		s.paintFlip(mem, client)
-	} else if s.busy || s.finished {
+	if s.busy || s.finished {
 		s.paintProgress(mem)
 	} else {
 		s.paintWelcome(mem)
@@ -117,43 +115,6 @@ func (s *dialogState) paintFinished(dc uintptr) {
 	s.text(dc, s.rect(finishedFolderPath), s.command.Root, 13, 400, canvasText, drawEllipsis)
 	s.round(dc, s.rect(footerDivider), 0, canvasBorder, canvasBorder)
 	s.paintVersions(dc)
-}
-
-const flipDuration = 650 * time.Millisecond
-
-// Slide the finished page over the progress page without distorting text.
-func (s *dialogState) paintFlip(dc uintptr, client uiRect) {
-	s.paintLoading(dc)
-	page := canvasCall(canvasGDI, "CreateCompatibleDC", dc)
-	bitmap := canvasCall(canvasGDI, "CreateCompatibleBitmap", dc, uintptr(client.right), uintptr(client.bottom))
-	if page == 0 || bitmap == 0 {
-		if page != 0 {
-			canvasCall(canvasGDI, "DeleteDC", page)
-		}
-		if bitmap != 0 {
-			canvasCall(canvasGDI, "DeleteObject", bitmap)
-		}
-		return
-	}
-	old := canvasCall(canvasGDI, "SelectObject", page, bitmap)
-	uiCall("FillRect", page, uintptr(unsafe.Pointer(&client)), canvasBrush)
-	s.paintFinished(page)
-	t := min(1.0, max(0.0, float64(time.Since(s.flipStart))/float64(flipDuration)))
-	eased := t * t * (3 - 2*t)
-	offset := int(float64(client.right) * (1 - eased))
-	width := int(client.right) - offset
-	if width > 0 {
-		canvasCall(canvasGDI, "BitBlt", dc, uintptr(offset), 0, uintptr(width), uintptr(client.bottom), page, 0, 0, 0x00cc0020)
-		if offset > 1 {
-			edge := uiRect{int32(offset - 2), 0, int32(offset), client.bottom}
-			brush := canvasCall(canvasGDI, "CreateSolidBrush", canvasBorder)
-			uiCall("FillRect", dc, uintptr(unsafe.Pointer(&edge)), brush)
-			canvasCall(canvasGDI, "DeleteObject", brush)
-		}
-	}
-	canvasCall(canvasGDI, "SelectObject", page, old)
-	canvasCall(canvasGDI, "DeleteObject", bitmap)
-	canvasCall(canvasGDI, "DeleteDC", page)
 }
 
 func (s *dialogState) paintVersions(dc uintptr) {
