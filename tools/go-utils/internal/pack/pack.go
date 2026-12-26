@@ -24,10 +24,31 @@ func Pack(source, destination string) error {
 			return fmt.Errorf("missing or empty payload file: %s", name)
 		}
 	}
-	out, err := os.Create(destination)
+	src, err := filepath.Abs(source)
 	if err != nil {
 		return err
 	}
+	src, err = filepath.EvalSymlinks(src)
+	if err != nil {
+		return err
+	}
+	destDir, err := filepath.Abs(filepath.Dir(destination))
+	if err != nil {
+		return err
+	}
+	destDir, err = filepath.EvalSymlinks(destDir)
+	if err != nil {
+		return err
+	}
+	rel, err := filepath.Rel(src, filepath.Join(destDir, filepath.Base(destination)))
+	if err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+		return fmt.Errorf("destination must be outside source")
+	}
+	out, err := os.CreateTemp(destDir, ".ox-pack-*")
+	if err != nil {
+		return err
+	}
+	temp := out.Name()
 	archive := zip.NewWriter(out)
 	archive.RegisterCompressor(zip.Deflate, func(out io.Writer) (io.WriteCloser, error) {
 		return flate.NewWriter(out, flate.BestCompression)
@@ -82,8 +103,11 @@ func Pack(source, destination string) error {
 	if err == nil {
 		err = closeErr
 	}
+	if err == nil {
+		err = os.Rename(temp, destination)
+	}
 	if err != nil {
-		os.Remove(destination)
+		os.Remove(temp)
 	}
 	return err
 }

@@ -168,6 +168,12 @@ func relay(client net.Conn, handshake *ClientHandshake, backend *Backend, router
 		err    error
 	}
 	results := make(chan result, 2)
+	if backend.WS != nil {
+		_ = backend.WS.SetReadDeadline(time.Now().Add(pingInterval + pingTimeout))
+		backend.WS.SetPongHandler(func(string) error {
+			return backend.WS.SetReadDeadline(time.Now().Add(pingInterval + pingTimeout))
+		})
+	}
 	go func() { results <- result{upload: true, err: session.upload()} }()
 	go func() { results <- result{err: session.download()} }()
 	ctx, cancel := context.WithCancel(context.Background())

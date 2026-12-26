@@ -96,3 +96,37 @@ func TestPackRejectsRootMetadata(t *testing.T) {
 		t.Fatal("left incomplete archive")
 	}
 }
+
+func TestPackPreservesDestinationOnFailure(t *testing.T) {
+	source := t.TempDir()
+	for _, name := range []string{"oxDesktop.AppImage", "modules/infos/version.txt", "modules/infos/git-revision.txt", "version.txt"} {
+		path := filepath.Join(source, filepath.FromSlash(name))
+		if err := os.MkdirAll(filepath.Dir(path), 0755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(name), 0644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	output := filepath.Join(t.TempDir(), "client.zip")
+	if err := os.WriteFile(output, []byte("previous"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := Pack(source, output); err == nil {
+		t.Fatal("accepted invalid payload")
+	}
+	data, err := os.ReadFile(output)
+	if err != nil || string(data) != "previous" {
+		t.Fatal("previous archive was lost")
+	}
+	if err := os.Remove(filepath.Join(source, "version.txt")); err != nil {
+		t.Fatal(err)
+	}
+	inside := filepath.Join(source, "client.zip")
+	if err := Pack(source, inside); err == nil {
+		t.Fatal("accepted destination inside source")
+	}
+	if _, err := os.Stat(inside); !os.IsNotExist(err) {
+		t.Fatal("created archive inside source")
+	}
+}

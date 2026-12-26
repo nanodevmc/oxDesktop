@@ -37,6 +37,7 @@ constexpr auto kSaveDelay = crl::time(1000);
 		{ u"hide_phone"_q, true },
 		{ u"monet_colors"_q, false },
 		{ u"companion_visible"_q, true },
+		{ u"badge_preview_motion"_q, true },
 		{ u"monet_theme_accent"_q, false },
 		{ u"monet_image_enabled"_q, false },
 		{ u"monet_image_seed"_q, -1 },

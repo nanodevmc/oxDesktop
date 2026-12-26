@@ -27,12 +27,6 @@ func (s *MsgSplitter) Split(encrypted, plain []byte) [][]byte {
 	}
 	s.encrypted = append(s.encrypted, encrypted...)
 	s.plain = append(s.plain, plain...)
-	if len(s.encrypted) > maxPacketLength+4 {
-		s.disabled = true
-		pending := s.encrypted
-		s.encrypted, s.plain = nil, nil
-		return [][]byte{pending}
-	}
 	var frames [][]byte
 	offset := 0
 	for offset < len(s.plain) {

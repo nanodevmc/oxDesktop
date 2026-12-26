@@ -15,6 +15,7 @@
 #include <QtCore/QDir>
 #include <QtCore/QFileInfo>
 #include <QtCore/QSettings>
+#include <QtCore/QSaveFile>
 #include <QtCore/QStandardPaths>
 
 #include <algorithm>
@@ -344,10 +345,10 @@ void ApplyToShortcuts() {
 	if (!id.isEmpty() || square) {
 		const auto path = IconPath();
 		QDir().mkpath(QFileInfo(path).absolutePath());
-		auto file = QFile(path);
-		if (file.open(QIODevice::WriteOnly)) {
-			file.write(IconFile(id, square));
-			file.close();
+		auto file = QSaveFile(path);
+		const auto bytes = IconFile(id, square);
+		if (!bytes.isEmpty() && file.open(QIODevice::WriteOnly)
+			&& file.write(bytes) == bytes.size() && file.commit()) {
 			icon = path;
 		}
 	}

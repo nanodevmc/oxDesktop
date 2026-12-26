@@ -50,7 +50,17 @@ QString CleanTextUrls(QString text) {
 	auto offset = qsizetype(0);
 	while (i.hasNext()) {
 		const auto match = i.next();
-		const auto original = match.captured(0);
+		auto original = match.captured(0);
+		while (!original.isEmpty()) {
+			const auto last = original.back();
+			const auto closing = (last == ')' && original.count(')') > original.count('('))
+				|| (last == ']' && original.count(']') > original.count('['))
+				|| (last == '}' && original.count('}') > original.count('{'));
+			if (!closing && !QStringLiteral(".,!?;:\"'").contains(last)) {
+				break;
+			}
+			original.chop(1);
+		}
 		const auto cleaned = CleanUrl(original);
 		if (cleaned != original) {
 			text.replace(match.capturedStart(0) + offset, original.size(), cleaned);
