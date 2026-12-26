@@ -9,13 +9,9 @@ var welcomeControls = map[int]canvasRect{
 	idFolder:   {44, 164, 460, 20},
 	idBrowse:   {520, 160, 80, 28},
 	idLanguage: {552, 24, 56, 32},
-	idOCR:      {32, 296, 576, 28},
-	idPlugins:  {32, 328, 576, 28},
-	idProxy:    {32, 360, 576, 28},
-	idVerify:   {32, 424, 88, 40},
-	idRepair:   {128, 424, 104, 40},
-	idCancel:   {344, 424, 96, 40},
-	idInstall:  {448, 424, 160, 40},
+	idOCR:      {32, 296, 216, 32},
+	idVerify:   {32, 360, 184, 40},
+	idInstall:  {448, 356, 160, 44},
 	idTelegram: {104, 80, 136, 24},
 	idGitHub:   {248, 80, 88, 24},
 }
@@ -30,8 +26,8 @@ var (
 	currentVersionLabel = canvasRect{32, 232, 280, 24}
 	newVersionLabel     = canvasRect{328, 232, 280, 24}
 	componentsLabel     = canvasRect{32, 264, 576, 24}
-	welcomeFooter       = canvasRect{0, 408, canvasWidth, 80}
-	footerDivider       = canvasRect{32, 408, 576, 1}
+	welcomeFooter       = canvasRect{0, 344, canvasWidth, 72}
+	footerDivider       = canvasRect{32, 344, 576, 1}
 	progressTitle       = canvasRect{0, 216, canvasWidth, 32}
 	progressSubtitle    = canvasRect{0, 252, canvasWidth, 24}
 	progressTrack       = canvasRect{120, 304, 400, 8}

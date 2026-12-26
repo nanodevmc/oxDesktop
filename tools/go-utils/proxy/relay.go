@@ -195,5 +195,9 @@ func relay(client net.Conn, handshake *ClientHandshake, backend *Backend, router
 	for ; remaining > 0; remaining-- {
 		<-results
 	}
-	logger.Info("DC index %d stream closed (%d bytes up, %d bytes down)", handshake.DCIndex, session.uploaded.Load(), session.downloaded.Load())
+	direction := "server"
+	if first.upload {
+		direction = "client"
+	}
+	logger.Info("DC index %d stream closed (%s ended first, %d bytes up, %d bytes down, error: %v)", handshake.DCIndex, direction, session.uploaded.Load(), session.downloaded.Load(), first.err)
 }

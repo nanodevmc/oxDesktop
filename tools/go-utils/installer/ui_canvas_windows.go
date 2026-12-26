@@ -3,10 +3,7 @@ package installer
 import (
 	_ "embed"
 	"math"
-	"os"
-	"strings"
 	"sync"
-	"time"
 	"unsafe"
 
 	"golang.org/x/sys/windows"
@@ -102,8 +99,8 @@ func (s *dialogState) setupCanvas(hwnd uintptr) {
 		s.place(hwnd, id, r)
 	}
 	font := s.makeFont(12, 400)
-	for _, id := range []uintptr{104, 105, 107, 109, 110, 111, 112, 113, 114, 2, 118, 119} {
-		uiCall("SendDlgItemMessageW", hwnd, id, 0x0030, font, 1)
+	for id := range welcomeControls {
+		uiCall("SendDlgItemMessageW", hwnd, uintptr(id), 0x0030, font, 1)
 	}
 	uiCall("SetTimer", hwnd, 1, 30, 0)
 }
@@ -272,13 +269,13 @@ func (s *dialogState) drawControl(ptr unsafe.Pointer) bool {
 	id := int(item.controlID)
 	r := item.rect
 	background := uintptr(canvasBackground)
-	if id == idBrowse || id == idLanguage || id == idTelegram || id == idGitHub || id >= idVerify && id <= idInstall || id == idCancel {
+	if id == idBrowse || id == idLanguage || id == idTelegram || id == idGitHub || id == idVerify || id == idInstall {
 		background = canvasSurface
 	}
 	brush := canvasCall(canvasGDI, "CreateSolidBrush", background)
 	uiCall("FillRect", item.dc, uintptr(unsafe.Pointer(&r)), brush)
 	canvasCall(canvasGDI, "DeleteObject", brush)
-	if id >= idOCR && id <= idProxy {
+	if id == idOCR && s.finished {
 		checked := s.launch
 		if !s.finished {
 			checked = []bool{s.command.Components.OCR, s.command.Components.Plugins, s.command.Components.Proxy}[id-idOCR]
@@ -367,131 +364,6 @@ func (s *dialogState) logo(dc uintptr, x, y, w int) {
 	canvasCall(canvasPlus, "GdipSetInterpolationMode", graphics, 7)
 	canvasCall(canvasPlus, "GdipDrawImageRectI", graphics, plusLogo, uintptr(s.scale(x)), uintptr(s.scale(y)), uintptr(s.scale(w)), uintptr(s.scale(w)))
 	canvasCall(canvasPlus, "GdipDeleteGraphics", graphics)
-}
-
-func (s *dialogState) ellipse(dc uintptr, r canvasRect, color uintptr) {
-	var graphics, brush uintptr
-	if canvasCall(canvasPlus, "GdipCreateFromHDC", dc, uintptr(unsafe.Pointer(&graphics))) != 0 {
-		return
-	}
-	defer canvasCall(canvasPlus, "GdipDeleteGraphics", graphics)
-	canvasCall(canvasPlus, "GdipSetSmoothingMode", graphics, 4)
-	if canvasCall(canvasPlus, "GdipCreateSolidFill", color, uintptr(unsafe.Pointer(&brush))) != 0 {
-		return
-	}
-	defer canvasCall(canvasPlus, "GdipDeleteBrush", brush)
-	canvasCall(canvasPlus, "GdipFillEllipseI", graphics, brush, uintptr(s.scale(r.x)),
-		uintptr(s.scale(r.y)), uintptr(s.scale(r.w)), uintptr(s.scale(r.h)))
-}
-
-func (s *dialogState) paint(hwnd uintptr) {
-	var ps struct {
-		dc              uintptr
-		erase           int32
-		rect            uiRect
-		restore, update int32
-		reserved        [32]byte
-	}
-	dc := uiCall("BeginPaint", hwnd, uintptr(unsafe.Pointer(&ps)))
-	if dc == 0 {
-		return
-	}
-	defer uiCall("EndPaint", hwnd, uintptr(unsafe.Pointer(&ps)))
-	var client uiRect
-	uiCall("GetClientRect", hwnd, uintptr(unsafe.Pointer(&client)))
-	mem := canvasCall(canvasGDI, "CreateCompatibleDC", dc)
-	bitmap := canvasCall(canvasGDI, "CreateCompatibleBitmap", dc, uintptr(client.right), uintptr(client.bottom))
-	if mem == 0 || bitmap == 0 {
-		if bitmap != 0 {
-			canvasCall(canvasGDI, "DeleteObject", bitmap)
-		}
-		if mem != 0 {
-			canvasCall(canvasGDI, "DeleteDC", mem)
-		}
-		return
-	}
-	old := canvasCall(canvasGDI, "SelectObject", mem, bitmap)
-	uiCall("FillRect", mem, uintptr(unsafe.Pointer(&client)), canvasBrush)
-	if s.busy || s.finished {
-		s.paintProgress(mem)
-	} else {
-		s.paintWelcome(mem)
-	}
-	canvasCall(canvasGDI, "BitBlt", dc, 0, 0, uintptr(client.right), uintptr(client.bottom), mem, 0, 0, 0x00cc0020)
-	canvasCall(canvasGDI, "SelectObject", mem, old)
-	canvasCall(canvasGDI, "DeleteObject", bitmap)
-	canvasCall(canvasGDI, "DeleteDC", mem)
-}
-
-func (s *dialogState) paintHeader(dc uintptr) {
-	s.round(dc, s.rect(headerBackground), 0, canvasSurface, canvasSurface)
-	s.round(dc, s.rect(canvasRect{32, 119, 576, 1}), 0, canvasBorder, canvasBorder)
-}
-
-func (s *dialogState) paintWelcome(dc uintptr) {
-	s.paintHeader(dc)
-	s.logo(dc, 32, 28, 56)
-	s.text(dc, s.rect(welcomeTitle), "oxDesktop", 26, 600, canvasText, drawLeft)
-	s.text(dc, s.rect(welcomeSubtitle), s.locale["slogan"], 13, 400, canvasSecondary, drawEllipsis)
-	s.text(dc, s.rect(folderLabel), s.locale["folder"], 13, 600, canvasSecondary, drawLeft)
-	s.round(dc, s.rect(folderBorder), controlRadius, canvasSurface, canvasBorder)
-	statusColor := uintptr(canvasSecondary)
-	if s.status == s.locale["folder_installed"] {
-		statusColor = canvasGreen
-	}
-	s.text(dc, s.rect(folderStatusLabel), s.status, 13, 400, statusColor, drawLeft)
-	s.text(dc, s.rect(currentVersionLabel), s.locale["current"]+s.version, 12, 400, canvasSecondary, drawEllipsis)
-	s.text(dc, s.rect(newVersionLabel), s.locale["new_version"]+"v"+BundleVersion(s.archive), 12, 400, canvasSecondary, drawEllipsis)
-	s.text(dc, s.rect(componentsLabel), ComponentLabels(s.locale["code"])[0], 14, 600, canvasText, drawLeft)
-	s.round(dc, s.rect(welcomeFooter), 0, canvasSurface, canvasSurface)
-	s.round(dc, s.rect(footerDivider), 0, canvasBorder, canvasBorder)
-}
-
-func (s *dialogState) installedVersion() string {
-	versionPath, err := installedInfoPath(s.command.Root, versionName)
-	if err != nil {
-		return "—"
-	}
-	data, err := os.ReadFile(versionPath)
-	if err != nil {
-		return "—"
-	}
-	header, _, _ := strings.Cut(string(data), "\n")
-	if version, ok := VersionFromHeader(header); ok {
-		return "v" + version
-	}
-	return "—"
-}
-
-func (s *dialogState) paintProgress(dc uintptr) {
-	if s.finished {
-		s.paintFinished(dc)
-		return
-	}
-	s.logo(dc, (canvasWidth-64)/2, 128, 64)
-	title, subtitle := s.locale["title_installing"], s.locale["unpacking"]
-	if s.action == "verify" {
-		title, subtitle = s.locale["verify"], s.locale["checking"]
-	}
-	s.text(dc, s.rect(progressTitle), title, 22, 700, canvasText, drawCenter)
-	s.text(dc, s.rect(progressSubtitle), subtitle, 12, 400, canvasSecondary, drawCenter)
-	s.round(dc, s.rect(progressTrack), 4, canvasSurface, canvasBorder)
-	x := int(time.Now().UnixMilli()/8%460) - 60
-	left, right := max(progressTrack.x, progressTrack.x+x), min(progressTrack.x+progressTrack.w, progressTrack.x+60+x)
-	if right > left {
-		s.round(dc, s.rect(canvasRect{left, progressTrack.y, right - left, progressTrack.h}), 4, canvasAccent, canvasAccent)
-	}
-}
-
-func (s *dialogState) paintFinished(dc uintptr) {
-	s.paintHeader(dc)
-	s.logo(dc, 32, 28, 56)
-	s.text(dc, s.rect(finishedTitle), s.locale["title_finished"], 20, 700, canvasText, drawEllipsis)
-	s.text(dc, s.rect(finishedSubtitle), s.locale["installed_sub"], 12, 400, canvasSecondary, drawEllipsis)
-	s.round(dc, s.rect(finishedFolder), 8, canvasSurface, canvasBorder)
-	s.text(dc, s.rect(finishedFolderLabel), s.locale["folder"], 11, 400, canvasSecondary, drawLeft)
-	s.text(dc, s.rect(finishedFolderPath), s.command.Root, 12, 400, canvasText, drawEllipsis)
-	s.round(dc, s.rect(finishedDivider), 0, canvasBorder, canvasBorder)
 }
 
 func openProjectPage(hwnd uintptr, telegram bool) {
