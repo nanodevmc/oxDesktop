@@ -31,7 +31,8 @@ void PaintMaterialSearchSurface(QPainter &p, QRect rect, QColor color) {
 	color.setAlphaF(0.08);
 	p.setPen(Qt::NoPen);
 	p.setBrush(color);
-	p.drawRoundedRect(card, card.height() / 2., card.height() / 2.);
+	const auto radius = std::min(double(st::dialogsMaterialRowRadius), card.height() / 2.);
+	p.drawRoundedRect(card, radius, radius);
 }
 
 class Action final : public Ui::Menu::ItemBase {
