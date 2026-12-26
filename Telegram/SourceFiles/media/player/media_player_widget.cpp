@@ -476,10 +476,9 @@ void Widget::paintEvent(QPaintEvent *e) {
 			if (Extera::MaterialPlayer()) {
 				const auto strength = std::clamp(
 					Extera::Int(u"ox_md3_glow_blur_percent"_q), 0, 100);
-				color.setAlpha(230 - strength * 45 / 100);
-			} else {
-				color.setAlpha(255);
+				color = anim::color(st::mediaPlayerBg, st::windowBgOver, strength / 200.);
 			}
+			color.setAlpha(255);
 			p.setBrush(color);
 			p.drawRoundedRect(surface, radius, radius);
 			p.restore();
