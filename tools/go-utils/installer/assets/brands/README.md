@@ -1,4 +1,4 @@
-﻿# Brand marks
+# Brand marks
 
 - GitHub mark from [Primer Octicons](https://github.com/primer/octicons/blob/main/icons/mark-github-16.svg), MIT license.
 - Telegram mark from [Simple Icons](https://github.com/simple-icons/simple-icons/blob/develop/icons/telegram.svg), CC0 license.
