@@ -152,10 +152,10 @@ exteraAbout: FlatLabel(defaultFlatLabel) {
 	}
 }
 exteraButtonWithSubtitle: SettingsButton(settingsButtonNoIcon) {
-	padding: margins(22px, 8px, 22px, 28px);
+	padding: margins(22px, 8px, 22px, 8px);
 }
 exteraButtonWithLongSubtitle: SettingsButton(settingsButtonNoIcon) {
-	padding: margins(22px, 8px, 22px, 44px);
+	padding: margins(22px, 8px, 22px, 12px);
 }
 exteraToggleTitle: FlatLabel(defaultFlatLabel) {
 	style: boxTextStyle;
