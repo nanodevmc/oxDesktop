@@ -952,18 +952,23 @@ void View::mouseReleaseEvent(QMouseEvent *e) {
 		Core::App().saveSettingsDelayed();
 		update();
 	} break;
-	case Button::ShowMessage:
-		if (const auto item = _controller->session().data().message(
-				_context)) {
-			_controller->showMessage(item);
-			for (auto w = parentWidget(); w; w = w->parentWidget()) {
-				if (const auto box = dynamic_cast<Ui::BoxContent*>(w)) {
-					box->closeBox();
-					break;
+	case Button::ShowMessage: {
+		const auto controller = base::make_weak(_controller);
+		const auto context = _context;
+		crl::on_main([=] {
+			if (const auto strong = controller.get()) {
+				if (const auto item = strong->session().data().message(context)) {
+					strong->showMessage(item);
 				}
 			}
+		});
+		for (auto w = parentWidget(); w; w = w->parentWidget()) {
+			if (const auto box = dynamic_cast<Ui::BoxContent*>(w)) {
+				box->closeBox();
+				break;
+			}
 		}
-		break;
+	} break;
 	case Button::CopyLyrics:
 		if (width() < S(520)) {
 			_showLyricsInCompact = !_showLyricsInCompact;
