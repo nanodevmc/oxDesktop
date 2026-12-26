@@ -1,76 +1,64 @@
 7.5.4.1 (24.12.2026)
 
 Ru:
-- Клиент обновлен до версии 7.5.4 Telegram Desktop ([Изменения TDesktop](https://github.com/telegramdesktop/tdesktop/compare/v7.5.1...v7.5.4))
 
-- Скругления аватаров и настройки стекла обновляются на экране сразу при измении параметра. ([Скругления](tg://settings/extera/appearance?=avatar_corners) [Сила размытия](tg://settings/extera/appearance?=ox_md3_glow_blur_percent))
-- В выборе значка приложения доступны новые цвета, свой цвет и настройка радиуса углов с предпросмотром. ([Значок приложения](tg://settings/extera/appearance?=app_icon))
-- Добавлен пункт «Мой бейджик» в поддержку. ([Мой бейджик](tg://settings?=extera/badge_mine))
+Основное:
+- Клиент обновлён до Telegram Desktop 7.5.4. ([Изменения TDesktop](https://github.com/telegramdesktop/tdesktop/compare/v7.5.1...v7.5.4))
+- Добавлены питомцы для сторонников проекта. Их можно настроить, показать в профиле и сохранить через бота. ([Мой питомец](tg://settings?=extera/companion_mine))
+- Пункт «Мой бейджик» появился в разделе поддержки. ([Мой бейджик](tg://settings?=extera/badge_mine))
+- Главное окно открывается развёрнутым. ([Код окна](https://github.com/nanodevmc/oxDesktop/blob/main/Telegram/SourceFiles/window/main_window.cpp))
 
-- Исправлена обработка нажатий в интерфейсе плагинов. ([Плагины](tg://settings/extera/plugins?=plugins_enabled))
-- Меню, панели действий, изображения и прокручиваемые списки лучше отображаются в изоляции. ([Плагины](tg://settings/extera/plugins?=plugins_enabled))
-- Плагины показывают возможные недоступные API до включения (Без запуска). ([Плагины](tg://settings/extera/plugins?=plugins_enabled))
+Оформление:
+- Скругления аватаров и настройки стекла применяются сразу. ([Скругления](tg://settings/extera/appearance?=avatar_corners) [Сила размытия](tg://settings/extera/appearance?=ox_md3_glow_blur_percent))
+- В выборе значка доступны новые цвета, свой цвет и предпросмотр скругления. ([Значок приложения](tg://settings/extera/appearance?=app_icon))
+- Добавлен Material You. Жидкое стекло расширено на шапки чатов, профилей, звонков и плееры. ([Material You](tg://settings/extera/appearance?=monet_colors) [Жидкое стекло](tg://settings/extera/appearance?=md3_glass_surfaces))
+- Расширены состояния Expressive Motion для кнопок. ([Material Design 3](tg://settings/extera/appearance?=material_design) [Expressive motion](tg://settings/extera/appearance?=md3_motion))
+- Исправлены наложения, отступы и размытие в интерфейсе, синее свечение кнопок и подсветка меню уведомлений. ([Мой бейджик](tg://settings?=extera/badge_mine) [Expressive motion](tg://settings/extera/appearance?=md3_motion))
+- Исправлены значки профиля, размер коллекционных иконок и значок снимка. ([Мой бейджик](tg://settings?=extera/badge_mine))
+- Проверка, установка и активация наборов иконок ускорены. ([Наборы иконок](tg://settings/extera/appearance?=icon_packs_manage))
+
+Плагины и SDK:
+- SDK обновлён до 0.1.11. Клиент проверяет обновления каждые 5 минут и предлагает установить новую версию. ([SDK плагинов](tg://settings/extera/plugins?=plugins_sdk))
+- До включения плагина отображаются возможные недоступные API. В отчётах указаны версия клиента и платформа, а при сбое изоляции — его причина. ([Плагины](tg://settings/extera/plugins?=plugins_enabled) [SDK плагинов](tg://settings/extera/plugins?=plugins_sdk))
 - Добавлены API чтения и переименования сохранённых тегов реакций. ([SDK плагинов](tg://settings/extera/plugins?=plugins_sdk))
-- Запросы неподдерживаемых API содержат версию клиента и платформу. ([SDK плагинов](tg://settings/extera/plugins?=plugins_sdk))
-- Добавлен мост хуков для методов DEX и расширена совместимость Java API в плагинах. ([SDK плагинов](tg://settings/extera/plugins?=plugins_sdk))
-- Добавлены изолированные хуки отправки, полей ввода, получения сообщений, событий открытия и закрытия чата с ограниченным доступом к данным. ([SDK плагинов](tg://settings/extera/plugins?=plugins_sdk))
-- Добавлены диалоги, нижние панели, меню и события элементов интерфейса для совместимых плагинов в песочнице. ([SDK плагинов](tg://settings/extera/plugins?=plugins_sdk))
-- Добавлена поддержка цветов темы и масштаба интерфейса в изолированных плагинах. ([SDK плагинов](tg://settings/extera/plugins?=plugins_sdk))
-- Ошибки изоляции плагинов показывают причины отказа. ([Плагины](tg://settings/extera/plugins?=plugins_enabled))
-- Исправлена обработка хуков методов и конструкторов Java в общем SDK плагинов. ([SDK плагинов](tg://settings/extera/plugins?=plugins_sdk))
-- Активация плагинов с форматами .eaf и .elyx пофикшенно. ([Плагины](tg://settings/extera/plugins?=plugins_enabled))
-- Версия SDK обновлена до 0.1.11. ([SDK плагинов](tg://settings/extera/plugins?=plugins_sdk))
+- Расширена совместимость Java и DEX. Исправлены хуки методов и конструкторов Java. ([SDK плагинов](tg://settings/extera/plugins?=plugins_sdk))
+- Добавлены изолированные хуки отправки и получения сообщений, полей ввода, открытия и закрытия чатов. ([SDK плагинов](tg://settings/extera/plugins?=plugins_sdk))
+- В песочнице поддержаны диалоги, нижние панели, меню, события интерфейса, цвета темы и масштаб. ([SDK плагинов](tg://settings/extera/plugins?=plugins_sdk))
+- Исправлены нажатия, отображение списков и изображений, активация .eaf и .elyx. ([Плагины](tg://settings/extera/plugins?=plugins_enabled))
 
-- Добавленны «Питомцы» для поддержавщих пользователей с кастомизацией своего животного. ([Мой питомец](tg://settings?=extera/companion_mine))
-- Питомцы получили отдельную карточку в профиле и сохраняются через бота. ([Мой питомец](tg://settings?=extera/companion_mine))
-- Обновления SDK проверяются каждые 5 минут. Новая версия отображается в окне с кнопкой установки и доступна в настройках плагинов. ([SDK плагинов](tg://settings/extera/plugins?=plugins_sdk))
-- Добавлен Material You, жидкое стекло расширено на шапки чатов, профилей и звонков, а также на плееры. ([Material You](tg://settings/extera/appearance?=monet_colors) [Жидкое стекло](tg://settings/extera/appearance?=md3_glass_surfaces))
-- Расширены expressive-состояния MD3 для кнопок интерфейса клиента. ([Material Design 3](tg://settings/extera/appearance?=material_design) [Expressive motion](tg://settings/extera/appearance?=md3_motion))
-- Установщик показывает состояние выбранной папки и проверяет, закрыт ли клиент перед обновлением. ([Установщик](https://github.com/nanodevmc/oxDesktop/tree/main/tools/oxdesktop-go/installer))
-
-- Главное окно клиента теперь открывается развёрнутым на весь экран. ([Код окна](https://github.com/nanodevmc/oxDesktop/blob/main/Telegram/SourceFiles/window/main_window.cpp))
+Установка и прочее:
+- Установщик показывает состояние папки и проверяет, закрыт ли клиент перед обновлением. ([Установщик](https://github.com/nanodevmc/oxDesktop/tree/main/tools/oxdesktop-go/installer))
 - Улучшены навигация с клавиатуры и читаемость документации. ([Документация](https://github.com/nanodevmc/oxDesktop/tree/main/docs))
-- Ускорены проверка, установка и активация наборов иконок. ([Наборы иконок](tg://settings/extera/appearance?=icon_packs_manage))
-- Исправлено наложение элементов в предпросмотре стекла. ([Сила размытия](tg://settings/extera/appearance?=ox_md3_glow_blur_percent))
-- Исправлены отступы, размытие интерфейса, загрузка списка ботов. ([Сила размытия](tg://settings/extera/appearance?=ox_md3_glow_blur_percent))
-- Исправлены выход плашек и текста за границы профиля и синее свечение кнопок. ([Мой бейджик](tg://settings?=extera/badge_mine) [Expressive motion](tg://settings/extera/appearance?=md3_motion))
-- Исправлены отступы значков, размер НФТ в профилях, иконка снимка и подсветка меню уведомлений. ([Мой бейджик](tg://settings?=extera/badge_mine))
 
 En:
-- Updated the client to Telegram Desktop 7.5.4. ([TDesktop changes](https://github.com/telegramdesktop/tdesktop/compare/v7.5.1...v7.5.4))
 
-- Avatar corners and glass settings now update on screen as you change them. ([Avatar corners](tg://settings/extera/appearance?=avatar_corners) [Glass blur](tg://settings/extera/appearance?=ox_md3_glow_blur_percent))
-- The app icon picker now offers new colors, a custom color and a live corner radius preview. ([App icon](tg://settings/extera/appearance?=app_icon))
+Highlights:
+- Updated to Telegram Desktop 7.5.4. ([TDesktop changes](https://github.com/telegramdesktop/tdesktop/compare/v7.5.1...v7.5.4))
+- Supporters can customize companions, display them on their profile and save them through the bot. ([My companion](tg://settings?=extera/companion_mine))
 - Added My badge to Support. ([My badge](tg://settings?=extera/badge_mine))
+- The main window now opens maximized. ([Window code](https://github.com/nanodevmc/oxDesktop/blob/main/Telegram/SourceFiles/window/main_window.cpp))
 
-- Fixed click handling in plugin interfaces. ([Plugins](tg://settings/extera/plugins?=plugins_enabled))
-- Improved the appearance of menus, action bars, images and scrolling lists in isolation. ([Plugins](tg://settings/extera/plugins?=plugins_enabled))
-- Plugins now report potentially unavailable APIs before activation, without running. ([Plugins](tg://settings/extera/plugins?=plugins_enabled))
-- Added APIs to read and rename saved reaction tags. ([Plugin SDK](tg://settings/extera/plugins?=plugins_sdk))
-- Unsupported API reports now include the client version and platform. ([Plugin SDK](tg://settings/extera/plugins?=plugins_sdk))
-- Added a hook bridge for DEX methods and expanded Java API compatibility in plugins. ([Plugin SDK](tg://settings/extera/plugins?=plugins_sdk))
-- Added isolated hooks for sending, input fields, incoming messages, and chat open and close events, with limited data access. ([Plugin SDK](tg://settings/extera/plugins?=plugins_sdk))
-- Added dialogs, bottom sheets, menus and view events for compatible sandboxed plugins. ([Plugin SDK](tg://settings/extera/plugins?=plugins_sdk))
-- Isolated plugins can now use theme colors and interface scaling. ([Plugin SDK](tg://settings/extera/plugins?=plugins_sdk))
-- Plugin isolation errors now explain why isolation failed. ([Plugins](tg://settings/extera/plugins?=plugins_enabled))
-- Fixed Java method and constructor hooks in the shared plugin SDK. ([Plugin SDK](tg://settings/extera/plugins?=plugins_sdk))
-- Fixed activation of .eaf and .elyx plugins. ([Plugins](tg://settings/extera/plugins?=plugins_enabled))
-- Updated the SDK to 0.1.11. ([Plugin SDK](tg://settings/extera/plugins?=plugins_sdk))
-
-- Added Companions for project supporters, with customizable animals. ([My companion](tg://settings?=extera/companion_mine))
-- Companions now have a separate profile card and can be saved through the bot. ([My companion](tg://settings?=extera/companion_mine))
-- SDK updates are checked every five minutes. Available versions appear in an installation dialog and in plugin settings. ([Plugin SDK](tg://settings/extera/plugins?=plugins_sdk))
-- Added Material You and extended Liquid Glass to chat, profile and call headers and to players. ([Material You](tg://settings/extera/appearance?=monet_colors) [Liquid Glass](tg://settings/extera/appearance?=md3_glass_surfaces))
-- Expanded MD3 expressive states for client interface buttons. ([Material Design 3](tg://settings/extera/appearance?=material_design) [Expressive motion](tg://settings/extera/appearance?=md3_motion))
-- The installer shows the selected folder's status and checks that the client is closed before updating. ([Installer](https://github.com/nanodevmc/oxDesktop/tree/main/tools/oxdesktop-go/installer))
-
-- The main client window now opens maximized. ([Window code](https://github.com/nanodevmc/oxDesktop/blob/main/Telegram/SourceFiles/window/main_window.cpp))
-- Improved keyboard navigation and documentation readability. ([Documentation](https://github.com/nanodevmc/oxDesktop/tree/main/docs))
+Appearance:
+- Avatar corners and glass settings now update live. ([Avatar corners](tg://settings/extera/appearance?=avatar_corners) [Glass blur](tg://settings/extera/appearance?=ox_md3_glow_blur_percent))
+- The app icon picker now offers new colors, a custom color and a live corner preview. ([App icon](tg://settings/extera/appearance?=app_icon))
+- Added Material You and extended Liquid Glass to chat, profile and call headers and players. ([Material You](tg://settings/extera/appearance?=monet_colors) [Liquid Glass](tg://settings/extera/appearance?=md3_glass_surfaces))
+- Expanded expressive button states. ([Material Design 3](tg://settings/extera/appearance?=material_design) [Expressive motion](tg://settings/extera/appearance?=md3_motion))
+- Fixed overlaps, spacing, blur, blue button glows and notification menu highlighting. ([My badge](tg://settings?=extera/badge_mine) [Expressive motion](tg://settings/extera/appearance?=md3_motion))
+- Fixed profile badge spacing, collectible icon sizing and the screenshot icon. ([My badge](tg://settings?=extera/badge_mine))
 - Sped up icon pack validation, installation and activation. ([Icon packs](tg://settings/extera/appearance?=icon_packs_manage))
-- Fixed overlapping elements in the glass preview. ([Glass blur](tg://settings/extera/appearance?=ox_md3_glow_blur_percent))
-- Fixed spacing, interface blur and bot list loading. ([Glass blur](tg://settings/extera/appearance?=ox_md3_glow_blur_percent))
-- Fixed labels and text overflowing profile boundaries and removed blue button glows. ([My badge](tg://settings?=extera/badge_mine) [Expressive motion](tg://settings/extera/appearance?=md3_motion))
-- Fixed badge spacing, collectible icon sizing in profiles, the screenshot icon and notification menu highlighting. ([My badge](tg://settings?=extera/badge_mine))
+
+Plugins and SDK:
+- Updated the SDK to 0.1.11. The client checks for updates every five minutes and offers to install new versions. ([Plugin SDK](tg://settings/extera/plugins?=plugins_sdk))
+- Plugins report potentially unavailable APIs before activation. Reports include the client version, platform and reasons for isolation failures. ([Plugins](tg://settings/extera/plugins?=plugins_enabled) [Plugin SDK](tg://settings/extera/plugins?=plugins_sdk))
+- Added APIs to read and rename saved reaction tags. ([Plugin SDK](tg://settings/extera/plugins?=plugins_sdk))
+- Expanded Java and DEX compatibility and fixed Java method and constructor hooks. ([Plugin SDK](tg://settings/extera/plugins?=plugins_sdk))
+- Added isolated hooks for sending and receiving messages, input fields, and opening and closing chats. ([Plugin SDK](tg://settings/extera/plugins?=plugins_sdk))
+- Sandboxed plugins can use dialogs, bottom sheets, menus, view events, theme colors and interface scaling. ([Plugin SDK](tg://settings/extera/plugins?=plugins_sdk))
+- Fixed clicks, list and image rendering, and activation of .eaf and .elyx plugins. ([Plugins](tg://settings/extera/plugins?=plugins_enabled))
+
+Installation and other changes:
+- The installer shows the folder status and checks that the client is closed before updating. ([Installer](https://github.com/nanodevmc/oxDesktop/tree/main/tools/oxdesktop-go/installer))
+- Improved keyboard navigation and documentation readability. ([Documentation](https://github.com/nanodevmc/oxDesktop/tree/main/docs))
 
 7.5.1 (10.12.2026)
 

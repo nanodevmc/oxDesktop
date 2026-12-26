@@ -503,9 +503,9 @@
 "lng_oxd_crash_offer" = "Попередній сеанс завершився несподівано. Надішліть звіт і опис події користувачу @radoqi. Перевірте вміст файлу перед надсиланням.";
 "lng_oxd_crash_saved" = "Звіт збережено в:";
 "lng_oxd_crash_open" = "Відкрити @radoqi";
-"lng_oxd_ocr_enabled" = "Розпізнавання (OCR)";
+"lng_oxd_ocr_enabled" = "Розпізнавати текст";
 "lng_oxd_deleted_opacity" = "Приглушувати видалені повідомлення";
-"lng_oxd_ocr_show_button" = "OCR у меню зображень";
+"lng_oxd_ocr_show_button" = "Розпізнавання в меню";
 "lng_oxd_ocr_assets_title" = "Компоненти OCR";
 "lng_oxd_ocr_assets_installed" = "Компоненти встановлено";
 "lng_oxd_ocr_assets_missing" = "Компоненти не встановлено";
