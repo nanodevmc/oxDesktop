@@ -286,6 +286,9 @@ void Widget::setupRightControls() {
 	raw->paintRequest(
 	) | rpl::on_next([=](QRect clip) {
 		auto p = QPainter(raw);
+		if (Ui::MaterialDesign() && Ui::MaterialMenus()) {
+			return;
+		}
 		const auto &icon = st::mediaPlayerControlsFade;
 		const auto fade = QRect(0, 0, icon.width(), raw->height());
 		if (fade.intersects(clip)) {
@@ -461,7 +464,6 @@ void Widget::paintEvent(QPaintEvent *e) {
 		QRect(0, 0, width(), st::mediaPlayerHeight + st::lineWidth));
 	auto p = QPainter(this);
 	if (!fill.isEmpty()) {
-		p.fillRect(fill, st::mediaPlayerBg);
 		if (Ui::MaterialDesign() && Ui::MaterialMenus()) {
 			const auto inset = st::mediaPlayerPadding / 2;
 			const auto surface = QRectF(0, 0, width(), st::mediaPlayerHeight)
@@ -470,9 +472,19 @@ void Widget::paintEvent(QPaintEvent *e) {
 			p.save();
 			p.setRenderHint(QPainter::Antialiasing);
 			p.setPen(Qt::NoPen);
-			p.setBrush(st::windowBgOver);
+			auto color = st::mediaPlayerBg->c;
+			if (Extera::MaterialPlayer()) {
+				const auto strength = std::clamp(
+					Extera::Int(u"ox_md3_glow_blur_percent"_q), 0, 100);
+				color.setAlpha(230 - strength * 45 / 100);
+			} else {
+				color.setAlpha(255);
+			}
+			p.setBrush(color);
 			p.drawRoundedRect(surface, radius, radius);
 			p.restore();
+		} else {
+			p.fillRect(fill, st::mediaPlayerBg);
 		}
 	}
 }
