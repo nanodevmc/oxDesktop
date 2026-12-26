@@ -38,6 +38,7 @@
 
 #include <cmath>
 #include <utility>
+#include <vector>
 #include <QtGui/QClipboard>
 #include <QtGui/QGuiApplication>
 #include <QtWidgets/QApplication>
@@ -274,6 +275,7 @@ private:
 	float64 _scrollTo = 0.;
 	Ui::Animations::Simple _scrollAnimation;
 	base::Timer _waveTimer;
+	std::vector<std::pair<float64, float64>> _waveSamples;
 	bool _showLyricsInCompact = false;
 
 };
@@ -1237,14 +1239,24 @@ void View::paintControls(QPainter &p) {
 		if (playing && filled > S(8)) {
 			auto wave = QPainterPath();
 			const auto amplitude = float64(S(3));
-			const auto wavelength = float64(std::max(1, S(22)));
+			const auto wavelength = std::max(1, S(22));
+			if (int(_waveSamples.size()) != wavelength) {
+				_waveSamples.resize(wavelength);
+				for (auto i = 0; i != wavelength; ++i) {
+					const auto angle = float64(i) * (2.0 * M_PI / wavelength);
+					_waveSamples[i] = { std::sin(angle), std::cos(angle) };
+				}
+			}
 			const auto phase = float64(crl::now() % 1200) * (2.0 * M_PI / 1200.0);
+			const auto sinPhase = std::sin(phase);
+			const auto cosPhase = std::cos(phase);
 			const auto fade = float64(std::max(1, S(8)));
 			const auto step = 2;
 			for (auto dx = 0; dx <= filled; dx += step) {
 				const auto t = float64(dx);
 				const auto edge = std::min(1.0, std::min(t / fade, (filled - t) / fade));
-				const auto yOffset = std::sin((t / wavelength) * 2.0 * M_PI - phase)
+				const auto [sinAngle, cosAngle] = _waveSamples[dx % wavelength];
+				const auto yOffset = (sinAngle * cosPhase - cosAngle * sinPhase)
 					* amplitude
 					* edge;
 				const auto pt = QPointF(slider.x() + t, cy + yOffset);
