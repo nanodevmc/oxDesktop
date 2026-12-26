@@ -86,7 +86,7 @@ func TestInstallVerifyRepairPreservesUserData(t *testing.T) {
 func TestInstallRejectsUnsafePayload(t *testing.T) {
 	for _, name := range []string{"../escape", "/absolute", "tdata/key", "a\\b", "a:stream", "a/../b", "CON.txt", "x. /file"} {
 		files := append(windowsFixture(), [2]string{name, "bad"})
-		options := Options{Root: filepath.Join(t.TempDir(), "client"), Components: Components{'1', '1', '1'}, Platform: "windows"}
+		options := Options{Root: filepath.Join(t.TempDir(), "client"), Components: Components{OCR: true, Plugins: true, Proxy: true}, Platform: "windows"}
 		if err := Install(context.Background(), testArchive(t, files), options); err == nil {
 			t.Errorf("accepted %q", name)
 		}
@@ -101,7 +101,7 @@ func TestInstallRollsBackOnConflict(t *testing.T) {
 	if err := os.Mkdir(filepath.Join(root, "uninstall.exe"), 0755); err != nil {
 		t.Fatal(err)
 	}
-	options := Options{Root: root, Components: Components{'1', '1', '1'}, Platform: "windows"}
+	options := Options{Root: root, Components: Components{OCR: true, Plugins: true, Proxy: true}, Platform: "windows"}
 	if err := Install(context.Background(), testArchive(t, windowsFixture()), options); err == nil {
 		t.Fatal("expected conflict")
 	}
@@ -113,7 +113,7 @@ func TestInstallRollsBackOnConflict(t *testing.T) {
 
 func TestVerifyDistinguishesOtherCommit(t *testing.T) {
 	root := t.TempDir()
-	options := Options{Root: root, Components: Components{'1', '1', '1'}, Platform: "windows"}
+	options := Options{Root: root, Components: Components{OCR: true, Plugins: true, Proxy: true}, Platform: "windows"}
 	archive := testArchive(t, windowsFixture())
 	if err := Install(context.Background(), archive, options); err != nil {
 		t.Fatal(err)
@@ -132,7 +132,7 @@ func TestVerifyManyFilesAndDetectCorruption(t *testing.T) {
 	for i := 0; i < 32; i++ {
 		files = append(files, [2]string{fmt.Sprintf("data/%02d.bin", i), strings.Repeat(fmt.Sprint(i), 40000)})
 	}
-	options := Options{Root: t.TempDir(), Components: Components{'1', '1', '1'}, Platform: "windows"}
+	options := Options{Root: t.TempDir(), Components: Components{OCR: true, Plugins: true, Proxy: true}, Platform: "windows"}
 	archive := testArchive(t, files)
 	if err := Install(context.Background(), archive, options); err != nil {
 		t.Fatal(err)
@@ -166,7 +166,7 @@ func TestInstallMigratesLegacyMetadata(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(root, "ocr", "model.bin"), []byte("old"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	options := Options{Root: root, Components: Components{'0', '1', '1'}, Platform: "windows"}
+	options := Options{Root: root, Components: Components{OCR: false, Plugins: true, Proxy: true}, Platform: "windows"}
 	archive := testArchive(t, windowsFixture())
 	if err := Install(context.Background(), archive, options); err != nil {
 		t.Fatal(err)
@@ -197,7 +197,7 @@ func TestFailedMigrationRestoresLegacyMetadata(t *testing.T) {
 	if err := os.Mkdir(filepath.Join(root, "uninstall.exe"), 0755); err != nil {
 		t.Fatal(err)
 	}
-	options := Options{Root: root, Components: Components{'1', '1', '1'}, Platform: "windows"}
+	options := Options{Root: root, Components: Components{OCR: true, Plugins: true, Proxy: true}, Platform: "windows"}
 	if err := Install(context.Background(), testArchive(t, windowsFixture()), options); err == nil {
 		t.Fatal("expected installation conflict")
 	}
@@ -211,7 +211,7 @@ func TestFailedMigrationRestoresLegacyMetadata(t *testing.T) {
 
 func TestInstallCleansDuplicateLegacyMetadata(t *testing.T) {
 	root := t.TempDir()
-	options := Options{Root: root, Components: Components{'1', '1', '1'}, Platform: "windows"}
+	options := Options{Root: root, Components: Components{OCR: true, Plugins: true, Proxy: true}, Platform: "windows"}
 	archive := testArchive(t, windowsFixture())
 	if err := Install(context.Background(), archive, options); err != nil {
 		t.Fatal(err)
@@ -245,7 +245,7 @@ func TestPayloadRejectsRootMetadata(t *testing.T) {
 	for _, name := range []string{"version.txt", "changelog.txt", "git-revision.txt", "install_manifest.txt", "ox-components.ini"} {
 		t.Run(name, func(t *testing.T) {
 			files := append(windowsFixture(), [2]string{name, "duplicate"})
-			options := Options{Root: t.TempDir(), Components: Components{'1', '1', '1'}, Platform: "windows"}
+			options := Options{Root: t.TempDir(), Components: Components{OCR: true, Plugins: true, Proxy: true}, Platform: "windows"}
 			if err := Install(context.Background(), testArchive(t, files), options); err == nil {
 				t.Fatal("accepted root metadata")
 			}

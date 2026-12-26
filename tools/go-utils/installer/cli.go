@@ -12,10 +12,10 @@ import (
 )
 
 type Command struct {
-	Root string
-	Components Components
+	Root                                             string
+	Components                                       Components
 	Silent, Verify, Repair, Uninstall, Help, Restart bool
-	WaitPID int
+	WaitPID                                          int
 }
 
 func ParseCommand(args []string, defaultRoot string) (Command, error) {

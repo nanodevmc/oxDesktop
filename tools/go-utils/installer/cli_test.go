@@ -9,7 +9,7 @@ import (
 func TestParseCommand(t *testing.T) {
 	root := t.TempDir()
 	c, err := ParseCommand([]string{"/SILENT", "/DIR=" + root, "/COMPONENTS=ocr,proxy", "/WAITPID=123"}, "unused")
-	if err != nil || c.Root != root || c.Components != (Components{'1', '0', '1'}) || !c.Silent || c.WaitPID != 123 {
+	if err != nil || c.Root != root || c.Components != (Components{OCR: true, Plugins: false, Proxy: true}) || !c.Silent || c.WaitPID != 123 {
 		t.Fatalf("command=%+v error=%v", c, err)
 	}
 	for _, args := range [][]string{{"--verify", "--repair"}, {"--components=unknown"}, {"--components=none", "--components=ocr"}, {"/WAITPID=0"}, {"--uninstall", "--verify"}, {"--prefix="}} {
@@ -24,7 +24,7 @@ func TestParseCommand(t *testing.T) {
 		t.Fatal(err)
 	}
 	c, err = ParseCommand([]string{"--verify"}, root)
-	if err != nil || c.Components != (Components{'0', '1', '0'}) {
+	if err != nil || c.Components != (Components{OCR: false, Plugins: true, Proxy: false}) {
 		t.Fatalf("%+v %v", c, err)
 	}
 }

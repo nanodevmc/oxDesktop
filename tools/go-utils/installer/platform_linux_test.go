@@ -36,7 +36,7 @@ func TestLinuxUninstallKeepsUnmanagedData(t *testing.T) {
 	archive := testArchive(t, [][2]string{
 		{"oxDesktop.AppImage", "image"}, {versionName, "7.5.3"}, {revisionName, "revision"},
 	})
-	if err := Install(context.Background(), archive, Options{Root: root, Components: Components{'1', '1', '1'}}); err != nil {
+	if err := Install(context.Background(), archive, Options{Root: root, Components: Components{OCR: true, Plugins: true, Proxy: true}}); err != nil {
 		t.Fatal(err)
 	}
 	profile := filepath.Join(root, "tdata", "profile")

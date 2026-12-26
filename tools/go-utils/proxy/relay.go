@@ -11,6 +11,13 @@ import (
 	"github.com/gorilla/websocket"
 )
 
+const (
+	relayBufferSize  = 64 * 1024
+	pingInterval     = 25 * time.Second
+	pingTimeout      = 5 * time.Second
+	halfCloseTimeout = 10 * time.Second
+)
+
 func writeAll(w io.Writer, data []byte) error {
 	for len(data) > 0 {
 		n, err := w.Write(data)
@@ -52,7 +59,7 @@ func relay(client net.Conn, handshake *ClientHandshake, backend *Backend, router
 	results := make(chan result, 2)
 	var up, down atomic.Uint64
 	go func() {
-		buf := make([]byte, 64*1024)
+		buf := make([]byte, relayBufferSize)
 		var splitter *MsgSplitter
 		if backend.WS != nil {
 			splitter = NewMsgSplitter(handshake.Transport)
@@ -113,7 +120,7 @@ func relay(client net.Conn, handshake *ClientHandshake, backend *Backend, router
 			return writeAll(client, data)
 		}
 		if backend.TCP != nil {
-			buf := make([]byte, 64*1024)
+			buf := make([]byte, relayBufferSize)
 			for {
 				n, err := backend.TCP.Read(buf)
 				if n > 0 {
@@ -144,14 +151,14 @@ func relay(client net.Conn, handshake *ClientHandshake, backend *Backend, router
 	}()
 	if backend.WS != nil {
 		go func() {
-			ticker := time.NewTicker(25 * time.Second)
+			ticker := time.NewTicker(pingInterval)
 			defer ticker.Stop()
 			for {
 				select {
 				case <-ctx.Done():
 					return
 				case <-ticker.C:
-					if backend.WS.WriteControl(websocket.PingMessage, nil, time.Now().Add(5*time.Second)) != nil {
+					if backend.WS.WriteControl(websocket.PingMessage, nil, time.Now().Add(pingTimeout)) != nil {
 						client.Close()
 						backend.Close()
 						return
@@ -162,7 +169,7 @@ func relay(client net.Conn, handshake *ClientHandshake, backend *Backend, router
 	}
 	first := <-results
 	if first.upload && first.eof {
-		timer := time.NewTimer(10 * time.Second)
+		timer := time.NewTimer(halfCloseTimeout)
 		select {
 		case <-results:
 		case <-timer.C:

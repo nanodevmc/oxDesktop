@@ -315,14 +315,14 @@ func componentArchive(ctx context.Context, files []*zip.File, components Compone
 		return nil, nil, err
 	}
 	extra := make(map[string][]byte)
-	if components[1] == '1' {
+	if components.Plugins {
 		var err error
 		extra, err = sdkFiles(ctx, supported)
 		if err != nil {
 			return nil, nil, fmt.Errorf("download SDK: %w", err)
 		}
 	}
-	if components[0] == '1' {
+	if components.OCR {
 		ocr, err := ocrFiles(ctx)
 		if err != nil {
 			return nil, nil, fmt.Errorf("download OCR: %w", err)
@@ -377,10 +377,10 @@ func verifyDownloaded(root string, files []*zip.File, components Components) err
 	if err = json.Unmarshal(data, &hashes); err != nil || hashes == nil || len(hashes) > 300 {
 		return fmt.Errorf("invalid downloaded components manifest")
 	}
-	if _, ok := hashes["python/extera/extera_host.py"]; components[1] == '1' && !ok {
+	if _, ok := hashes["python/extera/extera_host.py"]; components.Plugins && !ok {
 		return fmt.Errorf("missing SDK host")
 	}
-	if _, ok := hashes["ocr/RapidOcrOnnx.exe"]; components[0] == '1' && !ok {
+	if _, ok := hashes["ocr/RapidOcrOnnx.exe"]; components.OCR && !ok {
 		return fmt.Errorf("missing OCR runtime")
 	}
 	for name, expected := range hashes {

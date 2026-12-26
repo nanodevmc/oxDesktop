@@ -7,41 +7,58 @@ import (
 	"strings"
 )
 
-type Components [3]byte
+// Components contains the optional features selected by the user.
+type Components struct {
+	OCR     bool
+	Plugins bool
+	Proxy   bool
+}
 
 func ParseComponents(list string) (Components, error) {
-	flags := Components{'0', '0', '0'}
+	var c Components
 	if list == "none" {
-		return flags, nil
+		return c, nil
 	}
 	for _, name := range strings.Split(list, ",") {
 		switch name {
 		case "ocr":
-			flags[0] = '1'
+			c.OCR = true
 		case "plugins":
-			flags[1] = '1'
+			c.Plugins = true
 		case "proxy":
-			flags[2] = '1'
+			c.Proxy = true
 		default:
 			return Components{}, fmt.Errorf("unknown component %q", name)
 		}
 	}
-	return flags, nil
+	return c, nil
+}
+
+// encode preserves the format used by older installations.
+func (c Components) encode() []byte {
+	flag := func(enabled bool) byte {
+		if enabled {
+			return '1'
+		}
+		return '0'
+	}
+	return []byte{flag(c.OCR), flag(c.Plugins), flag(c.Proxy)}
 }
 
 func LoadComponents(root string) Components {
+	all := Components{OCR: true, Plugins: true, Proxy: true}
 	path, err := installedInfoPath(root, componentsName)
 	if err != nil {
-		return Components{'1', '1', '1'}
+		return all
 	}
 	data, err := os.ReadFile(path)
-	if err == nil && len(data) == 3 && strings.Trim(string(data), "01") == "" {
-		return Components{data[0], data[1], data[2]}
+	if err != nil || len(data) != 3 || strings.Trim(string(data), "01") != "" {
+		return all
 	}
-	return Components{'1', '1', '1'}
+	return Components{OCR: data[0] == '1', Plugins: data[1] == '1', Proxy: data[2] == '1'}
 }
 
 func (c Components) Includes(path string) bool {
 	first := strings.Split(filepath.ToSlash(path), "/")[0]
-	return c[0] == '1' || !strings.EqualFold(first, "ocr")
+	return c.OCR || !strings.EqualFold(first, "ocr")
 }
