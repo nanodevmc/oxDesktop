@@ -254,6 +254,12 @@
 "lng_oxd_feed_category_premium" = "Прэміум-эмодзі";
 "lng_oxd_feed_shown_count" = "{shown} з {total}";
 "lng_oxd_player_lyrics_copied" = "Тэкст песні скапіяваны";
+"lng_oxd_player_cover" = "Вокладка альбома";
+"lng_oxd_player_cover_system" = "Адкрываць у сістэмным праглядальніку";
+"lng_oxd_player_cover_system_about" = "Адкрываць вокладкі ў сістэмным праглядальніку. Калі выключана, адкрываць іх у oxDesktop.";
+"lng_oxd_player_cover_failed" = "Не ўдалося захаваць вокладку альбома";
+"lng_oxd_no_administered_chats" = "Няма груп або каналаў, дзе вы адміністратар";
+"lng_oxd_cache_cleared" = "Кэш ачышчаны";
 "lng_oxd_pdf_loading" = "Спампоўванне дакумента";
 "lng_oxd_pdf_failed" = "Не ўдалося адкрыць дакумент";
 "lng_oxd_pdf_open_external" = "Адкрыць у іншай праграме";
@@ -374,9 +380,9 @@
 "lng_oxd_crash_saved" = "Справаздача захавана ў:";
 "lng_oxd_crash_open" = "Адкрыць @radoqi";
 "lng_oxd_ocr_extract" = "Распазнаць тэкст";
-"lng_oxd_ocr_enabled" = "Уключыць распазнаванне тэксту (OCR)";
+"lng_oxd_ocr_enabled" = "Распазнаваць тэкст";
 "lng_oxd_deleted_opacity" = "Прыглушаць выдаленыя паведамленні";
-"lng_oxd_ocr_show_button" = "Паказваць «Выняць тэкст» у меню выяў";
+"lng_oxd_ocr_show_button" = "Распазнаванне ў меню";
 "lng_oxd_ocr_assets_title" = "Кампаненты OCR";
 "lng_oxd_ocr_assets_installed" = "Кампаненты ўсталяваныя";
 "lng_oxd_ocr_assets_missing" = "Кампаненты не ўсталяваныя";
@@ -922,3 +928,25 @@
 
 "lng_oxd_main_menu_width" = "Шырыня галоўнага меню";
 "lng_oxd_delete_local_copy" = "Выдаліць лакальна захаваную копію гэтага паведамлення?";
+
+"lng_oxd_plugin_window_width" = "Шырыня акна плагіна";
+
+"lng_oxd_plugin_window_height" = "Вышыня акна плагіна";
+
+"lng_oxd_plugin_window_width_about" = "Прадвызначаная шырыня акна ў працэнтах ад шырыні кліента.";
+
+"lng_oxd_plugin_window_height_about" = "Прадвызначаная вышыня акна. Адкрытае акно можна расцягнуць за правы ніжні кут.";
+
+"lng_oxd_plugins_refresh" = "Абнавіць спіс плагінаў";
+
+"lng_oxd_plugins_refreshed" = "Спіс плагінаў абноўлены";
+
+"lng_oxd_plugins_refresh_failed" = "Не ўдалося абнавіць спіс плагінаў";
+"lng_oxd_menu_item_separators" = "Раздзяляльнікі меню";
+"lng_oxd_badge_registered" = "Дата запісу: {date}";
+"lng_oxd_badge_type" = "Тып: {type}";
+"lng_oxd_badge_trusted_label" = "Давераны";
+"lng_oxd_badge_preview_color" = "Колер 3D-прэв’ю";
+"lng_oxd_badge_preview_motion" = "Анімацыя 3D-прэв’ю";
+"lng_oxd_badge_copy_info" = "Скапіяваць даныя бейджа";
+"lng_oxd_panel_radius" = "Скругленне панэляў";
