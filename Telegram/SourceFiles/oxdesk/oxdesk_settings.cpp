@@ -4,6 +4,7 @@
 #include "ui/unread_badge.h"
 #include "ui/painter.h"
 
+#include <QtCore/QFile>
 #include <QtCore/QPointer>
 #include <QtCore/QRegularExpression>
 #include <QtCore/QTimer>
@@ -1103,7 +1104,7 @@ void ShowBadgeInfoBox(
 					colorBox->setFocusCallback([=] { picker->setInnerFocus(); });
 					const auto save = [=] {
 						const auto selected = picker->color();
-						Config().setString(u"badge_preview_color"_q, selected.name());
+						Config().setString(u"badge_preview_color"_q, selected.name(QColor::HexArgb));
 						arrowWidget->setAccentColor({ selected, st::boxBg->c });
 						colorBox->closeBox();
 					};
@@ -1423,8 +1424,20 @@ void ShowQuickActionsBox(not_null<Window::SessionController*> controller) {
 		auto chosen = Extera::String(u"menu_quick_items"_q).split(
 			',',
 			Qt::SkipEmptyParts);
+		const auto available = Extera::QuickActionIds();
+		auto valid = QStringList();
+		for (const auto &id : chosen) {
+			if (available.contains(id) && !valid.contains(id)
+				&& valid.size() < kLimit) {
+				valid.push_back(id);
+			}
+		}
+		if (chosen != valid) {
+			chosen = valid;
+			Config().setString(u"menu_quick_items"_q, chosen.join(','));
+		}
 		auto order = chosen;
-		for (const auto &id : Extera::QuickActionIds()) {
+		for (const auto &id : available) {
 			if (!order.contains(id)) {
 				order.push_back(id);
 			}
@@ -2099,7 +2112,21 @@ void ImportIconPack(not_null<Window::SessionController*> controller) {
 			}
 			const auto path = result.paths.front();
 			crl::async([=] {
-				auto inspected = Extera::IconPacks::Inspect(path);
+				auto archive = QByteArray();
+				auto inspected = Extera::IconPacks::OperationResult();
+				auto file = QFile(path);
+				if (!file.open(QIODevice::ReadOnly)
+					|| file.size() > Extera::IconPacks::kMaxArchiveBytes) {
+					inspected.error = u"Unable to read icon pack."_q;
+				} else {
+					archive = file.read(Extera::IconPacks::kMaxArchiveBytes + 1);
+					if (file.error() != QFileDevice::NoError
+						|| archive.size() > Extera::IconPacks::kMaxArchiveBytes) {
+						inspected.error = u"Unable to read icon pack."_q;
+					} else {
+						inspected = Extera::IconPacks::Inspect(archive);
+					}
+				}
 				crl::on_main(controller, [=, inspected = std::move(inspected)]() mutable {
 					if (!inspected) {
 						controller->showToast(tr::lng_oxd_icon_packs_install_failed(
@@ -2124,7 +2151,7 @@ void ImportIconPack(not_null<Window::SessionController*> controller) {
 						.confirmed = [=](const Fn<void()>& close) {
 							close();
 							crl::async([=] {
-								auto installed = Extera::IconPacks::Install(path);
+								auto installed = Extera::IconPacks::Install(archive);
 								crl::on_main(controller, [=, installed = std::move(installed)]() mutable {
 									if (!installed) {
 										controller->showToast(tr::lng_oxd_icon_packs_install_failed(
@@ -3259,40 +3286,40 @@ void PartMain2(SectionBuilder &builder) {
 
 [[nodiscard]] const std::vector<QStringList> &SynonymGroups() {
 	static const auto result = std::vector<QStringList>{
-		{ u"СЃРєСЂС‹"_q, u"СЃРїСЂСЏС‚"_q, u"СѓР±СЂР°"_q, u"hide"_q, u"hidden"_q },
-		{ u"С‚РµР»РµС„РѕРЅ"_q, u"РЅРѕРјРµСЂ"_q, u"phone"_q, u"number"_q },
-		{ u"СЃРµРєСѓРЅРґ"_q, u"second"_q, u"РІСЂРµРјСЏ"_q, u"time"_q },
-		{ u"РїРµСЂРµРІ"_q, u"translat"_q, u"СЏР·С‹Рє"_q, u"language"_q },
-		{ u"СЌРјРѕРґР·Рё"_q, u"emoji"_q, u"СЃРјР°Р№Р»"_q },
-		{ u"СЃС‚РёРєРµСЂ"_q, u"sticker"_q },
-		{ u"РїСЂРѕРєСЃРё"_q, u"proxy"_q, u"СЃРµС‚СЊ"_q, u"network"_q, u"СЃРѕРµРґРёРЅ"_q },
-		{ u"Р·Р°РіСЂСѓР·"_q, u"СЃРєР°С‡"_q, u"РІС‹РіСЂСѓР·"_q, u"download"_q, u"upload"_q },
-		{ u"СѓРІРµРґРѕРј"_q, u"notif"_q, u"Р·РІСѓРє"_q, u"sound"_q },
-		{ u"С‚РµРј"_q, u"theme"_q, u"С†РІРµС‚"_q, u"color"_q, u"РѕС„РѕСЂРјР»"_q },
-		{ u"РёРєРѕРЅРє"_q, u"Р·РЅР°С‡РѕРє"_q, u"icon"_q, u"logo"_q },
-		{ u"Р°РІР°С‚Р°СЂ"_q, u"avatar"_q, u"СЃРєСЂСѓРіР»"_q, u"corner"_q, u"round"_q },
-		{ u"РїР°РїРє"_q, u"РІРєР»Р°РґРє"_q, u"folder"_q, u"tab"_q },
-		{ u"Р°СЂС…РёРІ"_q, u"archive"_q },
-		{ u"СЃС‚СЂРёРјРµСЂ"_q, u"streamer"_q, u"stream"_q },
-		{ u"РїР»Р°РіРёРЅ"_q, u"plugin"_q },
-		{ u"РЅРµР№СЂРѕСЃРµС‚"_q, u"gpt"_q, u"РјРѕРґРµР»"_q, u"model"_q, u"ai"_q, u"РёРё"_q },
-		{ u"РѕР±РЅРѕРІ"_q, u"update"_q },
-		{ u"Р±РµР№РґР¶"_q, u"РіР°Р»РѕС‡Рє"_q, u"badge"_q, u"verif"_q },
-		{ u"РґРѕРЅР°С‚"_q, u"РїРѕРґРґРµСЂР¶"_q, u"donat"_q, u"support"_q },
-		{ u"СЃРѕРѕР±С‰РµРЅ"_q, u"message"_q },
-		{ u"СѓС‡Р°СЃС‚РЅРёРє"_q, u"member"_q, u"participant"_q },
-		{ u"РѕС‚РІРµС‚"_q, u"С†РёС‚Р°С‚"_q, u"reply"_q, u"quote"_q },
-		{ u"РІС‹С‡РёСЃР»"_q, u"РєР°Р»СЊРєСѓР»"_q, u"С„РѕСЂРјСѓР»"_q, u"math"_q, u"calc"_q },
-		{ u"СЃС‡РµС‚С‡РёРє"_q, u"СЃРёРјРІРѕР»"_q, u"counter"_q, u"char"_q },
-		{ u"С„РѕС‚Рѕ"_q, u"РёР·РѕР±СЂР°Р¶"_q, u"photo"_q, u"image"_q },
-		{ u"РІРёРґРµРѕ"_q, u"video"_q, u"РєСЂСѓР¶РѕРє"_q, u"round"_q },
-		{ u"РєР°С‡РµСЃС‚РІ"_q, u"quality"_q, u"hd"_q },
-		{ u"СЂРµР·РµСЂРІ"_q, u"СЌРєСЃРїРѕСЂС‚"_q, u"РёРјРїРѕСЂС‚"_q, u"СЃР±СЂРѕСЃ"_q,
+		{ u"скры"_q, u"спрят"_q, u"убра"_q, u"hide"_q, u"hidden"_q },
+		{ u"телефон"_q, u"номер"_q, u"phone"_q, u"number"_q },
+		{ u"секунд"_q, u"second"_q, u"время"_q, u"time"_q },
+		{ u"перев"_q, u"translat"_q, u"язык"_q, u"language"_q },
+		{ u"эмодзи"_q, u"emoji"_q, u"смайл"_q },
+		{ u"стикер"_q, u"sticker"_q },
+		{ u"прокси"_q, u"proxy"_q, u"сеть"_q, u"network"_q, u"соедин"_q },
+		{ u"загруз"_q, u"скач"_q, u"выгруз"_q, u"download"_q, u"upload"_q },
+		{ u"уведом"_q, u"notif"_q, u"звук"_q, u"sound"_q },
+		{ u"тем"_q, u"theme"_q, u"цвет"_q, u"color"_q, u"оформл"_q },
+		{ u"иконк"_q, u"значок"_q, u"icon"_q, u"logo"_q },
+		{ u"аватар"_q, u"avatar"_q, u"скругл"_q, u"corner"_q, u"round"_q },
+		{ u"папк"_q, u"вкладк"_q, u"folder"_q, u"tab"_q },
+		{ u"архив"_q, u"archive"_q },
+		{ u"стример"_q, u"streamer"_q, u"stream"_q },
+		{ u"плагин"_q, u"plugin"_q },
+		{ u"нейросет"_q, u"gpt"_q, u"модел"_q, u"model"_q, u"ai"_q, u"ии"_q },
+		{ u"обнов"_q, u"update"_q },
+		{ u"бейдж"_q, u"галочк"_q, u"badge"_q, u"verif"_q },
+		{ u"донат"_q, u"поддерж"_q, u"donat"_q, u"support"_q },
+		{ u"сообщен"_q, u"message"_q },
+		{ u"участник"_q, u"member"_q, u"participant"_q },
+		{ u"ответ"_q, u"цитат"_q, u"reply"_q, u"quote"_q },
+		{ u"вычисл"_q, u"калькул"_q, u"формул"_q, u"math"_q, u"calc"_q },
+		{ u"счетчик"_q, u"символ"_q, u"counter"_q, u"char"_q },
+		{ u"фото"_q, u"изображ"_q, u"photo"_q, u"image"_q },
+		{ u"видео"_q, u"video"_q, u"кружок"_q, u"round"_q },
+		{ u"качеств"_q, u"quality"_q, u"hd"_q },
+		{ u"резерв"_q, u"экспорт"_q, u"импорт"_q, u"сброс"_q,
 			u"backup"_q, u"export"_q, u"import"_q, u"reset"_q },
-		{ u"Р¶РµСЃС‚"_q, u"РґРІРѕР№РЅ"_q, u"gesture"_q, u"double"_q },
-		{ u"СЂРµР°РєС†"_q, u"reaction"_q },
-		{ u"С€СЂРёС„С‚"_q, u"font"_q },
-		{ u"РіРёС„"_q, u"gif"_q },
+		{ u"жест"_q, u"двойн"_q, u"gesture"_q, u"double"_q },
+		{ u"реакц"_q, u"reaction"_q },
+		{ u"шрифт"_q, u"font"_q },
+		{ u"гиф"_q, u"gif"_q },
 	};
 	return result;
 }
@@ -3458,7 +3485,7 @@ struct SearchMatch {
 	if (index >= 0) {
 		parts = parts.mid(index + 1);
 	}
-	return parts.join(u" вЂє "_q);
+	return parts.join(u" › "_q);
 }
 
 void FillSearchResults(
@@ -4416,7 +4443,7 @@ void PartSmartGhost(SectionBuilder &builder) {
 						const auto save = [=] {
 							Config().setString(
 								u"deleted_mark_color"_q,
-								editor->color().name(QColor::HexRgb).toUpper());
+								editor->color().name(QColor::HexArgb).toUpper());
 							box->closeBox();
 						};
 						editor->submitRequests() | rpl::on_next(save, editor->lifetime());
