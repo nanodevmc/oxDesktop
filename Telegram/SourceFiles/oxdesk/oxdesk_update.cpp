@@ -204,7 +204,6 @@ void CleanupProxyBackups() {
 
 void UpdateProxyEngine(
 		const QUrl &proxyUrl,
-		const QString &proxyName,
 		const QString &proxyDigest) {
 	if (proxyUrl.isEmpty() || proxyDigest.isEmpty()) {
 		return;
@@ -302,7 +301,6 @@ void Check(const Fn<void(CheckResult)>& done = nullptr) {
 		state.assetUrl = QString();
 		state.assetName = QString();
 		auto proxyAssetUrl = QString();
-		auto proxyAssetName = QString();
 		auto proxyAssetDigest = QString();
 
 		for (const auto &asset : object.value(u"assets"_q).toArray()) {
@@ -319,7 +317,6 @@ void Check(const Fn<void(CheckResult)>& done = nullptr) {
 				state.assetUrl = info.value(
 					u"browser_download_url"_q).toString();
 			} else if (name.startsWith(u"oxWsProxy"_q, Qt::CaseInsensitive) && name.endsWith(u".exe"_q)) {
-				proxyAssetName = name;
 				proxyAssetDigest = info.value(u"digest"_q).toString();
 				proxyAssetUrl = info.value(
 					u"browser_download_url"_q).toString();
@@ -332,7 +329,6 @@ void Check(const Fn<void(CheckResult)>& done = nullptr) {
 				state.assetUrl = info.value(
 					u"browser_download_url"_q).toString();
 			} else if (name.startsWith(u"oxWsProxy"_q, Qt::CaseInsensitive) && !name.contains(u"windows"_q)) {
-				proxyAssetName = name;
 				proxyAssetDigest = info.value(u"digest"_q).toString();
 				proxyAssetUrl = info.value(
 					u"browser_download_url"_q).toString();
@@ -357,7 +353,7 @@ void Check(const Fn<void(CheckResult)>& done = nullptr) {
 		if (!proxyAssetUrl.isEmpty()
 			&& ((remoteVer > currentVer && remoteVer > appVer)
 				|| !QFile::exists(LocalProxyPath()))) {
-			UpdateProxyEngine(QUrl(proxyAssetUrl), proxyAssetName, proxyAssetDigest);
+			UpdateProxyEngine(QUrl(proxyAssetUrl), proxyAssetDigest);
 		}
 		state.available = (remoteVer > currentVer);
 		if (state.available.current()) {
