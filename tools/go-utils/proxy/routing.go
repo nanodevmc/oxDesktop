@@ -93,13 +93,11 @@ func (r *Router) markDead(address string) {
 func (r *Router) allowed(address string) bool {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	now := time.Now()
-	for key, until := range r.blocked {
-		if !now.Before(until) {
-			delete(r.blocked, key)
-		}
+	until, blocked := r.blocked[address]
+	if blocked && !time.Now().Before(until) {
+		delete(r.blocked, address)
+		return true
 	}
-	_, blocked := r.blocked[address]
 	return !blocked
 }
 
@@ -111,10 +109,10 @@ func decodeDomains() []string {
 		var decoded strings.Builder
 		for i := 0; i < len(prefix); i++ {
 			c := prefix[i]
-			if c >= 'a' && c <= 'z' {
+			switch {
+			case c >= 'a' && c <= 'z':
 				c = 'a' + (c-'a'+26-shift)%26
-			}
-			if c >= 'A' && c <= 'Z' {
+			case c >= 'A' && c <= 'Z':
 				c = 'A' + (c-'A'+26-shift)%26
 			}
 			decoded.WriteByte(c)
@@ -124,7 +122,14 @@ func decodeDomains() []string {
 	return result
 }
 
-func (r *Router) Connect(parent context.Context, dc uint16, media bool) *Backend {
+// A route attempt describes one connection without starting network I/O.
+type routeAttempt struct {
+	host, address, sni, description string
+	delay                           time.Duration
+	tcp                             bool
+}
+
+func (r *Router) plan(dc uint16, media bool) []routeAttempt {
 	route := defaults.Routes[dc]
 	hosts := route.Hosts
 	if media {
@@ -133,17 +138,81 @@ func (r *Router) Connect(parent context.Context, dc uint16, media bool) *Backend
 	if len(hosts) == 0 {
 		return nil
 	}
+	var attempts []routeAttempt
+	for _, host := range hosts {
+		attempts = append(attempts, routeAttempt{host: host, sni: host, description: "direct WSS " + host})
+	}
+	for i, ip := range route.WebsocketIPs {
+		for j, sni := range defaults.SNIHosts {
+			host := hosts[(i+j)%len(hosts)]
+			attempts = append(attempts, routeAttempt{
+				host: host, address: net.JoinHostPort(ip, "443"), sni: sni,
+				description: "fronted WSS " + ip + " via " + sni,
+			})
+		}
+	}
+	domains := decodeDomains()
+	if len(domains) > 0 {
+		start := int((r.cursor.Add(1) - 1) % uint64(len(domains)))
+		for i := range domains {
+			host := fmt.Sprintf("kws%d.%s", dc, domains[(i+start)%len(domains)])
+			attempts = append(attempts, routeAttempt{
+				host: host, sni: host, description: "Cloudflare WSS " + host,
+				delay: settings.Milliseconds(i * defaults.RouteStaggerMS),
+			})
+		}
+	}
+	for _, ip := range route.TCPIPs {
+		for _, port := range []string{"443", "80", "5222"} {
+			address := net.JoinHostPort(ip, port)
+			if r.allowed(address) {
+				attempts = append(attempts, routeAttempt{
+					address: address, description: "direct MTProto TCP " + address, tcp: true,
+					delay: settings.Milliseconds(defaults.TCPFallbackDelayMS),
+				})
+			}
+		}
+	}
+	return attempts
+}
+
+func (a routeAttempt) connect(ctx context.Context) (*Backend, error) {
+	timeout := defaults.WebsocketTimeoutMS
+	if a.tcp {
+		timeout = defaults.TCPTimeoutMS
+	}
+	ctx, cancel := context.WithTimeout(ctx, settings.Milliseconds(timeout))
+	defer cancel()
+	if a.tcp {
+		conn, err := (&net.Dialer{}).DialContext(ctx, "tcp", a.address)
+		if err != nil {
+			return nil, err
+		}
+		return &Backend{TCP: conn, TCPAddress: a.address, Description: a.description}, nil
+	}
+	conn, err := connectWebSocket(ctx, a.host, a.address, a.sni)
+	if err != nil {
+		return nil, err
+	}
+	return &Backend{WS: conn, Description: a.description}, nil
+}
+
+func (r *Router) Connect(parent context.Context, dc uint16, media bool) *Backend {
+	attempts := r.plan(dc, media)
+	if len(attempts) == 0 {
+		return nil
+	}
 	ctx, cancel := context.WithTimeout(parent, settings.Milliseconds(defaults.ConnectTimeoutMS))
 	defer cancel()
-	failures := &routeFailures{counts: make(map[string]int)}
 	results := make(chan *Backend)
+	failures := &routeFailures{counts: make(map[string]int)}
 	var workers sync.WaitGroup
-	launch := func(delay time.Duration, connect func(context.Context) *Backend) {
+	for _, attempt := range attempts {
 		workers.Add(1)
-		go func() {
+		go func(a routeAttempt) {
 			defer workers.Done()
-			if delay > 0 {
-				timer := time.NewTimer(delay)
+			if a.delay > 0 {
+				timer := time.NewTimer(a.delay)
 				defer timer.Stop()
 				select {
 				case <-ctx.Done():
@@ -151,62 +220,22 @@ func (r *Router) Connect(parent context.Context, dc uint16, media bool) *Backend
 				case <-timer.C:
 				}
 			}
-			backend := connect(ctx)
-			if backend == nil {
+			backend, err := a.connect(ctx)
+			if err != nil {
+				kind := "WSS"
+				if a.tcp {
+					kind = "TCP"
+				}
+				failures.add(kind, err)
 				return
 			}
+			// Only the winning connection is handed to the caller.
 			select {
 			case results <- backend:
 			case <-ctx.Done():
 				backend.Close()
 			}
-		}()
-	}
-	wsRoute := func(host, address, sni, description string, delay time.Duration) {
-		launch(delay, func(ctx context.Context) *Backend {
-			ctx, stop := context.WithTimeout(ctx, settings.Milliseconds(defaults.WebsocketTimeoutMS))
-			defer stop()
-			ws, err := connectWebSocket(ctx, host, address, sni)
-			if err != nil {
-				failures.add("WSS", err)
-				return nil
-			}
-			return &Backend{WS: ws, Description: description}
-		})
-	}
-	for _, host := range hosts {
-		wsRoute(host, "", host, "direct WSS "+host, 0)
-	}
-	for i, ip := range route.WebsocketIPs {
-		for j, sni := range defaults.SNIHosts {
-			host := hosts[(i+j)%len(hosts)]
-			wsRoute(host, net.JoinHostPort(ip, "443"), sni, "fronted WSS "+ip+" via "+sni, 0)
-		}
-	}
-	domains := decodeDomains()
-	start := int(r.cursor.Add(1)-1) % len(domains)
-	for i := range domains {
-		domain := domains[(i+start)%len(domains)]
-		host := fmt.Sprintf("kws%d.%s", dc, domain)
-		wsRoute(host, "", host, "Cloudflare WSS "+host, settings.Milliseconds(i*defaults.RouteStaggerMS))
-	}
-	for _, ip := range route.TCPIPs {
-		for _, port := range []string{"443", "80", "5222"} {
-			address := net.JoinHostPort(ip, port)
-			if !r.allowed(address) {
-				continue
-			}
-			launch(settings.Milliseconds(defaults.TCPFallbackDelayMS), func(ctx context.Context) *Backend {
-				ctx, stop := context.WithTimeout(ctx, settings.Milliseconds(defaults.TCPTimeoutMS))
-				defer stop()
-				conn, err := (&net.Dialer{}).DialContext(ctx, "tcp", address)
-				if err != nil {
-					failures.add("TCP", err)
-					return nil
-				}
-				return &Backend{TCP: conn, Description: "direct MTProto TCP " + address, TCPAddress: address}
-			})
-		}
+		}(attempt)
 	}
 	done := make(chan struct{})
 	go func() { workers.Wait(); close(done) }()

@@ -2,15 +2,12 @@ package installer
 
 import (
 	"archive/zip"
-	"bytes"
 	"context"
-	"encoding/binary"
 	"fmt"
 	"os"
 	"path/filepath"
 	"runtime"
 	"syscall"
-	"unicode/utf16"
 	"unsafe"
 
 	"golang.org/x/sys/windows"
@@ -45,71 +42,6 @@ func message(hwnd uintptr, title, text string, flags uintptr) uintptr {
 	return uiCall("MessageBoxW", hwnd, uintptr(unsafe.Pointer(wide(text))), uintptr(unsafe.Pointer(wide(title))), flags)
 }
 
-const (
-	dialogStyle          = 0x82CA00C0
-	editClass            = 0x81
-	buttonClass          = 0x80
-	editStyle            = 0x50010080
-	ownerDrawButtonStyle = 0x5001000b
-	dialogUnitSize       = 10
-)
-
-type dialogItem struct {
-	id, x, y, w, h, class int
-	style                 uint32
-}
-
-func dialogTemplate() []byte {
-	var b bytes.Buffer
-	put := func(v any) { binary.Write(&b, binary.LittleEndian, v) }
-	str := func(s string) {
-		for _, c := range append(utf16.Encode([]rune(s)), 0) {
-			put(c)
-		}
-	}
-	items := []dialogItem{
-		{idFolder, 0, 0, dialogUnitSize, dialogUnitSize, editClass, editStyle},
-		{idBrowse, 0, 0, dialogUnitSize, dialogUnitSize, buttonClass, ownerDrawButtonStyle},
-		{idLanguage, 0, 0, dialogUnitSize, dialogUnitSize, buttonClass, ownerDrawButtonStyle},
-		{idOCR, 0, 0, dialogUnitSize, dialogUnitSize, buttonClass, ownerDrawButtonStyle},
-		{idPlugins, 0, 0, dialogUnitSize, dialogUnitSize, buttonClass, ownerDrawButtonStyle},
-		{idProxy, 0, 0, dialogUnitSize, dialogUnitSize, buttonClass, ownerDrawButtonStyle},
-		{idVerify, 0, 0, dialogUnitSize, dialogUnitSize, buttonClass, ownerDrawButtonStyle},
-		{idRepair, 0, 0, dialogUnitSize, dialogUnitSize, buttonClass, ownerDrawButtonStyle},
-		{idInstall, 0, 0, dialogUnitSize, dialogUnitSize, buttonClass, ownerDrawButtonStyle},
-		{idCancel, 0, 0, dialogUnitSize, dialogUnitSize, buttonClass, ownerDrawButtonStyle},
-		{idTelegram, 0, 0, dialogUnitSize, dialogUnitSize, buttonClass, ownerDrawButtonStyle},
-		{idGitHub, 0, 0, dialogUnitSize, dialogUnitSize, buttonClass, ownerDrawButtonStyle},
-	}
-	put(uint32(dialogStyle))
-	put(uint32(0))
-	put(uint16(len(items)))
-	for _, v := range []int16{0, 0, 344, 236} {
-		put(v)
-	}
-	put(uint16(0))
-	put(uint16(0))
-	str("oxDesktop")
-	put(uint16(9))
-	str("Segoe UI")
-	for _, item := range items {
-		for b.Len()%4 != 0 {
-			b.WriteByte(0)
-		}
-		put(item.style)
-		put(uint32(0))
-		for _, v := range []int{item.x, item.y, item.w, item.h} {
-			put(int16(v))
-		}
-		put(uint16(item.id))
-		put(uint16(0xffff))
-		put(uint16(item.class))
-		str("")
-		put(uint16(0))
-	}
-	return b.Bytes()
-}
-
 type dialogState struct {
 	archive   *zip.Reader
 	command   Command
@@ -131,16 +63,11 @@ var activeDialog *dialogState
 
 func (s *dialogState) refresh(hwnd uintptr) {
 	l := s.locale
-	labels := ComponentLabels(l["code"])
 	setText(hwnd, idBrowse, l["browse"])
 	setText(hwnd, idLanguage, l["tag"])
-	for i := 0; i < 3; i++ {
-		setText(hwnd, idOCR+i, labels[1+i])
-	}
-	setText(hwnd, idVerify, l["verify"])
-	setText(hwnd, idRepair, l["repair"])
+	setText(hwnd, idOCR, l["configure_components"])
+	setText(hwnd, idVerify, l["maintenance"])
 	setText(hwnd, idInstall, l["install"])
-	setText(hwnd, idCancel, l["cancel"])
 	setText(hwnd, idTelegram, "t.me/oxDesktop")
 	setText(hwnd, idGitHub, "GitHub")
 	s.refreshStatus(hwnd)
@@ -154,8 +81,65 @@ func (s *dialogState) refreshStatus(hwnd uintptr) {
 		status = s.locale["folder_installed"]
 	}
 	s.status = status
-	s.version = s.installedVersion()
+	s.version = s.installedVersion(root)
 	uiCall("InvalidateRect", hwnd, 0, 0)
+}
+
+// The normal installation uses the saved component selection, or all
+// components for a new installation. Advanced choices live in this menu.
+func (s *dialogState) chooseComponents(hwnd uintptr) {
+	menu := uiCall("CreatePopupMenu")
+	if menu == 0 {
+		return
+	}
+	defer uiCall("DestroyMenu", menu)
+	labels := ComponentLabels(s.locale["code"])
+	flags := func(checked bool) uintptr {
+		if checked {
+			return 8
+		}
+		return 0
+	}
+	uiCall("AppendMenuW", menu, flags(s.command.Components.OCR), 1, uintptr(unsafe.Pointer(wide(labels[1]))))
+	uiCall("AppendMenuW", menu, flags(s.command.Components.Plugins), 2, uintptr(unsafe.Pointer(wide(labels[2]))))
+	uiCall("AppendMenuW", menu, flags(s.command.Components.Proxy), 3, uintptr(unsafe.Pointer(wide(labels[3]))))
+	uiCall("AppendMenuW", menu, 0x800, 0, 0)
+	uiCall("AppendMenuW", menu, 0, 4, uintptr(unsafe.Pointer(wide(s.locale["all_components"]))))
+	uiCall("AppendMenuW", menu, 0, 5, uintptr(unsafe.Pointer(wide(s.locale["no_components"]))))
+	switch popupForControl(hwnd, idOCR, menu) {
+	case 1:
+		s.command.Components.OCR = !s.command.Components.OCR
+	case 2:
+		s.command.Components.Plugins = !s.command.Components.Plugins
+	case 3:
+		s.command.Components.Proxy = !s.command.Components.Proxy
+	case 4:
+		s.command.Components = Components{OCR: true, Plugins: true, Proxy: true}
+	case 5:
+		s.command.Components = Components{}
+	}
+}
+
+func (s *dialogState) chooseMaintenance(hwnd uintptr) {
+	menu := uiCall("CreatePopupMenu")
+	if menu == 0 {
+		return
+	}
+	defer uiCall("DestroyMenu", menu)
+	uiCall("AppendMenuW", menu, 0, 1, uintptr(unsafe.Pointer(wide(s.locale["verify"]))))
+	uiCall("AppendMenuW", menu, 0, 2, uintptr(unsafe.Pointer(wide(s.locale["repair"]))))
+	switch popupForControl(hwnd, idVerify, menu) {
+	case 1:
+		s.start(hwnd, "verify")
+	case 2:
+		s.start(hwnd, "repair")
+	}
+}
+
+func popupForControl(hwnd uintptr, id int, menu uintptr) uintptr {
+	var bounds uiRect
+	uiCall("GetWindowRect", uiCall("GetDlgItem", hwnd, uintptr(id)), uintptr(unsafe.Pointer(&bounds)))
+	return uiCall("TrackPopupMenu", menu, 0x0102, uintptr(bounds.left), uintptr(bounds.bottom), 0, hwnd, 0)
 }
 
 func (s *dialogState) start(hwnd uintptr, action string) {
@@ -211,28 +195,19 @@ func dialogProc(hwnd, msg, wp uintptr, lp unsafe.Pointer) uintptr {
 			s.refreshStatus(hwnd)
 		case id == idLanguage:
 			s.chooseLanguage(hwnd)
-		case id >= idOCR && id <= idProxy:
-			if s.finished && id == idOCR {
+		case id == idOCR:
+			if s.finished {
 				s.launch = !s.launch
-			} else if !s.busy && !s.finished {
-				switch id {
-				case idOCR:
-					s.command.Components.OCR = !s.command.Components.OCR
-				case idPlugins:
-					s.command.Components.Plugins = !s.command.Components.Plugins
-				case idProxy:
-					s.command.Components.Proxy = !s.command.Components.Proxy
-				}
+				uiCall("InvalidateRect", uiCall("GetDlgItem", hwnd, idOCR), 0, 1)
+			} else if !s.busy {
+				s.chooseComponents(hwnd)
 			}
-			uiCall("InvalidateRect", uiCall("GetDlgItem", hwnd, uintptr(id)), 0, 1)
 		case id == idBrowse:
 			if folder := browseFolder(hwnd); folder != "" {
 				setText(hwnd, idFolder, folder)
 			}
 		case id == idVerify:
-			s.start(hwnd, "verify")
-		case id == idRepair:
-			s.start(hwnd, "repair")
+			s.chooseMaintenance(hwnd)
 		case id == idInstall:
 			if s.finished {
 				if s.launch {

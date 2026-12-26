@@ -16,8 +16,19 @@ const (
 	Abridged Transport = iota
 	Intermediate
 	PaddedIntermediate
-	handshakeLength = 64
-	maxPacketLength = 16 * 1024 * 1024
+)
+
+// MTProto obfuscated transport header layout, in bytes.
+const (
+	handshakeLength   = 64
+	keyStart          = 8
+	keyEnd            = 40
+	ivEnd             = 56
+	tagEnd            = 60
+	dcEnd             = 62
+	keyMaterialLength = ivEnd - keyStart
+	maxPacketLength   = 16 * 1024 * 1024
+	proxySecretLength = 16
 )
 
 func (t Transport) tag() ([4]byte, bool) {
@@ -28,8 +39,9 @@ func (t Transport) tag() ([4]byte, bool) {
 		return [4]byte{0xee, 0xee, 0xee, 0xee}, true
 	case PaddedIntermediate:
 		return [4]byte{0xdd, 0xdd, 0xdd, 0xdd}, true
+	default:
+		return [4]byte{}, false
 	}
-	return [4]byte{}, false
 }
 
 func transportFor(tag [4]byte) (Transport, bool) {
@@ -59,6 +71,15 @@ func derivedStream(key, iv, secret []byte) (cipher.Stream, error) {
 	return ctrStream(hash.Sum(nil), iv)
 }
 
+// Reverse the key and IV region for the opposite direction.
+func reverseKeyMaterial(raw [handshakeLength]byte) [keyMaterialLength]byte {
+	var reversed [keyMaterialLength]byte
+	for i := range reversed {
+		reversed[i] = raw[ivEnd-1-i]
+	}
+	return reversed
+}
+
 type ClientHandshake struct {
 	DCIndex           int16
 	Media             bool
@@ -68,29 +89,29 @@ type ClientHandshake struct {
 }
 
 func ParseClientHandshake(raw [handshakeLength]byte, secret []byte) (*ClientHandshake, error) {
-	if len(secret) != 16 {
+	if len(secret) != proxySecretLength {
 		return nil, errors.New("MTProto proxy secret must be exactly 16 bytes")
 	}
-	decrypt, err := derivedStream(raw[8:40], raw[40:56], secret)
+	decrypt, err := derivedStream(raw[keyStart:keyEnd], raw[keyEnd:ivEnd], secret)
 	if err != nil {
 		return nil, err
 	}
 	clear := raw
 	decrypt.XORKeyStream(clear[:], clear[:])
-	transport, ok := transportFor([4]byte(clear[56:60]))
+	transport, ok := transportFor([4]byte(clear[ivEnd:tagEnd]))
 	if !ok {
-		return nil, fmt.Errorf("unsupported MTProto transport tag %x", clear[56:60])
+		return nil, fmt.Errorf("unsupported MTProto transport tag %x", clear[ivEnd:tagEnd])
 	}
-	reversed := make([]byte, 48)
-	for i := range reversed {
-		reversed[i] = raw[55-i]
-	}
-	encrypt, err := derivedStream(reversed[:32], reversed[32:], secret)
+	reversed := reverseKeyMaterial(raw)
+	encrypt, err := derivedStream(reversed[:keyEnd-keyStart], reversed[keyEnd-keyStart:], secret)
 	if err != nil {
 		return nil, err
 	}
-	dc := int16(binary.LittleEndian.Uint16(clear[60:62]))
-	return &ClientHandshake{dc, dc < 0, transport, decrypt, encrypt}, nil
+	dc := int16(binary.LittleEndian.Uint16(clear[tagEnd:dcEnd]))
+	return &ClientHandshake{
+		DCIndex: dc, Media: dc < 0, Transport: transport,
+		DecryptFromClient: decrypt, EncryptToClient: encrypt,
+	}, nil
 }
 
 type RelayHandshake struct {
@@ -99,43 +120,50 @@ type RelayHandshake struct {
 	DecryptFromServer cipher.Stream
 }
 
+func randomHeader() ([handshakeLength]byte, error) {
+	var raw [handshakeLength]byte
+	for {
+		if _, err := rand.Read(raw[:]); err != nil {
+			return raw, err
+		}
+		if raw[0] == 0xef || [4]byte(raw[4:keyStart]) == [4]byte{} {
+			continue
+		}
+		switch string(raw[:4]) {
+		case "HEAD", "POST", "GET ", "OPTI", "\xee\xee\xee\xee", "\xdd\xdd\xdd\xdd", "\x16\x03\x01\x02":
+			continue
+		}
+		return raw, nil
+	}
+}
+
 func GenerateRelayHandshake(transport Transport, dc int16) (*RelayHandshake, error) {
 	tag, ok := transport.tag()
 	if !ok {
 		return nil, errors.New("invalid MTProto transport")
 	}
-	var raw [handshakeLength]byte
-	for {
-		if _, err := rand.Read(raw[:]); err != nil {
-			return nil, err
-		}
-		header := string(raw[:4])
-		if raw[0] != 0xef && header != "HEAD" && header != "POST" && header != "GET " &&
-			header != "\xee\xee\xee\xee" && header != "\xdd\xdd\xdd\xdd" &&
-			header != "\x16\x03\x01\x02" && header != "OPTI" && [4]byte(raw[4:8]) != [4]byte{} {
-			break
-		}
-	}
-	encrypt, err := ctrStream(raw[8:40], raw[40:56])
+	raw, err := randomHeader()
 	if err != nil {
 		return nil, err
 	}
-	var reversed [48]byte
-	for i := range reversed {
-		reversed[i] = raw[55-i]
-	}
-	decrypt, err := ctrStream(reversed[:32], reversed[32:])
+	encrypt, err := ctrStream(raw[keyStart:keyEnd], raw[keyEnd:ivEnd])
 	if err != nil {
 		return nil, err
 	}
-	stream := make([]byte, handshakeLength)
-	encrypt.XORKeyStream(stream, stream)
-	var tail [8]byte
-	copy(tail[:4], tag[:])
-	binary.LittleEndian.PutUint16(tail[4:6], uint16(dc))
-	copy(tail[6:], raw[62:])
+	reversed := reverseKeyMaterial(raw)
+	decrypt, err := ctrStream(reversed[:keyEnd-keyStart], reversed[keyEnd-keyStart:])
+	if err != nil {
+		return nil, err
+	}
+	// Advance the outgoing stream through the entire header.
+	var stream [handshakeLength]byte
+	encrypt.XORKeyStream(stream[:], stream[:])
+	var tail [handshakeLength - ivEnd]byte
+	copy(tail[:], tag[:])
+	binary.LittleEndian.PutUint16(tail[tagEnd-ivEnd:dcEnd-ivEnd], uint16(dc))
+	copy(tail[dcEnd-ivEnd:], raw[dcEnd:])
 	for i := range tail {
-		raw[56+i] = tail[i] ^ stream[56+i]
+		raw[ivEnd+i] = tail[i] ^ stream[ivEnd+i]
 	}
-	return &RelayHandshake{raw, encrypt, decrypt}, nil
+	return &RelayHandshake{Bytes: raw, EncryptToServer: encrypt, DecryptFromServer: decrypt}, nil
 }
