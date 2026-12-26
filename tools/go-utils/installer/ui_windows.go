@@ -18,6 +18,8 @@ import (
 var user32 = windows.NewLazySystemDLL("user32.dll")
 var shell32 = windows.NewLazySystemDLL("shell32.dll")
 
+// Keep pointer arguments alive and immovable across the Win32 call.
+//go:uintptrescapes
 func uiCall(name string, args ...uintptr) uintptr {
 	result, _, _ := user32.NewProc(name).Call(args...)
 	return result
@@ -45,25 +47,31 @@ func message(hwnd uintptr, title, text string, flags uintptr) uintptr {
 }
 
 type dialogState struct {
-	archive    *zip.Reader
-	command    Command
-	languages  []Locale
-	locale     Locale
-	busy       bool
-	result     int
-	completed  chan error
-	action     string
-	dpi        int
-	hover      map[int]float64
-	status     string
-	version    string
-	finished   bool
-	launch     bool
-	tooltip    uintptr
-	tipText    *uint16
-	tipAdded   bool
-	flipStart  time.Time
-	newVersion string
+	archive                                    *zip.Reader
+	command                                    Command
+	languages                                  []Locale
+	locale                                     Locale
+	busy                                       bool
+	result                                     int
+	completed                                  chan error
+	action                                     string
+	dpi                                        int
+	hover                                      map[int]float64
+	status                                     string
+	version                                    string
+	finished                                   bool
+	launch                                     bool
+	tooltip                                    uintptr
+	tipText                                    *uint16
+	tipAdded                                   bool
+	flipStart                                  time.Time
+	newVersion                                 string
+	revisionRoot                               string
+	revisionGeneration                         uint64
+	revisionPending, sameRevision, bundleValid bool
+	bundleRevision, installedRevision          Revision
+	revisionResults                            chan revisionResult
+	primaryAction                              string
 }
 
 // old_ver holds the version present before this installation starts.
@@ -89,6 +97,8 @@ func (s *dialogState) refreshStatus(hwnd uintptr) {
 	}
 	s.status = status
 	s.version = s.installedVersion(root)
+	s.scheduleRevision(hwnd, root, status == s.locale["folder_installed"])
+	s.refreshPrimary(hwnd)
 	uiCall("InvalidateRect", hwnd, 0, 0)
 }
 
@@ -112,7 +122,6 @@ func (s *dialogState) chooseOptions(hwnd uintptr) {
 	uiCall("AppendMenuW", menu, 0x10, components, uintptr(unsafe.Pointer(wide(s.locale["configure_components"]))))
 	uiCall("AppendMenuW", menu, 0x800, 0, 0)
 	uiCall("AppendMenuW", menu, 0, 110, uintptr(unsafe.Pointer(wide(s.locale["verify"]))))
-	uiCall("AppendMenuW", menu, 0, 111, uintptr(unsafe.Pointer(wide(s.locale["repair"]))))
 	languages := uiCall("CreatePopupMenu")
 	for i, language := range s.languages {
 		flags := uintptr(0)
@@ -129,10 +138,9 @@ func (s *dialogState) chooseOptions(hwnd uintptr) {
 	cleanups := []func(){
 		s.menuIcon(menu, 0, iconSettings),
 		s.menuIcon(menu, 2, iconCheck),
-		s.menuIcon(menu, 3, iconRepair),
-		s.menuIcon(menu, 4, iconLanguage),
-		s.brandMenuIcon(menu, 6, githubMark),
-		s.brandMenuIcon(menu, 7, telegramMark),
+		s.menuIcon(menu, 3, iconLanguage),
+		s.brandMenuIcon(menu, 5, githubMark),
+		s.brandMenuIcon(menu, 6, telegramMark),
 	}
 	defer func() {
 		for _, cleanup := range cleanups {
@@ -149,8 +157,6 @@ func (s *dialogState) chooseOptions(hwnd uintptr) {
 		s.command.Components.Proxy = !s.command.Components.Proxy
 	case 110:
 		s.start(hwnd, "verify")
-	case 111:
-		s.start(hwnd, "repair")
 	case 120:
 		openProjectPage(hwnd, false)
 	case 121:
@@ -174,6 +180,11 @@ func (s *dialogState) start(hwnd uintptr, action string) {
 		return
 	}
 	s.command.Root = getText(hwnd, idFolder)
+	if action == "repair" && (!s.sameRevision || s.revisionRoot != s.command.Root) {
+		s.refreshStatus(hwnd)
+		return
+	}
+	s.command.Repair = action == "repair"
 	s.command.Verify = action == "verify"
 	if action != "verify" {
 		if WouldDowngrade(s.command.Root, s.archive) {
@@ -213,6 +224,9 @@ func verificationMessage(err error, locale Locale) string {
 	var mismatch *RevisionMismatch
 	if !errors.As(err, &mismatch) {
 		return err.Error()
+	}
+	if displayBuildDate(mismatch.Installed.Date) == displayBuildDate(mismatch.Installer.Date) {
+		return locale["revision_different"]
 	}
 	key := "revision_unordered"
 	if mismatch.Known && mismatch.Order > 0 {
@@ -268,7 +282,7 @@ func dialogProc(hwnd, msg, wp uintptr, lp unsafe.Pointer) uintptr {
 				s.result = 0
 				uiCall("EndDialog", hwnd, 0)
 			} else {
-				s.start(hwnd, "install")
+				s.start(hwnd, s.primaryAction)
 			}
 		case id == idTelegram || id == idGitHub:
 			openProjectPage(hwnd, id == idTelegram)
@@ -293,7 +307,14 @@ func dialogProc(hwnd, msg, wp uintptr, lp unsafe.Pointer) uintptr {
 	case wmRedraw:
 		uiCall("RedrawWindow", hwnd, 0, 0, 0x185)
 		return 1
+	case wmRevisionReady:
+		s.applyRevision(hwnd)
+		return 1
 	case wmTimer:
+		if wp == 2 {
+			s.checkRevision(hwnd)
+			return 1
+		}
 		s.animate(hwnd)
 		return 1
 	case wmEraseBackground:
@@ -305,18 +326,22 @@ func dialogProc(hwnd, msg, wp uintptr, lp unsafe.Pointer) uintptr {
 		s.busy = false
 		if err != nil {
 			s.showControls(hwnd, true)
+			s.redrawNow(hwnd)
 			message(hwnd, s.locale["error_title"], verificationMessage(err, s.locale), 0x10)
 		} else if s.action == "verify" {
 			s.showControls(hwnd, true)
+			s.redrawNow(hwnd)
 			message(hwnd, s.locale["verify"], s.locale["verify_ok"], 0x40)
 		} else {
 			s.finished, s.launch = true, true
-			s.showFinished(hwnd)
 			var animate uint32
 			enabled := uiCall("SystemParametersInfoW", 0x1042, 0, uintptr(unsafe.Pointer(&animate)), 0)
 			if enabled != 0 && animate != 0 {
 				s.flipStart = time.Now()
-				s.showControls(hwnd, false)
+			}
+			s.showFinished(hwnd)
+			if s.flipStart.IsZero() {
+				s.showControls(hwnd, true)
 			}
 		}
 		uiCall("InvalidateRect", hwnd, 0, 1)
@@ -362,6 +387,8 @@ func RunUI(archive *zip.Reader, c Command) int {
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
 	state := &dialogState{archive: archive, command: c, languages: Languages(), locale: GetLocale(SystemLocale()), result: 1, completed: make(chan error, 1), hover: make(map[int]float64)}
+	state.revisionResults = make(chan revisionResult, 32)
+	state.loadBundleRevision()
 	activeDialog = state
 	defer func() { activeDialog = nil }()
 	template := dialogTemplate()

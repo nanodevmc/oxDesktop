@@ -94,6 +94,8 @@ func (s *dialogState) paintLoading(dc uintptr) {
 	title, subtitle := s.locale["title_installing"], s.locale["unpacking"]
 	if s.action == "verify" {
 		title, subtitle = s.locale["verify"], s.locale["checking"]
+	} else if s.action == "update" {
+		title = s.locale["title_updating"]
 	}
 	s.text(dc, s.rect(progressTitle), title, 22, 700, canvasText, drawCenter)
 	s.text(dc, s.rect(progressSubtitle), subtitle, 12, 400, canvasSecondary, drawCenter)
@@ -161,7 +163,7 @@ func (s *dialogState) paintVersions(dc uintptr) {
 	measure := func(value string) int32 {
 		text := wide(value)
 		n := len([]rune(value))
-		uiCall("GetTextExtentPoint32W", dc, uintptr(unsafe.Pointer(text)), uintptr(n), uintptr(unsafe.Pointer(&size)))
+		canvasCall(canvasGDI, "GetTextExtentPoint32W", dc, uintptr(unsafe.Pointer(text)), uintptr(n), uintptr(unsafe.Pointer(&size)))
 		return size.x
 	}
 	oldWidth := measure(old_ver)

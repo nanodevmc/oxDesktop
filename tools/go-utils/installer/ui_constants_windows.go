@@ -42,6 +42,7 @@ const (
 	wmDestroy         = 0x0002
 	wmCompleted       = 0x8001
 	wmRedraw          = 0x8002
+	wmRevisionReady   = 0x8003
 	drawLeft          = 0x24
 	drawCenter        = 0x25
 	drawEllipsis      = 0x8024

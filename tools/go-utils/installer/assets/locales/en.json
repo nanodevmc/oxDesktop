@@ -49,5 +49,8 @@
   "build_installed": "Installed build",
   "build_installer": "Installer build",
   "update_finished": "Update installed",
-  "update_sub": "oxDesktop was updated successfully"
+  "update_sub": "oxDesktop was updated successfully",
+  "update": "Update",
+  "title_updating": "Updating oxDesktop",
+  "revision_different": "The installed build differs from this installer. Use the installer matching the installed version to verify its files."
 }

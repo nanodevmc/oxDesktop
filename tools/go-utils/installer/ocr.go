@@ -81,6 +81,7 @@ func ocrFiles(ctx context.Context) (map[string][]byte, error) {
 		}
 	}
 	cmd := exec.CommandContext(ctx, filepath.Join(work, "7zr.exe"), "x", "-so", filepath.Join(work, "rapid.7z"), "windows-bin-vs2022-mt/win-BIN-CPU-x64/RapidOcrOnnx.exe")
+	hideConsole(cmd)
 	binary, err := cmd.Output()
 	if err != nil || len(binary) < 1000000 {
 		return nil, fmt.Errorf("extract OCR runtime: %v", err)

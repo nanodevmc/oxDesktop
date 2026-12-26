@@ -2,8 +2,8 @@ package installer
 
 import (
 	"archive/zip"
-	"bytes"
 	"fmt"
+	"hash/crc32"
 	"io"
 	"os"
 	"runtime"
@@ -38,9 +38,6 @@ func Verify(archive *zip.Reader, options Options) error {
 	if err != nil {
 		return err
 	}
-	if err := verifyDownloaded(root, files, options.Components); err != nil {
-		return err
-	}
 	image := "oxDesktop.exe"
 	if options.Platform == "linux" || options.Platform == "" && runtime.GOOS == "linux" {
 		image = "oxDesktop.AppImage"
@@ -54,6 +51,9 @@ func Verify(archive *zip.Reader, options Options) error {
 			return &RevisionMismatch{Installed: installed, Installer: bundled, Order: order, Known: known}
 		}
 	}
+	if err := verifyDownloaded(root, files, options.Components); err != nil {
+		return err
+	}
 	results := make([]error, len(files))
 	jobs := make(chan int)
 	var workers sync.WaitGroup
@@ -61,9 +61,9 @@ func Verify(archive *zip.Reader, options Options) error {
 		workers.Add(1)
 		go func() {
 			defer workers.Done()
-			a, b := make([]byte, defaults.VerificationBufferBytes), make([]byte, defaults.VerificationBufferBytes)
+			buffer := make([]byte, defaults.VerificationBufferBytes)
 			for index := range jobs {
-				results[index] = verifyFile(root, files[index], a, b)
+				results[index] = verifyFile(root, files[index], buffer)
 			}
 		}()
 	}
@@ -80,7 +80,9 @@ func Verify(archive *zip.Reader, options Options) error {
 	return nil
 }
 
-func verifyFile(root string, file *zip.File, a, b []byte) error {
+// ZIP already contains the uncompressed size and CRC. Checking the installed
+// file against them avoids decompressing the entire installer a second time.
+func verifyFile(root string, file *zip.File, buffer []byte) error {
 	target, err := checkedPath(root, file.Name)
 	if err != nil {
 		return err
@@ -90,20 +92,13 @@ func verifyFile(root string, file *zip.File, a, b []byte) error {
 		return fmt.Errorf("verify %s: %w", file.Name, err)
 	}
 	defer disk.Close()
-	expected, err := file.Open()
-	if err != nil {
-		return err
+	info, err := disk.Stat()
+	if err != nil || !info.Mode().IsRegular() || uint64(info.Size()) != file.UncompressedSize64 {
+		return fmt.Errorf("file missing, unreadable or different: %s", file.Name)
 	}
-	defer expected.Close()
-	for {
-		n, e := io.ReadFull(expected, a)
-		m, f := io.ReadFull(disk, b)
-		if n != m || !bytes.Equal(a[:n], b[:m]) || (e != nil && e != io.ErrUnexpectedEOF && e != io.EOF) ||
-			(f != nil && f != io.ErrUnexpectedEOF && f != io.EOF) {
-			return fmt.Errorf("file missing, unreadable or different: %s", file.Name)
-		}
-		if e != nil {
-			return nil
-		}
+	hash := crc32.NewIEEE()
+	if _, err := io.CopyBuffer(hash, disk, buffer); err != nil || hash.Sum32() != file.CRC32 {
+		return fmt.Errorf("file missing, unreadable or different: %s", file.Name)
 	}
+	return nil
 }

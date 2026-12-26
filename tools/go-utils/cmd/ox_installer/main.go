@@ -3,12 +3,40 @@ package main
 import (
 	"fmt"
 	"os"
+	"path/filepath"
+	"runtime/debug"
+	"time"
 
 	"github.com/nanodevmc/oxDesktop/tools/go-utils/bundle"
 	"github.com/nanodevmc/oxDesktop/tools/go-utils/installer"
 )
 
+// Keep fatal Go runtime reports even when the installer has no console.
+func openCrashLog() *os.File {
+	cache, err := os.UserCacheDir()
+	if err != nil {
+		return nil
+	}
+	dir := filepath.Join(cache, "oxDesktop", "installer")
+	if os.MkdirAll(dir, 0700) != nil {
+		return nil
+	}
+	file, err := os.OpenFile(filepath.Join(dir, "crash.log"), os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0600)
+	if err != nil {
+		return nil
+	}
+	if err := debug.SetCrashOutput(file, debug.CrashOptions{}); err != nil {
+		file.Close()
+		return nil
+	}
+	fmt.Fprintln(file, "Installer started:", time.Now().Format(time.RFC3339))
+	return file
+}
+
 func main() {
+	if log := openCrashLog(); log != nil {
+		defer log.Close()
+	}
 	command, err := installer.ParseCommand(os.Args[1:], installer.DefaultRoot())
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)

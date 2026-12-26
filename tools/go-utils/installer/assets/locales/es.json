@@ -49,5 +49,8 @@
   "build_installed": "Compilación instalada",
   "build_installer": "Compilación del instalador",
   "update_finished": "Actualización instalada",
-  "update_sub": "oxDesktop se actualizó correctamente"
+  "update_sub": "oxDesktop se actualizó correctamente",
+  "update": "Actualizar",
+  "title_updating": "Actualizando oxDesktop",
+  "revision_different": "La compilación instalada es distinta de la del instalador. Para verificarla, usa el instalador de la versión instalada."
 }
