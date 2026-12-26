@@ -295,7 +295,7 @@ void CollectChannels(
 
 void RequestBatch(
 		not_null<Main::Session*> session,
-		std::shared_ptr<const std::vector<not_null<History*>>> channels,
+		const std::shared_ptr<const std::vector<not_null<History*>>> &channels,
 		int offset,
 		const Fn<void()>& done) {
 	const auto count = std::min(int(channels->size()) - offset, kMaxChannels);

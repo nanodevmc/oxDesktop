@@ -433,7 +433,7 @@ void Transcoder::writeAudio(not_null<AVFrame*> frame) {
 				difference,
 				kMaxDuration * kAudioFrequency / 1000 - expected);
 			while (remaining > 0) {
-				const auto amount = int(std::min<int64_t>(remaining, silence.size()));
+				const auto amount = int(std::min<int64_t>(remaining, kAudioFrequency));
 				void *data[] = { silence.data() };
 				if (av_audio_fifo_write(_fifo, data, amount) != amount) {
 					_failed = true;
