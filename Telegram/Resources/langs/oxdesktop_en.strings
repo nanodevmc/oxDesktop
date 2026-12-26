@@ -388,9 +388,9 @@
 "lng_oxd_crash_saved" = "Report saved to:";
 "lng_oxd_crash_open" = "Open @radoqi";
 "lng_oxd_ocr_extract" = "Extract Text";
-"lng_oxd_ocr_enabled" = "Enable text recognition (OCR)";
+"lng_oxd_ocr_enabled" = "OCR";
 "lng_oxd_deleted_opacity" = "Dim deleted messages";
-"lng_oxd_ocr_show_button" = "Show Extract Text in image menus";
+"lng_oxd_ocr_show_button" = "OCR in image menu";
 "lng_oxd_ocr_assets_title" = "OCR components";
 "lng_oxd_ocr_assets_installed" = "Components installed";
 "lng_oxd_ocr_assets_missing" = "Components not installed";
@@ -962,3 +962,4 @@
 "lng_oxd_plugins_refreshed" = "Plugin list refreshed";
 
 "lng_oxd_plugins_refresh_failed" = "Could not refresh plugin list";
+"lng_oxd_menu_item_separators" = "Menu separators";

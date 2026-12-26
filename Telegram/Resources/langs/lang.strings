@@ -10024,9 +10024,9 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 "lng_oxd_crash_saved" = "Report saved to:";
 "lng_oxd_crash_open" = "Open @radoqi";
 "lng_oxd_ocr_extract" = "Extract Text";
-"lng_oxd_ocr_enabled" = "Enable text recognition (OCR)";
+"lng_oxd_ocr_enabled" = "OCR";
 "lng_oxd_deleted_opacity" = "Dim deleted messages";
-"lng_oxd_ocr_show_button" = "Show Extract Text in image menus";
+"lng_oxd_ocr_show_button" = "OCR in image menu";
 "lng_oxd_ocr_assets_title" = "OCR components";
 "lng_oxd_ocr_assets_installed" = "Components installed";
 "lng_oxd_ocr_assets_missing" = "Components not installed";
@@ -10303,7 +10303,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 "lng_oxd_md3_glow" = "Liquid Glass and Glow";
 "lng_oxd_md3_motion" = "Expressive motion";
 "lng_oxd_rounded_menu_panels" = "Rounded menu panels";
-"lng_oxd_menu_item_separators" = "Menu item separators";
+"lng_oxd_menu_item_separators" = "Menu separators";
 "lng_oxd_monet_system" = "System";
 "lng_oxd_monet_theme" = "Theme";
 "lng_oxd_monet_image" = "Image";
