@@ -105,12 +105,7 @@ private:
 	}
 
 	[[nodiscard]] std::optional<double> factor() {
-		if (take('-')) {
-			const auto value = factor();
-			return value ? std::make_optional(-*value) : std::nullopt;
-		} else if (take('+')) {
-			return factor();
-		} else if (take('(')) {
+		if (take('(')) {
 			const auto value = expression();
 			return (value && take(')')) ? value : std::nullopt;
 		} else if (take(QStringLiteral("sqrt")) || take(QChar(0x221A))) {
@@ -233,6 +228,12 @@ private:
 	}
 
 	[[nodiscard]] std::optional<double> power() {
+		if (take('-')) {
+			const auto value = power();
+			return value ? std::make_optional(-*value) : std::nullopt;
+		} else if (take('+')) {
+			return power();
+		}
 		auto left = factor();
 		if (!left) {
 			return std::nullopt;
@@ -242,7 +243,10 @@ private:
 			return right
 				? std::make_optional(std::pow(*left, *right))
 				: std::nullopt;
-		} else if (const auto superExp = superscriptPower()) {
+		}
+		skipSpaces();
+		const auto before = _position;
+		if (const auto superExp = superscriptPower()) {
 			auto res = std::pow(*left, *superExp);
 			if (take('^')) {
 				const auto right = power();
@@ -251,6 +255,9 @@ private:
 					: std::nullopt;
 			}
 			return res;
+		}
+		if (_position != before) {
+			return std::nullopt;
 		}
 		return left;
 	}

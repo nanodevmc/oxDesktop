@@ -22,6 +22,7 @@
 #include <QtCore/QTimer>
 #include <QtGui/QClipboard>
 #include <QtGui/QGuiApplication>
+#include <QtGui/QKeyEvent>
 #include "oxdesk/oxdesk_shot.h"
 #include "data/data_file_click_handler.h"
 #include "data/data_photo.h"
@@ -201,6 +202,7 @@ public:
 		const QString &label);
 
 	bool isEnabled() const override;
+	void handleKeyPress(not_null<QKeyEvent*> e) override;
 
 protected:
 	int contentHeight() const override;
@@ -218,6 +220,7 @@ private:
 	std::vector<QPointer<Ui::Menu::ItemBase>> _items;
 	int _hovered = -1;
 	int _pressed = -1;
+	int _keyboardIndex = 0;
 
 };
 
@@ -231,6 +234,11 @@ QuickRow::QuickRow(
 , _hide(std::move(hide))
 , _hideSubmenus(std::move(hideSubmenus)) {
 	fitToMenuWidth();
+	selects() | rpl::on_next([=] {
+		for (const auto &button : _buttons) {
+			button->update();
+		}
+	}, lifetime());
 	widthValue() | rpl::on_next([=] {
 		layout();
 	}, lifetime());
@@ -304,7 +312,8 @@ void QuickRow::addButton(
 	button->setAttribute(Qt::WA_TransparentForMouseEvents);
 	button->paintRequest() | rpl::on_next([=] {
 		auto p = QPainter(button);
-		if (_hovered == index || _pressed == index) {
+		if (_hovered == index || _pressed == index
+			|| (isSelected() && _keyboardIndex == index)) {
 			auto hq = PainterHighQualityEnabler(p);
 			p.setPen(QPen(QColor(46, 204, 113, 80), 1.0));
 			p.setBrush(_st.itemBgOver);
@@ -338,7 +347,32 @@ void QuickRow::layout() {
 }
 
 bool QuickRow::isEnabled() const {
-	return false;
+	return !_items.empty();
+}
+
+void QuickRow::handleKeyPress(not_null<QKeyEvent*> e) {
+	if (_items.empty()) {
+		return;
+	}
+	const auto key = e->key();
+	if (key == Qt::Key_Left || key == Qt::Key_Right) {
+		const auto count = int(_items.size());
+		_keyboardIndex = (_keyboardIndex + (key == Qt::Key_Right ? 1 : count - 1)) % count;
+		for (const auto &button : _buttons) {
+			button->update();
+		}
+	} else if (key == Qt::Key_Return || key == Qt::Key_Enter || key == Qt::Key_Space) {
+		const auto item = _items[_keyboardIndex];
+		const auto weak = base::make_weak(this);
+		const auto hide = _hide;
+		if (item) {
+			item->setEnabled(true);
+			item->trigger();
+		}
+		if (weak) {
+			hide();
+		}
+	}
 }
 
 int QuickRow::dividerHeight() const {
@@ -462,8 +496,14 @@ void AddMessageMenuActions(
 		not_null<Ui::PopupMenu*> menu,
 		not_null<HistoryItem*> item,
 		not_null<Window::SessionController*> controller) {
+	const auto weakController = base::make_weak(controller);
+	const auto shotId = item->fullId();
 	menu->addAction(tr::lng_oxd_message_shot(tr::now), [=] {
-		Extera::TakeMessageShot(controller, item);
+		if (const auto strong = weakController.get()) {
+			if (const auto current = strong->session().data().message(shotId)) {
+				Extera::TakeMessageShot(strong, current);
+			}
+		}
 	}, &st::menuIconCamera);
 
 	if (const auto media = item->media()) {
@@ -582,6 +622,15 @@ const style::icon *QuickActionIcon(const QString &id) {
 	return nullptr;
 }
 
+bool IsSubmenuOf(Ui::PopupMenu *popup, Ui::PopupMenu *menu) {
+	for (auto parent = popup->parentWidget(); parent; parent = parent->parentWidget()) {
+		if (parent == menu) {
+			return true;
+		}
+	}
+	return false;
+}
+
 void CloseSubmenusOutside(not_null<Ui::PopupMenu*> menu) {
 	const auto weak = base::make_weak(menu.get());
 	const auto timer = new QTimer(menu.get());
@@ -601,7 +650,7 @@ void CloseSubmenusOutside(not_null<Ui::PopupMenu*> menu) {
 		auto submenus = std::vector<QPointer<Ui::PopupMenu>>();
 		for (const auto widget : QApplication::topLevelWidgets()) {
 			const auto popup = dynamic_cast<Ui::PopupMenu*>(widget);
-			if (!popup || popup == strong || !popup->isVisible()) {
+			if (!popup || !popup->isVisible() || !IsSubmenuOf(popup, strong)) {
 				continue;
 			}
 			if (popup->geometry().contains(cursor)) {
@@ -620,10 +669,10 @@ void CloseSubmenusOutside(not_null<Ui::PopupMenu*> menu) {
 }
 
 void ApplyQuickActions(not_null<Ui::PopupMenu*> menu) {
-	CloseSubmenusOutside(menu);
 	if (!Bool(u"menu_quick_row"_q)) {
 		return;
 	}
+	CloseSubmenusOutside(menu);
 	const auto ids = String(u"menu_quick_items"_q).split(
 		',',
 		Qt::SkipEmptyParts);
@@ -642,7 +691,7 @@ void ApplyQuickActions(not_null<Ui::PopupMenu*> menu) {
 			continue;
 		}
 		for (const auto &item : menu->items()) {
-			if (item->isSeparator() || item->hasSubmenu()) {
+			if (!item->isEnabled() || item->isSeparator() || item->hasSubmenu()) {
 				continue;
 			}
 			const auto text = item->text();
@@ -680,7 +729,7 @@ void ApplyQuickActions(not_null<Ui::PopupMenu*> menu) {
 			auto popups = std::vector<QPointer<Ui::PopupMenu>>();
 			for (const auto widget : QApplication::topLevelWidgets()) {
 				const auto popup = dynamic_cast<Ui::PopupMenu*>(widget);
-				if (popup && popup != strong && popup->isVisible()) {
+			if (popup && popup->isVisible() && IsSubmenuOf(popup, strong)) {
 					popups.push_back(popup);
 				}
 			}

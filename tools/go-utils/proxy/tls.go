@@ -29,7 +29,7 @@ func connectWebSocket(ctx context.Context, host, address, serverName string) (*w
 	return conn, err
 }
 
-func connectTLS(ctx context.Context, host, address, serverName string) (net.Conn, error) {
-	dialer := tls.Dialer{Config: &tls.Config{ServerName: serverName, MinVersion: tls.VersionTLS12}}
+func connectTLS(ctx context.Context, host, address, _ string) (net.Conn, error) {
+	dialer := tls.Dialer{Config: &tls.Config{ServerName: host, MinVersion: tls.VersionTLS12}}
 	return dialer.DialContext(ctx, "tcp", address)
 }

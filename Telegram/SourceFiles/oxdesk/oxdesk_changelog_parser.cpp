@@ -84,7 +84,7 @@ namespace Extera::Changelog {
 			continue;
 		}
 		if (line.startsWith(QStringLiteral("<!-- ru"))
-			|| line.startsWith(QStringLiteral("# Что нового"), Qt::CaseInsensitive)
+			|| line.startsWith(QStringLiteral("# \u0427\u0442\u043e \u043d\u043e\u0432\u043e\u0433\u043e"), Qt::CaseInsensitive)
 			|| line.compare(QStringLiteral("Ru:"), Qt::CaseInsensitive) == 0
 			|| line.compare(QStringLiteral("Ru"), Qt::CaseInsensitive) == 0) {
 			ensureLang(QStringLiteral("ru"), QString::fromUtf8("\xD0\xA0\xD1\x83\xD1\x81\xD1\x81\xD0\xBA\xD0\xB8\xD0\xB9"));
@@ -135,6 +135,10 @@ namespace Extera::Changelog {
 		if (clean.compare(QStringLiteral("Updated"), Qt::CaseInsensitive) == 0
 			|| clean.compare(QString::fromUtf8("\xD0\x9E\xD0\xB1\xD0\xBD\xD0\xBE\xD0\xB2\xD0\xBB\xD0\xB5\xD0\xBD\xD0\xBE"), Qt::CaseInsensitive) == 0) {
 			ensureSub(QStringLiteral("Updated"), line);
+			continue;
+		}
+		if (line.endsWith(':') && !clean.isEmpty()) {
+			ensureSub(clean, line);
 			continue;
 		}
 		if (line.startsWith(QStringLiteral("- ")) || line.startsWith(QStringLiteral("* "))) {

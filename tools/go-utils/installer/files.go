@@ -74,14 +74,5 @@ func checkDiskSpace(root string, files []*zip.File) error {
 }
 
 func lockInstallation(root string) (func(), error) {
-	path := filepath.Join(root, ".ox-install-lock")
-	file, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
-	if err != nil {
-		return nil, fmt.Errorf("installation is already locked: %w", err)
-	}
-	if err := file.Close(); err != nil {
-		os.Remove(path)
-		return nil, err
-	}
-	return func() { os.Remove(path) }, nil
+	return acquireInstallationLock(root)
 }
