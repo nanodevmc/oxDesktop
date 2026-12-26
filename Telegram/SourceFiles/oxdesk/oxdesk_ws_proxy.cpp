@@ -578,7 +578,7 @@ void ApplyHttpProxy(QNetworkAccessManager *manager) {
 	if (!manager) {
 		return;
 	}
-	auto proxy = QNetworkProxy(QNetworkProxy::NoProxy);
+	auto proxy = QNetworkProxy(QNetworkProxy::DefaultProxy);
 	if (Core::IsAppLaunched()) {
 		const auto &settings = Core::App().settings().proxy();
 		if (gProxyActive.load(std::memory_order_acquire)

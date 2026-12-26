@@ -286,6 +286,15 @@ void FillReleaseContent(
 	Ui::AddSkip(content, st::settingsCheckboxesSkip);
 
 	if (release.languages.empty()) {
+		if (!release.rawBody.isEmpty()) {
+			const auto label = content->add(
+				object_ptr<Ui::FlatLabel>(
+					content,
+					rpl::single(TextWithEntities{ release.rawBody }),
+					st::boxLabel),
+				st::boxRowPadding);
+			prepareLabel(label);
+		}
 		return;
 	}
 

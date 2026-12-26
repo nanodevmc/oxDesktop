@@ -74,8 +74,9 @@ void Inspect(
 	};
 
 	const auto tryFallback = [=] {
-		const auto reqFallback = QNetworkRequest(QUrl(
-			u"http://ip-api.com/json/%1"_q.arg(cleanIp)));
+		auto reqFallback = QNetworkRequest(QUrl(
+			u"https://ipapi.co/%1/json/"_q.arg(cleanIp)));
+		reqFallback.setTransferTimeout(15000);
 		const auto replyFallback = manager->get(reqFallback);
 		QObject::connect(replyFallback, &QNetworkReply::finished, [=] {
 			replyFallback->deleteLater();
@@ -89,17 +90,17 @@ void Inspect(
 				return;
 			}
 			const auto obj = doc.object();
-			if (obj.value(u"status"_q).toString() != u"success"_q) {
+			if (obj.value(u"error"_q).toBool() || obj.value(u"country_code"_q).toString().isEmpty()) {
 				showFailBox();
 				return;
 			}
-			const auto country = obj.value(u"country"_q).toString();
-			const auto code = obj.value(u"countryCode"_q).toString();
+			const auto country = obj.value(u"country_name"_q).toString();
+			const auto code = obj.value(u"country_code"_q).toString();
 			const auto city = obj.value(u"city"_q).toString();
-			const auto region = obj.value(u"regionName"_q).toString();
-			const auto isp = obj.value(u"isp"_q).toString();
-			const auto org = obj.value(u"org"_q).toString();
-			const auto as = obj.value(u"as"_q).toString();
+			const auto region = obj.value(u"region"_q).toString();
+			const auto isp = obj.value(u"org"_q).toString();
+			const auto org = QString();
+			const auto as = obj.value(u"asn"_q).toString();
 			const auto flag = CountryFlag(code);
 
 			if (const auto strong = weak.get()) strong->show(Box([=](not_null<Ui::GenericBox*> box) {
@@ -132,8 +133,9 @@ void Inspect(
 		});
 	};
 
-	const auto request = QNetworkRequest(QUrl(
+	auto request = QNetworkRequest(QUrl(
 		u"https://ipwho.is/%1"_q.arg(cleanIp)));
+	request.setTransferTimeout(15000);
 	const auto reply = manager->get(request);
 
 	QObject::connect(reply, &QNetworkReply::finished, [=] {

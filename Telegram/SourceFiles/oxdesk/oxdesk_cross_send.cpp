@@ -39,6 +39,14 @@ namespace {
 
 constexpr auto kWaitControllerAttempts = 100;
 constexpr auto kWaitControllerDelay = crl::time(100);
+constexpr auto kDownloadTimeout = crl::time(60000);
+
+void ShowFailure() {
+	const auto window = Core::App().activePrimaryWindow();
+	if (const auto controller = window ? window->sessionController() : nullptr) {
+		controller->showToast(u"Unable to send the selected messages."_q);
+	}
+}
 
 struct Part {
 	TextWithEntities text;
@@ -90,6 +98,7 @@ void SendParts(
 			session->premium());
 		if (list.error != Ui::PreparedList::Error::None
 			|| list.files.empty()) {
+			ShowFailure();
 			continue;
 		}
 		list.files.front().caption = ToTags(part.text);
@@ -209,6 +218,14 @@ void SendFromAccount(
 	const auto owner = &from->data();
 	for (const auto &id : ids) {
 		const auto item = owner->message(id);
+		const auto media = item ? item->media() : nullptr;
+		if (media && !media->photo() && !media->document()) {
+			ShowFailure();
+			return;
+		}
+	}
+	for (const auto &id : ids) {
+		const auto item = owner->message(id);
 		if (!item) {
 			continue;
 		}
@@ -238,6 +255,13 @@ void SendFromAccount(
 		Proceed(state, to);
 		return;
 	}
+	base::call_delayed(kDownloadTimeout, [state] {
+		if (!state->finished) {
+			state->finished = true;
+			state->lifetime.destroy();
+			ShowFailure();
+		}
+	});
 	rpl::merge(
 		from->downloaderTaskFinished(),
 		from->data().viewRepaintRequest() | rpl::to_empty
