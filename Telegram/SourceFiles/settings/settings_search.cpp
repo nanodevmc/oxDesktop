@@ -140,6 +140,10 @@ Search::Search(
 	setupContent();
 }
 
+Search::~Search() {
+	_searchController.reset();
+}
+
 rpl::producer<QString> Search::title() {
 	return tr::lng_dlg_filter();
 }
@@ -155,14 +159,7 @@ base::weak_qptr<Ui::RpWidget> Search::createPinnedToTop(
 	auto search = CreateSectionSearchRow(parent);
 	_searchController = std::move(search.controller);
 	const auto row = search.row;
-	_searchField = search.field;
-	const auto field = _searchField;
-	QObject::connect(row.get(), &QObject::destroyed, this, [=] {
-		if (_searchField == field) {
-			_searchField = nullptr;
-			_searchController.reset();
-		}
-	});
+	_searchField = search.field.get();
 	_searchField->customUpDown(true);
 
 	_searchController->queryChanges() | rpl::on_next([=](QString &&query) {
@@ -179,7 +176,7 @@ base::weak_qptr<Ui::RpWidget> Search::createPinnedToTop(
 		}
 	}, row->lifetime());
 
-	base::install_event_filter(_searchField, [=](not_null<QEvent*> e) {
+	base::install_event_filter(_searchField.data(), [=](not_null<QEvent*> e) {
 		if (e->type() != QEvent::KeyPress) {
 			return base::EventFilterResult::Continue;
 		}

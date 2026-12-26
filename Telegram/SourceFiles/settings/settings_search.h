@@ -8,6 +8,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #pragma once
 
 #include <any>
+#include <QtCore/QPointer>
 
 #include "base/flat_map.h"
 #include "settings/settings_builder.h"
@@ -34,6 +35,7 @@ struct SearchSectionState {
 class Search : public Section<Search> {
 public:
 	Search(QWidget *parent, not_null<Window::SessionController*> controller);
+	~Search() override;
 
 	[[nodiscard]] rpl::producer<QString> title() override;
 
@@ -74,7 +76,7 @@ private:
 	void addButton(not_null<Ui::SettingsButton*> button);
 
 	std::unique_ptr<Ui::SearchFieldController> _searchController;
-	Ui::InputField *_searchField = nullptr;
+	QPointer<Ui::InputField> _searchField;
 	Ui::VerticalLayout *_list = nullptr;
 	base::flat_map<QString, ResultCustomization> _customizations;
 	base::flat_map<QString, int> _entryIdToIndex;
