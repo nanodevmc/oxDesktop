@@ -47,10 +47,9 @@ public:
 	}
 
 private:
-	base::unique_qptr<QWidget> _view;
 	rpl::variable<QString> _query;
-
 	rpl::lifetime _lifetime;
+	base::unique_qptr<QWidget> _view;
 
 };
 
