@@ -1,4 +1,4 @@
-﻿#include "extera/extera_lastseen.h"
+#include "extera/extera_lastseen.h"
 #include "extera/extera_lastseen_data.h"
 
 #include "oxdesk/oxdesk_config.h"

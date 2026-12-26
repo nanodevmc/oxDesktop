@@ -91,7 +91,7 @@
 "lng_extera_ai_editor" = "ИИ-редактор текста";
 "lng_extera_ai_summaries" = "ИИ-краткие сводки чатов";
 "lng_extera_disable_markdown" = "Отключить Markdown-разметку";
-"lng_extera_disable_markdown_about" = "ОтключаеÑ автоматическое форматирование при наборе сообщений.";
+"lng_extera_disable_markdown_about" = "Отключает автоматическое форматирование при наборе сообщений.";
 "lng_extera_disable_greeting" = "Эмодзи 👋 вместо приветственного стикера";
 "lng_extera_comma_mention" = "Запятая после упоминания";
 "lng_extera_inline_math" = "Вычисления в поле ввода";
