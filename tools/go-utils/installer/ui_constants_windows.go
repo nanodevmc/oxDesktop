@@ -24,7 +24,7 @@ const (
 const (
 	canvasWidth    = 560
 	welcomeHeight  = 320
-	finishedHeight = 320
+	finishedHeight = 344
 	baseDPI        = 96
 	controlRadius  = 6
 )

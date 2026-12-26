@@ -47,5 +47,7 @@
   "setup_version": "Version ",
   "options": "Settings",
   "build_installed": "Installed build",
-  "build_installer": "Installer build"
+  "build_installer": "Installer build",
+  "update_finished": "Update installed",
+  "update_sub": "oxDesktop was updated successfully"
 }

@@ -28,4 +28,5 @@ var (
 	finishedFolder      = canvasRect{24, 104, 512, 64}
 	finishedFolderLabel = canvasRect{40, 108, 480, 24}
 	finishedFolderPath  = canvasRect{40, 132, 480, 28}
+	finishedVersions    = canvasRect{264, 298, 272, 24}
 )

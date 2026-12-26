@@ -4,6 +4,7 @@ import (
 	_ "embed"
 	"math"
 	"sync"
+	"time"
 	"unsafe"
 
 	"golang.org/x/sys/windows"
@@ -133,7 +134,7 @@ func (s *dialogState) showControls(hwnd uintptr, show bool) {
 
 func (s *dialogState) showFinished(hwnd uintptr) {
 	s.setCanvasSize(hwnd, canvasWidth, finishedHeight)
-	s.place(hwnd, idOCR, canvasRect{52, 228, 490, 28})
+	s.place(hwnd, idOCR, canvasRect{24, 258, 320, 28})
 	s.place(hwnd, idInstall, canvasRect{416, 286, 148, 40})
 	setText(hwnd, idOCR, s.locale["launch_now"])
 	setText(hwnd, idInstall, s.locale["finish"])
@@ -182,7 +183,13 @@ func (s *dialogState) animate(hwnd uintptr) {
 			uiCall("InvalidateRect", control, 0, 0)
 		}
 	}
-	if s.busy {
+	if !s.flipStart.IsZero() {
+		if time.Since(s.flipStart) >= flipDuration {
+			s.flipStart = time.Time{}
+			s.showControls(hwnd, true)
+		}
+		uiCall("InvalidateRect", hwnd, 0, 0)
+	} else if s.busy {
 		uiCall("InvalidateRect", hwnd, 0, 0)
 	}
 }

@@ -1,6 +1,7 @@
 package installer
 
 import (
+	"math"
 	"os"
 	"strings"
 	"time"
@@ -35,7 +36,9 @@ func (s *dialogState) paint(hwnd uintptr) {
 	}
 	old := canvasCall(canvasGDI, "SelectObject", mem, bitmap)
 	uiCall("FillRect", mem, uintptr(unsafe.Pointer(&client)), canvasBrush)
-	if s.busy || s.finished {
+	if !s.flipStart.IsZero() {
+		s.paintFlip(mem, client)
+	} else if s.busy || s.finished {
 		s.paintProgress(mem)
 	} else {
 		s.paintWelcome(mem)
@@ -83,6 +86,10 @@ func (s *dialogState) paintProgress(dc uintptr) {
 		s.paintFinished(dc)
 		return
 	}
+	s.paintLoading(dc)
+}
+
+func (s *dialogState) paintLoading(dc uintptr) {
 	s.logo(dc, (canvasWidth-48)/2, 40, 48)
 	title, subtitle := s.locale["title_installing"], s.locale["unpacking"]
 	if s.action == "verify" {
@@ -99,9 +106,83 @@ func (s *dialogState) paintProgress(dc uintptr) {
 }
 
 func (s *dialogState) paintFinished(dc uintptr) {
-	s.paintBrand(dc, s.locale["title_finished"], s.locale["installed_sub"])
+	title, subtitle := s.locale["title_finished"], s.locale["installed_sub"]
+	if old_ver != "" && s.action != "repair" {
+		title, subtitle = s.locale["update_finished"], s.locale["update_sub"]
+	}
+	s.paintBrand(dc, title, subtitle)
 	s.round(dc, s.rect(finishedFolder), controlRadius, canvasSurface, canvasBorder)
 	s.text(dc, s.rect(finishedFolderLabel), s.locale["folder"], 12, 400, canvasSecondary, drawLeft)
 	s.text(dc, s.rect(finishedFolderPath), s.command.Root, 13, 400, canvasText, drawEllipsis)
 	s.round(dc, s.rect(footerDivider), 0, canvasBorder, canvasBorder)
+	s.paintVersions(dc)
+}
+
+const flipDuration = 480 * time.Millisecond
+
+// Draw the next page compressed horizontally, expanding it from the right edge.
+func (s *dialogState) paintFlip(dc uintptr, client uiRect) {
+	s.paintLoading(dc)
+	page := canvasCall(canvasGDI, "CreateCompatibleDC", dc)
+	bitmap := canvasCall(canvasGDI, "CreateCompatibleBitmap", dc, uintptr(client.right), uintptr(client.bottom))
+	if page == 0 || bitmap == 0 {
+		if page != 0 {
+			canvasCall(canvasGDI, "DeleteDC", page)
+		}
+		if bitmap != 0 {
+			canvasCall(canvasGDI, "DeleteObject", bitmap)
+		}
+		return
+	}
+	old := canvasCall(canvasGDI, "SelectObject", page, bitmap)
+	uiCall("FillRect", page, uintptr(unsafe.Pointer(&client)), canvasBrush)
+	s.paintFinished(page)
+	t := min(1.0, max(0.0, float64(time.Since(s.flipStart))/float64(flipDuration)))
+	width := max(1, int(float64(client.right)*math.Sin(t*math.Pi/2)))
+	canvasCall(canvasGDI, "SetStretchBltMode", dc, 4)
+	canvasCall(canvasGDI, "StretchBlt", dc, uintptr(int(client.right)-width), 0, uintptr(width), uintptr(client.bottom), page, 0, 0, uintptr(client.right), uintptr(client.bottom), 0x00cc0020)
+	canvasCall(canvasGDI, "SelectObject", page, old)
+	canvasCall(canvasGDI, "DeleteObject", bitmap)
+	canvasCall(canvasGDI, "DeleteDC", page)
+}
+
+func (s *dialogState) paintVersions(dc uintptr) {
+	if s.newVersion == "" {
+		return
+	}
+	r := s.rect(finishedVersions)
+	if old_ver == "" {
+		s.text(dc, r, s.newVersion, 13, 600, canvasText, 0x26)
+		return
+	}
+	font := canvasCall(canvasGDI, "CreateFontW", uintptr(-s.scale(13)), 0, 0, 0, 400, 0, 0, 1, 1, 0, 0, 5, 0, uintptr(unsafe.Pointer(wide("Segoe UI"))))
+	oldFont := canvasCall(canvasGDI, "SelectObject", dc, font)
+	var size struct{ x, y int32 }
+	measure := func(value string) int32 {
+		text := wide(value)
+		n := len([]rune(value))
+		uiCall("GetTextExtentPoint32W", dc, uintptr(unsafe.Pointer(text)), uintptr(n), uintptr(unsafe.Pointer(&size)))
+		return size.x
+	}
+	oldWidth := measure(old_ver)
+	canvasCall(canvasGDI, "SelectObject", dc, oldFont)
+	canvasCall(canvasGDI, "DeleteObject", font)
+	tail := "  \u2192  " + s.newVersion
+	tailFont := s.makeFont(13, 600)
+	oldFont = canvasCall(canvasGDI, "SelectObject", dc, tailFont)
+	tailWidth := measure(tail)
+	canvasCall(canvasGDI, "SelectObject", dc, oldFont)
+	canvasCall(canvasGDI, "DeleteObject", tailFont)
+	left := r.right - oldWidth - tailWidth
+	oldRect := uiRect{left, r.top, left + oldWidth, r.bottom}
+	s.text(dc, oldRect, old_ver, 13, 400, canvasSecondary, drawCenter)
+	y := (r.top + r.bottom) / 2
+	pen := canvasCall(canvasGDI, "CreatePen", 0, 1, canvasSecondary)
+	previous := canvasCall(canvasGDI, "SelectObject", dc, pen)
+	canvasCall(canvasGDI, "MoveToEx", dc, uintptr(left), uintptr(y), 0)
+	canvasCall(canvasGDI, "LineTo", dc, uintptr(left+oldWidth), uintptr(y))
+	canvasCall(canvasGDI, "SelectObject", dc, previous)
+	canvasCall(canvasGDI, "DeleteObject", pen)
+	r.left = left + oldWidth
+	s.text(dc, r, tail, 13, 600, canvasText, drawLeft)
 }
