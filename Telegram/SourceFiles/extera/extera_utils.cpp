@@ -18,6 +18,7 @@
 #include <QtCore/QUrl>
 #include <QtCore/QUrlQuery>
 
+#include <algorithm>
 #include <cmath>
 #include <map>
 #include <utility>
@@ -735,10 +736,11 @@ void FilterZalgo(TextWithEntities &textWithEntities) {
 			const auto till = adjust(entity.offset() + entity.length());
 			entity = EntityInText(entity.type(), from, till - from, entity.data());
 		}
-		textWithEntities.entities.erase(ranges::remove_if(
-			textWithEntities.entities,
+		textWithEntities.entities.erase(std::remove_if(
+			textWithEntities.entities.begin(),
+			textWithEntities.entities.end(),
 			[](const EntityInText &entity) { return !entity.length(); }),
-			end(textWithEntities.entities));
+			textWithEntities.entities.end());
 		match = pattern.match(textWithEntities.text, start);
 	}
 }
