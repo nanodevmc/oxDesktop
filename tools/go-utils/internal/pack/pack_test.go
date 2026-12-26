@@ -1,4 +1,4 @@
-package main
+package pack
 
 import (
 	"archive/zip"
@@ -19,7 +19,7 @@ func TestPackLinuxPayload(t *testing.T) {
 		}
 	}
 	output := filepath.Join(t.TempDir(), "client.zip")
-	if err := pack(source, output); err != nil {
+	if err := Pack(source, output); err != nil {
 		t.Fatal(err)
 	}
 	archive, err := zip.OpenReader(output)
@@ -39,7 +39,7 @@ func TestPackLinuxPayload(t *testing.T) {
 
 func TestPackRejectsIncompletePayload(t *testing.T) {
 	output := filepath.Join(t.TempDir(), "client.zip")
-	if err := pack(t.TempDir(), output); err == nil {
+	if err := Pack(t.TempDir(), output); err == nil {
 		t.Fatal("accepted empty payload")
 	}
 	if _, err := os.Stat(output); !os.IsNotExist(err) {
@@ -62,7 +62,7 @@ func TestPackWindowsIncludesComponentFilesWithoutFixedNames(t *testing.T) {
 		}
 	}
 	output := filepath.Join(t.TempDir(), "client.zip")
-	if err := pack(source, output); err != nil {
+	if err := Pack(source, output); err != nil {
 		t.Fatal(err)
 	}
 	archive, err := zip.OpenReader(output)
@@ -89,7 +89,7 @@ func TestPackRejectsRootMetadata(t *testing.T) {
 		}
 	}
 	output := filepath.Join(t.TempDir(), "client.zip")
-	if err := pack(source, output); err == nil {
+	if err := Pack(source, output); err == nil {
 		t.Fatal("accepted duplicate root metadata")
 	}
 	if _, err := os.Stat(output); !os.IsNotExist(err) {

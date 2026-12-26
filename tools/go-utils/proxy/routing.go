@@ -10,14 +10,10 @@ import (
 	"time"
 
 	"github.com/gorilla/websocket"
+	"github.com/nanodevmc/oxDesktop/tools/go-utils/proxy/internal/settings"
 )
 
-type hostKey struct {
-	dc    uint16
-	media bool
-}
-
-var safeSNI = []string{"vk.com", "mail.ru", "ya.ru", "yandex.ru", "ok.ru"}
+var defaults = settings.Load()
 
 type Backend struct {
 	TCP         net.Conn
@@ -49,7 +45,7 @@ func NewRouter(logger *Logger) *Router {
 func (r *Router) markDead(address string) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	r.blocked[address] = time.Now().Add(10 * time.Minute)
+	r.blocked[address] = time.Now().Add(settings.Milliseconds(defaults.BlockedDurationMS))
 }
 
 func (r *Router) allowed(address string) bool {
@@ -66,8 +62,8 @@ func (r *Router) allowed(address string) bool {
 }
 
 func decodeDomains() []string {
-	result := make([]string, 0, len(encodedDomains))
-	for _, domain := range encodedDomains {
+	result := make([]string, 0, len(defaults.EncodedDomains))
+	for _, domain := range defaults.EncodedDomains {
 		prefix := strings.TrimSuffix(domain, ".com")
 		shift := byte(len(prefix) % 26)
 		var decoded strings.Builder
@@ -87,11 +83,15 @@ func decodeDomains() []string {
 }
 
 func (r *Router) Connect(parent context.Context, dc uint16, media bool) *Backend {
-	hosts := dcHosts[hostKey{dc, media}]
+	route := defaults.Routes[dc]
+	hosts := route.Hosts
+	if media {
+		hosts = route.MediaHosts
+	}
 	if len(hosts) == 0 {
 		return nil
 	}
-	ctx, cancel := context.WithTimeout(parent, 12*time.Second)
+	ctx, cancel := context.WithTimeout(parent, settings.Milliseconds(defaults.ConnectTimeoutMS))
 	defer cancel()
 	results := make(chan *Backend)
 	var workers sync.WaitGroup
@@ -121,7 +121,7 @@ func (r *Router) Connect(parent context.Context, dc uint16, media bool) *Backend
 	}
 	wsRoute := func(host, address, sni, description string, delay time.Duration) {
 		launch(delay, func(ctx context.Context) *Backend {
-			ctx, stop := context.WithTimeout(ctx, 5*time.Second)
+			ctx, stop := context.WithTimeout(ctx, settings.Milliseconds(defaults.WebsocketTimeoutMS))
 			defer stop()
 			ws, err := connectWebSocket(ctx, host, address, sni)
 			if err != nil {
@@ -133,8 +133,8 @@ func (r *Router) Connect(parent context.Context, dc uint16, media bool) *Backend
 	for _, host := range hosts {
 		wsRoute(host, "", host, "direct WSS "+host, 0)
 	}
-	for i, ip := range dcIPs[dc] {
-		for j, sni := range safeSNI {
+	for i, ip := range route.WebsocketIPs {
+		for j, sni := range defaults.SNIHosts {
 			host := hosts[(i+j)%len(hosts)]
 			wsRoute(host, net.JoinHostPort(ip, "443"), sni, "fronted WSS "+ip+" via "+sni, 0)
 		}
@@ -144,16 +144,16 @@ func (r *Router) Connect(parent context.Context, dc uint16, media bool) *Backend
 	for i := range domains {
 		domain := domains[(i+start)%len(domains)]
 		host := fmt.Sprintf("kws%d.%s", dc, domain)
-		wsRoute(host, "", host, "Cloudflare WSS "+host, time.Duration(i)*40*time.Millisecond)
+		wsRoute(host, "", host, "Cloudflare WSS "+host, settings.Milliseconds(i*defaults.RouteStaggerMS))
 	}
-	for _, ip := range dcTCPIPs[dc] {
+	for _, ip := range route.TCPIPs {
 		for _, port := range []string{"443", "80", "5222"} {
 			address := net.JoinHostPort(ip, port)
 			if !r.allowed(address) {
 				continue
 			}
-			launch(3*time.Second, func(ctx context.Context) *Backend {
-				ctx, stop := context.WithTimeout(ctx, 4500*time.Millisecond)
+			launch(settings.Milliseconds(defaults.TCPFallbackDelayMS), func(ctx context.Context) *Backend {
+				ctx, stop := context.WithTimeout(ctx, settings.Milliseconds(defaults.TCPTimeoutMS))
 				defer stop()
 				conn, err := (&net.Dialer{}).DialContext(ctx, "tcp", address)
 				if err != nil {

@@ -1,0 +1,159 @@
+{
+  "routes": {
+    "1": {
+      "websocket_ips": [
+        "149.154.175.50",
+        "149.154.175.53",
+        "149.154.174.100",
+        "149.154.175.209",
+        "149.154.167.220"
+      ],
+      "tcp_ips": [
+        "149.154.175.53",
+        "149.154.175.50"
+      ],
+      "hosts": [
+        "kws1.web.telegram.org",
+        "pluto-1.web.telegram.org",
+        "kws1-1.web.telegram.org"
+      ],
+      "media_hosts": [
+        "pluto-1.web.telegram.org",
+        "kws1-1.web.telegram.org",
+        "kws1.web.telegram.org"
+      ]
+    },
+    "2": {
+      "websocket_ips": [
+        "149.154.167.50",
+        "149.154.167.51",
+        "149.154.167.99",
+        "149.154.167.220"
+      ],
+      "tcp_ips": [
+        "149.154.167.51",
+        "149.154.167.50"
+      ],
+      "hosts": [
+        "kws2.web.telegram.org",
+        "venus-1.web.telegram.org",
+        "kws2-1.web.telegram.org"
+      ],
+      "media_hosts": [
+        "venus-1.web.telegram.org",
+        "kws2-1.web.telegram.org",
+        "kws2.web.telegram.org"
+      ]
+    },
+    "3": {
+      "websocket_ips": [
+        "149.154.175.100",
+        "149.154.174.100",
+        "149.154.175.209",
+        "149.154.167.220"
+      ],
+      "tcp_ips": [
+        "149.154.175.100"
+      ],
+      "hosts": [
+        "kws3.web.telegram.org",
+        "aurora-1.web.telegram.org",
+        "kws3-1.web.telegram.org"
+      ],
+      "media_hosts": [
+        "aurora-1.web.telegram.org",
+        "kws3-1.web.telegram.org",
+        "kws3.web.telegram.org"
+      ]
+    },
+    "4": {
+      "websocket_ips": [
+        "149.154.167.91",
+        "149.154.167.99",
+        "149.154.167.220"
+      ],
+      "tcp_ips": [
+        "149.154.167.91",
+        "149.154.167.92"
+      ],
+      "hosts": [
+        "kws4.web.telegram.org",
+        "vesta-1.web.telegram.org",
+        "kws4-1.web.telegram.org"
+      ],
+      "media_hosts": [
+        "vesta-1.web.telegram.org",
+        "kws4-1.web.telegram.org",
+        "kws4.web.telegram.org"
+      ]
+    },
+    "5": {
+      "websocket_ips": [
+        "91.108.56.130",
+        "149.154.171.5",
+        "149.154.170.100",
+        "149.154.171.237",
+        "149.154.170.96",
+        "149.154.171.236",
+        "149.154.167.220"
+      ],
+      "tcp_ips": [
+        "149.154.171.5",
+        "91.108.56.130"
+      ],
+      "hosts": [
+        "kws5.web.telegram.org",
+        "flora-1.web.telegram.org",
+        "kws5-1.web.telegram.org"
+      ],
+      "media_hosts": [
+        "flora-1.web.telegram.org",
+        "kws5-1.web.telegram.org",
+        "kws5.web.telegram.org"
+      ]
+    }
+  },
+  "encoded_domains": [
+    "virkgj.com",
+    "vmmzovy.com",
+    "mkuosckvso.com",
+    "zaewayzmplad.com",
+    "twdmbzcm.com",
+    "awzwsldi.com",
+    "clngqrflngqin.com",
+    "tjacxbqtj.com",
+    "bxaxtxmrw.com",
+    "dmohrsgmohcrwb.com",
+    "vwbmtmoi.com",
+    "khgrre.com",
+    "ulihssf.com",
+    "tmhqsdqmfpmk.com",
+    "xwuwoqbm.com",
+    "orgcnunpj.com",
+    "zhkuldz.com",
+    "zypoljnslxa.com",
+    "efabnxaowuzs.com",
+    "zaftuzsftqdq.com"
+  ],
+  "sni_hosts": [
+    "vk.com",
+    "mail.ru",
+    "ya.ru",
+    "yandex.ru",
+    "ok.ru"
+  ],
+  "max_concurrent_routes": 2,
+  "max_route_failures": 4,
+  "handshake_timeout_ms": 15000,
+  "queue_timeout_ms": 12000,
+  "connect_timeout_ms": 12000,
+  "websocket_timeout_ms": 5000,
+  "tcp_timeout_ms": 4500,
+  "tcp_fallback_delay_ms": 3000,
+  "route_stagger_ms": 40,
+  "blocked_duration_ms": 600000,
+  "relay_buffer_bytes": 65536,
+  "ping_interval_ms": 25000,
+  "ping_timeout_ms": 5000,
+  "half_close_timeout_ms": 10000
+}

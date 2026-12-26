@@ -51,14 +51,14 @@ jobs:
         if: steps.proxy_reuse.outputs.reused != 'true'
         with:
           go-version: '1.24.x'
-          cache-dependency-path: tools/oxdesktop-go/go.sum
+          cache-dependency-path: tools/go-utils/go.sum
       - name: Build native proxy
         if: steps.proxy_reuse.outputs.reused != 'true'
         shell: bash
         env:
           CGO_ENABLED: '0'
         run: |
-          go -C tools/oxdesktop-go build -trimpath -ldflags="-s -w" -o "$GITHUB_WORKSPACE/proxy-output/oxWsProxy" ./cmd/oxWsProxy
+          go -C tools/go-utils build -trimpath -ldflags="-s -w" -o "$GITHUB_WORKSPACE/proxy-output/oxWsProxy" ./cmd/oxWsProxy
       - name: Upload proxy
         uses: actions/upload-artifact@v6
         with:
@@ -542,13 +542,13 @@ jobs:
       - uses: actions/setup-go@v6
         with:
           go-version: '1.24.x'
-          cache-dependency-path: tools/oxdesktop-go/go.sum
+          cache-dependency-path: tools/go-utils/go.sum
       - name: Package AppImage and custom installer
         run: |
           set -euo pipefail
           mkdir -p AppDir/usr/bin
           cp -a pkg/oxDesktop/. AppDir/usr/bin/
-          cp tools/oxdesktop-go/installer/assets/delta_avatar.png AppDir/oxDesktop.png
+          cp tools/go-utils/installer/assets/delta_avatar.png AppDir/oxDesktop.png
           cat > AppDir/oxDesktop.desktop <<'EOF'
           [Desktop Entry]
           Type=Application
@@ -574,7 +574,7 @@ jobs:
           CHECK_DIR=$(mktemp -d)
           (cd "$CHECK_DIR" && "$GITHUB_WORKSPACE/oxDesktop-linux-x64.$VERSION.AppImage" --appimage-extract >/dev/null)
           test "$("$CHECK_DIR/squashfs-root/AppRun" -hash-git)" = "$(head -n 1 pkg/oxDesktop/modules/infos/git-revision.txt)"
-          go_dir="$GITHUB_WORKSPACE/tools/oxdesktop-go"
+          go_dir="$GITHUB_WORKSPACE/tools/go-utils"
           payload="$go_dir/build/payload"
           mkdir -p "$payload"
           mkdir -p "$payload/modules/infos"
