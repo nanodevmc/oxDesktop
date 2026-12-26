@@ -382,9 +382,9 @@
 "lng_oxd_crash_saved" = "Informe guardado en:";
 "lng_oxd_crash_open" = "Abrir @radoqi";
 "lng_oxd_ocr_extract" = "Extraer texto";
-"lng_oxd_ocr_enabled" = "Activar reconocimiento de texto (OCR)";
+"lng_oxd_ocr_enabled" = "Reconocimiento (OCR)";
 "lng_oxd_deleted_opacity" = "Atenuar mensajes eliminados";
-"lng_oxd_ocr_show_button" = "Mostrar Extraer textos en los menús de imágenes";
+"lng_oxd_ocr_show_button" = "OCR en menú de imágenes";
 "lng_oxd_ocr_assets_title" = "Componentes OCR";
 "lng_oxd_ocr_assets_installed" = "Componentes instalados";
 "lng_oxd_ocr_assets_missing" = "Componentes no instalados";
@@ -939,3 +939,4 @@
 
 "lng_oxd_main_menu_width" = "Ancho del menú principal";
 "lng_oxd_delete_local_copy" = "¿Eliminar la copia guardada localmente de este mensaje?";
+"lng_oxd_menu_item_separators" = "Separadores de menú";
