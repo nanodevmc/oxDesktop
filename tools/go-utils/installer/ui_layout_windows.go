@@ -8,7 +8,7 @@ type canvasRect struct {
 var welcomeControls = map[int]canvasRect{
 	idFolder:  {36, 132, 384, 20},
 	idBrowse:  {440, 124, 96, 36},
-	idVerify:  {24, 256, 144, 32},
+	idVerify:  {24, 256, 32, 32},
 	idInstall: {376, 248, 160, 48},
 	idOCR:     {24, 204, 512, 32},
 }
