@@ -51,6 +51,7 @@ void ShowFailure() {
 struct Part {
 	TextWithEntities text;
 	QString path;
+	QImage image;
 	bool photo = false;
 	DocumentData *document = nullptr;
 	std::shared_ptr<Data::PhotoMedia> photoMedia;
@@ -83,6 +84,24 @@ void SendParts(
 	const auto session = &thread->session();
 	const auto api = &session->api();
 	for (const auto &part : parts) {
+		if (!part.image.isNull()) {
+			auto image = part.image;
+			auto list = Storage::PrepareMediaFromImage(
+				std::move(image),
+				QByteArray(),
+				st::sendMediaPreviewSize);
+			if (list.error != Ui::PreparedList::Error::None || list.files.empty()) {
+				ShowFailure();
+				continue;
+			}
+			list.files.front().caption = ToTags(part.text);
+			api->sendFiles(
+				std::move(list),
+				SendMediaType::Photo,
+				nullptr,
+				Api::SendAction(thread));
+			continue;
+		}
 		if (part.path.isEmpty()) {
 			if (part.text.text.trimmed().isEmpty()) {
 				continue;
@@ -157,12 +176,11 @@ void Proceed(const std::shared_ptr<State>& state, not_null<Main::Account*> to) {
 			const auto image = part.photoMedia->image(
 				Data::PhotoSize::Large);
 			if (image) {
-				const auto path = TempFolder() + u"/photo.jpg"_q;
-				if (image->original().save(path, "JPG", 95)) {
-					part.path = path;
-					part.photoMedia = nullptr;
-				} else {
+				part.image = image->original();
+				if (part.image.isNull()) {
 					ready = false;
+				} else {
+					part.photoMedia = nullptr;
 				}
 			} else {
 				ready = false;
