@@ -257,6 +257,12 @@
 "lng_oxd_feed_category_premium" = "Премиум-эмодзи";
 "lng_oxd_feed_shown_count" = "{shown} из {total}";
 "lng_oxd_player_lyrics_copied" = "Текст песни скопирован";
+"lng_oxd_player_cover" = "Обложка альбома";
+"lng_oxd_player_cover_system" = "Открывать в системном просмотрщике";
+"lng_oxd_player_cover_system_about" = "Открывать обложки в системном просмотрщике. Если выключено, обложки открываются в oxDesktop.";
+"lng_oxd_player_cover_failed" = "Не удалось сохранить обложку альбома";
+"lng_oxd_no_administered_chats" = "Нет групп или каналов, где вы администратор";
+"lng_oxd_cache_cleared" = "Кеш очищен";
 "lng_oxd_pdf_loading" = "Загрузка документа";
 "lng_oxd_pdf_failed" = "Не удалось открыть документ";
 "lng_oxd_pdf_open_external" = "Открыть в другом приложении";
@@ -377,9 +383,9 @@
 "lng_oxd_crash_saved" = "Отчёт сохранён:";
 "lng_oxd_crash_open" = "Открыть @radoqi";
 "lng_oxd_ocr_extract" = "Распознать текст";
-"lng_oxd_ocr_enabled" = "Включить распознавание текста (OCR)";
+"lng_oxd_ocr_enabled" = "Распознавать текст";
 "lng_oxd_deleted_opacity" = "Затемнение удалённых сообщений";
-"lng_oxd_ocr_show_button" = "Показывать «Распознать текст» в меню изображений";
+"lng_oxd_ocr_show_button" = "Распознавание в меню";
 "lng_oxd_ocr_assets_title" = "Компоненты OCR";
 "lng_oxd_ocr_assets_installed" = "Компоненты установлены";
 "lng_oxd_ocr_assets_missing" = "Компоненты не установлены";
@@ -939,3 +945,25 @@
 
 "lng_oxd_main_menu_width" = "Ширина главного меню";
 "lng_oxd_delete_local_copy" = "Удалить локально сохранённую копию этого сообщения?";
+
+"lng_oxd_plugin_window_width" = "Ширина окна плагина";
+
+"lng_oxd_plugin_window_height" = "Высота окна плагина";
+
+"lng_oxd_plugin_window_width_about" = "Ширина окна плагина по умолчанию в процентах от ширины клиента.";
+
+"lng_oxd_plugin_window_height_about" = "Высота окна плагина по умолчанию. Открытое окно можно растянуть за правый нижний угол.";
+
+"lng_oxd_plugins_refresh" = "Обновить список плагинов";
+
+"lng_oxd_plugins_refreshed" = "Список плагинов обновлён";
+
+"lng_oxd_plugins_refresh_failed" = "Не удалось обновить список плагинов";
+"lng_oxd_menu_item_separators" = "Разделители меню";
+"lng_oxd_badge_registered" = "Дата записи: {date}";
+"lng_oxd_badge_type" = "Тип: {type}";
+"lng_oxd_badge_trusted_label" = "Доверенный";
+"lng_oxd_badge_preview_color" = "Цвет 3D-превью";
+"lng_oxd_badge_preview_motion" = "Анимация 3D-превью";
+"lng_oxd_badge_copy_info" = "Скопировать данные бейджа";
+"lng_oxd_panel_radius" = "Скругление панелей";
