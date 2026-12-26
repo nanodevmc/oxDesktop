@@ -504,6 +504,26 @@ void AddSwitchGroup(
 	});
 }
 
+void AddAppearanceGroup(
+		SectionBuilder &builder,
+		const QString &id,
+		const Phrase &title,
+		FnMut<void()> contents) {
+	const auto controller = builder.controller();
+	const auto expanded = std::make_shared<rpl::variable<bool>>(
+		controller && !controller->highlightControlId().isEmpty());
+	builder.addButton({
+		.id = u"extera/appearance_group/"_q + id,
+		.title = title(),
+		.st = &st::settingsButtonNoIcon,
+		.label = expanded->value() | rpl::map([](bool open) {
+			return open ? u"⌃"_q : u"⌄"_q;
+		}),
+		.onClick = [expanded] { *expanded = !expanded->current(); },
+	});
+	builder.scope(std::move(contents), expanded->value());
+}
+
 void AddPreview(
 		SectionBuilder &builder,
 		const QString &key,
@@ -2020,10 +2040,9 @@ void ChooseMonetImage(not_null<Window::SessionController*> controller) {
 		});
 }
 
-void AddMonetSource(
-		SectionBuilder &builder,
-		not_null<Window::SessionController*> controller) {
+void AddMonetSource(SectionBuilder &builder) {
 	builder.add([=](const WidgetContext &ctx) {
+		const auto controller = ctx.controller;
 		const auto source = [](bool theme, bool image) {
 			return image ? 2 : theme ? 1 : 0;
 		};
@@ -2295,82 +2314,94 @@ void PartAppearance4(SectionBuilder &builder) {
 					.confirmText = tr::lng_extera_restart(),
 				}));
 			});
-		AddSwitchGroup(
-			builder,
-			u"material_design"_q,
-			tr::lng_extera_material,
-			{
-				{ u"md3_sliders"_q, &tr::lng_extera_md3_sliders },
-				{ u"md3_expressive_cards"_q, &tr::lng_extera_md3_containers },
-				{ u"md3_switches"_q, &tr::lng_extera_md3_switches },
-				{ u"ox_md3_chats"_q, &tr::lng_oxd_md3_chats },
-			});
-		AddToggle(builder, u"md3_motion"_q, tr::lng_oxd_md3_motion());
-		AddSwitchGroup(
-			builder,
-			u"md3_surfaces"_q,
-			tr::lng_extera_md3_surfaces,
-			{
-				{ u"md3_settings_catalog"_q, &tr::lng_extera_md3_settings_catalog },
-				{ u"md3_chat_list"_q, &tr::lng_extera_md3_chat_list },
-				{ u"md3_profile_gifts"_q, &tr::lng_extera_md3_profile_gifts },
-				{ u"md3_menus_media"_q, &tr::lng_extera_md3_menus_media },
-			});
-		AddToggle(builder, u"monet_colors"_q, tr::lng_extera_monet());
-		builder.scope([&] {
-			AddMonetSource(builder, controller);
-			builder.addButton({
-				.id = u"extera/monet_image"_q,
-				.title = tr::lng_oxd_monet_choose_image(),
-				.icon = { &st::menuIconPhotoSet, IconType::Simple },
-				.onClick = [=] { ChooseMonetImage(controller); },
-				.shown = Config().boolChanges(u"monet_image_enabled"_q),
-			});
-		}, Config().boolChanges(u"monet_colors"_q));
-		AddSwitchGroup(
-			builder,
-			u"md3_menu_options"_q,
-			tr::lng_extera_md3_menus_media,
-			{
-				{ u"rounded_menu_panels"_q, &tr::lng_oxd_rounded_menu_panels },
-				{ u"menu_item_separators"_q, &tr::lng_oxd_menu_item_separators },
-			});
-		builder.scope([&] {
-			auto values = std::vector<int>();
-			for (auto value = 0; value <= 100; ++value) {
-				values.push_back(value);
-			}
-			AddSlider(
-				builder,
-				u"rounded_panel_radius"_q,
-				tr::lng_oxd_panel_radius,
-				values,
-				{},
-				[](int value) { return QString::number(value) + u"%"_q; });
-		}, Config().boolChanges(u"rounded_menu_panels"_q));
-		AddToggle(builder, u"ox_md3_glow"_q, tr::lng_oxd_md3_glow());
-		builder.scope([&] {
+		AddAppearanceGroup(builder, u"material"_q, tr::lng_extera_material, [&] {
 			AddSwitchGroup(
 				builder,
-				u"md3_glass_surfaces"_q,
-				tr::lng_oxd_md3_glass_surfaces,
+				u"material_design"_q,
+				tr::lng_extera_material,
 				{
-					{ u"md3_glass_media"_q, &tr::lng_oxd_md3_glass_media },
-					{ u"md3_glass_profiles"_q, &tr::lng_oxd_md3_glass_profiles },
-					{ u"md3_glass_player"_q, &tr::lng_oxd_md3_glass_player },
+					{ u"md3_sliders"_q, &tr::lng_extera_md3_sliders },
+					{ u"md3_expressive_cards"_q, &tr::lng_extera_md3_containers },
+					{ u"md3_switches"_q, &tr::lng_extera_md3_switches },
+					{ u"ox_md3_chats"_q, &tr::lng_oxd_md3_chats },
 				});
-			auto blurPercentValues = std::vector<int>();
-			for (auto value = 0; value <= 100; ++value) {
-				blurPercentValues.push_back(value);
-			}
-			AddSlider(
+			AddToggle(builder, u"md3_motion"_q, tr::lng_oxd_md3_motion());
+			AddSwitchGroup(
 				builder,
-				u"ox_md3_glow_blur_percent"_q,
-				tr::lng_oxd_md3_glow_blur_percent,
-				blurPercentValues,
-				{},
-				[](int value) { return QString::number(value) + u"%"_q; });
-		}, Config().boolChanges(u"ox_md3_glow"_q));
+				u"md3_surfaces"_q,
+				tr::lng_extera_md3_surfaces,
+				{
+					{ u"md3_settings_catalog"_q, &tr::lng_extera_md3_settings_catalog },
+					{ u"md3_chat_list"_q, &tr::lng_extera_md3_chat_list },
+					{ u"md3_profile_gifts"_q, &tr::lng_extera_md3_profile_gifts },
+					{ u"md3_menus_media"_q, &tr::lng_extera_md3_menus_media },
+				});
+		});
+		AddAppearanceGroup(builder, u"colors"_q, tr::lng_extera_monet, [&] {
+			AddToggle(builder, u"monet_colors"_q, tr::lng_extera_monet());
+			builder.scope([&] {
+				AddMonetSource(builder);
+				builder.addButton({
+					.id = u"extera/monet_image"_q,
+					.title = tr::lng_oxd_monet_choose_image(),
+					.icon = { &st::menuIconPhotoSet, IconType::Simple },
+					.onClick = [=] {
+						if (controller) {
+							ChooseMonetImage(controller);
+						}
+					},
+					.shown = Config().boolChanges(u"monet_image_enabled"_q),
+				});
+			}, Config().boolChanges(u"monet_colors"_q));
+		});
+		AddAppearanceGroup(builder, u"menus"_q, tr::lng_extera_md3_menus_media, [&] {
+			AddSwitchGroup(
+				builder,
+				u"md3_menu_options"_q,
+				tr::lng_extera_md3_menus_media,
+				{
+					{ u"rounded_menu_panels"_q, &tr::lng_oxd_rounded_menu_panels },
+					{ u"menu_item_separators"_q, &tr::lng_oxd_menu_item_separators },
+				});
+			builder.scope([&] {
+				auto values = std::vector<int>();
+				for (auto value = 0; value <= 100; ++value) {
+					values.push_back(value);
+				}
+				AddSlider(
+					builder,
+					u"rounded_panel_radius"_q,
+					tr::lng_oxd_panel_radius,
+					values,
+					{},
+					[](int value) { return QString::number(value) + u"%"_q; });
+			}, Config().boolChanges(u"rounded_menu_panels"_q));
+		});
+		AddAppearanceGroup(builder, u"glass"_q, tr::lng_oxd_md3_glass_surfaces, [&] {
+			AddToggle(builder, u"ox_md3_glow"_q, tr::lng_oxd_md3_glow());
+			builder.scope([&] {
+				AddSwitchGroup(
+					builder,
+					u"md3_glass_surfaces"_q,
+					tr::lng_oxd_md3_glass_surfaces,
+					{
+						{ u"md3_glass_media"_q, &tr::lng_oxd_md3_glass_media },
+						{ u"md3_glass_profiles"_q, &tr::lng_oxd_md3_glass_profiles },
+						{ u"md3_glass_player"_q, &tr::lng_oxd_md3_glass_player },
+					});
+				auto blurPercentValues = std::vector<int>();
+				for (auto value = 0; value <= 100; ++value) {
+					blurPercentValues.push_back(value);
+				}
+				AddSlider(
+					builder,
+					u"ox_md3_glow_blur_percent"_q,
+					tr::lng_oxd_md3_glow_blur_percent,
+					blurPercentValues,
+					{},
+					[](int value) { return QString::number(value) + u"%"_q; });
+			}, Config().boolChanges(u"ox_md3_glow"_q));
+		});
 		AddToggle(
 			builder,
 			u"custom_chat_themes"_q,
@@ -3228,40 +3259,40 @@ void PartMain2(SectionBuilder &builder) {
 
 [[nodiscard]] const std::vector<QStringList> &SynonymGroups() {
 	static const auto result = std::vector<QStringList>{
-		{ u"скры"_q, u"спрят"_q, u"убра"_q, u"hide"_q, u"hidden"_q },
-		{ u"телефон"_q, u"номер"_q, u"phone"_q, u"number"_q },
-		{ u"секунд"_q, u"second"_q, u"время"_q, u"time"_q },
-		{ u"перев"_q, u"translat"_q, u"язык"_q, u"language"_q },
-		{ u"эмодзи"_q, u"emoji"_q, u"смайл"_q },
-		{ u"стикер"_q, u"sticker"_q },
-		{ u"прокси"_q, u"proxy"_q, u"сеть"_q, u"network"_q, u"соедин"_q },
-		{ u"загруз"_q, u"скач"_q, u"выгруз"_q, u"download"_q, u"upload"_q },
-		{ u"уведом"_q, u"notif"_q, u"звук"_q, u"sound"_q },
-		{ u"тем"_q, u"theme"_q, u"цвет"_q, u"color"_q, u"оформл"_q },
-		{ u"иконк"_q, u"значок"_q, u"icon"_q, u"logo"_q },
-		{ u"аватар"_q, u"avatar"_q, u"скругл"_q, u"corner"_q, u"round"_q },
-		{ u"папк"_q, u"вкладк"_q, u"folder"_q, u"tab"_q },
-		{ u"архив"_q, u"archive"_q },
-		{ u"стример"_q, u"streamer"_q, u"stream"_q },
-		{ u"плагин"_q, u"plugin"_q },
-		{ u"нейросет"_q, u"gpt"_q, u"модел"_q, u"model"_q, u"ai"_q, u"ии"_q },
-		{ u"обнов"_q, u"update"_q },
-		{ u"бейдж"_q, u"галочк"_q, u"badge"_q, u"verif"_q },
-		{ u"донат"_q, u"поддерж"_q, u"donat"_q, u"support"_q },
-		{ u"сообщен"_q, u"message"_q },
-		{ u"участник"_q, u"member"_q, u"participant"_q },
-		{ u"ответ"_q, u"цитат"_q, u"reply"_q, u"quote"_q },
-		{ u"вычисл"_q, u"калькул"_q, u"формул"_q, u"math"_q, u"calc"_q },
-		{ u"счетчик"_q, u"символ"_q, u"counter"_q, u"char"_q },
-		{ u"фото"_q, u"изображ"_q, u"photo"_q, u"image"_q },
-		{ u"видео"_q, u"video"_q, u"кружок"_q, u"round"_q },
-		{ u"качеств"_q, u"quality"_q, u"hd"_q },
-		{ u"резерв"_q, u"экспорт"_q, u"импорт"_q, u"сброс"_q,
+		{ u"СЃРєСЂС‹"_q, u"СЃРїСЂСЏС‚"_q, u"СѓР±СЂР°"_q, u"hide"_q, u"hidden"_q },
+		{ u"С‚РµР»РµС„РѕРЅ"_q, u"РЅРѕРјРµСЂ"_q, u"phone"_q, u"number"_q },
+		{ u"СЃРµРєСѓРЅРґ"_q, u"second"_q, u"РІСЂРµРјСЏ"_q, u"time"_q },
+		{ u"РїРµСЂРµРІ"_q, u"translat"_q, u"СЏР·С‹Рє"_q, u"language"_q },
+		{ u"СЌРјРѕРґР·Рё"_q, u"emoji"_q, u"СЃРјР°Р№Р»"_q },
+		{ u"СЃС‚РёРєРµСЂ"_q, u"sticker"_q },
+		{ u"РїСЂРѕРєСЃРё"_q, u"proxy"_q, u"СЃРµС‚СЊ"_q, u"network"_q, u"СЃРѕРµРґРёРЅ"_q },
+		{ u"Р·Р°РіСЂСѓР·"_q, u"СЃРєР°С‡"_q, u"РІС‹РіСЂСѓР·"_q, u"download"_q, u"upload"_q },
+		{ u"СѓРІРµРґРѕРј"_q, u"notif"_q, u"Р·РІСѓРє"_q, u"sound"_q },
+		{ u"С‚РµРј"_q, u"theme"_q, u"С†РІРµС‚"_q, u"color"_q, u"РѕС„РѕСЂРјР»"_q },
+		{ u"РёРєРѕРЅРє"_q, u"Р·РЅР°С‡РѕРє"_q, u"icon"_q, u"logo"_q },
+		{ u"Р°РІР°С‚Р°СЂ"_q, u"avatar"_q, u"СЃРєСЂСѓРіР»"_q, u"corner"_q, u"round"_q },
+		{ u"РїР°РїРє"_q, u"РІРєР»Р°РґРє"_q, u"folder"_q, u"tab"_q },
+		{ u"Р°СЂС…РёРІ"_q, u"archive"_q },
+		{ u"СЃС‚СЂРёРјРµСЂ"_q, u"streamer"_q, u"stream"_q },
+		{ u"РїР»Р°РіРёРЅ"_q, u"plugin"_q },
+		{ u"РЅРµР№СЂРѕСЃРµС‚"_q, u"gpt"_q, u"РјРѕРґРµР»"_q, u"model"_q, u"ai"_q, u"РёРё"_q },
+		{ u"РѕР±РЅРѕРІ"_q, u"update"_q },
+		{ u"Р±РµР№РґР¶"_q, u"РіР°Р»РѕС‡Рє"_q, u"badge"_q, u"verif"_q },
+		{ u"РґРѕРЅР°С‚"_q, u"РїРѕРґРґРµСЂР¶"_q, u"donat"_q, u"support"_q },
+		{ u"СЃРѕРѕР±С‰РµРЅ"_q, u"message"_q },
+		{ u"СѓС‡Р°СЃС‚РЅРёРє"_q, u"member"_q, u"participant"_q },
+		{ u"РѕС‚РІРµС‚"_q, u"С†РёС‚Р°С‚"_q, u"reply"_q, u"quote"_q },
+		{ u"РІС‹С‡РёСЃР»"_q, u"РєР°Р»СЊРєСѓР»"_q, u"С„РѕСЂРјСѓР»"_q, u"math"_q, u"calc"_q },
+		{ u"СЃС‡РµС‚С‡РёРє"_q, u"СЃРёРјРІРѕР»"_q, u"counter"_q, u"char"_q },
+		{ u"С„РѕС‚Рѕ"_q, u"РёР·РѕР±СЂР°Р¶"_q, u"photo"_q, u"image"_q },
+		{ u"РІРёРґРµРѕ"_q, u"video"_q, u"РєСЂСѓР¶РѕРє"_q, u"round"_q },
+		{ u"РєР°С‡РµСЃС‚РІ"_q, u"quality"_q, u"hd"_q },
+		{ u"СЂРµР·РµСЂРІ"_q, u"СЌРєСЃРїРѕСЂС‚"_q, u"РёРјРїРѕСЂС‚"_q, u"СЃР±СЂРѕСЃ"_q,
 			u"backup"_q, u"export"_q, u"import"_q, u"reset"_q },
-		{ u"жест"_q, u"двойн"_q, u"gesture"_q, u"double"_q },
-		{ u"реакц"_q, u"reaction"_q },
-		{ u"шрифт"_q, u"font"_q },
-		{ u"гиф"_q, u"gif"_q },
+		{ u"Р¶РµСЃС‚"_q, u"РґРІРѕР№РЅ"_q, u"gesture"_q, u"double"_q },
+		{ u"СЂРµР°РєС†"_q, u"reaction"_q },
+		{ u"С€СЂРёС„С‚"_q, u"font"_q },
+		{ u"РіРёС„"_q, u"gif"_q },
 	};
 	return result;
 }
@@ -3427,7 +3458,7 @@ struct SearchMatch {
 	if (index >= 0) {
 		parts = parts.mid(index + 1);
 	}
-	return parts.join(u" › "_q);
+	return parts.join(u" вЂє "_q);
 }
 
 void FillSearchResults(

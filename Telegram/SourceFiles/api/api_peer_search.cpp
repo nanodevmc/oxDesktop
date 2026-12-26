@@ -10,6 +10,9 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "api/api_single_message_search.h"
 #include "apiwrap.h"
 #include "data/data_session.h"
+#include "data/data_channel.h"
+#include "data/data_chat.h"
+#include "data/data_user.h"
 #include "dialogs/ui/chat_search_in.h" // IsHashOrCashtagSearchQuery
 #include "main/main_session.h"
 
@@ -64,8 +67,9 @@ void PeerSearch::request(
 }
 
 void PeerSearch::requestPeers() {
+	const auto query = _query;
 	const auto injectNumericIdMatches = [=](PeerSearchResult &parsed) {
-		auto q = _query.trimmed();
+		auto q = query.trimmed();
 		if (q.startsWith(u"id"_q, Qt::CaseInsensitive)) {
 			q = q.mid(2).trimmed();
 		} else if (q.startsWith('#')) {
@@ -76,32 +80,48 @@ void PeerSearch::requestPeers() {
 		if (!ok || rawId == 0) {
 			return;
 		}
-		std::vector<not_null<PeerData*>> matches;
-		if (rawId < 0) {
-			if (q.startsWith(u"-100"_q)) {
-				const auto channelId = ChannelId(q.mid(4).toULongLong());
-				if (const auto peer = _session->data().peer(peerFromChannel(channelId))) {
-					matches.push_back(peer);
+		auto matches = std::vector<not_null<PeerData*>>();
+		const auto add = [&](PeerId id) {
+			const auto peer = _session->data().peerLoaded(id);
+			if (!peer
+				|| (_type == Type::Channels && !peer->isChannel())
+				|| (_type == Type::Bots && !peer->isBot())) {
+				return;
+			}
+			if (const auto user = peer->asUser()) {
+				if (!peer->isSelf() && !user->accessHash()) {
+					return;
 				}
-			} else {
-				const auto chatId = ChatId(-rawId);
-				if (const auto peer = _session->data().peer(peerFromChat(chatId))) {
-					matches.push_back(peer);
+			} else if (const auto channel = peer->asChannel()) {
+				if (channel->isForbidden() || !channel->accessHash()) {
+					return;
+				}
+			} else if (const auto chat = peer->asChat()) {
+				if (chat->isForbidden() || chat->isDeactivated()) {
+					return;
 				}
 			}
-		} else {
-			if (const auto peer = _session->data().peer(peerFromUser(UserId(rawId)))) {
+			if (!ranges::contains(matches, not_null{ peer })) {
 				matches.push_back(peer);
 			}
-			if (const auto peer = _session->data().peer(peerFromChannel(ChannelId(rawId)))) {
-				if (!ranges::contains(matches, not_null{ peer })) {
-					matches.push_back(peer);
+		};
+		if (rawId < 0) {
+			if (q.startsWith(u"-100"_q)) {
+				const auto channelId = q.mid(4).toULongLong(&ok);
+				if (ok && channelId) {
+					add(peerFromChannel(ChannelId(channelId)));
 				}
+			} else {
+				add(peerFromChat(ChatId(q.mid(1).toULongLong())));
 			}
+		} else {
+			add(peerFromUser(UserId(rawId)));
+			add(peerFromChannel(ChannelId(rawId)));
 		}
 		for (auto it = matches.rbegin(); it != matches.rend(); ++it) {
 			const auto peer = *it;
-			if (!ranges::contains(parsed.my, peer) && !ranges::contains(parsed.peers, peer)) {
+			if (!ranges::contains(parsed.my, peer)
+				&& !ranges::contains(parsed.peers, peer)) {
 				parsed.peers.insert(parsed.peers.begin(), peer);
 			}
 		}
@@ -126,12 +146,16 @@ void PeerSearch::requestPeers() {
 		parsed.my.reserve(data.vmy_results().v.size());
 		for (const auto &id : data.vmy_results().v) {
 			const auto peerId = peerFromMTP(id);
-			parsed.my.push_back(_session->data().peer(peerId));
+			if (const auto peer = _session->data().peerLoaded(peerId)) {
+				parsed.my.push_back(peer);
+			}
 		}
 		parsed.peers.reserve(data.vresults().v.size());
 		for (const auto &id : data.vresults().v) {
 			const auto peerId = peerFromMTP(id);
-			parsed.peers.push_back(_session->data().peer(peerId));
+			if (const auto peer = _session->data().peerLoaded(peerId)) {
+				parsed.peers.push_back(peer);
+			}
 		}
 		injectNumericIdMatches(parsed);
 		finishPeers(requestId, std::move(parsed));

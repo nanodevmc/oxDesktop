@@ -19,6 +19,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "data/data_user.h"
 #include "data/data_wall_paper.h"
 #include "main/main_session.h"
+#include "oxdesk/oxdesk_bot_account.h"
 #include "ui/controls/tabbed_search.h"
 
 namespace Data {
@@ -328,6 +329,9 @@ void EmojiStatuses::processClearingIn(TimeId wait) {
 }
 
 void EmojiStatuses::requestRecent() {
+	if (Extera::BotAccount::Is(&_owner->session())) {
+		return;
+	}
 	if (_recentRequestId) {
 		return;
 	}
@@ -348,6 +352,9 @@ void EmojiStatuses::requestRecent() {
 }
 
 void EmojiStatuses::requestDefault() {
+	if (Extera::BotAccount::Is(&_owner->session())) {
+		return;
+	}
 	if (_defaultRequestId) {
 		return;
 	}
@@ -388,6 +395,9 @@ void EmojiStatuses::requestColored() {
 }
 
 void EmojiStatuses::requestChannelDefault() {
+	if (Extera::BotAccount::Is(&_owner->session())) {
+		return;
+	}
 	if (_channelDefaultRequestId) {
 		return;
 	}
@@ -427,6 +437,9 @@ void EmojiStatuses::requestChannelColored() {
 }
 
 void EmojiStatuses::requestCollectibles() {
+	if (Extera::BotAccount::Is(&_owner->session())) {
+		return;
+	}
 	if (_collectiblesRequestId) {
 		return;
 	}
