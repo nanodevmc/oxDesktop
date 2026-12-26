@@ -2,6 +2,13 @@
 
 Ru:
 
+Производительность:
+- Анимация питомцев использует общие кадры, а профили обновляются по мере просмотра. Снижена нагрузка при открытии выбора питомца и отображении 3D-стрелки.
+- Ускорена отрисовка анимированной полосы в полноэкранном плеере.
+
+Конфиденциальность:
+- Ключи ИИ и локальные кэши ботов и последнего посещения перенесены в защищённое хранилище клиента. Кэш публичных бейджей больше не сохраняет результаты отдельных запросов профилей.
+
 Основное:
 - Клиент обновлён до Telegram Desktop 7.5.4. ([Изменения TDesktop](https://github.com/telegramdesktop/tdesktop/compare/v7.5.1...v7.5.4))
 - Добавлены питомцы для сторонников проекта. Их можно настроить, показать в профиле и сохранить через бота. ([Мой питомец](tg://settings?=extera/companion_mine))
@@ -31,6 +38,13 @@ Ru:
 - Улучшены навигация с клавиатуры и читаемость документации. ([Документация](https://github.com/nanodevmc/oxDesktop/tree/main/docs))
 
 En:
+
+Performance:
+- Companion animations now share frames and profiles refresh as they are viewed. Reduced rendering work in the companion picker and 3D arrow.
+- Improved rendering of the animated progress bar in the full-screen player.
+
+Privacy:
+- AI keys and local bot and last-seen caches now use the client's encrypted storage. The public badge cache no longer saves individual profile lookups.
 
 Highlights:
 - Updated to Telegram Desktop 7.5.4. ([TDesktop changes](https://github.com/telegramdesktop/tdesktop/compare/v7.5.1...v7.5.4))
