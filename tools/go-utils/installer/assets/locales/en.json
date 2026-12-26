@@ -35,15 +35,17 @@
   "folder_empty": "Client not installed in this folder",
   "client_running": "Close oxDesktop, including its tray icon (right-click → “Close oxDesktop”), then click Install or Repair again.",
   "process_check_failed": "Could not check whether oxDesktop is running. Installation has stopped.",
-  "revision_installed_newer": "Installed build is newer. Use the installer for the installed commit to verify its files.",
-  "revision_installer_newer": "This installer is newer. Install it to update the client, or use the installed commit's installer to verify files.",
-  "revision_unordered": "The builds have different commits with the same timestamp. Use the installer matching the installed commit to verify files.",
+  "revision_installed_newer": "The installed build is newer. To verify it, use its matching installer.",
+  "revision_installer_newer": "This installer is newer than the installed build. To verify the installed files, use their matching installer.",
+  "revision_unordered": "A different build with the same date is installed. Use its matching installer to verify it.",
   "revision_installer_label": "Installer: ",
-  "configure_components": "Configure components…",
+  "configure_components": "Components",
   "maintenance": "Maintenance…",
   "all_components": "All components",
   "no_components": "No components",
   "setup_title": "Install oxDesktop",
   "setup_version": "Version ",
-  "options": "Options"
+  "options": "Settings",
+  "build_installed": "Installed build",
+  "build_installer": "Installer build"
 }
