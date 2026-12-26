@@ -39,8 +39,8 @@
   "revision_installer_newer": "Este instalador es más reciente. Instálelo para actualizar el cliente o verifique los archivos con el instalador del commit instalado.",
   "revision_unordered": "Los commits son distintos y tienen la misma fecha. Para verificar los archivos, use el instalador del commit instalado.",
   "revision_installer_label": "Instalador: ",
-  "configure_components": "Configurar componentes?",
-  "maintenance": "Mantenimiento?",
+  "configure_components": "Configurar componentes…",
+  "maintenance": "Mantenimiento…",
   "all_components": "Todos los componentes",
   "no_components": "Sin componentes"
 }
