@@ -4,7 +4,6 @@ import (
 	_ "embed"
 	"math"
 	"sync"
-	"time"
 	"unsafe"
 
 	"golang.org/x/sys/windows"
@@ -189,13 +188,7 @@ func (s *dialogState) animate(hwnd uintptr) {
 			uiCall("InvalidateRect", control, 0, 0)
 		}
 	}
-	if !s.flipStart.IsZero() {
-		if time.Since(s.flipStart) >= flipDuration {
-			s.flipStart = time.Time{}
-			s.showControls(hwnd, true)
-		}
-		uiCall("InvalidateRect", hwnd, 0, 0)
-	} else if s.busy {
+	if s.busy {
 		uiCall("InvalidateRect", hwnd, 0, 0)
 	}
 }
