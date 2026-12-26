@@ -1,7 +1,6 @@
 #include "oxdesk/oxdesk_lyrics_parser.h"
 
 #include <QtCore/QRegularExpression>
-#include <algorithm>
 
 namespace Extera::Lyrics {
 
@@ -33,9 +32,6 @@ std::vector<Line> ParseLrc(const QString &lrc) {
 			result.push_back({ .timestampMs = time, .text = text });
 		}
 	}
-	std::stable_sort(result.begin(), result.end(), [](const Line &a, const Line &b) {
-		return a.timestampMs < b.timestampMs;
-	});
 	return result;
 }
 
