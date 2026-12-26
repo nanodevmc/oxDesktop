@@ -1347,7 +1347,13 @@ def load_all():
         if _safe_mode:
             record.error = "OXD_PLUGIN_SAFE_MODE"
         else:
+            started = time.monotonic()
             _activate(record)
+            took = time.monotonic() - started
+            if took >= 1.0:
+                # Plugins load on the UI thread: name the slow ones so a
+                # "blocked the interface" report points at the culprit.
+                log("plugin %s took %.1f s to load" % (record.id, took))
 
 
 # Dispatch

@@ -7,6 +7,9 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "mtproto/mtp_instance.h"
 
+#include <mutex>
+#include <set>
+
 #include "mtproto/details/mtproto_dcenter.h"
 #include "mtproto/special_config_request.h"
 #include "mtproto/session.h"
@@ -1334,6 +1337,23 @@ bool Instance::Private::rpcErrorOccured(
 		if (i != _requestMap.cend() && i->second
 			&& i->second->size() > SerializedRequest::kMessageBodyPosition) {
 			method = mtpTypeId((*i->second)[SerializedRequest::kMessageBodyPosition]);
+		}
+	}
+	if (error.type() == u"BOT_METHOD_INVALID"_q) {
+		// A bot account cannot call most startup methods, so every launch
+		// produced a dozen of these. Log each method only once per run.
+		static auto mutex = std::mutex();
+		static auto logged = std::set<uint32>();
+		const auto lock = std::lock_guard(mutex);
+		if (!logged.emplace(uint32(method)).second) {
+			if (onFail) {
+				const auto guard = QPointer<Instance>(_instance);
+				onFail(error, response);
+				if (!guard) {
+					return false;
+				}
+			}
+			return true;
 		}
 	}
 	LOG(("RPC Error: request %1 got fail with code %2, error %3%4, method 0x%5").arg(

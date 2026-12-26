@@ -505,6 +505,22 @@ def register_java(registry, module):
     for kind in ("Z", "C", "J"):
         registry["Ljava/lang/StringBuilder;->append(" + kind + ")Ljava/lang/StringBuilder;"] = (
             append_builder(kind))
+    def append_chars(ranged):
+        def run(args, heap, trace):
+            part = text(heap, args[1]) if args[1] else "null"
+            if ranged:
+                part = part[args[2]:args[3]]
+            current = text(heap, args[0]) or ""
+            if len(current) + len(part) > 1024 * 1024:
+                raise ValueError("DEX string limit exceeded")
+            heap.set_value(args[0], current + part)
+            return ObjectRef(args[0])
+        return run
+
+    registry["Ljava/lang/StringBuilder;->append(Ljava/lang/CharSequence;)Ljava/lang/StringBuilder;"] = (
+        append_chars(False))
+    registry["Ljava/lang/StringBuilder;->append(Ljava/lang/CharSequence;II)Ljava/lang/StringBuilder;"] = (
+        append_chars(True))
     for params in ("C", "Ljava/lang/CharSequence;", "Ljava/lang/CharSequence;II"):
         signature = "Ljava/lang/StringBuilder;->append(" + params + ")"
         implementation = registry.get(signature + "Ljava/lang/StringBuilder;")
