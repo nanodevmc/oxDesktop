@@ -651,7 +651,11 @@ void ApplyQuickActions(not_null<Ui::PopupMenu*> menu) {
 				return text == label(tr::now);
 			});
 			if (matches) {
-				found.push_back({ item.get(), entry->icon, text });
+				const auto icon = (id == u"pin"_q
+					&& text == tr::lng_context_unpin_msg(tr::now))
+					? &st::menuIconUnpin
+					: entry->icon;
+				found.push_back({ item.get(), icon, text });
 				break;
 			}
 		}
