@@ -10708,3 +10708,4 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 "lng_oxd_badge_preview_color" = "3D preview color";
 "lng_oxd_badge_preview_motion" = "Animate 3D preview";
 "lng_oxd_badge_copy_info" = "Copy badge details";
+"lng_oxd_panel_radius" = "Panel corner radius";
