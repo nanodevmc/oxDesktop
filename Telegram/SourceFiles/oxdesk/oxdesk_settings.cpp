@@ -1,6 +1,7 @@
 #include "oxdesk/oxdesk_settings.h"
 #include "base/weak_ptr.h"
 #include "ui/new_badges.h"
+#include "ui/unread_badge.h"
 #include "ui/painter.h"
 
 #include <QtCore/QPointer>
@@ -822,6 +823,21 @@ void PaintGesturesPreview(
 	});
 }
 
+QString BadgeKindLabel(Extera::BadgeKind kind) {
+	switch (kind) {
+	case Extera::BadgeKind::Owner: return tr::lng_oxd_badge_role_owner(tr::now);
+	case Extera::BadgeKind::Developer: return tr::lng_oxd_badge_role_developer(tr::now);
+	case Extera::BadgeKind::Official: return tr::lng_oxd_badge_role_official(tr::now);
+	case Extera::BadgeKind::Extera: return tr::lng_oxd_badge_role_supporter(tr::now);
+	case Extera::BadgeKind::Bughelper: return tr::lng_oxd_badge_role_bughunter(tr::now);
+	case Extera::BadgeKind::Donor: return tr::lng_oxd_badge_role_donor(tr::now);
+	case Extera::BadgeKind::Trusted: return tr::lng_oxd_badge_trusted_label(tr::now);
+	case Extera::BadgeKind::Custom:
+	case Extera::BadgeKind::None: return tr::lng_oxd_badge_title(tr::now);
+	}
+	Unexpected("Badge kind");
+}
+
 void ShowBadgeInfoBox(
 		not_null<Window::SessionController*> controller,
 		bool personal = false) {
@@ -858,6 +874,15 @@ void ShowBadgeInfoBox(
 		arrowWidget->setModel(Extera::Arrow3DWidget::Model::OxDelta);
 		arrowWidget->setSupporterNumber(
 			personal ? ((selfNumber > 0) ? selfNumber : (isTeam ? 1 : 0)) : 0);
+		if (personal) {
+			const auto color = QColor(Config().stringValue(u"badge_preview_color"_q));
+			if (color.isValid()) {
+				arrowWidget->setAccentColor({ color, st::boxBg->c });
+			}
+			arrowWidget->setIdleAnimationEnabled(
+				!Config().hasKey(u"badge_preview_motion"_q)
+				|| Config().boolValue(u"badge_preview_motion"_q));
+		}
 		arrowWidget->setGeometry(6, (kHeaderHeight - 96) / 2, 96, 96);
 		arrowWidget->show();
 
@@ -991,10 +1016,117 @@ void ShowBadgeInfoBox(
 			});
 		}
 		if (personal) {
-			box->addButton(tr::lng_oxd_companion_mine(), [=] {
-				box->closeBox();
-				Extera::ShowCompanionSettings(controller);
+			const auto preview = box->addRow(
+				object_ptr<Ui::FixedHeightWidget>(
+					box, st::exteraPreviewBubble * 2),
+				style::margins(16, 4, 16, 8));
+			const auto badge = box->lifetime().make_state<Ui::PeerBadge>();
+			preview->paintRequest() | rpl::on_next([=] {
+				auto p = QPainter(preview);
+				auto hq = PainterHighQualityEnabler(p);
+				const auto rect = QRectF(preview->rect()).adjusted(
+					0.5, 0.5, -0.5, -0.5);
+				p.setPen(QPen(st::windowBgRipple->c, 1));
+				p.setBrush(st::windowBgOver->c);
+				p.drawRoundedRect(rect, st::bubbleRadiusLarge, st::bubbleRadiusLarge);
+				const auto skip = st::exteraPreviewSkip;
+				const auto name = st::semiboldFont->elided(
+					self->name(),
+					std::max(0, preview->width() - skip * 4 - st::emojiSize));
+				const auto width = st::semiboldFont->width(name);
+				const auto nameRect = QRect(
+					skip, 0, preview->width() - skip * 2, preview->height());
+				p.setFont(st::semiboldFont);
+				p.setPen(st::windowFg->c);
+				p.drawText(nameRect, Qt::AlignLeft | Qt::AlignVCenter, name);
+				badge->drawGetWidth(p, {
+					.peer = self,
+					.rectForName = nameRect,
+					.nameWidth = width,
+					.outerWidth = preview->width(),
+					.premium = &st::menuIconPremium,
+					.premiumFg = &st::windowActiveTextFg,
+					.customEmojiRepaint = [=] { preview->update(); },
+					.now = crl::now(),
+				});
+			}, preview->lifetime());
+
+			const auto description = Extera::BadgeCustomText(self);
+			const auto type = BadgeKindLabel(kind);
+			box->addRow(object_ptr<Ui::FlatLabel>(
+				box, rpl::single(tr::lng_oxd_badge_type(
+					tr::now, lt_type, type)), st::boxLabel),
+				style::margins(16, 2, 16, 6));
+			if (!description.isEmpty()) {
+				box->addRow(object_ptr<Ui::FlatLabel>(
+					box, rpl::single(description), st::boxLabel),
+					style::margins(16, 2, 16, 6));
+			}
+			const auto registered = Extera::BadgeRegistrationDate(self);
+			if (registered.isValid()) {
+				box->addRow(object_ptr<Ui::FlatLabel>(
+					box,
+					rpl::single(tr::lng_oxd_badge_registered(
+						tr::now, lt_date, QLocale().toString(registered, QLocale::ShortFormat))),
+					st::boxLabel), style::margins(16, 2, 16, 6));
+			}
+			const auto color = box->addRow(object_ptr<Ui::SettingsButton>(
+				box, tr::lng_oxd_badge_preview_color(), st::defaultSettingsButton));
+			color->setClickedCallback([=] {
+				controller->show(Box([=](not_null<Ui::GenericBox*> colorBox) {
+					colorBox->setTitle(tr::lng_oxd_badge_preview_color());
+					const auto stored = QColor(Config().stringValue(u"badge_preview_color"_q));
+					const auto picker = colorBox->addRow(object_ptr<ColorEditor>(
+						colorBox, ColorEditor::Mode::RGBA,
+						stored.isValid() ? stored : st::windowActiveTextFg->c));
+					colorBox->setWidth(picker->width());
+					colorBox->setFocusCallback([=] { picker->setInnerFocus(); });
+					const auto save = [=] {
+						const auto selected = picker->color();
+						Config().setString(u"badge_preview_color"_q, selected.name());
+						arrowWidget->setAccentColor({ selected, st::boxBg->c });
+						colorBox->closeBox();
+					};
+					picker->submitRequests() | rpl::on_next(save, picker->lifetime());
+					colorBox->addButton(tr::lng_settings_save(), save);
+					colorBox->addButton(tr::lng_cancel(), [=] { colorBox->closeBox(); });
+				}));
 			});
+			const auto motion = box->addRow(object_ptr<Ui::Checkbox>(
+				box, tr::lng_oxd_badge_preview_motion(tr::now),
+				arrowWidget->isIdleAnimationEnabled(), st::defaultBoxCheckbox),
+				st::companionCheckboxPadding);
+			motion->checkedChanges() | rpl::on_next([=](bool enabled) {
+				Config().setBool(u"badge_preview_motion"_q, enabled);
+				arrowWidget->setIdleAnimationEnabled(enabled);
+			}, motion->lifetime());
+			if (Extera::IsOxDesktopBadge(self)) {
+				const auto pet = box->addRow(object_ptr<Ui::Checkbox>(
+					box, tr::lng_oxd_companion_visible(tr::now),
+					Extera::Bool(u"companion_visible"_q), st::defaultBoxCheckbox),
+					st::companionCheckboxPadding);
+				pet->checkedChanges() | rpl::on_next([=](bool enabled) {
+					Config().setBool(u"companion_visible"_q, enabled);
+				}, pet->lifetime());
+			}
+			const auto copy = box->addRow(object_ptr<Ui::SettingsButton>(
+				box, tr::lng_oxd_badge_copy_info(), st::defaultSettingsButton));
+			copy->setClickedCallback([=] {
+				const auto info = tr::lng_oxd_badge_mine(tr::now)
+					+ u"\n"_q + type + u"\n"_q + badgeStatusStr
+					+ (description.isEmpty() ? QString() : u"\n"_q + description)
+					+ (registered.isValid()
+						? u"\n"_q + registered.toString(Qt::ISODate)
+						: QString());
+				QGuiApplication::clipboard()->setText(info);
+			});
+			if (Extera::IsOxDesktopBadge(self)) {
+				box->addButton(tr::lng_oxd_companion_mine(), [=] {
+					box->closeBox();
+					Extera::ShowCompanionSettings(controller);
+				});
+			}
+			box->addLeftButton(tr::lng_close(), [=] { box->closeBox(); });
 		}
 	}));
 }

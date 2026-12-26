@@ -51,6 +51,7 @@ struct Profile {
 	QString status;
 	DocumentId badgeDocumentId = 0;
 	QString badgeText;
+	QDate registered;
 	int number = 0;
 	bool canChangeBadge = false;
 	ProfileSource source = ProfileSource::Unknown;
@@ -153,6 +154,12 @@ bool ApplySingleProfile(const QJsonObject &obj, ProfileSource source) {
 		if (obj.contains(u"number"_q)) {
 			existing.number = obj.value(u"number"_q).toInt();
 		}
+		const auto registered = QDate::fromString(
+			obj.value(u"registered_at"_q).toString().left(10),
+			Qt::ISODate);
+		if (registered.isValid()) {
+			existing.registered = registered;
+		}
 		if (obj.contains(u"badge"_q)) {
 			const auto badgeObj = obj.value(u"badge"_q).toObject();
 			const auto docId = DocumentId(ReadId(badgeObj.value(u"documentId"_q)));
@@ -172,6 +179,9 @@ bool ApplySingleProfile(const QJsonObject &obj, ProfileSource source) {
 	profile.type = obj.value(u"type"_q).toString();
 	profile.status = obj.value(u"status"_q).toString().toUpper();
 	profile.number = obj.value(u"number"_q).toInt();
+	profile.registered = QDate::fromString(
+		obj.value(u"registered_at"_q).toString().left(10),
+		Qt::ISODate);
 	profile.canChangeBadge = obj.value(u"canChangeBadge"_q).toBool();
 	profile.source = ReadProfileSource(obj, source);
 	if (obj.contains(u"badge"_q)) {
@@ -274,6 +284,9 @@ bool ApplyProfiles(const QByteArray &bytes, ProfileSource source) {
 					p.status = p.type.toUpper();
 					p.badgeText = obj.value(u"text"_q).toString();
 					p.number = obj.value(u"number"_q).toInt();
+					p.registered = QDate::fromString(
+						obj.value(u"registered_at"_q).toString().left(10),
+						Qt::ISODate);
 					p.source = source;
 					if (obj.contains(u"emoji"_q)) {
 						p.badgeDocumentId = DocumentId(ReadId(obj.value(u"emoji"_q)));
@@ -323,6 +336,9 @@ void SaveToCache() {
 			{ u"canChangeBadge"_q, profile.canChangeBadge },
 			{ u"source"_q, ProfileSourceName(profile.source) },
 		};
+		if (profile.registered.isValid()) {
+			obj.insert(u"registered_at"_q, profile.registered.toString(Qt::ISODate));
+		}
 		if (profile.badgeDocumentId || !profile.badgeText.isEmpty()) {
 			obj.insert(u"badge"_q, QJsonObject{
 				{ u"documentId"_q, QString::number(profile.badgeDocumentId) },
@@ -708,6 +724,12 @@ int BadgeNumber(not_null<PeerData*> peer) {
 		return it->second.number;
 	}
 	return 0;
+}
+
+QDate BadgeRegistrationDate(not_null<PeerData*> peer) {
+	const auto &items = State().items;
+	const auto it = items.find(BareId(peer));
+	return (it != end(items)) ? it->second.registered : QDate();
 }
 
 DocumentId BadgeTypeEmoji(const QString &type) {

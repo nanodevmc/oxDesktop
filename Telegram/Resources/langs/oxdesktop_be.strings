@@ -957,3 +957,9 @@
 
 "lng_oxd_plugins_refresh_failed" = "Не ўдалося абнавіць спіс плагінаў";
 "lng_oxd_menu_item_separators" = "Раздзяляльнікі меню";
+"lng_oxd_badge_registered" = "Дата запісу: {date}";
+"lng_oxd_badge_type" = "Тып: {type}";
+"lng_oxd_badge_trusted_label" = "Давераны";
+"lng_oxd_badge_preview_color" = "Колер 3D-прэв’ю";
+"lng_oxd_badge_preview_motion" = "Анімацыя 3D-прэв’ю";
+"lng_oxd_badge_copy_info" = "Скапіяваць даныя бейджа";

@@ -24,43 +24,58 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "lottie/lottie_icon.h"
 #include "main/main_session.h"
 #include "ui/controls/userpic_button.h"
+#include "ui/abstract_button.h"
 #include "ui/layers/generic_box.h"
+#include "ui/userpic_view.h"
 #include "ui/widgets/buttons.h"
 #include "ui/widgets/popup_menu.h"
 #include "ui/widgets/tooltip.h"
 #include "ui/wrap/slide_wrap.h"
+#include "ui/wrap/vertical_layout.h"
 #include "ui/rect.h"
 #include "ui/ui_utility.h"
 #include "window/window_controller.h"
 #include "window/window_session_controller.h"
 
 #include "styles/style_chat.h"
+#include "styles/style_boxes.h"
 #include "styles/style_info.h"
 #include "styles/style_menu_icons.h"
 #include "styles/style_window.h"
+#include "styles/style_window_main_menu.h"
 
 #include <QtGui/QFontMetrics>
 #include <QtGui/QPainter>
+#include <QtCore/QEvent>
+
+#include <algorithm>
 
 namespace Window {
 
 void ShowAdministratedChats(not_null<SessionController*> controller) {
 	controller->show(Box([=](not_null<Ui::GenericBox*> box) {
 		box->setTitle(tr::lng_manage_peer_administrators());
+		box->addTopButton(st::boxTitleClose, [=] { box->closeBox(); });
 		box->addButton(tr::lng_close(), [=] { box->closeBox(); });
-		const auto seen = box->lifetime().make_state<base::flat_set<PeerId>>();
+		const auto list = box->addRow(
+			object_ptr<Ui::VerticalLayout>(box),
+			style::margins(st::adminListPadding, 0, st::adminListPadding, 0));
+		const auto ids = box->lifetime().make_state<std::vector<PeerId>>();
 		const auto &data = controller->session().data();
 		const auto empty = box->addRow(object_ptr<Ui::RpWidget>(box));
-		empty->resize(0, st::defaultPeerListItem.height);
-		empty->hide();
-		empty->paintRequest() | rpl::on_next([=] {
+		empty->setFixedHeight(st::adminListRowHeight);
+		empty->paintRequest() | rpl::on_next([=, &data] {
 			auto p = QPainter(empty);
+			p.setFont(st::normalFont);
 			p.setPen(st::windowSubTextFg);
 			p.drawText(empty->rect(), Qt::AlignCenter,
-				tr::lng_oxd_no_administered_chats(tr::now));
+				data.chatsList()->loaded()
+					? tr::lng_oxd_no_administered_chats(tr::now)
+					: tr::lng_contacts_loading(tr::now));
 		}, empty->lifetime());
 		const auto refresh = [=, &data] {
 			auto peers = std::vector<not_null<PeerData*>>();
+			auto seen = base::flat_set<PeerId>();
 			const auto add = [&](not_null<PeerData*> peer) {
 				peer = peer->migrateToOrMe();
 				const auto chat = peer->asChat();
@@ -69,7 +84,7 @@ void ShowAdministratedChats(not_null<SessionController*> controller) {
 					? (chat->amIn() && (chat->amCreator() || chat->hasAdminRights()))
 					: (channel && channel->amIn()
 						&& (channel->amCreator() || channel->hasAdminRights()));
-				if (admin && seen->emplace(peer->id).second) {
+				if (admin && seen.emplace(peer->id).second) {
 					peers.push_back(peer);
 				}
 			};
@@ -80,29 +95,78 @@ void ShowAdministratedChats(not_null<SessionController*> controller) {
 			ranges::sort(peers, [](auto a, auto b) {
 				return QString::localeAwareCompare(a->name(), b->name()) < 0;
 			});
+			auto current = std::vector<PeerId>();
 			for (const auto peer : peers) {
-				const auto row = box->addRow(object_ptr<Ui::RpWidget>(box));
-				row->resize(0, st::defaultPeerListItem.height);
-				row->paintRequest() | rpl::on_next([=] {
-					auto p = QPainter(row);
-					p.setFont(st::semiboldFont);
-					p.setPen(st::windowFg);
-					const auto text = QFontMetrics(p.font()).elidedText(
-						peer->name(), Qt::ElideRight, row->width());
-					p.drawText(row->rect(), Qt::AlignVCenter | Qt::AlignLeft, text);
-				}, row->lifetime());
+				current.push_back(peer->id);
+			}
+			empty->setVisible(peers.empty());
+			empty->update();
+			if (*ids == current) {
+				return;
+			}
+			*ids = std::move(current);
+			list->clear();
+			for (const auto peer : peers) {
+				const auto row = list->add(object_ptr<Ui::RpWidget>(list));
+				row->setFixedHeight(st::adminListRowHeight);
+				const auto photo = row->lifetime().make_state<Ui::PeerUserpicView>(
+					peer->createUserpicView());
 				const auto button = Ui::CreateChild<Ui::AbstractButton>(row);
+				button->setPointerCursor(true);
+				button->setAccessibleName(peer->name());
 				row->sizeValue() | rpl::on_next([=](QSize size) {
 					button->setGeometry(QRect(QPoint(), size));
 				}, button->lifetime());
+				button->events() | rpl::on_next([=](not_null<QEvent*> event) {
+					const auto type = event->type();
+					if (type == QEvent::Enter || type == QEvent::Leave
+						|| type == QEvent::MouseButtonPress
+						|| type == QEvent::MouseButtonRelease) {
+						row->update();
+					}
+				}, button->lifetime());
+				row->paintRequest() | rpl::on_next([=] {
+					auto p = QPainter(row);
+					if (button->isOver() || button->isDown()) {
+						Ui::PaintMaterialStateLayer(p, row->rect(),
+							button->isOver(), button->isDown(), st::adminListRadius);
+					}
+					const auto height = row->height();
+					peer->paintUserpicLeft(p, *photo, 0,
+						(height - st::adminListPhoto) / 2,
+						row->width(), st::adminListPhoto);
+					const auto rtl = style::RightToLeft();
+					const auto left = st::adminListPhoto + st::adminListGap;
+					const auto width = std::max(0, row->width() - left);
+					const auto x = rtl ? 0 : left;
+					const auto align = rtl ? Qt::AlignRight : Qt::AlignLeft;
+					const auto title = st::semiboldFont->elided(peer->name(), width);
+					const auto type = peer->isBroadcast()
+						? tr::lng_sr_chat_channel(tr::now)
+						: tr::lng_sr_chat_group(tr::now);
+					const auto username = peer->username();
+					const auto subtitle = username.isEmpty()
+						? type
+						: type + u" \u00b7 @"_q + username;
+					const auto total = st::semiboldFont->height + st::normalFont->height;
+					const auto top = (height - total) / 2;
+					p.setFont(st::semiboldFont);
+					p.setPen(st::windowFg);
+					p.drawText(QRect(x, top, width, st::semiboldFont->height),
+						align | Qt::AlignVCenter, title);
+					p.setFont(st::normalFont);
+					p.setPen(st::windowSubTextFg);
+					p.drawText(QRect(x, top + st::semiboldFont->height,
+						width, st::normalFont->height), align | Qt::AlignVCenter,
+						st::normalFont->elided(subtitle, width));
+				}, row->lifetime());
+				controller->session().downloaderTaskFinished()
+				| rpl::on_next([=] { row->update(); }, row->lifetime());
 				button->setClickedCallback([=] {
 					box->closeBox();
 					controller->showPeerHistory(peer);
 				});
 			}
-			const auto archive = data.folderLoaded(Data::Folder::kId);
-			empty->setVisible(seen->empty() && data.chatsList()->loaded()
-				&& (!archive || data.chatsList(archive)->loaded()));
 		};
 		const auto requestArchive = [=, &data] {
 			if (const auto archive = data.folderLoaded(Data::Folder::kId)) {
