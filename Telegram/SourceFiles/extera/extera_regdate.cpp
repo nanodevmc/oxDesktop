@@ -157,8 +157,10 @@ std::optional<Estimation> Estimate(quint64 userId) {
 	if (it != table.end() && it->id == userId) {
 		timestamp = it->timestamp;
 		approximate = false;
-	} else if (it == table.begin() || it == table.end()) {
-		return std::nullopt;
+	} else if (it == table.begin()) {
+		timestamp = table.front().timestamp;
+	} else if (it == table.end()) {
+		timestamp = table.back().timestamp;
 	} else {
 		const auto &to = *it;
 		const auto &from = *std::prev(it);
