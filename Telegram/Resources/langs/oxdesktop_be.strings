@@ -503,9 +503,9 @@
 "lng_oxd_crash_offer" = "Папярэдні сеанс нечакана завяршыўся. Дашліце справаздачу і апісанне падзеі карыстальніку @radoqi. Праверце змесціва файла перад адпраўкай.";
 "lng_oxd_crash_saved" = "Справаздача захавана ў:";
 "lng_oxd_crash_open" = "Адкрыць @radoqi";
-"lng_oxd_ocr_enabled" = "Уключыць распазнаванне тэксту (OCR)";
+"lng_oxd_ocr_enabled" = "Распазнаванне (OCR)";
 "lng_oxd_deleted_opacity" = "Прыглушаць выдаленыя паведамленні";
-"lng_oxd_ocr_show_button" = "Паказваць «Выняць тэкст» у меню выяў";
+"lng_oxd_ocr_show_button" = "OCR у меню выяў";
 "lng_oxd_ocr_assets_title" = "Кампаненты OCR";
 "lng_oxd_ocr_assets_installed" = "Кампаненты ўсталяваныя";
 "lng_oxd_ocr_assets_missing" = "Кампаненты не ўсталяваныя";
@@ -956,3 +956,4 @@
 "lng_oxd_plugins_refreshed" = "Спіс плагінаў абноўлены";
 
 "lng_oxd_plugins_refresh_failed" = "Не ўдалося абнавіць спіс плагінаў";
+"lng_oxd_menu_item_separators" = "Раздзяляльнікі меню";
