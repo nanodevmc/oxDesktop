@@ -776,6 +776,21 @@ bool Domain::wrapOnDiskOpensLocalKey(
 	return false;
 }
 
+ExteraPrivateValue Domain::readExteraAiKey() const {
+	return details::ReadExteraPrivateFile(
+		u"oxd_ai_key_"_q + _dataName,
+		BaseGlobalPath(),
+		_localKey);
+}
+
+bool Domain::writeExteraAiKey(const QByteArray &bytes) const {
+	return details::WriteExteraPrivateFile(
+		u"oxd_ai_key_"_q + _dataName,
+		BaseGlobalPath(),
+		_localKey,
+		bytes);
+}
+
 WalletEngineValue Domain::readWalletKeyring() const {
 	using State = WalletEngineValue::State;
 	const auto name = ComputeWalletKeyringName(_dataName);

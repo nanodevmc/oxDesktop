@@ -110,6 +110,16 @@ private:
 
 };
 
+[[nodiscard]] ExteraPrivateValue ReadExteraPrivateFile(
+	const QString &name,
+	const QString &basePath,
+	const MTP::AuthKeyPtr &key);
+[[nodiscard]] bool WriteExteraPrivateFile(
+	const QString &name,
+	const QString &basePath,
+	const MTP::AuthKeyPtr &key,
+	const QByteArray &bytes);
+
 bool ReadFile(
 	FileReadDescriptor &result,
 	const QString &name,

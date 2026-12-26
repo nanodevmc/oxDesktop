@@ -3752,6 +3752,88 @@ void Account::writeInlineBotsDownloads(const QByteArray &bytes) {
 	file.writeEncrypted(data, _localKey);
 }
 
+namespace {
+
+QString ExteraPrivateName(ExteraPrivateRecord record) {
+	switch (record) {
+	case ExteraPrivateRecord::BotCache: return u"oxd_private_bot_cache"_q;
+	case ExteraPrivateRecord::BotChats: return u"oxd_private_bot_chats"_q;
+	case ExteraPrivateRecord::Lastseen: return u"oxd_private_lastseen"_q;
+	}
+	Unexpected("Unknown Extera private record.");
+}
+
+} // namespace
+
+ExteraPrivateValue Account::readExteraPrivate(
+		ExteraPrivateRecord record) const {
+	return ReadExteraPrivateFile(ExteraPrivateName(record), _basePath, _localKey);
+}
+
+QByteArray Account::readExteraPrivateMigrating(
+		ExteraPrivateRecord record,
+		const QString &legacyPath,
+		bool *writable) const {
+	using State = ExteraPrivateValue::State;
+	const auto stored = readExteraPrivate(record);
+	*writable = (stored.state != State::Broken);
+	auto legacy = QFile(legacyPath);
+	if (!legacy.open(QIODevice::ReadOnly)) {
+		if (legacy.exists()) {
+			*writable = false;
+		}
+		return (stored.state == State::Read) ? stored.bytes : QByteArray();
+	}
+	const auto bytes = legacy.readAll();
+	if (legacy.error() != QFileDevice::NoError) {
+		*writable = false;
+		return (stored.state == State::Read) ? stored.bytes : QByteArray();
+	}
+	legacy.close();
+	if (stored.state == State::Read) {
+		if (stored.bytes == bytes) {
+			QFile::remove(legacyPath);
+		} else {
+			const auto backupName = ExteraPrivateName(record) + u"_legacy"_q;
+			const auto backup = ReadExteraPrivateFile(backupName, _basePath, _localKey);
+			if (backup.state == State::Absent
+				&& WriteExteraPrivateFile(backupName, _basePath, _localKey, bytes)) {
+				const auto verified = ReadExteraPrivateFile(backupName, _basePath, _localKey);
+				if (verified.state == State::Read && verified.bytes == bytes) {
+					QFile::remove(legacyPath);
+				}
+			} else if (backup.state == State::Read && backup.bytes == bytes) {
+				QFile::remove(legacyPath);
+			}
+			if (QFile::exists(legacyPath)) {
+				*writable = false;
+			}
+		}
+		return stored.bytes;
+	} else if (stored.state == State::Broken) {
+		return bytes;
+	}
+	if (writeExteraPrivate(record, bytes)) {
+		const auto verified = readExteraPrivate(record);
+		if (verified.state == State::Read && verified.bytes == bytes) {
+			QFile::remove(legacyPath);
+			return bytes;
+		}
+	}
+	*writable = false;
+	return bytes;
+}
+
+bool Account::writeExteraPrivate(
+		ExteraPrivateRecord record,
+		const QByteArray &bytes) const {
+	return WriteExteraPrivateFile(
+		ExteraPrivateName(record),
+		_basePath,
+		_localKey,
+		bytes);
+}
+
 void Account::writeBotStorage(PeerId botId, const QByteArray &serialized) {
 	if (serialized.isEmpty()) {
 		auto i = _botStoragesMap.find(botId);

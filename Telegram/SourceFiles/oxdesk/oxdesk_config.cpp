@@ -1,8 +1,11 @@
 #include "oxdesk/oxdesk_config.h"
 #include "oxdesk/oxdesk_portable_settings.h"
+#include "storage/storage_account.h"
+#include "storage/storage_domain.h"
 
 #include <QtCore/QCoreApplication>
 #include <QtCore/QJsonDocument>
+#include <QtCore/QJsonArray>
 #include <QtCore/QFile>
 #include <QtCore/QSaveFile>
 #include <QtCore/QFileInfo>
@@ -16,6 +19,41 @@ namespace Extera {
 namespace {
 
 constexpr auto kSaveDelay = crl::time(1000);
+
+bool IsPrivateAiKey(const QString &key) {
+	if (key == u"ai_chat_key"_q) {
+		return true;
+	}
+	for (auto provider = 0; provider != 6; ++provider) {
+		if (key == u"ai_chat_provider_%1_key"_q.arg(provider)) {
+			return true;
+		}
+	}
+	return false;
+}
+
+bool WritePrivateKeys(Storage::Domain &domain, const QJsonObject &keys) {
+	const auto bytes = QJsonDocument(keys).toJson(QJsonDocument::Compact);
+	if (!domain.writeExteraAiKey(bytes)) {
+		return false;
+	}
+	const auto verified = domain.readExteraAiKey();
+	return verified.state == Storage::ExteraPrivateValue::State::Read
+		&& verified.bytes == bytes;
+}
+
+void PreservePrivateKey(QJsonObject &keys, const QString &name, const QJsonValue &value) {
+	if (!value.isString() || value.toString().isEmpty() || keys.value(name) == value) {
+		return;
+	}
+	auto recovery = keys.value(u"_recovery"_q).toArray();
+	const auto entry = QJsonObject{ { u"name"_q, name }, { u"value"_q, value } };
+	if (!recovery.contains(entry)) {
+		recovery.append(entry);
+		keys.insert(u"_recovery"_q, recovery);
+	}
+}
+
 
 [[nodiscard]] const QJsonObject &Defaults() {
 	static const auto result = QJsonObject{
@@ -274,6 +312,87 @@ void Config::setWorkingDir(const QString &path) {
 	load();
 }
 
+void Config::openPrivateStorage(Storage::Domain &domain) {
+	using State = Storage::ExteraPrivateValue::State;
+	load();
+	const auto stored = domain.readExteraAiKey();
+	if (stored.state == State::Broken) {
+		LOG(("Extera: Could not read protected AI keys."));
+		return;
+	}
+	auto keys = QJsonObject();
+	if (stored.state == State::Read) {
+		const auto document = QJsonDocument::fromJson(stored.bytes);
+		if (document.isObject()) {
+			keys = document.object();
+		} else {
+			keys.insert(u"ai_chat_key"_q, QString::fromUtf8(stored.bytes));
+		}
+	}
+	const auto import = [&](const QJsonObject &source) {
+		for (auto i = source.begin(); i != source.end(); ++i) {
+			if (!IsPrivateAiKey(i.key()) || !i.value().isString()) {
+				continue;
+			}
+			if (!keys.contains(i.key())) {
+				keys.insert(i.key(), i.value());
+			} else {
+				PreservePrivateKey(keys, i.key(), i.value());
+			}
+		}
+	};
+	import(_values);
+	const auto dir = QFileInfo(path()).dir();
+	for (const auto index : { 1, 2, 3 }) {
+		auto source = QFile(dir.filePath(u"extera_config.backup.%1.json"_q.arg(index)));
+		if (source.open(QIODevice::ReadOnly)) {
+			const auto document = QJsonDocument::fromJson(source.readAll());
+			if (document.isObject()) {
+				const auto object = document.object();
+				for (auto i = object.begin(); i != object.end(); ++i) {
+					if (IsPrivateAiKey(i.key())) {
+						PreservePrivateKey(keys, i.key(), i.value());
+					}
+				}
+			}
+		}
+	}
+	if (!WritePrivateKeys(domain, keys)) {
+		LOG(("Extera: Could not migrate protected AI keys."));
+		return;
+	}
+	_privateDomain = &domain;
+	_privateKeys = keys;
+	for (auto i = keys.begin(); i != keys.end(); ++i) {
+		if (!IsPrivateAiKey(i.key())) {
+			continue;
+		}
+		const auto changed = (_values.value(i.key()) != i.value());
+		_values.insert(i.key(), i.value());
+		_index.insert(i.key(), i.value());
+		if (changed) {
+			_changes.fire_copy(i.key());
+		}
+	}
+	if (!saveNow()) {
+		LOG(("Extera: Could not clean up legacy AI keys."));
+	}
+}
+
+void Config::closePrivateStorage() {
+	if (!_privateDomain) {
+		return;
+	}
+	_privateDomain = nullptr;
+	for (auto i = _privateKeys.begin(); i != _privateKeys.end(); ++i) {
+		if (IsPrivateAiKey(i.key())) {
+			_values.insert(i.key(), QString());
+			_index.insert(i.key(), QString());
+		}
+	}
+	_privateKeys = QJsonObject();
+}
+
 QString Config::path() const {
 	return _path;
 }
@@ -382,6 +501,12 @@ QJsonValue Config::value(const QString &key) const {
 }
 
 void Config::set(const QString &key, const QJsonValue& value) {
+	if (IsPrivateAiKey(key)) {
+		if (!setNow(key, value)) {
+			LOG(("Extera: Could not save protected AI key."));
+		}
+		return;
+	}
 	load();
 	if (const auto i = _index.constFind(key)
 		; i != _index.constEnd() && *i == value) {
@@ -399,6 +524,24 @@ void Config::set(const QString &key, const QJsonValue& value) {
 
 bool Config::setNow(const QString &key, const QJsonValue& value) {
 	load();
+	if (IsPrivateAiKey(key)) {
+		if (!_privateDomain || !value.isString()) {
+			return false;
+		}
+		if (_privateKeys.contains(key) && _privateKeys.value(key) == value) {
+			return true;
+		}
+		auto keys = _privateKeys;
+		keys.insert(key, value);
+		if (!WritePrivateKeys(*_privateDomain, keys)) {
+			return false;
+		}
+		_privateKeys = std::move(keys);
+		_values.insert(key, value);
+		_index.insert(key, value);
+		_changes.fire_copy(key);
+		return true;
+	}
 	if (const auto i = _index.constFind(key)
 		; i != _index.constEnd() && *i == value) {
 		return true;
@@ -544,7 +687,7 @@ void Config::reset() {
 		if (key == u"installer_components"_q) {
 			continue;
 		}
-		set(key, Defaults().value(key));
+		set(key, IsPrivateAiKey(key) ? QJsonValue(QString()) : Defaults().value(key));
 	}
 }
 
@@ -583,10 +726,61 @@ bool Config::saveNow() {
 		LOG(("Extera: Could not open config %1: %2").arg(path(), file.errorString()));
 		return false;
 	}
-	const auto bytes = QJsonDocument(_values).toJson(QJsonDocument::Indented);
+	auto persisted = _values;
+	for (auto i = _values.begin(); i != _values.end(); ++i) {
+		if (IsPrivateAiKey(i.key())) {
+			if (!_privateDomain && !i.value().toString().isEmpty()) {
+				LOG(("Extera: Protected AI key storage is unavailable."));
+				return false;
+			}
+			persisted.remove(i.key());
+		}
+	}
+	const auto bytes = QJsonDocument(persisted).toJson(QJsonDocument::Indented);
 	if (file.write(bytes) != bytes.size() || !file.commit()) {
 		LOG(("Extera: Could not save config %1: %2").arg(path(), file.errorString()));
 		return false;
+	}
+	if (_privateDomain) {
+		const auto dir = QFileInfo(p).dir();
+		for (const auto index : { 1, 2, 3 }) {
+			const auto backup = dir.filePath(
+				u"extera_config.backup.%1.json"_q.arg(index));
+			auto source = QFile(backup);
+			if (!source.open(QIODevice::ReadOnly)) {
+				continue;
+			}
+			auto document = QJsonDocument::fromJson(source.readAll());
+			source.close();
+			if (!document.isObject()) {
+				continue;
+			}
+			auto object = document.object();
+			auto changed = false;
+			const auto original = object;
+			for (auto i = original.begin(); i != original.end(); ++i) {
+				if (IsPrivateAiKey(i.key())) {
+					auto protectedKeys = _privateKeys;
+					PreservePrivateKey(protectedKeys, i.key(), i.value());
+					if (protectedKeys != _privateKeys) {
+						LOG(("Extera: Legacy AI key not protected in %1.").arg(backup));
+						continue;
+					}
+					object.remove(i.key());
+					changed = true;
+				}
+			}
+			if (!changed) {
+				continue;
+			}
+			const auto clean = QJsonDocument(object).toJson(QJsonDocument::Indented);
+			auto output = QSaveFile(backup);
+			if (!output.open(QIODevice::WriteOnly)
+				|| output.write(clean) != clean.size()
+				|| !output.commit()) {
+				LOG(("Extera: Could not clean legacy AI key from %1.").arg(backup));
+			}
+		}
 	}
 	return true;
 }

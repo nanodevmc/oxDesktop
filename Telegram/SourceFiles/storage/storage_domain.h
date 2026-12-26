@@ -23,6 +23,7 @@ namespace Storage {
 struct PasscodeWrap;
 struct KeyData;
 struct WalletEngineValue;
+struct ExteraPrivateValue;
 
 // The memory-hard step of a passcode check or change, cut out of Domain as a
 // value so that it can run on a worker. It holds copies only - the wrap the
@@ -133,6 +134,9 @@ public:
 		std::unique_ptr<MTP::Config> config);
 	void writeAccounts();
 	void startFromScratch();
+
+	[[nodiscard]] ExteraPrivateValue readExteraAiKey() const;
+	[[nodiscard]] bool writeExteraAiKey(const QByteArray &bytes) const;
 
 	[[nodiscard]] WalletEngineValue readWalletKeyring() const;
 	[[nodiscard]] bool writeWalletKeyring(const QByteArray &bytes) const;

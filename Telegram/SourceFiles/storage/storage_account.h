@@ -76,6 +76,14 @@ struct MessageDraftSource {
 	const void *owner = nullptr;
 };
 
+struct ExteraPrivateValue {
+	enum class State : uchar { Read, Absent, Broken };
+	State state = State::Absent;
+	QByteArray bytes;
+};
+
+enum class ExteraPrivateRecord : uchar { BotCache, BotChats, Lastseen };
+
 struct WalletEngineValue {
 	enum class State : uchar {
 		Read,
@@ -234,6 +242,16 @@ public:
 
 	[[nodiscard]] QByteArray readInlineBotsDownloads();
 	void writeInlineBotsDownloads(const QByteArray &bytes);
+
+	[[nodiscard]] ExteraPrivateValue readExteraPrivate(
+		ExteraPrivateRecord record) const;
+	[[nodiscard]] QByteArray readExteraPrivateMigrating(
+		ExteraPrivateRecord record,
+		const QString &legacyPath,
+		bool *writable) const;
+	[[nodiscard]] bool writeExteraPrivate(
+		ExteraPrivateRecord record,
+		const QByteArray &bytes) const;
 
 	void writeBotStorage(PeerId botId, const QByteArray &serialized);
 	[[nodiscard]] QByteArray readBotStorage(PeerId botId);
