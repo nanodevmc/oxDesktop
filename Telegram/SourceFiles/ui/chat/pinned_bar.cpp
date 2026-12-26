@@ -11,6 +11,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 
 #include "styles/palette.h"
 #include "ui/chat/message_bar.h"
+#include "ui/layers/layer_widget.h"
 #include "ui/effects/spoiler_mess.h"
 #include "ui/widgets/buttons.h"
 #include "ui/widgets/shadow.h"
@@ -56,30 +57,37 @@ BackdropPainter backdrop)
 		auto p = QPainter(_wrap.entity());
 		const auto material = Extera::Bool(u"material_design"_q)
 			&& Extera::Bool(u"ox_md3_chats"_q, true);
-		if (!material) {
+		const auto rounded = RoundedLayers();
+		if (!material && !rounded) {
 			p.fillRect(clip, st::historyPinnedBg);
 			return;
 		}
 
+		const auto insetX = rounded ? style::ConvertScale(8) : 0;
+		const auto insetY = rounded ? style::ConvertScale(3) : 0;
 		const auto surface = QRectF(_wrap.entity()->rect()).adjusted(
-			style::ConvertScale(8),
-			style::ConvertScale(3),
-			-style::ConvertScale(8),
-			-style::ConvertScale(3));
+			insetX, insetY, -insetX, -insetY);
 		if (surface.width() <= 0. || surface.height() <= 0.) {
 			return;
 		}
-		const auto radius = std::min(
-			surface.height() / 2.,
-			double(style::ConvertScale(16)));
+		const auto radius = rounded
+			? std::min(double(RoundedLayerRadius()),
+				std::min(surface.width(), surface.height()) / 2.)
+			: 0.;
 		p.setRenderHint(QPainter::Antialiasing);
-		if (paintBackdrop) {
+		if (material && paintBackdrop) {
 			p.save();
 			QPainterPath clip;
 			clip.addRoundedRect(surface, radius, radius);
 			p.setClipPath(clip);
 			paintBackdrop(p, _wrap.entity(), surface.toAlignedRect());
 			p.restore();
+		}
+		if (!material) {
+			p.setPen(Qt::NoPen);
+			p.setBrush(st::historyPinnedBg);
+			p.drawRoundedRect(surface, radius, radius);
+			return;
 		}
 		p.setPen(Qt::NoPen);
 		p.setBrush(QColor(0, 0, 0, 12));

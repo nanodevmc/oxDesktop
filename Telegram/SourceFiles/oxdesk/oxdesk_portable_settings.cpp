@@ -62,6 +62,7 @@ struct PortableOption {
 		{ QStringLiteral("md3_profile_gifts") },
 		{ QStringLiteral("md3_menus_media") },
 		{ QStringLiteral("rounded_menu_panels") },
+		{ QStringLiteral("rounded_panel_radius"), 0, 100 },
 		{ QStringLiteral("menu_item_separators") },
 		{ QStringLiteral("sticker_size"), 4, 20 },
 		{ QStringLiteral("sticker_time"), 0, 2 },

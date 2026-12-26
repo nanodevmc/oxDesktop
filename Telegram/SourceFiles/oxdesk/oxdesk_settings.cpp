@@ -2335,6 +2335,19 @@ void PartAppearance4(SectionBuilder &builder) {
 				{ u"rounded_menu_panels"_q, &tr::lng_oxd_rounded_menu_panels },
 				{ u"menu_item_separators"_q, &tr::lng_oxd_menu_item_separators },
 			});
+		builder.scope([&] {
+			auto values = std::vector<int>();
+			for (auto value = 0; value <= 100; ++value) {
+				values.push_back(value);
+			}
+			AddSlider(
+				builder,
+				u"rounded_panel_radius"_q,
+				tr::lng_oxd_panel_radius,
+				values,
+				{},
+				[](int value) { return QString::number(value) + u"%"_q; });
+		}, Config().boolChanges(u"rounded_menu_panels"_q));
 		AddToggle(builder, u"ox_md3_glow"_q, tr::lng_oxd_md3_glow());
 		builder.scope([&] {
 			AddSwitchGroup(

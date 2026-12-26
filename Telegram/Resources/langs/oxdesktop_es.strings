@@ -969,3 +969,4 @@
 "lng_oxd_badge_preview_color" = "Color de vista 3D";
 "lng_oxd_badge_preview_motion" = "Animar vista 3D";
 "lng_oxd_badge_copy_info" = "Copiar datos de insignia";
+"lng_oxd_panel_radius" = "Radio de las esquinas de los paneles";

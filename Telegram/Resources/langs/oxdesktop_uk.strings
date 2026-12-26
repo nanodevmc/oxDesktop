@@ -963,3 +963,4 @@
 "lng_oxd_badge_preview_color" = "Колір 3D-перегляду";
 "lng_oxd_badge_preview_motion" = "Анімація 3D-перегляду";
 "lng_oxd_badge_copy_info" = "Скопіювати дані бейджа";
+"lng_oxd_panel_radius" = "Заокруглення панелей";
