@@ -4,6 +4,7 @@ import (
 	"archive/zip"
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -122,7 +123,8 @@ func TestVerifyDistinguishesOtherCommit(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(root, "oxDesktop.exe"), []byte(other), 0600); err != nil {
 		t.Fatal(err)
 	}
-	if err := Verify(archive, options); err == nil || !strings.Contains(err.Error(), "different commits") {
+	var mismatch *RevisionMismatch
+	if err := Verify(archive, options); !errors.As(err, &mismatch) {
 		t.Fatalf("unexpected result: %v", err)
 	}
 }

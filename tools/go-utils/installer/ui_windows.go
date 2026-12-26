@@ -3,6 +3,7 @@ package installer
 import (
 	"archive/zip"
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -57,6 +58,9 @@ type dialogState struct {
 	version   string
 	finished  bool
 	launch    bool
+	tooltip   uintptr
+	tipText   *uint16
+	tipAdded  bool
 }
 
 var activeDialog *dialogState
@@ -65,6 +69,7 @@ func (s *dialogState) refresh(hwnd uintptr) {
 	l := s.locale
 	setText(hwnd, idBrowse, l["browse"])
 	setText(hwnd, idVerify, l["options"])
+	s.updateSettingsTip(hwnd)
 	setText(hwnd, idInstall, l["install"])
 	s.refreshStatus(hwnd)
 	uiCall("InvalidateRect", hwnd, 0, 1)
@@ -115,6 +120,19 @@ func (s *dialogState) chooseOptions(hwnd uintptr) {
 	uiCall("AppendMenuW", menu, 0, 120, uintptr(unsafe.Pointer(wide("GitHub"))))
 	uiCall("AppendMenuW", menu, 0, 121, uintptr(unsafe.Pointer(wide("Telegram"))))
 
+	cleanups := []func(){
+		s.menuIcon(menu, 0, iconSettings),
+		s.menuIcon(menu, 2, iconCheck),
+		s.menuIcon(menu, 3, iconRepair),
+		s.menuIcon(menu, 4, iconLanguage),
+		s.menuIcon(menu, 6, iconExternal),
+		s.menuIcon(menu, 7, iconExternal),
+	}
+	defer func() {
+		for _, cleanup := range cleanups {
+			cleanup()
+		}
+	}()
 	id := popupForControl(hwnd, idVerify, menu)
 	switch id {
 	case 100:
@@ -171,6 +189,21 @@ func (s *dialogState) start(hwnd uintptr, action string) {
 		s.completed <- Execute(context.Background(), s.archive, command, locale)
 		uiCall("PostMessageW", hwnd, wmCompleted, 0, 0)
 	}()
+}
+
+func verificationMessage(err error, locale Locale) string {
+	var mismatch *RevisionMismatch
+	if !errors.As(err, &mismatch) {
+		return err.Error()
+	}
+	key := "revision_unordered"
+	if mismatch.Known && mismatch.Order > 0 {
+		key = "revision_installed_newer"
+	}
+	if mismatch.Known && mismatch.Order < 0 {
+		key = "revision_installer_newer"
+	}
+	return locale[key] + "\n\n" + locale["build_installed"] + ": " + displayBuildDate(mismatch.Installed.Date) + "\n" + locale["build_installer"] + ": " + displayBuildDate(mismatch.Installer.Date)
 }
 
 func dialogProc(hwnd, msg, wp uintptr, lp unsafe.Pointer) uintptr {
@@ -254,7 +287,7 @@ func dialogProc(hwnd, msg, wp uintptr, lp unsafe.Pointer) uintptr {
 		s.busy = false
 		if err != nil {
 			s.showControls(hwnd, true)
-			message(hwnd, s.locale["error_title"], err.Error(), 0x10)
+			message(hwnd, s.locale["error_title"], verificationMessage(err, s.locale), 0x10)
 		} else if s.action == "verify" {
 			s.showControls(hwnd, true)
 			message(hwnd, s.locale["verify"], s.locale["verify_ok"], 0x40)

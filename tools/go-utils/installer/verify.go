@@ -8,7 +8,26 @@ import (
 	"os"
 	"runtime"
 	"sync"
+	"time"
 )
+
+// RevisionMismatch describes a verification attempt against a different build.
+type RevisionMismatch struct {
+	Installed, Installer Revision
+	Order                int
+	Known                bool
+}
+
+func (e *RevisionMismatch) Error() string {
+	return fmt.Sprintf("Builds differ (installed: %s, installer: %s)", displayBuildDate(e.Installed.Date), displayBuildDate(e.Installer.Date))
+}
+
+func displayBuildDate(date time.Time) string {
+	if date.IsZero() {
+		return "—"
+	}
+	return date.Local().Format("02.01.2006")
+}
 
 func Verify(archive *zip.Reader, options Options) error {
 	files, err := payloadEntries(archive, options)
@@ -32,8 +51,7 @@ func Verify(archive *zip.Reader, options Options) error {
 		bundled, valid := ParseRevisionFile(data)
 		if err == nil && ok && valid && installed.Hash != bundled.Hash {
 			order, known := CompareRevisions(installed, bundled)
-			return fmt.Errorf("different commits (installed %s %s, installer %s %s; order %d, known %t)",
-				installed.Hash, installed.Date, bundled.Hash, bundled.Date, order, known)
+			return &RevisionMismatch{Installed: installed, Installer: bundled, Order: order, Known: known}
 		}
 	}
 	results := make([]error, len(files))

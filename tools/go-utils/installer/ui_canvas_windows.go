@@ -270,7 +270,15 @@ func (s *dialogState) drawControl(ptr unsafe.Pointer) bool {
 		return true
 	}
 	if id == idVerify {
-		s.text(item.dc, r, controlText(item.window), 13, 400, canvasSecondary, drawLeft)
+		size := int32(s.scale(20))
+		x, y := (r.right-r.left-size)/2, (r.bottom-r.top-size)/2
+		iconRect := uiRect{x, y, x + size, y + size}
+		color := uintptr(canvasSecondary)
+		if s.hover[id] > 0 {
+			s.round(item.dc, r, controlRadius, mixColor(canvasBackground, canvasHover, s.hover[id]), mixColor(canvasBackground, canvasHover, s.hover[id]))
+			color = canvasText
+		}
+		s.systemIcon(item.dc, iconRect, iconSettings, color, 18)
 		if item.state&0x10 != 0 && item.state&0x200 == 0 {
 			uiCall("DrawFocusRect", item.dc, uintptr(unsafe.Pointer(&r)))
 		}
