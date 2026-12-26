@@ -6,6 +6,7 @@ For license and copyright information please follow this link:
 https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "storage/details/storage_file_utilities.h"
+#include "storage/serialize_common.h"
 
 #include "base/platform/base_platform_file_utilities.h"
 #include "base/openssl_help.h"
@@ -954,6 +955,46 @@ void ScheduleRemoveFolder(const QString &path) {
 	Expects(!path.isEmpty());
 
 	Manager.remove({ .folder = path });
+}
+
+ExteraPrivateValue ReadExteraPrivateFile(
+		const QString &name,
+		const QString &basePath,
+		const MTP::AuthKeyPtr &key) {
+	using State = ExteraPrivateValue::State;
+	const auto base = basePath + name;
+	if (!QFileInfo::exists(base + 's')
+		&& !QFileInfo::exists(base + '0')
+		&& !QFileInfo::exists(base + '1')) {
+		return { .state = State::Absent };
+	} else if (!key) {
+		return { .state = State::Broken };
+	}
+	auto file = FileReadDescriptor();
+	if (!ReadEncryptedFile(file, name, basePath, key)) {
+		return { .state = State::Broken };
+	}
+	auto bytes = QByteArray();
+	file.stream >> bytes;
+	if (!CheckStreamStatus(file.stream) || !file.stream.atEnd()) {
+		return { .state = State::Broken };
+	}
+	return { .state = State::Read, .bytes = std::move(bytes) };
+}
+
+bool WriteExteraPrivateFile(
+		const QString &name,
+		const QString &basePath,
+		const MTP::AuthKeyPtr &key,
+		const QByteArray &bytes) {
+	if (!key || !QDir().mkpath(basePath)) {
+		return false;
+	}
+	auto data = EncryptedDescriptor(Serialize::bytearraySize(bytes));
+	data.stream << bytes;
+	auto file = FileWriteDescriptor(name, basePath, true);
+	file.writeEncrypted(data, key);
+	return file.finish();
 }
 
 void Sync() {
