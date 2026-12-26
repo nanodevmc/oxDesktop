@@ -157,7 +157,6 @@ func handleClient(ctx context.Context, conn net.Conn, config Config, router *Rou
 	gate.record(backend != nil, time.Now())
 	<-gate.slots
 	if backend == nil {
-		logger.Warn("[%s] no route available for DC%d", conn.RemoteAddr(), dc)
 		return
 	}
 	relay(&bufferedConn{conn, reader}, handshake, backend, router, logger)
