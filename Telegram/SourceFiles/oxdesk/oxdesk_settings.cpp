@@ -2317,36 +2317,47 @@ void PartAppearance4(SectionBuilder &builder) {
 				{ u"md3_menus_media"_q, &tr::lng_extera_md3_menus_media },
 			});
 		AddToggle(builder, u"monet_colors"_q, tr::lng_extera_monet());
-		AddMonetSource(builder, controller);
-		builder.addButton({
-			.id = u"extera/monet_image"_q,
-			.title = tr::lng_oxd_monet_choose_image(),
-			.icon = { &st::menuIconPhotoSet, IconType::Simple },
-			.onClick = [=] { ChooseMonetImage(controller); },
-		});
-		AddToggle(builder, u"rounded_menu_panels"_q, tr::lng_oxd_rounded_menu_panels());
-		AddToggle(builder, u"menu_item_separators"_q, tr::lng_oxd_menu_item_separators());
-		AddToggle(builder, u"ox_md3_glow"_q, tr::lng_oxd_md3_glow());
+		builder.scope([&] {
+			AddMonetSource(builder, controller);
+			builder.addButton({
+				.id = u"extera/monet_image"_q,
+				.title = tr::lng_oxd_monet_choose_image(),
+				.icon = { &st::menuIconPhotoSet, IconType::Simple },
+				.onClick = [=] { ChooseMonetImage(controller); },
+				.shown = Config().boolChanges(u"monet_image_enabled"_q),
+			});
+		}, Config().boolChanges(u"monet_colors"_q));
 		AddSwitchGroup(
 			builder,
-			u"md3_glass_surfaces"_q,
-			tr::lng_oxd_md3_glass_surfaces,
+			u"md3_menu_options"_q,
+			tr::lng_extera_md3_menus_media,
 			{
-				{ u"md3_glass_media"_q, &tr::lng_oxd_md3_glass_media },
-				{ u"md3_glass_profiles"_q, &tr::lng_oxd_md3_glass_profiles },
-				{ u"md3_glass_player"_q, &tr::lng_oxd_md3_glass_player },
+				{ u"rounded_menu_panels"_q, &tr::lng_oxd_rounded_menu_panels },
+				{ u"menu_item_separators"_q, &tr::lng_oxd_menu_item_separators },
 			});
-		auto blurPercentValues = std::vector<int>();
-		for (auto value = 0; value <= 100; ++value) {
-			blurPercentValues.push_back(value);
-		}
-		AddSlider(
-			builder,
-			u"ox_md3_glow_blur_percent"_q,
-			tr::lng_oxd_md3_glow_blur_percent,
-			blurPercentValues,
-			{},
-			[](int value) { return QString::number(value) + u"%"_q; });
+		AddToggle(builder, u"ox_md3_glow"_q, tr::lng_oxd_md3_glow());
+		builder.scope([&] {
+			AddSwitchGroup(
+				builder,
+				u"md3_glass_surfaces"_q,
+				tr::lng_oxd_md3_glass_surfaces,
+				{
+					{ u"md3_glass_media"_q, &tr::lng_oxd_md3_glass_media },
+					{ u"md3_glass_profiles"_q, &tr::lng_oxd_md3_glass_profiles },
+					{ u"md3_glass_player"_q, &tr::lng_oxd_md3_glass_player },
+				});
+			auto blurPercentValues = std::vector<int>();
+			for (auto value = 0; value <= 100; ++value) {
+				blurPercentValues.push_back(value);
+			}
+			AddSlider(
+				builder,
+				u"ox_md3_glow_blur_percent"_q,
+				tr::lng_oxd_md3_glow_blur_percent,
+				blurPercentValues,
+				{},
+				[](int value) { return QString::number(value) + u"%"_q; });
+		}, Config().boolChanges(u"ox_md3_glow"_q));
 		AddToggle(
 			builder,
 			u"custom_chat_themes"_q,
