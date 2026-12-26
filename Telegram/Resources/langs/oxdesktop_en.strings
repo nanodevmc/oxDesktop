@@ -963,3 +963,9 @@
 
 "lng_oxd_plugins_refresh_failed" = "Could not refresh plugin list";
 "lng_oxd_menu_item_separators" = "Menu separators";
+"lng_oxd_badge_registered" = "Registered: {date}";
+"lng_oxd_badge_type" = "Type: {type}";
+"lng_oxd_badge_trusted_label" = "Trusted";
+"lng_oxd_badge_preview_color" = "3D preview color";
+"lng_oxd_badge_preview_motion" = "Animate 3D preview";
+"lng_oxd_badge_copy_info" = "Copy badge details";

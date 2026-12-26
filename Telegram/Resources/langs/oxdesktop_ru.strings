@@ -977,3 +977,9 @@
 
 "lng_oxd_plugins_refresh_failed" = "Не удалось обновить список плагинов";
 "lng_oxd_menu_item_separators" = "Разделители меню";
+"lng_oxd_badge_registered" = "Дата записи: {date}";
+"lng_oxd_badge_type" = "Тип: {type}";
+"lng_oxd_badge_trusted_label" = "Доверенный";
+"lng_oxd_badge_preview_color" = "Цвет 3D-превью";
+"lng_oxd_badge_preview_motion" = "Анимация 3D-превью";
+"lng_oxd_badge_copy_info" = "Скопировать данные бейджа";

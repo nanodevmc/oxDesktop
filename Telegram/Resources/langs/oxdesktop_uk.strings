@@ -957,3 +957,9 @@
 
 "lng_oxd_plugins_refresh_failed" = "Не вдалося оновити список плагінів";
 "lng_oxd_menu_item_separators" = "Роздільники меню";
+"lng_oxd_badge_registered" = "Дата запису: {date}";
+"lng_oxd_badge_type" = "Тип: {type}";
+"lng_oxd_badge_trusted_label" = "Довірений";
+"lng_oxd_badge_preview_color" = "Колір 3D-перегляду";
+"lng_oxd_badge_preview_motion" = "Анімація 3D-перегляду";
+"lng_oxd_badge_copy_info" = "Скопіювати дані бейджа";
