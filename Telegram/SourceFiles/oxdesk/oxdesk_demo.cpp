@@ -30,6 +30,7 @@
 #include <QtGui/QPixmap>
 #include <QtCore/QDir>
 #include <QtCore/QFileInfo>
+#include <QtCore/QPointer>
 #include <iostream>
 #include <array>
 #include <string_view>
@@ -446,10 +447,11 @@ void Start(not_null<Window::Controller*> window) {
 	const auto path = ScreenshotPath();
 	const auto delay = DelayMs();
 	const auto exit = AutoExit();
+	const auto host = QPointer<QWidget>(widget);
 
 	base::call_delayed(crl::time(delay), [=] {
-		if (!path.isEmpty()) {
-			const auto hostWidget = window->widget();
+		if (!path.isEmpty() && host) {
+			const auto hostWidget = host.data();
 			for (const auto child : hostWidget->findChildren<QWidget*>()) {
 				const auto name = QString::fromLatin1(child->metaObject()->className());
 				if (name.contains(u"Intro"_q)) {

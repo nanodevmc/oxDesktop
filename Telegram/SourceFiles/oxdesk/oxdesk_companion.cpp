@@ -366,9 +366,11 @@ private:
 				return;
 			}
 			auto file = QSaveFile(path(id));
-			if (file.open(QIODevice::WriteOnly)
-				&& file.write(bytes) == bytes.size()) {
-				file.commit();
+			if (!file.open(QIODevice::WriteOnly)
+				|| file.write(bytes) != bytes.size()
+				|| !file.commit()) {
+				failed();
+				return;
 			}
 			_files[id] = bytes;
 			_changes.fire_copy(id);

@@ -46,6 +46,8 @@
 #include <QtNetwork/QNetworkAccessManager>
 #include <QtNetwork/QNetworkReply>
 #include <QtNetwork/QNetworkRequest>
+#include <QtWidgets/QMessageBox>
+#include <atomic>
 
 #ifdef Q_OS_WIN
 #include <windows.h>
@@ -182,7 +184,8 @@ struct State {
 
 [[nodiscard]] OcrProfile DefaultProfile() {
 	const auto lang = TargetLanguageCode();
-	if (lang == u"es"_q
+	if (lang == u"en"_q
+		|| lang == u"es"_q
 		|| lang == u"de"_q
 		|| lang == u"fr"_q
 		|| lang == u"pt"_q
@@ -305,7 +308,9 @@ struct State {
 				continue;
 			}
 		}
-		out.push_back(trimmed);
+		if (idx >= 0) {
+			out.push_back(trimmed);
+		}
 	}
 	if (out.isEmpty() && idx >= 0) {
 		const auto allLines = stdoutText.split(u'\n');
@@ -465,7 +470,28 @@ void ExtractViaOcrSpace(
 
 void ExtractTextCloud(
 		const QImage &image,
-		Fn<void(QString text, QString error, bool isLocal)> done) {
+		Fn<void(QString text, QString error, bool isLocal)> done,
+		const std::shared_ptr<std::atomic<bool>> &cancelled) {
+	if (cancelled && cancelled->load()) {
+		return;
+	}
+	const auto provider = Extera::String(u"ai_chat_key"_q).trimmed().isEmpty()
+		? u"OCR.space"_q
+		: u"the configured AI provider"_q;
+	const auto consent = QMessageBox::question(
+		nullptr,
+		QObject::tr("Online text recognition"),
+		QObject::tr("Local recognition is unavailable. Send this image to %1?")
+			.arg(provider),
+		QMessageBox::Yes | QMessageBox::No,
+		QMessageBox::No);
+	if (cancelled && cancelled->load()) {
+		return;
+	}
+	if (consent != QMessageBox::Yes) {
+		done(QString(), QObject::tr("Online recognition cancelled."), false);
+		return;
+	}
 	const auto pngBytes = EncodePngUnderLimit(image, kMaxUploadBytes);
 	if (pngBytes.isEmpty()) {
 		done(QString(), Strings().invalidImageError, false);
@@ -554,17 +580,21 @@ void RunProcessOcr(
 void ExtractWithTesseractOrCloud(
 		const QImage &image,
 		OcrProfile profile,
-		Fn<void(QString text, QString error, bool isLocal)> done) {
+		Fn<void(QString text, QString error, bool isLocal)> done,
+		const std::shared_ptr<std::atomic<bool>> &cancelled) {
+	if (cancelled && cancelled->load()) {
+		return;
+	}
 	const auto tesseract = FindTesseractBinary();
 	if (tesseract.isEmpty()) {
-		ExtractTextCloud(image, std::move(done));
+		ExtractTextCloud(image, std::move(done), cancelled);
 		return;
 	}
 	auto tempFile = std::make_shared<QTemporaryFile>(
 		QDir::tempPath() + u"/ox_ocr_XXXXXX.png"_q);
 	const auto prepared = PrepareImageForOcr(image);
 	if (!tempFile->open() || !prepared.save(tempFile.get(), "PNG")) {
-		ExtractTextCloud(image, std::move(done));
+		ExtractTextCloud(image, std::move(done), cancelled);
 		return;
 	}
 	const auto filePath = tempFile->fileName();
@@ -587,13 +617,18 @@ void ExtractWithTesseractOrCloud(
 		tempFile,
 		[](const QString &raw) { return raw.trimmed(); },
 		done,
-		[=] { ExtractTextCloud(image, done); });
+		[=] {
+			if (!cancelled || !cancelled->load()) {
+				ExtractTextCloud(image, done, cancelled);
+			}
+		});
 }
 
 void ExtractTextInternal(
 		const QImage &image,
 		OcrProfile profile,
-		Fn<void(QString text, QString error, bool isLocal)> done) {
+		Fn<void(QString text, QString error, bool isLocal)> done,
+		std::shared_ptr<std::atomic<bool>> cancelled = {}) {
 	if (image.isNull()) {
 		done(QString(), Strings().noImageError, false);
 		return;
@@ -624,12 +659,12 @@ void ExtractTextInternal(
 				tempFile,
 				&ParseRapidOcrOutput,
 				done,
-				[=] { ExtractWithTesseractOrCloud(image, profile, done); });
+				[=] { ExtractWithTesseractOrCloud(image, profile, done, cancelled); });
 			return;
 		}
 	}
 
-	ExtractWithTesseractOrCloud(image, profile, std::move(done));
+	ExtractWithTesseractOrCloud(image, profile, std::move(done), cancelled);
 }
 
 struct TranslationResult {
@@ -653,6 +688,7 @@ void TranslateText(
 	url.setQuery(query);
 
 	auto request = QNetworkRequest(url);
+	request.setTransferTimeout(30000);
 	Extera::WsProxy::PrepareFrontedRequest(request);
 	const auto reply = manager->get(request);
 	QObject::connect(reply, &QNetworkReply::finished, [=] {
@@ -823,6 +859,8 @@ void ExtractAndShowBox(
 
 		const auto activeProfile = std::make_shared<OcrProfile>(DefaultProfile());
 		const auto requestGen = std::make_shared<int>(0);
+		const auto cancelled = std::make_shared<std::atomic<bool>>(false);
+		box->lifetime().add([=] { cancelled->store(true); });
 
 		const auto statusState = std::make_shared<OcrStatus>(
 			OcrStatus::Recognizing);
@@ -952,7 +990,8 @@ void ExtractAndShowBox(
 					statusCard->update();
 					field->setText(text);
 					field->setFocusFast();
-				});
+				},
+				cancelled);
 		};
 
 		box->setFocusCallback([=] { field->setFocusFast(); });
