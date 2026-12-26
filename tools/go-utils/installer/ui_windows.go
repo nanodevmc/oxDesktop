@@ -133,7 +133,7 @@ func (s *dialogState) refresh(hwnd uintptr) {
 	l := s.locale
 	labels := ComponentLabels(l["code"])
 	setText(hwnd, idBrowse, l["browse"])
-	setText(hwnd, idLanguage, "[ "+l["tag"]+" ]")
+	setText(hwnd, idLanguage, l["tag"])
 	for i := 0; i < 3; i++ {
 		setText(hwnd, idOCR+i, labels[1+i])
 	}
