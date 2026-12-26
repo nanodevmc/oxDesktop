@@ -628,7 +628,7 @@ void ExtractTextInternal(
 		const QImage &image,
 		OcrProfile profile,
 		Fn<void(QString text, QString error, bool isLocal)> done,
-		std::shared_ptr<std::atomic<bool>> cancelled = {}) {
+		const std::shared_ptr<std::atomic<bool>> &cancelled = {}) {
 	if (image.isNull()) {
 		done(QString(), Strings().noImageError, false);
 		return;

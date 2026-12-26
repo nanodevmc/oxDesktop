@@ -622,7 +622,7 @@ const style::icon *QuickActionIcon(const QString &id) {
 	return nullptr;
 }
 
-bool IsSubmenuOf(Ui::PopupMenu *popup, Ui::PopupMenu *menu) {
+bool IsSubmenuOf(not_null<Ui::PopupMenu*> popup, const QWidget *menu) {
 	for (auto parent = popup->parentWidget(); parent; parent = parent->parentWidget()) {
 		if (parent == menu) {
 			return true;

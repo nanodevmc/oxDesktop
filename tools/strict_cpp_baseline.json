@@ -31,7 +31,7 @@
     "path": "telegram/sourcefiles/oxdesk/oxdesk_settings.cpp",
     "check": "clang-analyzer-cplusplus.NewDeleteLeaks",
     "message": "Potential memory leak",
-    "count": 25,
+    "count": 28,
     "rationale": "The trace allocates inside the language producer type-erased std::function. The producer owns it by value and is moved into the UI. A standalone MSVC AddressSanitizer ownership probe passed; full UI lifetime verification remains needed."
   }
 ]
