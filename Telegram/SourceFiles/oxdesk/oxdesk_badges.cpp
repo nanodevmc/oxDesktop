@@ -6,6 +6,7 @@
 #include "data/data_session.h"
 #include "data/data_user.h"
 #include "main/main_session.h"
+#include "logs.h"
 #include "settings.h"
 #include "version_generated.h"
 
@@ -17,6 +18,7 @@
 #include <QtCore/QJsonArray>
 #include <QtCore/QJsonDocument>
 #include <QtCore/QJsonObject>
+#include <QtCore/QSaveFile>
 #include <QtCore/QTimer>
 #include <QtNetwork/QNetworkAccessManager>
 #include <QtNetwork/QNetworkReply>
@@ -54,6 +56,7 @@ struct Profile {
 	QDate registered;
 	int number = 0;
 	bool canChangeBadge = false;
+	bool publicRegistry = false;
 	ProfileSource source = ProfileSource::Unknown;
 };
 
@@ -184,6 +187,9 @@ bool ApplySingleProfile(const QJsonObject &obj, ProfileSource source, uint64 key
 		Qt::ISODate);
 	profile.canChangeBadge = obj.value(u"canChangeBadge"_q).toBool();
 	profile.source = ReadProfileSource(obj, source);
+	profile.publicRegistry = (source == ProfileSource::Cache)
+		&& (profile.source == ProfileSource::OxDesktop
+			|| obj.value(u"public_registry"_q).toBool());
 	if (obj.contains(u"badge"_q)) {
 		const auto badgeObj = obj.value(u"badge"_q).toObject();
 		profile.badgeDocumentId = DocumentId(
@@ -290,6 +296,7 @@ bool ApplyProfiles(const QByteArray &bytes, ProfileSource source, uint64 request
 						obj.value(u"registered_at"_q).toString().left(10),
 						Qt::ISODate);
 					p.source = source;
+					p.publicRegistry = (source != ProfileSource::Cache);
 					if (obj.contains(u"emoji"_q)) {
 						p.badgeDocumentId = DocumentId(ReadId(obj.value(u"emoji"_q)));
 					} else if (typesMap.contains(p.type)) {
@@ -323,7 +330,12 @@ bool ApplyProfiles(const QByteArray &bytes, ProfileSource source, uint64 request
 	for (const auto &entry : array) {
 		const auto obj = entry.toObject();
 		const auto key = requestedKey ? requestedKey : ReadId(obj.value(u"peer_id"_q));
-		ApplySingleProfile(obj, source, key);
+		if (ApplySingleProfile(obj, source, key)
+			&& !requestedKey
+			&& source != ProfileSource::Cache
+			&& state.items.contains(key)) {
+			state.items[key].publicRegistry = true;
+		}
 	}
 	return true;
 }
@@ -332,6 +344,9 @@ void SaveToCache() {
 	const auto &state = State();
 	auto array = QJsonArray();
 	for (const auto &[id, profile] : state.items) {
+		if (!profile.publicRegistry) {
+			continue;
+		}
 		auto obj = QJsonObject{
 			{ u"id"_q, QString::number(profile.id) },
 			{ u"peer_id"_q, QString::number(id) },
@@ -340,6 +355,7 @@ void SaveToCache() {
 			{ u"number"_q, profile.number },
 			{ u"canChangeBadge"_q, profile.canChangeBadge },
 			{ u"source"_q, ProfileSourceName(profile.source) },
+			{ u"public_registry"_q, true },
 		};
 		if (profile.registered.isValid()) {
 			obj.insert(u"registered_at"_q, profile.registered.toString(Qt::ISODate));
@@ -354,9 +370,12 @@ void SaveToCache() {
 	}
 	const auto path = CachePath();
 	QDir().mkpath(QFileInfo(path).absolutePath());
-	auto file = QFile(path);
-	if (file.open(QIODevice::WriteOnly)) {
-		file.write(QJsonDocument(array).toJson(QJsonDocument::Compact));
+	auto file = QSaveFile(path);
+	const auto bytes = QJsonDocument(array).toJson(QJsonDocument::Compact);
+	if (!file.open(QIODevice::WriteOnly)
+		|| file.write(bytes) != bytes.size()
+		|| !file.commit()) {
+		LOG(("Extera: Could not save public badge registry."));
 	}
 }
 
@@ -575,6 +594,7 @@ void StartBadges() {
 			ApplyProfiles(f.readAll(), ProfileSource::OxDesktop);
 		}
 	}
+	SaveToCache();
 
 	for (const auto &p : {
 			cWorkingDir() + u"trusted_hashes.json"_q,
