@@ -98,6 +98,7 @@ func (s *dialogState) setupCanvas(hwnd uintptr) {
 	for id, r := range welcomeControls {
 		s.place(hwnd, id, r)
 	}
+	uiCall("ShowWindow", uiCall("GetDlgItem", hwnd, idOCR), 0)
 	font := s.makeFont(12, 400)
 	for id := range welcomeControls {
 		uiCall("SendDlgItemMessageW", hwnd, uintptr(id), 0x0030, font, 1)
@@ -118,7 +119,7 @@ func (s *dialogState) setCanvasSize(hwnd uintptr, w, h int) {
 
 func (s *dialogState) showControls(hwnd uintptr, show bool) {
 	for id := range welcomeControls {
-		visible := show
+		visible := show && id != idOCR
 		if s.finished {
 			visible = show && (id == idOCR || id == idInstall)
 		}
@@ -137,28 +138,6 @@ func (s *dialogState) showFinished(hwnd uintptr) {
 	setText(hwnd, idOCR, s.locale["launch_now"])
 	setText(hwnd, idInstall, s.locale["finish"])
 	s.showControls(hwnd, true)
-}
-
-func (s *dialogState) chooseLanguage(hwnd uintptr) {
-	menu := uiCall("CreatePopupMenu")
-	if menu == 0 {
-		return
-	}
-	defer uiCall("DestroyMenu", menu)
-	for i, l := range s.languages {
-		flags := uintptr(0)
-		if l["code"] == s.locale["code"] {
-			flags = 8
-		}
-		uiCall("AppendMenuW", menu, flags, uintptr(2000+i), uintptr(unsafe.Pointer(wide(l["name"]))))
-	}
-	var r uiRect
-	uiCall("GetWindowRect", uiCall("GetDlgItem", hwnd, idLanguage), uintptr(unsafe.Pointer(&r)))
-	id := uiCall("TrackPopupMenu", menu, 0x0102, uintptr(r.left), uintptr(r.bottom), 0, hwnd, 0)
-	if index := int(id) - 2000; index >= 0 && index < len(s.languages) {
-		s.locale = s.languages[index]
-		s.refresh(hwnd)
-	}
 }
 
 func (s *dialogState) controlColors(msg, dc uintptr) uintptr {
@@ -269,7 +248,7 @@ func (s *dialogState) drawControl(ptr unsafe.Pointer) bool {
 	id := int(item.controlID)
 	r := item.rect
 	background := uintptr(canvasBackground)
-	if id == idBrowse || id == idLanguage || id == idTelegram || id == idGitHub || id == idVerify || id == idInstall {
+	if id == idOCR && s.finished {
 		background = canvasSurface
 	}
 	brush := canvasCall(canvasGDI, "CreateSolidBrush", background)
@@ -277,9 +256,6 @@ func (s *dialogState) drawControl(ptr unsafe.Pointer) bool {
 	canvasCall(canvasGDI, "DeleteObject", brush)
 	if id == idOCR && s.finished {
 		checked := s.launch
-		if !s.finished {
-			checked = []bool{s.command.Components.OCR, s.command.Components.Plugins, s.command.Components.Proxy}[id-idOCR]
-		}
 		box := uiRect{0, int32(s.scale(2)), int32(s.scale(16)), int32(s.scale(18))}
 		fill, border := uintptr(canvasHover), uintptr(canvasBorder)
 		if checked {
@@ -293,19 +269,11 @@ func (s *dialogState) drawControl(ptr unsafe.Pointer) bool {
 		s.text(item.dc, r, controlText(item.window), 12, 400, canvasText, drawLeft)
 		return true
 	}
-	if id == idTelegram || id == idGitHub {
-		color := mixColor(canvasSecondary, canvasAccent, s.hover[id])
-		icon := rune(0xe163)
-		if id == idGitHub {
-			icon = 0xe86f
+	if id == idVerify {
+		s.text(item.dc, r, controlText(item.window), 13, 400, canvasSecondary, drawLeft)
+		if item.state&0x10 != 0 && item.state&0x200 == 0 {
+			uiCall("DrawFocusRect", item.dc, uintptr(unsafe.Pointer(&r)))
 		}
-		if materialFont != 0 {
-			iconRect := r
-			iconRect.right = iconRect.left + int32(s.scale(18))
-			s.materialIcon(item.dc, iconRect, icon, color)
-			r.left += int32(s.scale(22))
-		}
-		s.text(item.dc, r, controlText(item.window), 12, 400, color, drawLeft)
 		return true
 	}
 	fill := mixColor(canvasHover, 0x41352a, s.hover[id])
@@ -322,7 +290,11 @@ func (s *dialogState) drawControl(ptr unsafe.Pointer) bool {
 	if id == idBrowse || id == idLanguage {
 		size = 12
 	}
-	s.text(item.dc, r, controlText(item.window), size, 600, canvasText, drawCenter)
+	textColor := uintptr(canvasText)
+	if id == idInstall {
+		textColor = canvasBackground
+	}
+	s.text(item.dc, r, controlText(item.window), size, 600, textColor, drawCenter)
 	if item.state&0x10 != 0 && item.state&0x200 == 0 {
 		focus := r
 		inset := int32(s.scale(4))

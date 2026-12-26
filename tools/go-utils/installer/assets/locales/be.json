@@ -42,5 +42,8 @@
   "configure_components": "Наладзіць кампаненты…",
   "maintenance": "Абслугоўванне…",
   "all_components": "Усе кампаненты",
-  "no_components": "Без кампанентаў"
+  "no_components": "Без кампанентаў",
+  "setup_title": "Усталяванне oxDesktop",
+  "setup_version": "Версія ",
+  "options": "Параметры"
 }

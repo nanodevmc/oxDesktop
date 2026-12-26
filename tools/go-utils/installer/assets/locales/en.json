@@ -42,5 +42,8 @@
   "configure_components": "Configure components…",
   "maintenance": "Maintenance…",
   "all_components": "All components",
-  "no_components": "No components"
+  "no_components": "No components",
+  "setup_title": "Install oxDesktop",
+  "setup_version": "Version ",
+  "options": "Options"
 }

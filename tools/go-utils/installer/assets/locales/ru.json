@@ -42,5 +42,8 @@
   "configure_components": "Настроить компоненты…",
   "maintenance": "Обслуживание…",
   "all_components": "Все компоненты",
-  "no_components": "Без компонентов"
+  "no_components": "Без компонентов",
+  "setup_title": "Установка oxDesktop",
+  "setup_version": "Версия ",
+  "options": "Параметры"
 }
