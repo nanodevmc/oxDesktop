@@ -378,6 +378,13 @@ void Arrow3DWidget::setIdleAnimationEnabled(bool enabled) {
 	} else {
 		_idleWait = 0.8f;
 	}
+	if (isVisible() && enabled) {
+		_frameClock.restart();
+		_animTimer.start();
+	} else if (!enabled && !_returning && _enterAlpha >= 1.0f) {
+		_animTimer.stop();
+		update();
+	}
 }
 
 bool Arrow3DWidget::isIdleAnimationEnabled() const {
@@ -756,7 +763,7 @@ void Arrow3DWidget::paintEvent(QPaintEvent *) {
 void Arrow3DWidget::showEvent(QShowEvent *event) {
 	QWidget::showEvent(event);
 	_frameClock.restart();
-	if (!_animTimer.isActive()) {
+	if (!_animTimer.isActive() && (_idleEnabled || _returning || _enterAlpha < 1.0f)) {
 		_animTimer.start();
 	}
 }
@@ -1198,10 +1205,17 @@ void Arrow3DWidget::onAnimationTick() {
 	}
 
 	update();
+	if (!_idleEnabled && !_returning && _enterAlpha >= 1.0f) {
+		_animTimer.stop();
+	}
 }
 
 void Arrow3DWidget::startReturnAnimation() {
 	_returning = true;
+	if (isVisible() && !_animTimer.isActive()) {
+		_frameClock.restart();
+		_animTimer.start();
+	}
 	_returnElapsed = 0.0f;
 	_returnFromX = std::fmod(_angleX, 360.0f);
 	if (_returnFromX > 180.0f) {

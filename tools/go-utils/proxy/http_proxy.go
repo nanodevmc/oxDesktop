@@ -11,6 +11,7 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"time"
 )
 
@@ -110,18 +111,30 @@ func isSelf(host string, port, listen uint16) bool {
 	return (strings.EqualFold(host, "localhost") || host == "127.0.0.1") && port == listen
 }
 
-func githubHost(host string) bool {
-	switch strings.ToLower(host) {
-	case "github.com", "api.github.com", "raw.githubusercontent.com", "objects.githubusercontent.com", "githubusercontent.com":
-		return true
+type idleConn struct {
+	net.Conn
+	halfClosed *atomic.Bool
+}
+
+func (c idleConn) Read(p []byte) (int, error) {
+	if c.halfClosed.Load() {
+		_ = c.SetReadDeadline(time.Now().Add(10 * time.Second))
 	}
-	return false
+	return c.Conn.Read(p)
+}
+
+func (c idleConn) Write(p []byte) (int, error) {
+	if c.halfClosed.Load() {
+		_ = c.SetWriteDeadline(time.Now().Add(10 * time.Second))
+	}
+	return c.Conn.Write(p)
 }
 
 func copyConnections(a, b net.Conn) {
+	var halfClosed atomic.Bool
 	done := make(chan struct{}, 2)
 	copyOne := func(dst, src net.Conn) {
-		_, _ = io.Copy(dst, src)
+		_, _ = io.Copy(idleConn{dst, &halfClosed}, idleConn{src, &halfClosed})
 		if half, ok := dst.(interface{ CloseWrite() error }); ok {
 			_ = half.CloseWrite()
 		}
@@ -130,6 +143,7 @@ func copyConnections(a, b net.Conn) {
 	go copyOne(a, b)
 	go copyOne(b, a)
 	<-done
+	halfClosed.Store(true)
 	_ = a.SetDeadline(time.Now().Add(10 * time.Second))
 	_ = b.SetDeadline(time.Now().Add(10 * time.Second))
 	<-done
@@ -182,18 +196,9 @@ func handleHTTP(client net.Conn, reader *bufio.Reader, listen uint16, logger *Lo
 	address := net.JoinHostPort(host, strconv.Itoa(int(port)))
 	var upstream net.Conn
 	if secure {
-		names := []string{host}
-		if !githubHost(host) {
-			names = append(names, defaults.SNIHosts...)
-		}
-		for _, name := range names {
-			ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
-			upstream, err = connectTLS(ctx, host, address, name)
-			cancel()
-			if err == nil {
-				break
-			}
-		}
+		ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
+		upstream, err = connectTLS(ctx, host, address, host)
+		cancel()
 	} else {
 		upstream, err = net.DialTimeout("tcp", address, 10*time.Second)
 	}
@@ -215,6 +220,8 @@ func handleHTTP(client net.Conn, reader *bufio.Reader, listen uint16, logger *Lo
 			continue
 		case "host":
 			hasHost = true
+			fmt.Fprintf(&out, "Host: %s\r\n", req.Host)
+			continue
 		}
 		out.WriteString(line + "\r\n")
 	}

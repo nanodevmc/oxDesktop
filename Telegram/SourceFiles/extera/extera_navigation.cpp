@@ -184,6 +184,9 @@ void ApplyMenuLayout(
 
 void FillSettings(not_null<Ui::VerticalLayout*> container) {
 	const auto rebuild = std::make_shared<Fn<void()>>();
+	const auto weak = std::weak_ptr<Fn<void()>>(rebuild);
+	[[maybe_unused]] const auto retained = container->lifetime().make_state<
+		std::shared_ptr<Fn<void()>>>(rebuild);
 	*rebuild = [=] {
 		container->clear();
 		auto order = Order();
@@ -231,7 +234,11 @@ void FillSettings(not_null<Ui::VerticalLayout*> container) {
 						currentHidden.push_back(id);
 					}
 					Save(currentOrder, currentHidden);
-					crl::on_main(container, [=] { (*rebuild)(); });
+					crl::on_main(container, [=] {
+						if (const auto strong = weak.lock()) {
+							(*strong)();
+						}
+					});
 				}
 			});
 		}
@@ -272,7 +279,11 @@ void FillSettings(not_null<Ui::VerticalLayout*> container) {
 			auto newOrder = Order();
 			newOrder.push_back(Divider());
 			Save(newOrder, Hidden());
-			crl::on_main(container, [=] { (*rebuild)(); });
+			crl::on_main(container, [=] {
+						if (const auto strong = weak.lock()) {
+							(*strong)();
+						}
+					});
 		});
 		Ui::AddDividerText(container, tr::lng_extera_nav_items_about());
 
@@ -294,7 +305,11 @@ void FillSettings(not_null<Ui::VerticalLayout*> container) {
 					newHidden.removeAll(id);
 					newOrder.push_back(id);
 					Save(newOrder, newHidden);
-					crl::on_main(container, [=] { (*rebuild)(); });
+					crl::on_main(container, [=] {
+						if (const auto strong = weak.lock()) {
+							(*strong)();
+						}
+					});
 				});
 			}
 			Ui::AddDividerText(container, tr::lng_extera_nav_hidden_about());

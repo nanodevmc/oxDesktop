@@ -1,5 +1,6 @@
 #include "oxdesk/oxdesk_full_player.h"
 #include "oxdesk/oxdesk_config.h"
+#include "oxdesk/oxdesk_lyrics_parser.h"
 #include "oxdesk/oxdesk_material_surface.h"
 #include "oxdesk/oxdesk_ws_proxy.h"
 #include "ui/widgets/popup_menu.h"
@@ -36,10 +37,15 @@
 #include "styles/style_settings.h"
 
 #include <cmath>
+#include <utility>
 #include <QtGui/QClipboard>
 #include <QtGui/QGuiApplication>
+#include <QtWidgets/QApplication>
+#include <QtWidgets/QDialog>
+#include <QtWidgets/QVBoxLayout>
 #include "styles/style_layers.h"
 
+#include <QtCore/QPointer>
 #include <QtCore/QJsonArray>
 #include <QtCore/QJsonDocument>
 #include <QtCore/QJsonObject>
@@ -126,19 +132,9 @@ enum class Button : unsigned char {
 };
 
 [[nodiscard]] std::vector<Line> ParseSynced(const QString &text) {
-	static const auto re = QRegularExpression(
-		u"^\\[(\\d+):(\\d+(?:\\.\\d+)?)\\]\\s*(.*)$"_q);
 	auto result = std::vector<Line>();
-	for (const auto &line : text.split('\n')) {
-		const auto match = re.match(line.trimmed());
-		if (!match.hasMatch()) {
-			continue;
-		}
-		result.push_back({
-			.time = match.captured(1).toInt() * crl::time(60000)
-				+ crl::time(match.captured(2).toDouble() * 1000),
-			.text = match.captured(3).trimmed(),
-		});
+	for (const auto &line : Extera::Lyrics::ParseLrc(text)) {
+		result.push_back({ .time = line.timestampMs, .text = line.text });
 	}
 	return result;
 }
@@ -263,6 +259,8 @@ private:
 	bool _seeking = false;
 	float64 _seekValue = 0.;
 	Button _over = Button::None;
+	Button _pressed = Button::None;
+	int _pressedLine = -1;
 
 	QNetworkAccessManager *_network = nullptr;
 	int _requestId = 0;
@@ -505,6 +503,7 @@ void View::saveCover() {
 
 void View::requestLyrics() {
 	EnsureGlobalLyricsFollower();
+	const auto requestId = ++_requestId;
 	if (_document && gLyricsState.document == _document && !gLyricsState.lines.empty()) {
 		_lyrics = gLyricsState.lyrics;
 		_lines = gLyricsState.lines;
@@ -514,7 +513,6 @@ void View::requestLyrics() {
 		update();
 		return;
 	}
-	const auto requestId = ++_requestId;
 	_lyrics = Lyrics::Loading;
 	_lines.clear();
 	_linesWidth = 0;
@@ -570,6 +568,7 @@ void View::tryLyrics(
 		return;
 	}
 	auto request = QNetworkRequest(urls[index].first);
+	request.setTransferTimeout(12000);
 	request.setHeader(QNetworkRequest::UserAgentHeader, u"oxDesktop"_q);
 	Extera::WsProxy::ApplyHttpProxy(_network);
 	Extera::WsProxy::PrepareFrontedRequest(request);
@@ -603,6 +602,13 @@ void View::tryLyrics(
 			auto bestScore = -1;
 			for (const auto &entry : document.array()) {
 				const auto object = entry.toObject();
+				const auto trackName = object.value(u"trackName"_q).toString();
+				const auto artistName = object.value(u"artistName"_q).toString();
+				if ((!trackName.isEmpty() && CleanTitle(trackName).compare(CleanTitle(_title), Qt::CaseInsensitive) != 0)
+					|| (!_performer.isEmpty() && !artistName.isEmpty()
+						&& !CleanTitle(artistName).contains(FirstArtist(CleanTitle(_performer)), Qt::CaseInsensitive))) {
+					continue;
+				}
 				const auto synced = !object.value(
 					u"syncedLyrics"_q).toString().isEmpty();
 				const auto plain = !object.value(
@@ -642,6 +648,7 @@ void View::tryNetEase(int requestId) {
 	auto url = QUrl(u"https://music.163.com/api/search/get"_q);
 	url.setQuery(query);
 	auto request = QNetworkRequest(url);
+	request.setTransferTimeout(12000);
 	request.setHeader(QNetworkRequest::UserAgentHeader, u"Mozilla/5.0"_q);
 	Extera::WsProxy::ApplyHttpProxy(_network);
 	Extera::WsProxy::PrepareFrontedRequest(request);
@@ -687,6 +694,7 @@ void View::loadNetEaseLyric(LyricRequest lyric) {
 	query.addQueryItem(u"lv"_q, u"1"_q);
 	url.setQuery(query);
 	auto request = QNetworkRequest(url);
+	request.setTransferTimeout(12000);
 	request.setHeader(QNetworkRequest::UserAgentHeader, u"Mozilla/5.0"_q);
 	Extera::WsProxy::ApplyHttpProxy(_network);
 	Extera::WsProxy::PrepareFrontedRequest(request);
@@ -909,7 +917,9 @@ void View::mousePressEvent(QMouseEvent *e) {
 	if (e->button() != Qt::LeftButton) {
 		return;
 	}
-	if (buttonAt(e->pos()) == Button::Slider && length() > 0) {
+	_pressedLine = -1;
+	_pressed = buttonAt(e->pos(), &_pressedLine);
+	if (_pressed == Button::Slider && length() > 0) {
 		_seeking = true;
 		Media::Player::instance()->startSeeking(Type::Song);
 		mouseMoveEvent(e);
@@ -927,8 +937,13 @@ void View::mouseReleaseEvent(QMouseEvent *e) {
 		return;
 	}
 	auto line = -1;
+	const auto released = buttonAt(e->pos(), &line);
+	const auto pressed = std::exchange(_pressed, Button::None);
+	if (released != pressed || (released == Button::Line && line != _pressedLine)) {
+		return;
+	}
 	const auto instance = Media::Player::instance();
-	switch (buttonAt(e->pos(), &line)) {
+	switch (released) {
 	case Button::Previous: instance->previous(Type::Song); break;
 	case Button::Next: instance->next(Type::Song); break;
 	case Button::Play: instance->playPause(Type::Song); break;
@@ -1068,9 +1083,9 @@ void View::contextMenuEvent(QContextMenuEvent *e) {
 					this,
 					tr::lng_oxd_open_local_audio(tr::now),
 					u"Audio files (*.mp3 *.flac *.ogg *.wav *.m4a *.aac *.opus);;All files (*.*)"_q,
-					[=](FileDialog::OpenResult &&result) {
-						if (!result.paths.isEmpty()) {
-							playLocalFile(result.paths.front());
+					[weak = QPointer<View>(this)](FileDialog::OpenResult &&result) {
+						if (weak && !result.paths.isEmpty()) {
+							weak->playLocalFile(result.paths.front());
 						}
 					});
 			}, &st::menuIconShowInChat);
@@ -1087,9 +1102,9 @@ void View::contextMenuEvent(QContextMenuEvent *e) {
 				this,
 				tr::lng_oxd_open_local_audio(tr::now),
 				u"Audio files (*.mp3 *.flac *.ogg *.wav *.m4a *.aac *.opus);;All files (*.*)"_q,
-				[=](FileDialog::OpenResult &&result) {
-					if (!result.paths.isEmpty()) {
-						playLocalFile(result.paths.front());
+				[weak = QPointer<View>(this)](FileDialog::OpenResult &&result) {
+					if (weak && !result.paths.isEmpty()) {
+						weak->playLocalFile(result.paths.front());
 					}
 				});
 		}, &st::menuIconShowInChat);
@@ -1437,11 +1452,6 @@ protected:
 			setStyle(st::exteraPlayerBox);
 			setNoContentMargin(true);
 			setDimensions(width, view->height());
-			if (Extera::Bool(u"mini_player_always_on_top"_q)) {
-				if (const auto window = topLevelWidget()) {
-					window->setWindowFlag(Qt::WindowStaysOnTopHint, true);
-				}
-			}
 		}
 	}
 
@@ -1451,6 +1461,26 @@ private:
 };
 
 void Show(not_null<Window::SessionController*> controller) {
+	if (Extera::Bool(u"mini_player_always_on_top"_q)) {
+		const auto dialog = new QDialog(QApplication::activeWindow(),
+			Qt::Window | Qt::WindowTitleHint | Qt::WindowCloseButtonHint | Qt::WindowStaysOnTopHint);
+		dialog->setAttribute(Qt::WA_DeleteOnClose);
+		dialog->setWindowTitle(u"oxDesktop"_q);
+		const auto layout = new QVBoxLayout(dialog);
+		layout->setContentsMargins(0, 0, 0, 0);
+		const auto view = new View(dialog, controller);
+		const auto width = Extera::Bool(u"mini_player_compact"_q) ? S(380) : S(760);
+		view->resizeToWidth(width);
+		layout->addWidget(view);
+		dialog->setFixedSize(width, view->height());
+		controller->lifetime().add([weak = QPointer<QDialog>(dialog)] {
+			if (weak) {
+				weak->close();
+			}
+		});
+		dialog->show();
+		return;
+	}
 	controller->show(Box<PlayerBox>(controller));
 }
 

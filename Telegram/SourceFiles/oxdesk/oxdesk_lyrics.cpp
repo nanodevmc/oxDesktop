@@ -51,6 +51,7 @@ void Fetch(
 	url.setQuery(query);
 
 	auto request = QNetworkRequest(url);
+	request.setTransferTimeout(12000);
 	request.setRawHeader("User-Agent", "oxDesktop/" APP_VERSION);
 	Extera::WsProxy::PrepareFrontedRequest(request);
 
