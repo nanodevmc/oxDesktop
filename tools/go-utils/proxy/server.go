@@ -3,6 +3,7 @@ package proxy
 import (
 	"bufio"
 	"context"
+	"github.com/nanodevmc/oxDesktop/tools/go-utils/proxy/internal/settings"
 	"io"
 	"net"
 	"strconv"
@@ -11,12 +12,8 @@ import (
 )
 
 const (
-	maxConcurrentRoutes    = 2
-	maxRouteFailures       = 4
-	clientHandshakeTimeout = 15 * time.Second
-	routeQueueTimeout      = 12 * time.Second
-	minDataCenter          = 1
-	maxDataCenter          = 5
+	minDataCenter = 1
+	maxDataCenter = 5
 )
 
 type routeGate struct {
@@ -26,7 +23,9 @@ type routeGate struct {
 	until    time.Time
 }
 
-func newRouteGate() *routeGate { return &routeGate{slots: make(chan struct{}, maxConcurrentRoutes)} }
+func newRouteGate() *routeGate {
+	return &routeGate{slots: make(chan struct{}, defaults.MaxConcurrentRoutes)}
+}
 
 func (g *routeGate) ready(now time.Time) bool {
 	g.mu.Lock()
@@ -41,7 +40,7 @@ func (g *routeGate) record(success bool, now time.Time) {
 		g.failures, g.until = 0, time.Time{}
 		return
 	}
-	if g.failures < maxRouteFailures {
+	if g.failures < defaults.MaxRouteFailures {
 		g.failures++
 	}
 	g.until = now.Add(time.Second * time.Duration(1<<g.failures))
@@ -120,7 +119,7 @@ func Serve(parent context.Context, config Config) error {
 
 func handleClient(ctx context.Context, conn net.Conn, config Config, router *Router, gates [maxDataCenter]*routeGate, logger *Logger) {
 	reader := bufio.NewReader(conn)
-	_ = conn.SetReadDeadline(time.Now().Add(clientHandshakeTimeout))
+	_ = conn.SetReadDeadline(time.Now().Add(settings.Milliseconds(defaults.HandshakeTimeoutMS)))
 	if looksHTTP(reader) {
 		handleHTTP(conn, reader, config.Port, logger)
 		return
@@ -141,7 +140,7 @@ func handleClient(ctx context.Context, conn net.Conn, config Config, router *Rou
 		return
 	}
 	gate := gates[dc-1]
-	timer := time.NewTimer(routeQueueTimeout)
+	timer := time.NewTimer(settings.Milliseconds(defaults.QueueTimeoutMS))
 	defer timer.Stop()
 	select {
 	case gate.slots <- struct{}{}:

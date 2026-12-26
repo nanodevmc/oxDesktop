@@ -184,7 +184,7 @@ func handleHTTP(client net.Conn, reader *bufio.Reader, listen uint16, logger *Lo
 	if secure {
 		names := []string{host}
 		if !githubHost(host) {
-			names = append(names, safeSNI...)
+			names = append(names, defaults.SNIHosts...)
 		}
 		for _, name := range names {
 			ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)

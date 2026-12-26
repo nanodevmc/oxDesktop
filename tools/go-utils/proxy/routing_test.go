@@ -8,8 +8,9 @@ import (
 
 func TestRoutingTables(t *testing.T) {
 	for dc := uint16(1); dc <= 5; dc++ {
-		if len(dcIPs[dc]) == 0 || len(dcTCPIPs[dc]) == 0 ||
-			len(dcHosts[hostKey{dc, false}]) == 0 || len(dcHosts[hostKey{dc, true}]) == 0 {
+		route := defaults.Routes[dc]
+		if len(route.WebsocketIPs) == 0 || len(route.TCPIPs) == 0 ||
+			len(route.Hosts) == 0 || len(route.MediaHosts) == 0 {
 			t.Errorf("missing routes for DC%d", dc)
 		}
 	}

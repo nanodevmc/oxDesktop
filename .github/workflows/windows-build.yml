@@ -112,14 +112,14 @@ jobs:
         if: steps.proxy_reuse.outputs.reused != 'true'
         with:
           go-version: '1.24.x'
-          cache-dependency-path: tools/oxdesktop-go/go.sum
+          cache-dependency-path: tools/go-utils/go.sum
       - name: Build native proxy
         if: steps.proxy_reuse.outputs.reused != 'true'
         shell: bash
         env:
           CGO_ENABLED: '0'
         run: |
-          go -C tools/oxdesktop-go build -trimpath -ldflags="-s -w" -o "$GITHUB_WORKSPACE/proxy-output/oxWsProxy.exe" ./cmd/oxWsProxy
+          go -C tools/go-utils build -trimpath -ldflags="-s -w" -o "$GITHUB_WORKSPACE/proxy-output/oxWsProxy.exe" ./cmd/oxWsProxy
       - name: Upload proxy
         uses: actions/upload-artifact@v6
         with:
@@ -704,7 +704,7 @@ jobs:
       - uses: actions/setup-go@v6
         with:
           go-version: '1.24.x'
-          cache-dependency-path: tdesktop/tools/oxdesktop-go/go.sum
+          cache-dependency-path: tdesktop/tools/go-utils/go.sum
       - name: Package
         shell: pwsh
         run: |
@@ -817,7 +817,7 @@ jobs:
             Compress-Archive -Path (Join-Path $portable '*') -DestinationPath $destZip -Force
           }
           Write-Host "Building Go oxDesktop installer..."
-          $goDir = Join-Path $env:GITHUB_WORKSPACE 'tdesktop\tools\oxdesktop-go'
+          $goDir = Join-Path $env:GITHUB_WORKSPACE 'tdesktop\tools\go-utils'
           $payloadDir = Join-Path $goDir 'build\payload'
           $outputDir = Join-Path $goDir 'build'
           if (Test-Path $payloadDir) { Remove-Item -Recurse -Force $payloadDir }
