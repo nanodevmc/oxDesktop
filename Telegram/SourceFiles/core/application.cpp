@@ -855,7 +855,6 @@ void Application::run() {
 		}
 		_savedWindows->startRestore();
 		Extera::StartBadges();
-		Extera::StartCompanionCache();
 		Extera::Plugins::Start();
 		Extera::MemoryTrim::Start();
 		Extera::Update::Start();
