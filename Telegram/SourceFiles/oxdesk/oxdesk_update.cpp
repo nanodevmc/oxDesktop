@@ -161,8 +161,11 @@ void Download(bool confirmed) {
 		}
 		const auto bytes = reply->readAll();
 		const auto hash = QCryptographicHash::hash(bytes, QCryptographicHash::Sha256);
-		if (bytes.size() < 1024 || (!assetDigest.isEmpty()
-				&& assetDigest != u"sha256:"_q + QString::fromLatin1(hash.toHex()))) {
+		// Fail closed: an installer without a published SHA-256 digest is
+		// never run, otherwise a missing digest silently disabled the check.
+		if (bytes.size() < 1024
+				|| assetDigest.isEmpty()
+				|| assetDigest != u"sha256:"_q + QString::fromLatin1(hash.toHex())) {
 			return;
 		}
 		const auto folder = QDir::tempPath() + u"/oxDesktop/update"_q;
@@ -199,8 +202,11 @@ void CleanupProxyBackups() {
 	QFile::remove(dir + u"/oxWsProxy.bak"_q);
 }
 
-void UpdateProxyEngine(const QUrl &proxyUrl, const QString &proxyName) {
-	if (proxyUrl.isEmpty()) {
+void UpdateProxyEngine(
+		const QUrl &proxyUrl,
+		const QString &proxyName,
+		const QString &proxyDigest) {
+	if (proxyUrl.isEmpty() || proxyDigest.isEmpty()) {
 		return;
 	}
 	auto &state = Instance();
@@ -232,6 +238,9 @@ void UpdateProxyEngine(const QUrl &proxyUrl, const QString &proxyName) {
 			return;
 		}
 		const auto remoteHash = QCryptographicHash::hash(bytes, QCryptographicHash::Sha256).toHex();
+		if (proxyDigest != u"sha256:"_q + QString::fromLatin1(remoteHash)) {
+			return;
+		}
 		if (!localHash.isEmpty() && localHash == remoteHash) {
 			return;
 		}
@@ -294,6 +303,7 @@ void Check(const Fn<void(CheckResult)>& done = nullptr) {
 		state.assetName = QString();
 		auto proxyAssetUrl = QString();
 		auto proxyAssetName = QString();
+		auto proxyAssetDigest = QString();
 
 		for (const auto &asset : object.value(u"assets"_q).toArray()) {
 			const auto info = asset.toObject();
@@ -310,6 +320,7 @@ void Check(const Fn<void(CheckResult)>& done = nullptr) {
 					u"browser_download_url"_q).toString();
 			} else if (name.startsWith(u"oxWsProxy"_q, Qt::CaseInsensitive) && name.endsWith(u".exe"_q)) {
 				proxyAssetName = name;
+				proxyAssetDigest = info.value(u"digest"_q).toString();
 				proxyAssetUrl = info.value(
 					u"browser_download_url"_q).toString();
 			}
@@ -317,10 +328,12 @@ void Check(const Fn<void(CheckResult)>& done = nullptr) {
 			if (name.contains(u"linux"_q, Qt::CaseInsensitive)
 				&& (name.endsWith(u".tar.gz"_q) || name.endsWith(u".tar.xz"_q))) {
 				state.assetName = name;
+				state.assetDigest = info.value(u"digest"_q).toString();
 				state.assetUrl = info.value(
 					u"browser_download_url"_q).toString();
 			} else if (name.startsWith(u"oxWsProxy"_q, Qt::CaseInsensitive) && !name.contains(u"windows"_q)) {
 				proxyAssetName = name;
+				proxyAssetDigest = info.value(u"digest"_q).toString();
 				proxyAssetUrl = info.value(
 					u"browser_download_url"_q).toString();
 			}
@@ -328,6 +341,7 @@ void Check(const Fn<void(CheckResult)>& done = nullptr) {
 			if (name.contains(u"mac"_q, Qt::CaseInsensitive)
 				&& name.endsWith(u".dmg"_q)) {
 				state.assetName = name;
+				state.assetDigest = info.value(u"digest"_q).toString();
 				state.assetUrl = info.value(
 					u"browser_download_url"_q).toString();
 			}
@@ -343,7 +357,7 @@ void Check(const Fn<void(CheckResult)>& done = nullptr) {
 		if (!proxyAssetUrl.isEmpty()
 			&& ((remoteVer > currentVer && remoteVer > appVer)
 				|| !QFile::exists(LocalProxyPath()))) {
-			UpdateProxyEngine(QUrl(proxyAssetUrl), proxyAssetName);
+			UpdateProxyEngine(QUrl(proxyAssetUrl), proxyAssetName, proxyAssetDigest);
 		}
 		state.available = (remoteVer > currentVer);
 		if (state.available.current()) {
