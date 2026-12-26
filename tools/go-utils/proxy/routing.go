@@ -2,8 +2,11 @@ package proxy
 
 import (
 	"context"
+	"crypto/tls"
+	"errors"
 	"fmt"
 	"net"
+	"sort"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -36,6 +39,45 @@ type Router struct {
 	blocked map[string]time.Time
 	cursor  atomic.Uint64
 	logger  *Logger
+}
+
+type routeFailures struct {
+	mu     sync.Mutex
+	counts map[string]int
+}
+
+func (f *routeFailures) add(kind string, err error) {
+	var dns *net.DNSError
+	var network net.Error
+	var certificate *tls.CertificateVerificationError
+	switch {
+	case errors.As(err, &dns):
+		kind += " DNS"
+	case errors.As(err, &certificate):
+		kind += " certificate"
+	case errors.Is(err, websocket.ErrBadHandshake):
+		kind += " handshake"
+	case errors.As(err, &network) && network.Timeout():
+		kind += " timeout"
+	case errors.Is(err, context.Canceled):
+		kind += " canceled"
+	default:
+		kind += " connection"
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.counts[kind]++
+}
+
+func (f *routeFailures) summary() string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	parts := make([]string, 0, len(f.counts))
+	for kind, count := range f.counts {
+		parts = append(parts, fmt.Sprintf("%s: %d", kind, count))
+	}
+	sort.Strings(parts)
+	return strings.Join(parts, ", ")
 }
 
 func NewRouter(logger *Logger) *Router {
@@ -93,6 +135,7 @@ func (r *Router) Connect(parent context.Context, dc uint16, media bool) *Backend
 	}
 	ctx, cancel := context.WithTimeout(parent, settings.Milliseconds(defaults.ConnectTimeoutMS))
 	defer cancel()
+	failures := &routeFailures{counts: make(map[string]int)}
 	results := make(chan *Backend)
 	var workers sync.WaitGroup
 	launch := func(delay time.Duration, connect func(context.Context) *Backend) {
@@ -125,6 +168,7 @@ func (r *Router) Connect(parent context.Context, dc uint16, media bool) *Backend
 			defer stop()
 			ws, err := connectWebSocket(ctx, host, address, sni)
 			if err != nil {
+				failures.add("WSS", err)
 				return nil
 			}
 			return &Backend{WS: ws, Description: description}
@@ -157,6 +201,7 @@ func (r *Router) Connect(parent context.Context, dc uint16, media bool) *Backend
 				defer stop()
 				conn, err := (&net.Dialer{}).DialContext(ctx, "tcp", address)
 				if err != nil {
+					failures.add("TCP", err)
 					return nil
 				}
 				return &Backend{TCP: conn, Description: "direct MTProto TCP " + address, TCPAddress: address}
@@ -171,6 +216,9 @@ func (r *Router) Connect(parent context.Context, dc uint16, media bool) *Backend
 		return backend
 	case <-done:
 	case <-ctx.Done():
+	}
+	if parent.Err() == nil {
+		r.logger.Warn("no route available for DC%d (media=%t, failures: %s)", dc, media, failures.summary())
 	}
 	return nil
 }
