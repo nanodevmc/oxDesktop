@@ -49,5 +49,8 @@
   "build_installed": "Установлена збірка",
   "build_installer": "Збірка інсталятора",
   "update_finished": "Оновлення встановлено",
-  "update_sub": "oxDesktop успішно оновлено"
+  "update_sub": "oxDesktop успішно оновлено",
+  "update": "Оновити",
+  "title_updating": "Оновлення oxDesktop",
+  "revision_different": "Установлена збірка відрізняється від збірки інсталятора. Для перевірки скористайтеся інсталятором установленої версії."
 }

@@ -35,6 +35,8 @@ const (
 	canvasGreen      = 0x95c753
 )
 
+// Keep pointer arguments alive and immovable across the Win32 call.
+//go:uintptrescapes
 func canvasCall(dll *windows.LazyDLL, name string, args ...uintptr) uintptr {
 	result, _, _ := dll.NewProc(name).Call(args...)
 	return result
@@ -126,19 +128,23 @@ func (s *dialogState) showControls(hwnd uintptr, show bool) {
 		}
 		flag := uintptr(0)
 		if visible {
-			flag = 5
+			flag = 8
 		}
 		uiCall("ShowWindow", uiCall("GetDlgItem", hwnd, uintptr(id)), flag)
 	}
+	s.redrawNow(hwnd)
+}
+
+func (s *dialogState) redrawNow(hwnd uintptr) {
+	uiCall("RedrawWindow", hwnd, 0, 0, 0x185)
 }
 
 func (s *dialogState) showFinished(hwnd uintptr) {
 	s.setCanvasSize(hwnd, canvasWidth, finishedHeight)
 	s.place(hwnd, idOCR, canvasRect{24, 258, 320, 28})
-	s.place(hwnd, idInstall, canvasRect{416, 286, 148, 40})
+	s.place(hwnd, idInstall, canvasRect{376, 248, 160, 48})
 	setText(hwnd, idOCR, s.locale["launch_now"])
 	setText(hwnd, idInstall, s.locale["finish"])
-	s.showControls(hwnd, true)
 }
 
 func (s *dialogState) controlColors(msg, dc uintptr) uintptr {
@@ -255,9 +261,6 @@ func (s *dialogState) drawControl(ptr unsafe.Pointer) bool {
 	id := int(item.controlID)
 	r := item.rect
 	background := uintptr(canvasBackground)
-	if id == idOCR && s.finished {
-		background = canvasSurface
-	}
 	brush := canvasCall(canvasGDI, "CreateSolidBrush", background)
 	uiCall("FillRect", item.dc, uintptr(unsafe.Pointer(&r)), brush)
 	canvasCall(canvasGDI, "DeleteObject", brush)

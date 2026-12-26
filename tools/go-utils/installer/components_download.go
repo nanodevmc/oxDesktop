@@ -109,6 +109,9 @@ func verifyDownloaded(root string, files []*zip.File, components Components) err
 		if !safeRelative(name) || !(strings.HasPrefix(name, "python/extera/") || strings.HasPrefix(name, "ocr/")) {
 			return fmt.Errorf("invalid downloaded component path %q", name)
 		}
+		if strings.HasPrefix(name, "ocr/") && !components.OCR || strings.HasPrefix(name, "python/extera/") && !components.Plugins {
+			continue
+		}
 		target, err := checkedPath(root, name)
 		if err != nil {
 			return err

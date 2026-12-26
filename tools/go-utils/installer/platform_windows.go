@@ -252,6 +252,6 @@ func removeUninstallerAfterExit(root string) error {
 		"Wait-Process -Id %d -ErrorAction SilentlyContinue; Remove-Item -LiteralPath %s -Force -ErrorAction SilentlyContinue; try { [IO.Directory]::Delete(%s) } catch {}",
 		os.Getpid(), quote(filepath.Join(root, "uninstall.exe")), quote(root))
 	cmd := exec.Command("powershell.exe", "-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden", "-Command", script)
-	cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true}
+	hideConsole(cmd)
 	return cmd.Start()
 }
