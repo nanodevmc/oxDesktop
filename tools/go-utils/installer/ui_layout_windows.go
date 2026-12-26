@@ -4,37 +4,28 @@ type canvasRect struct {
 	x, y, w, h int
 }
 
-// Coordinates use a 96 DPI grid and are scaled when the dialog is created.
+// Coordinates are scaled from a 96 DPI grid.
 var welcomeControls = map[int]canvasRect{
-	idFolder:   {44, 164, 460, 20},
-	idBrowse:   {520, 160, 80, 28},
-	idLanguage: {552, 24, 56, 32},
-	idOCR:      {32, 296, 216, 32},
-	idVerify:   {32, 360, 184, 40},
-	idInstall:  {448, 356, 160, 44},
-	idTelegram: {104, 80, 136, 24},
-	idGitHub:   {248, 80, 88, 24},
+	idFolder:  {36, 132, 384, 20},
+	idBrowse:  {440, 124, 96, 36},
+	idVerify:  {24, 256, 144, 32},
+	idInstall: {376, 248, 160, 48},
+	idOCR:     {24, 204, 512, 32},
 }
 
 var (
-	headerBackground    = canvasRect{0, 0, canvasWidth, 120}
-	welcomeTitle        = canvasRect{104, 24, 400, 32}
-	welcomeSubtitle     = canvasRect{104, 56, 504, 24}
-	folderLabel         = canvasRect{32, 128, 576, 24}
-	folderBorder        = canvasRect{32, 156, 576, 36}
-	folderStatusLabel   = canvasRect{32, 200, 576, 24}
-	currentVersionLabel = canvasRect{32, 232, 280, 24}
-	newVersionLabel     = canvasRect{328, 232, 280, 24}
-	componentsLabel     = canvasRect{32, 264, 576, 24}
-	welcomeFooter       = canvasRect{0, 344, canvasWidth, 72}
-	footerDivider       = canvasRect{32, 344, 576, 1}
-	progressTitle       = canvasRect{0, 216, canvasWidth, 32}
-	progressSubtitle    = canvasRect{0, 252, canvasWidth, 24}
-	progressTrack       = canvasRect{120, 304, 400, 8}
-	finishedTitle       = canvasRect{104, 24, 504, 32}
-	finishedSubtitle    = canvasRect{104, 60, 504, 24}
-	finishedFolder      = canvasRect{32, 152, 576, 64}
-	finishedFolderLabel = canvasRect{48, 160, 544, 24}
-	finishedFolderPath  = canvasRect{48, 184, 544, 24}
-	finishedDivider     = canvasRect{32, 272, 576, 1}
+	welcomeTitle        = canvasRect{80, 20, 456, 32}
+	welcomeSubtitle     = canvasRect{80, 52, 456, 24}
+	folderLabel         = canvasRect{24, 96, 512, 24}
+	folderBorder        = canvasRect{24, 124, 408, 36}
+	folderStatusLabel   = canvasRect{24, 168, 512, 24}
+	footerDivider       = canvasRect{24, 224, 512, 1}
+	progressTitle       = canvasRect{0, 112, canvasWidth, 32}
+	progressSubtitle    = canvasRect{0, 148, canvasWidth, 24}
+	progressTrack       = canvasRect{104, 196, 352, 8}
+	finishedTitle       = canvasRect{80, 20, 456, 32}
+	finishedSubtitle    = canvasRect{80, 52, 456, 24}
+	finishedFolder      = canvasRect{24, 104, 512, 64}
+	finishedFolderLabel = canvasRect{40, 108, 480, 24}
+	finishedFolderPath  = canvasRect{40, 132, 480, 28}
 )

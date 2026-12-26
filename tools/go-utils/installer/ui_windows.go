@@ -64,12 +64,8 @@ var activeDialog *dialogState
 func (s *dialogState) refresh(hwnd uintptr) {
 	l := s.locale
 	setText(hwnd, idBrowse, l["browse"])
-	setText(hwnd, idLanguage, l["tag"])
-	setText(hwnd, idOCR, l["configure_components"])
-	setText(hwnd, idVerify, l["maintenance"])
+	setText(hwnd, idVerify, l["options"])
 	setText(hwnd, idInstall, l["install"])
-	setText(hwnd, idTelegram, "t.me/oxDesktop")
-	setText(hwnd, idGitHub, "GitHub")
 	s.refreshStatus(hwnd)
 	uiCall("InvalidateRect", hwnd, 0, 1)
 }
@@ -85,54 +81,61 @@ func (s *dialogState) refreshStatus(hwnd uintptr) {
 	uiCall("InvalidateRect", hwnd, 0, 0)
 }
 
-// The normal installation uses the saved component selection, or all
-// components for a new installation. Advanced choices live in this menu.
-func (s *dialogState) chooseComponents(hwnd uintptr) {
+// Advanced actions stay in a native menu so the default setup needs one click.
+func (s *dialogState) chooseOptions(hwnd uintptr) {
 	menu := uiCall("CreatePopupMenu")
 	if menu == 0 {
 		return
 	}
 	defer uiCall("DestroyMenu", menu)
-	labels := ComponentLabels(s.locale["code"])
-	flags := func(checked bool) uintptr {
-		if checked {
-			return 8
-		}
-		return 0
-	}
-	uiCall("AppendMenuW", menu, flags(s.command.Components.OCR), 1, uintptr(unsafe.Pointer(wide(labels[1]))))
-	uiCall("AppendMenuW", menu, flags(s.command.Components.Plugins), 2, uintptr(unsafe.Pointer(wide(labels[2]))))
-	uiCall("AppendMenuW", menu, flags(s.command.Components.Proxy), 3, uintptr(unsafe.Pointer(wide(labels[3]))))
-	uiCall("AppendMenuW", menu, 0x800, 0, 0)
-	uiCall("AppendMenuW", menu, 0, 4, uintptr(unsafe.Pointer(wide(s.locale["all_components"]))))
-	uiCall("AppendMenuW", menu, 0, 5, uintptr(unsafe.Pointer(wide(s.locale["no_components"]))))
-	switch popupForControl(hwnd, idOCR, menu) {
-	case 1:
-		s.command.Components.OCR = !s.command.Components.OCR
-	case 2:
-		s.command.Components.Plugins = !s.command.Components.Plugins
-	case 3:
-		s.command.Components.Proxy = !s.command.Components.Proxy
-	case 4:
-		s.command.Components = Components{OCR: true, Plugins: true, Proxy: true}
-	case 5:
-		s.command.Components = Components{}
-	}
-}
 
-func (s *dialogState) chooseMaintenance(hwnd uintptr) {
-	menu := uiCall("CreatePopupMenu")
-	if menu == 0 {
-		return
+	components := uiCall("CreatePopupMenu")
+	labels := ComponentLabels(s.locale["code"])
+	for i, checked := range []bool{s.command.Components.OCR, s.command.Components.Plugins, s.command.Components.Proxy} {
+		flags := uintptr(0)
+		if checked {
+			flags = 8
+		}
+		uiCall("AppendMenuW", components, flags, uintptr(100+i), uintptr(unsafe.Pointer(wide(labels[i+1]))))
 	}
-	defer uiCall("DestroyMenu", menu)
-	uiCall("AppendMenuW", menu, 0, 1, uintptr(unsafe.Pointer(wide(s.locale["verify"]))))
-	uiCall("AppendMenuW", menu, 0, 2, uintptr(unsafe.Pointer(wide(s.locale["repair"]))))
-	switch popupForControl(hwnd, idVerify, menu) {
-	case 1:
+	uiCall("AppendMenuW", menu, 0x10, components, uintptr(unsafe.Pointer(wide(s.locale["configure_components"]))))
+	uiCall("AppendMenuW", menu, 0x800, 0, 0)
+	uiCall("AppendMenuW", menu, 0, 110, uintptr(unsafe.Pointer(wide(s.locale["verify"]))))
+	uiCall("AppendMenuW", menu, 0, 111, uintptr(unsafe.Pointer(wide(s.locale["repair"]))))
+	languages := uiCall("CreatePopupMenu")
+	for i, language := range s.languages {
+		flags := uintptr(0)
+		if language["code"] == s.locale["code"] {
+			flags = 8
+		}
+		uiCall("AppendMenuW", languages, flags, uintptr(200+i), uintptr(unsafe.Pointer(wide(language["name"]))))
+	}
+	uiCall("AppendMenuW", menu, 0x10, languages, uintptr(unsafe.Pointer(wide(s.locale["name"]))))
+	uiCall("AppendMenuW", menu, 0x800, 0, 0)
+	uiCall("AppendMenuW", menu, 0, 120, uintptr(unsafe.Pointer(wide("GitHub"))))
+	uiCall("AppendMenuW", menu, 0, 121, uintptr(unsafe.Pointer(wide("Telegram"))))
+
+	id := popupForControl(hwnd, idVerify, menu)
+	switch id {
+	case 100:
+		s.command.Components.OCR = !s.command.Components.OCR
+	case 101:
+		s.command.Components.Plugins = !s.command.Components.Plugins
+	case 102:
+		s.command.Components.Proxy = !s.command.Components.Proxy
+	case 110:
 		s.start(hwnd, "verify")
-	case 2:
+	case 111:
 		s.start(hwnd, "repair")
+	case 120:
+		openProjectPage(hwnd, false)
+	case 121:
+		openProjectPage(hwnd, true)
+	default:
+		if id >= 200 && id < 200+uintptr(len(s.languages)) {
+			s.locale = s.languages[id-200]
+			s.refresh(hwnd)
+		}
 	}
 }
 
@@ -193,21 +196,17 @@ func dialogProc(hwnd, msg, wp uintptr, lp unsafe.Pointer) uintptr {
 		switch {
 		case id == idFolder && notification == 0x0300:
 			s.refreshStatus(hwnd)
-		case id == idLanguage:
-			s.chooseLanguage(hwnd)
 		case id == idOCR:
 			if s.finished {
 				s.launch = !s.launch
 				uiCall("InvalidateRect", uiCall("GetDlgItem", hwnd, idOCR), 0, 1)
-			} else if !s.busy {
-				s.chooseComponents(hwnd)
 			}
 		case id == idBrowse:
 			if folder := browseFolder(hwnd); folder != "" {
 				setText(hwnd, idFolder, folder)
 			}
 		case id == idVerify:
-			s.chooseMaintenance(hwnd)
+			s.chooseOptions(hwnd)
 		case id == idInstall:
 			if s.finished {
 				if s.launch {

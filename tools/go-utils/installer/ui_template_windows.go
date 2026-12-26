@@ -31,12 +31,9 @@ func dialogTemplate() []byte {
 	items := []dialogItem{
 		{idFolder, 0, 0, dialogUnitSize, dialogUnitSize, editClass, editStyle},
 		{idBrowse, 0, 0, dialogUnitSize, dialogUnitSize, buttonClass, ownerDrawButtonStyle},
-		{idLanguage, 0, 0, dialogUnitSize, dialogUnitSize, buttonClass, ownerDrawButtonStyle},
 		{idOCR, 0, 0, dialogUnitSize, dialogUnitSize, buttonClass, ownerDrawButtonStyle},
 		{idVerify, 0, 0, dialogUnitSize, dialogUnitSize, buttonClass, ownerDrawButtonStyle},
 		{idInstall, 0, 0, dialogUnitSize, dialogUnitSize, buttonClass, ownerDrawButtonStyle},
-		{idTelegram, 0, 0, dialogUnitSize, dialogUnitSize, buttonClass, ownerDrawButtonStyle},
-		{idGitHub, 0, 0, dialogUnitSize, dialogUnitSize, buttonClass, ownerDrawButtonStyle},
 	}
 	put(uint32(dialogStyle))
 	put(uint32(0))

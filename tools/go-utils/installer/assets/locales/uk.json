@@ -42,5 +42,8 @@
   "configure_components": "Налаштувати компоненти…",
   "maintenance": "Обслуговування…",
   "all_components": "Усі компоненти",
-  "no_components": "Без компонентів"
+  "no_components": "Без компонентів",
+  "setup_title": "Встановлення oxDesktop",
+  "setup_version": "Версія ",
+  "options": "Параметри"
 }

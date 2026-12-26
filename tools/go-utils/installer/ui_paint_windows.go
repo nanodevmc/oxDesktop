@@ -46,27 +46,19 @@ func (s *dialogState) paint(hwnd uintptr) {
 	canvasCall(canvasGDI, "DeleteDC", mem)
 }
 
-func (s *dialogState) paintHeader(dc uintptr) {
-	s.round(dc, s.rect(headerBackground), 0, canvasSurface, canvasSurface)
-	s.round(dc, s.rect(canvasRect{32, 119, 576, 1}), 0, canvasBorder, canvasBorder)
+func (s *dialogState) paintBrand(dc uintptr, title, subtitle string) {
+	s.logo(dc, 24, 24, 40)
+	s.text(dc, s.rect(welcomeTitle), title, 22, 600, canvasText, drawEllipsis)
+	s.text(dc, s.rect(welcomeSubtitle), subtitle, 13, 400, canvasSecondary, drawEllipsis)
 }
 
 func (s *dialogState) paintWelcome(dc uintptr) {
-	s.paintHeader(dc)
-	s.logo(dc, 32, 28, 56)
-	s.text(dc, s.rect(welcomeTitle), "oxDesktop", 26, 600, canvasText, drawLeft)
-	s.text(dc, s.rect(welcomeSubtitle), s.locale["slogan"], 13, 400, canvasSecondary, drawEllipsis)
-	s.text(dc, s.rect(folderLabel), s.locale["folder"], 13, 600, canvasSecondary, drawLeft)
+	s.paintBrand(dc, s.locale["setup_title"], s.locale["setup_version"]+BundleVersion(s.archive))
+	s.text(dc, s.rect(folderLabel), s.locale["folder"], 13, 600, canvasText, drawLeft)
 	s.round(dc, s.rect(folderBorder), controlRadius, canvasSurface, canvasBorder)
-	statusColor := uintptr(canvasSecondary)
 	if s.status == s.locale["folder_installed"] {
-		statusColor = canvasGreen
+		s.text(dc, s.rect(folderStatusLabel), s.locale["current"]+s.version, 12, 400, canvasSecondary, drawLeft)
 	}
-	s.text(dc, s.rect(folderStatusLabel), s.status, 13, 400, statusColor, drawLeft)
-	s.text(dc, s.rect(currentVersionLabel), s.locale["current"]+s.version, 12, 400, canvasSecondary, drawEllipsis)
-	s.text(dc, s.rect(newVersionLabel), s.locale["new_version"]+"v"+BundleVersion(s.archive), 12, 400, canvasSecondary, drawEllipsis)
-	s.text(dc, s.rect(componentsLabel), ComponentLabels(s.locale["code"])[0], 14, 600, canvasText, drawLeft)
-	s.round(dc, s.rect(welcomeFooter), 0, canvasSurface, canvasSurface)
 	s.round(dc, s.rect(footerDivider), 0, canvasBorder, canvasBorder)
 }
 
@@ -91,7 +83,7 @@ func (s *dialogState) paintProgress(dc uintptr) {
 		s.paintFinished(dc)
 		return
 	}
-	s.logo(dc, (canvasWidth-64)/2, 128, 64)
+	s.logo(dc, (canvasWidth-48)/2, 40, 48)
 	title, subtitle := s.locale["title_installing"], s.locale["unpacking"]
 	if s.action == "verify" {
 		title, subtitle = s.locale["verify"], s.locale["checking"]
@@ -99,7 +91,7 @@ func (s *dialogState) paintProgress(dc uintptr) {
 	s.text(dc, s.rect(progressTitle), title, 22, 700, canvasText, drawCenter)
 	s.text(dc, s.rect(progressSubtitle), subtitle, 12, 400, canvasSecondary, drawCenter)
 	s.round(dc, s.rect(progressTrack), 4, canvasSurface, canvasBorder)
-	x := int(time.Now().UnixMilli()/8%460) - 60
+	x := int(time.Now().UnixMilli()/8%412) - 60
 	left, right := max(progressTrack.x, progressTrack.x+x), min(progressTrack.x+progressTrack.w, progressTrack.x+60+x)
 	if right > left {
 		s.round(dc, s.rect(canvasRect{left, progressTrack.y, right - left, progressTrack.h}), 4, canvasAccent, canvasAccent)
@@ -107,12 +99,9 @@ func (s *dialogState) paintProgress(dc uintptr) {
 }
 
 func (s *dialogState) paintFinished(dc uintptr) {
-	s.paintHeader(dc)
-	s.logo(dc, 32, 28, 56)
-	s.text(dc, s.rect(finishedTitle), s.locale["title_finished"], 20, 700, canvasText, drawEllipsis)
-	s.text(dc, s.rect(finishedSubtitle), s.locale["installed_sub"], 12, 400, canvasSecondary, drawEllipsis)
-	s.round(dc, s.rect(finishedFolder), 8, canvasSurface, canvasBorder)
-	s.text(dc, s.rect(finishedFolderLabel), s.locale["folder"], 11, 400, canvasSecondary, drawLeft)
-	s.text(dc, s.rect(finishedFolderPath), s.command.Root, 12, 400, canvasText, drawEllipsis)
-	s.round(dc, s.rect(finishedDivider), 0, canvasBorder, canvasBorder)
+	s.paintBrand(dc, s.locale["title_finished"], s.locale["installed_sub"])
+	s.round(dc, s.rect(finishedFolder), controlRadius, canvasSurface, canvasBorder)
+	s.text(dc, s.rect(finishedFolderLabel), s.locale["folder"], 12, 400, canvasSecondary, drawLeft)
+	s.text(dc, s.rect(finishedFolderPath), s.command.Root, 13, 400, canvasText, drawEllipsis)
+	s.round(dc, s.rect(footerDivider), 0, canvasBorder, canvasBorder)
 }
