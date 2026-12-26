@@ -388,9 +388,9 @@
 "lng_oxd_crash_saved" = "Informe guardado en:";
 "lng_oxd_crash_open" = "Abrir @radoqi";
 "lng_oxd_ocr_extract" = "Extraer texto";
-"lng_oxd_ocr_enabled" = "Reconocimiento (OCR)";
+"lng_oxd_ocr_enabled" = "Reconocer texto";
 "lng_oxd_deleted_opacity" = "Atenuar mensajes eliminados";
-"lng_oxd_ocr_show_button" = "OCR en menú de imágenes";
+"lng_oxd_ocr_show_button" = "Reconocimiento en menú";
 "lng_oxd_ocr_assets_title" = "Componentes OCR";
 "lng_oxd_ocr_assets_installed" = "Componentes instalados";
 "lng_oxd_ocr_assets_missing" = "Componentes no instalados";
