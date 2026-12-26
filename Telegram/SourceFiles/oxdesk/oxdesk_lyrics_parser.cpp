@@ -7,7 +7,7 @@ namespace Extera::Lyrics {
 
 std::vector<Line> ParseLrc(const QString &lrc) {
 	static const auto timestamp = QRegularExpression(
-		u"\\[(\\d{1,3}):(\\d{2})(?:[.:](\\d{1,3}))?\\]"_q);
+		QStringLiteral("\\[(\\d{1,3}):(\\d{2})(?:[.:](\\d{1,3}))?\\]"));
 	auto result = std::vector<Line>();
 	for (const auto &raw : lrc.split('\n')) {
 		const auto line = raw.trimmed();
