@@ -127,6 +127,7 @@ template <typename T>
 }
 
 struct Collected {
+	bool failed = false;
 	QVector<MTPMessage> messages;
 	QVector<MTPUser> users;
 	QVector<MTPChat> chats;
@@ -363,7 +364,9 @@ void Tracker::remember(PeerId peer, MsgId id, uint64 accessHash) {
 			[](const auto &pair) { return pair.second.lastId.bare; });
 		_chats.erase(oldest);
 	}
-	_saveTimer.callOnce(kSaveDelay);
+	if (!_saveTimer.isActive()) {
+		_saveTimer.callOnce(kSaveDelay);
+	}
 }
 
 void Tracker::storeMessage(const MTPMessage &data) {
@@ -385,7 +388,9 @@ void Tracker::storeMessage(const MTPMessage &data) {
 	while (messages.size() > kCachedPerChat) {
 		messages.erase(begin(messages));
 	}
-	_saveTimer.callOnce(kSaveDelay);
+	if (!_saveTimer.isActive()) {
+		_saveTimer.callOnce(kSaveDelay);
+	}
 }
 
 void Tracker::storeUser(const MTPUser &data) {
@@ -394,7 +399,9 @@ void Tracker::storeUser(const MTPUser &data) {
 	}
 	if (const auto peer = UserPeer(data)) {
 		_users[peer] = Serialize(data);
-		_saveTimer.callOnce(kSaveDelay);
+		if (!_saveTimer.isActive()) {
+			_saveTimer.callOnce(kSaveDelay);
+		}
 	}
 }
 
@@ -404,7 +411,9 @@ void Tracker::storeChat(const MTPChat &data) {
 	}
 	if (const auto peer = ChatPeer(data)) {
 		_chatsData[peer] = Serialize(data);
-		_saveTimer.callOnce(kSaveDelay);
+		if (!_saveTimer.isActive()) {
+			_saveTimer.callOnce(kSaveDelay);
+		}
 	}
 }
 
@@ -431,7 +440,12 @@ void Tracker::forget(PeerId peer, MsgId id) {
 	if (j != end(entry.recent) && *j == id) {
 		entry.recent.erase(j);
 	}
-	_saveTimer.callOnce(kSaveDelay);
+	if (entry.lastId == id) {
+		entry.lastId = entry.recent.empty() ? MsgId() : entry.recent.back();
+	}
+	if (!_saveTimer.isActive()) {
+		_saveTimer.callOnce(kSaveDelay);
+	}
 }
 
 void Tracker::forgetCommon(MsgId id) {
@@ -461,7 +475,9 @@ MsgId Tracker::newestCommonId() const {
 void Tracker::setScanCursor(MsgId id) {
 	if (_scanCursor != id) {
 		_scanCursor = id;
-		_saveTimer.callOnce(kSaveDelay);
+		if (!_saveTimer.isActive()) {
+			_saveTimer.callOnce(kSaveDelay);
+		}
 	}
 }
 
@@ -706,6 +722,7 @@ mtpRequestId FetchIds(
 			finishOne();
 		});
 		const auto failed = crl::guard(session, [=](const MTP::Error &error) {
+			state->result.failed = true;
 			if (channelPeer && (error.type() == u"CHANNEL_INVALID"_q
 				|| error.type() == u"CHANNEL_PRIVATE"_q
 				|| error.type() == u"PEER_ID_INVALID"_q
@@ -770,6 +787,10 @@ mtpRequestId ScanCommonBox(
 	return FetchIds(session, nullptr, std::move(ids), crl::guard(session, [=](
 			const Collected& collected) {
 		if (const auto tracker = Find(session)) {
+			if (collected.failed) {
+				done();
+				return;
+			}
 			tracker->setScanCursor(till);
 			auto peers = std::vector<PeerId>();
 			for (const auto &message : collected.messages) {

@@ -10,6 +10,15 @@ import (
 	"time"
 )
 
+type retryableHTTPError struct {
+	url    string
+	status int
+}
+
+func (e *retryableHTTPError) Error() string {
+	return fmt.Sprintf("download %s: HTTP %d", e.url, e.status)
+}
+
 func fetchComponent(ctx context.Context, url string, limit int64) ([]byte, error) {
 	transport := http.DefaultTransport.(*http.Transport).Clone()
 	transport.TLSHandshakeTimeout = time.Duration(defaults.TLSTimeoutSeconds) * time.Second
@@ -23,7 +32,8 @@ func fetchComponent(ctx context.Context, url string, limit int64) ([]byte, error
 		}
 		last = err
 		var networkError net.Error
-		if !errors.As(err, &networkError) {
+		var responseError *retryableHTTPError
+		if !errors.As(err, &networkError) && !errors.As(err, &responseError) {
 			return nil, err
 		}
 		if attempt+1 < defaults.DownloadAttempts {
@@ -49,6 +59,10 @@ func fetchComponentOnce(ctx context.Context, client *http.Client, url string, li
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
+		switch resp.StatusCode {
+		case http.StatusTooManyRequests, http.StatusInternalServerError, http.StatusBadGateway, http.StatusServiceUnavailable, http.StatusGatewayTimeout:
+			return nil, &retryableHTTPError{url: url, status: resp.StatusCode}
+		}
 		return nil, fmt.Errorf("download %s: HTTP %d", url, resp.StatusCode)
 	}
 	data, err := io.ReadAll(io.LimitReader(resp.Body, limit+1))
