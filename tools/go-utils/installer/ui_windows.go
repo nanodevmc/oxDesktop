@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"syscall"
+	"time"
 	"unsafe"
 
 	"golang.org/x/sys/windows"
@@ -44,24 +45,29 @@ func message(hwnd uintptr, title, text string, flags uintptr) uintptr {
 }
 
 type dialogState struct {
-	archive   *zip.Reader
-	command   Command
-	languages []Locale
-	locale    Locale
-	busy      bool
-	result    int
-	completed chan error
-	action    string
-	dpi       int
-	hover     map[int]float64
-	status    string
-	version   string
-	finished  bool
-	launch    bool
-	tooltip   uintptr
-	tipText   *uint16
-	tipAdded  bool
+	archive    *zip.Reader
+	command    Command
+	languages  []Locale
+	locale     Locale
+	busy       bool
+	result     int
+	completed  chan error
+	action     string
+	dpi        int
+	hover      map[int]float64
+	status     string
+	version    string
+	finished   bool
+	launch     bool
+	tooltip    uintptr
+	tipText    *uint16
+	tipAdded   bool
+	flipStart  time.Time
+	newVersion string
 }
+
+// old_ver holds the version present before this installation starts.
+var old_ver string
 
 var activeDialog *dialogState
 
@@ -180,6 +186,18 @@ func (s *dialogState) start(hwnd uintptr, action string) {
 			return
 		}
 	}
+	if action != "verify" {
+		old_ver = ""
+		if info, err := os.Stat(filepath.Join(s.command.Root, "oxDesktop.exe")); err == nil && info.Mode().IsRegular() {
+			if version := s.installedVersion(s.command.Root); version != "\u2014" {
+				old_ver = version
+			}
+		}
+		s.newVersion = BundleVersion(s.archive)
+		if s.newVersion != "" {
+			s.newVersion = "v" + s.newVersion
+		}
+	}
 	s.busy = true
 	s.action = action
 	s.showControls(hwnd, false)
@@ -294,6 +312,12 @@ func dialogProc(hwnd, msg, wp uintptr, lp unsafe.Pointer) uintptr {
 		} else {
 			s.finished, s.launch = true, true
 			s.showFinished(hwnd)
+			var animate uint32
+			enabled := uiCall("SystemParametersInfoW", 0x1042, 0, uintptr(unsafe.Pointer(&animate)), 0)
+			if enabled != 0 && animate != 0 {
+				s.flipStart = time.Now()
+				s.showControls(hwnd, false)
+			}
 		}
 		uiCall("InvalidateRect", hwnd, 0, 1)
 		return 1

@@ -47,5 +47,7 @@
   "setup_version": "Версія ",
   "options": "Налады",
   "build_installed": "Усталяваная зборка",
-  "build_installer": "Зборка ўсталёўшчыка"
+  "build_installer": "Зборка ўсталёўшчыка",
+  "update_finished": "Абнаўленне ўсталявана",
+  "update_sub": "oxDesktop паспяхова абноўлены"
 }
