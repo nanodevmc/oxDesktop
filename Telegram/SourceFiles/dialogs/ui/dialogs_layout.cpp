@@ -181,7 +181,7 @@ void PaintMd3RowBackground(
 		inset.top(),
 		-horizontal,
 		-inset.bottom());
-	const auto radius = card.height() / 2.;
+	const auto radius = std::min(double(st::dialogsMaterialRowRadius), card.height() / 2.);
 	p.save();
 	if (!context.active) {
 		p.setOpacity(p.opacity() * context.selectionProgress);

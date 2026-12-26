@@ -349,7 +349,8 @@ void BasicRow::addRipple(
 				const auto horizontal = narrow ? inset.left() / 2. : inset.left();
 				const auto card = QRectF(QRect(QPoint(), size)).adjusted(
 					horizontal, inset.top(), -horizontal, -inset.bottom());
-				p.drawRoundedRect(card, card.height() / 2., card.height() / 2.);
+				const auto radius = std::min(double(st::dialogsMaterialRowRadius), card.height() / 2.);
+				p.drawRoundedRect(card, radius, radius);
 			})
 			: Ui::RippleAnimation::RectMask(size);
 		addRippleWithMask(origin, mask, std::move(updateCallback));

@@ -40,6 +40,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/rect.h"
 #include "ui/vertical_list.h"
 
+#include "styles/style_dialogs_layout.h"
 #include "styles/style_chat.h"
 #include "styles/style_chat_helpers.h"
 #include "styles/style_credits.h"
@@ -459,7 +460,7 @@ void ChooseSuggestPriceBox(
 			if (button.active) {
 				p.setBrush(st::giftBoxTabBgActive);
 				p.setPen(Qt::NoPen);
-				const auto radius = geometry.height() / 2.;
+				const auto radius = std::min(double(st::dialogsMaterialRowRadius), geometry.height() / 2.);
 				p.drawRoundedRect(geometry, radius, radius);
 				p.setPen(st::giftBoxTabFgActive);
 			} else {
