@@ -13,7 +13,6 @@ const (
 	iconCheck    rune = 0xe73e
 	iconRepair   rune = 0xe90f
 	iconLanguage rune = 0xe774
-	iconExternal rune = 0xe8a7
 )
 
 func (s *dialogState) systemIcon(dc uintptr, bounds uiRect, icon rune, color uintptr, size int) {
