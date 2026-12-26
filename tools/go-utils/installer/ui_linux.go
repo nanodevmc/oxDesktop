@@ -28,7 +28,7 @@ func RunUI(archive *zip.Reader, c Command) int {
 		"--hide-column=2", "--print-column=2", "--separator=,"}
 	for i, name := range []string{"ocr", "plugins", "proxy"} {
 		flag := "FALSE"
-		if c.Components[i] == '1' {
+		if []bool{c.Components.OCR, c.Components.Plugins, c.Components.Proxy}[i] {
 			flag = "TRUE"
 		}
 		args = append(args, flag, name, labels[i+1])

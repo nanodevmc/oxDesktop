@@ -45,6 +45,15 @@ func message(hwnd uintptr, title, text string, flags uintptr) uintptr {
 	return uiCall("MessageBoxW", hwnd, uintptr(unsafe.Pointer(wide(text))), uintptr(unsafe.Pointer(wide(title))), flags)
 }
 
+const (
+	dialogStyle          = 0x82CA00C0
+	editClass            = 0x81
+	buttonClass          = 0x80
+	editStyle            = 0x50010080
+	ownerDrawButtonStyle = 0x5001000b
+	dialogUnitSize       = 10
+)
+
 type dialogItem struct {
 	id, x, y, w, h, class int
 	style                 uint32
@@ -59,20 +68,20 @@ func dialogTemplate() []byte {
 		}
 	}
 	items := []dialogItem{
-		{104, 0, 0, 10, 10, 0x81, 0x50010080},
-		{105, 0, 0, 10, 10, 0x80, 0x5001000b},
-		{107, 0, 0, 10, 10, 0x80, 0x5001000b},
-		{109, 0, 0, 10, 10, 0x80, 0x5001000b},
-		{110, 0, 0, 10, 10, 0x80, 0x5001000b},
-		{111, 0, 0, 10, 10, 0x80, 0x5001000b},
-		{112, 0, 0, 10, 10, 0x80, 0x5001000b},
-		{113, 0, 0, 10, 10, 0x80, 0x5001000b},
-		{114, 0, 0, 10, 10, 0x80, 0x5001000b},
-		{2, 0, 0, 10, 10, 0x80, 0x5001000b},
-		{118, 0, 0, 10, 10, 0x80, 0x5001000b},
-		{119, 0, 0, 10, 10, 0x80, 0x5001000b},
+		{idFolder, 0, 0, dialogUnitSize, dialogUnitSize, editClass, editStyle},
+		{idBrowse, 0, 0, dialogUnitSize, dialogUnitSize, buttonClass, ownerDrawButtonStyle},
+		{idLanguage, 0, 0, dialogUnitSize, dialogUnitSize, buttonClass, ownerDrawButtonStyle},
+		{idOCR, 0, 0, dialogUnitSize, dialogUnitSize, buttonClass, ownerDrawButtonStyle},
+		{idPlugins, 0, 0, dialogUnitSize, dialogUnitSize, buttonClass, ownerDrawButtonStyle},
+		{idProxy, 0, 0, dialogUnitSize, dialogUnitSize, buttonClass, ownerDrawButtonStyle},
+		{idVerify, 0, 0, dialogUnitSize, dialogUnitSize, buttonClass, ownerDrawButtonStyle},
+		{idRepair, 0, 0, dialogUnitSize, dialogUnitSize, buttonClass, ownerDrawButtonStyle},
+		{idInstall, 0, 0, dialogUnitSize, dialogUnitSize, buttonClass, ownerDrawButtonStyle},
+		{idCancel, 0, 0, dialogUnitSize, dialogUnitSize, buttonClass, ownerDrawButtonStyle},
+		{idTelegram, 0, 0, dialogUnitSize, dialogUnitSize, buttonClass, ownerDrawButtonStyle},
+		{idGitHub, 0, 0, dialogUnitSize, dialogUnitSize, buttonClass, ownerDrawButtonStyle},
 	}
-	put(uint32(0x82CA00C0))
+	put(uint32(dialogStyle))
 	put(uint32(0))
 	put(uint16(len(items)))
 	for _, v := range []int16{0, 0, 344, 236} {
@@ -113,6 +122,7 @@ type dialogState struct {
 	dpi       int
 	hover     map[int]float64
 	status    string
+	version   string
 	finished  bool
 	launch    bool
 }
@@ -122,28 +132,29 @@ var activeDialog *dialogState
 func (s *dialogState) refresh(hwnd uintptr) {
 	l := s.locale
 	labels := ComponentLabels(l["code"])
-	setText(hwnd, 105, l["browse"])
-	setText(hwnd, 107, "[ "+l["tag"]+" ]")
+	setText(hwnd, idBrowse, l["browse"])
+	setText(hwnd, idLanguage, "[ "+l["tag"]+" ]")
 	for i := 0; i < 3; i++ {
-		setText(hwnd, 109+i, labels[1+i])
+		setText(hwnd, idOCR+i, labels[1+i])
 	}
-	setText(hwnd, 112, l["verify"])
-	setText(hwnd, 113, l["repair"])
-	setText(hwnd, 114, l["install"])
-	setText(hwnd, 2, l["cancel"])
-	setText(hwnd, 118, "t.me/oxDesktop")
-	setText(hwnd, 119, "GitHub")
+	setText(hwnd, idVerify, l["verify"])
+	setText(hwnd, idRepair, l["repair"])
+	setText(hwnd, idInstall, l["install"])
+	setText(hwnd, idCancel, l["cancel"])
+	setText(hwnd, idTelegram, "t.me/oxDesktop")
+	setText(hwnd, idGitHub, "GitHub")
 	s.refreshStatus(hwnd)
 	uiCall("InvalidateRect", hwnd, 0, 1)
 }
 
 func (s *dialogState) refreshStatus(hwnd uintptr) {
-	root := getText(hwnd, 104)
+	root := getText(hwnd, idFolder)
 	status := s.locale["folder_empty"]
 	if info, err := os.Stat(filepath.Join(root, "oxDesktop.exe")); err == nil && info.Mode().IsRegular() {
 		status = s.locale["folder_installed"]
 	}
 	s.status = status
+	s.version = s.installedVersion()
 	uiCall("InvalidateRect", hwnd, 0, 0)
 }
 
@@ -151,7 +162,7 @@ func (s *dialogState) start(hwnd uintptr, action string) {
 	if s.busy {
 		return
 	}
-	s.command.Root = getText(hwnd, 104)
+	s.command.Root = getText(hwnd, idFolder)
 	s.command.Verify = action == "verify"
 	if action != "verify" {
 		if WouldDowngrade(s.command.Root, s.archive) {
@@ -171,7 +182,7 @@ func (s *dialogState) start(hwnd uintptr, action string) {
 	command, locale := s.command, s.locale["code"]
 	go func() {
 		s.completed <- Execute(context.Background(), s.archive, command, locale)
-		uiCall("PostMessageW", hwnd, 0x8001, 0, 0)
+		uiCall("PostMessageW", hwnd, wmCompleted, 0, 0)
 	}()
 }
 
@@ -181,7 +192,7 @@ func dialogProc(hwnd, msg, wp uintptr, lp unsafe.Pointer) uintptr {
 		return 0
 	}
 	switch msg {
-	case 0x0110:
+	case wmInitDialog:
 		s.setupCanvas(hwnd)
 		module, _, _ := windows.NewLazySystemDLL("kernel32.dll").NewProc("GetModuleHandleW").Call(0)
 		icon := uiCall("LoadIconW", module, 1)
@@ -189,38 +200,40 @@ func dialogProc(hwnd, msg, wp uintptr, lp unsafe.Pointer) uintptr {
 			uiCall("SendMessageW", hwnd, 0x0080, 0, icon)
 			uiCall("SendMessageW", hwnd, 0x0080, 1, icon)
 		}
-		setText(hwnd, 104, s.command.Root)
+		setText(hwnd, idFolder, s.command.Root)
 		s.refresh(hwnd)
-		uiCall("SetFocus", uiCall("GetDlgItem", hwnd, 114))
+		uiCall("SetFocus", uiCall("GetDlgItem", hwnd, idInstall))
 		return 0
-	case 0x0111:
+	case wmCommand:
 		id, notification := int(wp&0xffff), wp>>16
 		switch {
-		case id == 104 && notification == 0x0300:
+		case id == idFolder && notification == 0x0300:
 			s.refreshStatus(hwnd)
-		case id == 107:
+		case id == idLanguage:
 			s.chooseLanguage(hwnd)
-		case id >= 109 && id <= 111:
-			if s.finished && id == 109 {
+		case id >= idOCR && id <= idProxy:
+			if s.finished && id == idOCR {
 				s.launch = !s.launch
 			} else if !s.busy && !s.finished {
-				index := id - 109
-				if s.command.Components[index] == '1' {
-					s.command.Components[index] = '0'
-				} else {
-					s.command.Components[index] = '1'
+				switch id {
+				case idOCR:
+					s.command.Components.OCR = !s.command.Components.OCR
+				case idPlugins:
+					s.command.Components.Plugins = !s.command.Components.Plugins
+				case idProxy:
+					s.command.Components.Proxy = !s.command.Components.Proxy
 				}
 			}
 			uiCall("InvalidateRect", uiCall("GetDlgItem", hwnd, uintptr(id)), 0, 1)
-		case id == 105:
+		case id == idBrowse:
 			if folder := browseFolder(hwnd); folder != "" {
-				setText(hwnd, 104, folder)
+				setText(hwnd, idFolder, folder)
 			}
-		case id == 112:
+		case id == idVerify:
 			s.start(hwnd, "verify")
-		case id == 113:
+		case id == idRepair:
 			s.start(hwnd, "repair")
-		case id == 114:
+		case id == idInstall:
 			if s.finished {
 				if s.launch {
 					if err := Launch(s.command.Root); err != nil {
@@ -232,37 +245,37 @@ func dialogProc(hwnd, msg, wp uintptr, lp unsafe.Pointer) uintptr {
 			} else {
 				s.start(hwnd, "install")
 			}
-		case id == 118 || id == 119:
-			openProjectPage(hwnd, id == 118)
-		case id == 2 && !s.busy:
+		case id == idTelegram || id == idGitHub:
+			openProjectPage(hwnd, id == idTelegram)
+		case id == idCancel && !s.busy:
 			if s.finished {
 				s.result = 0
 			}
 			uiCall("EndDialog", hwnd, 1)
 		}
 		return 1
-	case 0x002b:
+	case wmDrawItem:
 		if s.drawControl(lp) {
 			return 1
 		}
-	case 0x000f:
+	case wmPaint:
 		s.paint(hwnd)
 		return 1
-	case 0x0018:
+	case wmShowWindow:
 		if wp != 0 {
-			uiCall("PostMessageW", hwnd, 0x8002, 0, 0)
+			uiCall("PostMessageW", hwnd, wmRedraw, 0, 0)
 		}
-	case 0x8002:
+	case wmRedraw:
 		uiCall("RedrawWindow", hwnd, 0, 0, 0x185)
 		return 1
-	case 0x0113:
+	case wmTimer:
 		s.animate(hwnd)
 		return 1
-	case 0x0014:
+	case wmEraseBackground:
 		return 1
 	case 0x0133, 0x0134, 0x0135, 0x0136, 0x0138:
 		return s.controlColors(msg, wp)
-	case 0x8001:
+	case wmCompleted:
 		err := <-s.completed
 		s.busy = false
 		if err != nil {
@@ -277,7 +290,7 @@ func dialogProc(hwnd, msg, wp uintptr, lp unsafe.Pointer) uintptr {
 		}
 		uiCall("InvalidateRect", hwnd, 0, 1)
 		return 1
-	case 0x0010:
+	case wmClose:
 		if !s.busy {
 			if s.finished {
 				s.result = 0
@@ -285,7 +298,7 @@ func dialogProc(hwnd, msg, wp uintptr, lp unsafe.Pointer) uintptr {
 			uiCall("EndDialog", hwnd, 1)
 		}
 		return 1
-	case 0x0002:
+	case wmDestroy:
 		uiCall("KillTimer", hwnd, 1)
 	}
 	return 0

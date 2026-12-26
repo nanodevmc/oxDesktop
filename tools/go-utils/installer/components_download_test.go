@@ -93,13 +93,13 @@ func TestDownloadedFilesAreVerified(t *testing.T) {
 		}
 	}
 	files := []*zip.File{{FileHeader: zip.FileHeader{Name: sdkCompatibility}}}
-	if err := verifyDownloaded(root, files, Components{'0', '1', '0'}); err != nil {
+	if err := verifyDownloaded(root, files, Components{OCR: false, Plugins: true, Proxy: false}); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(filepath.Join(root, filepath.FromSlash(name)), []byte("changed"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	if err := verifyDownloaded(root, files, Components{'0', '1', '0'}); err == nil {
+	if err := verifyDownloaded(root, files, Components{OCR: false, Plugins: true, Proxy: false}); err == nil {
 		t.Fatal("accepted modified SDK")
 	}
 }

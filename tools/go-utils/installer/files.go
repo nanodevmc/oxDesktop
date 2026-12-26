@@ -276,7 +276,7 @@ func Install(ctx context.Context, archive *zip.Reader, options Options) error {
 	if err := os.MkdirAll(filepath.Join(stage, filepath.FromSlash(infoDir)), 0755); err != nil {
 		return err
 	}
-	if err := os.WriteFile(filepath.Join(stage, filepath.FromSlash(componentsName)), options.Components[:], 0600); err != nil {
+	if err := os.WriteFile(filepath.Join(stage, filepath.FromSlash(componentsName)), options.Components.encode(), 0600); err != nil {
 		return err
 	}
 	names = append(names, componentsName)
@@ -316,14 +316,14 @@ func Install(ctx context.Context, archive *zip.Reader, options Options) error {
 		}
 		return cause
 	}
-	if options.Components[0] != '1' || downloaded != nil {
+	if !options.Components.OCR || downloaded != nil {
 		manifest, err := installedInfoPath(root, manifestName)
 		if err != nil {
 			return err
 		}
 		if previous, err := os.ReadFile(manifest); err == nil {
 			for _, name := range strings.Split(string(previous), "\n") {
-				removeOCR := options.Components[0] != '1' && strings.HasPrefix(name, "ocr/")
+				removeOCR := !options.Components.OCR && strings.HasPrefix(name, "ocr/")
 				_, retained := downloaded[name]
 				removeSDK := downloaded != nil && strings.HasPrefix(name, "python/extera/") && !retained
 				if (!removeOCR && !removeSDK) || !safeRelative(name) {

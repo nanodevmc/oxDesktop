@@ -74,7 +74,7 @@ func TestRevisionRecords(t *testing.T) {
 
 func TestComponents(t *testing.T) {
 	c, err := ParseComponents("ocr,proxy")
-	if err != nil || c != (Components{'1', '0', '1'}) {
+	if err != nil || c != (Components{OCR: true, Plugins: false, Proxy: true}) {
 		t.Fatal(c, err)
 	}
 	if _, err := ParseComponents("ocr,unknown"); err == nil {
