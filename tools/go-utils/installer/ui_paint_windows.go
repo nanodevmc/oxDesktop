@@ -1,7 +1,6 @@
 package installer
 
 import (
-	"math"
 	"os"
 	"strings"
 	"time"
@@ -120,9 +119,9 @@ func (s *dialogState) paintFinished(dc uintptr) {
 	s.paintVersions(dc)
 }
 
-const flipDuration = 480 * time.Millisecond
+const flipDuration = 650 * time.Millisecond
 
-// Draw the next page compressed horizontally, expanding it from the right edge.
+// Slide the finished page over the progress page without distorting text.
 func (s *dialogState) paintFlip(dc uintptr, client uiRect) {
 	s.paintLoading(dc)
 	page := canvasCall(canvasGDI, "CreateCompatibleDC", dc)
@@ -140,9 +139,18 @@ func (s *dialogState) paintFlip(dc uintptr, client uiRect) {
 	uiCall("FillRect", page, uintptr(unsafe.Pointer(&client)), canvasBrush)
 	s.paintFinished(page)
 	t := min(1.0, max(0.0, float64(time.Since(s.flipStart))/float64(flipDuration)))
-	width := max(1, int(float64(client.right)*math.Sin(t*math.Pi/2)))
-	canvasCall(canvasGDI, "SetStretchBltMode", dc, 4)
-	canvasCall(canvasGDI, "StretchBlt", dc, uintptr(int(client.right)-width), 0, uintptr(width), uintptr(client.bottom), page, 0, 0, uintptr(client.right), uintptr(client.bottom), 0x00cc0020)
+	eased := t * t * (3 - 2*t)
+	offset := int(float64(client.right) * (1 - eased))
+	width := int(client.right) - offset
+	if width > 0 {
+		canvasCall(canvasGDI, "BitBlt", dc, uintptr(offset), 0, uintptr(width), uintptr(client.bottom), page, 0, 0, 0x00cc0020)
+		if offset > 1 {
+			edge := uiRect{int32(offset - 2), 0, int32(offset), client.bottom}
+			brush := canvasCall(canvasGDI, "CreateSolidBrush", canvasBorder)
+			uiCall("FillRect", dc, uintptr(unsafe.Pointer(&edge)), brush)
+			canvasCall(canvasGDI, "DeleteObject", brush)
+		}
+	}
 	canvasCall(canvasGDI, "SelectObject", page, old)
 	canvasCall(canvasGDI, "DeleteObject", bitmap)
 	canvasCall(canvasGDI, "DeleteDC", page)
@@ -154,7 +162,7 @@ func (s *dialogState) paintVersions(dc uintptr) {
 	}
 	r := s.rect(finishedVersions)
 	if old_ver == "" {
-		s.text(dc, r, s.newVersion, 13, 600, canvasText, 0x26)
+		s.text(dc, r, s.newVersion, 13, 600, canvasText, drawCenter)
 		return
 	}
 	font := canvasCall(canvasGDI, "CreateFontW", uintptr(-s.scale(13)), 0, 0, 0, 400, 0, 0, 1, 1, 0, 0, 5, 0, uintptr(unsafe.Pointer(wide("Segoe UI"))))
@@ -175,7 +183,7 @@ func (s *dialogState) paintVersions(dc uintptr) {
 	tailWidth := measure(tail)
 	canvasCall(canvasGDI, "SelectObject", dc, oldFont)
 	canvasCall(canvasGDI, "DeleteObject", tailFont)
-	left := r.right - oldWidth - tailWidth
+	left := r.left + (r.right-r.left-oldWidth-tailWidth)/2
 	oldRect := uiRect{left, r.top, left + oldWidth, r.bottom}
 	s.text(dc, oldRect, old_ver, 13, 400, canvasSecondary, drawCenter)
 	y := (r.top + r.bottom) / 2

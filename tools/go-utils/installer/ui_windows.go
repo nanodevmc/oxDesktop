@@ -254,7 +254,14 @@ func dialogProc(hwnd, msg, wp uintptr, lp unsafe.Pointer) uintptr {
 		}
 		setText(hwnd, idFolder, s.command.Root)
 		s.refresh(hwnd)
-		uiCall("SetFocus", uiCall("GetDlgItem", hwnd, idInstall))
+		// The primary button can be disabled while the revision is checked.
+		// Focus an enabled control so the dialog manager does not select the path.
+		focusID := idInstall
+		if s.revisionPending {
+			focusID = idVerify
+		}
+		uiCall("SetFocus", uiCall("GetDlgItem", hwnd, uintptr(focusID)))
+		uiCall("SendDlgItemMessageW", hwnd, idFolder, 0x00b1, 0, 0)
 		return 0
 	case wmCommand:
 		id, notification := int(wp&0xffff), wp>>16
@@ -334,15 +341,8 @@ func dialogProc(hwnd, msg, wp uintptr, lp unsafe.Pointer) uintptr {
 			message(hwnd, s.locale["verify"], s.locale["verify_ok"], 0x40)
 		} else {
 			s.finished, s.launch = true, true
-			var animate uint32
-			enabled := uiCall("SystemParametersInfoW", 0x1042, 0, uintptr(unsafe.Pointer(&animate)), 0)
-			if enabled != 0 && animate != 0 {
-				s.flipStart = time.Now()
-			}
+			s.flipStart = time.Now()
 			s.showFinished(hwnd)
-			if s.flipStart.IsZero() {
-				s.showControls(hwnd, true)
-			}
 		}
 		uiCall("InvalidateRect", hwnd, 0, 1)
 		return 1
