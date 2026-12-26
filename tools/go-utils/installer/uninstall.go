@@ -17,6 +17,11 @@ func Uninstall(root string) error {
 	if err := EnsureClientClosed(root); err != nil {
 		return err
 	}
+	unlock, err := lockInstallation(root)
+	if err != nil {
+		return err
+	}
+	defer unlock()
 	manifest, err := installedInfoPath(root, manifestName)
 	if err != nil {
 		return err
@@ -26,6 +31,9 @@ func Uninstall(root string) error {
 		return fmt.Errorf("cannot read installation manifest: %w", err)
 	}
 	names := strings.Split(strings.TrimSpace(string(data)), "\n")
+	for i := range names {
+		names[i] = strings.TrimSuffix(names[i], "\r")
+	}
 	client := "oxDesktop.AppImage"
 	if runtime.GOOS == "windows" {
 		client = "oxDesktop.exe"
@@ -61,10 +69,10 @@ func Uninstall(root string) error {
 			dirs = append(dirs, dir)
 		}
 	}
-	if err := os.Remove(manifest); err != nil && !errors.Is(err, os.ErrNotExist) {
+	if err := RemoveIntegration(root); err != nil {
 		return err
 	}
-	if err := RemoveIntegration(root); err != nil {
+	if err := os.Remove(manifest); err != nil && !errors.Is(err, os.ErrNotExist) {
 		return err
 	}
 	for _, dir := range dirs {

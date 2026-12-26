@@ -14,13 +14,19 @@ struct PortableOption {
 
 	[[nodiscard]] bool accepts(const QJsonValue &value) const {
 		if (key == QStringLiteral("video_seek_step")) {
+			if (!value.isDouble()) {
+				return false;
+			}
 			const auto seconds = value.toInt();
 			return seconds == 5 || seconds == 10 || seconds == 15 || seconds == 30;
 		}
 		if (!max) {
 			return value.isBool();
 		}
-		const auto number = value.toInt(-1);
+		if (!value.isDouble()) {
+			return false;
+		}
+		const auto number = value.toInt(-2);
 		return number >= min && number <= max && (number - min) % step == 0;
 	}
 };

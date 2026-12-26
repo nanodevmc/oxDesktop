@@ -7,6 +7,7 @@
 #include "oxdesk/oxdesk_config.h"
 
 #include <QtCore/QCoreApplication>
+#include <QtCore/QBuffer>
 #include <QtCore/QDir>
 #include <QtCore/QFile>
 #include <QtCore/QFileInfo>
@@ -50,7 +51,6 @@ using Validation::NormalizeSvg;
 using Validation::SafeSvg;
 
 constexpr auto kMetadataName = "metadata.json";
-constexpr auto kMaxArchiveBytes = 64LL * 1024 * 1024;
 constexpr auto kMaxTotalUnpacked = 100ULL * 1024 * 1024;
 constexpr auto kMaxEntryUnpacked = 10ULL * 1024 * 1024;
 constexpr auto kMaxCompressionRatio = 250ULL;
@@ -94,6 +94,7 @@ QMutex CacheMutex;
 QVector<CacheEntry> ImageCache;
 QHash<QString, RegistryEntry> ActiveResourceFiles;
 bool RegistryReady = false;
+quint64 CacheGeneration = 0;
 rpl::event_stream<> PackChanges;
 
 #ifdef Q_OS_WIN
@@ -190,11 +191,22 @@ voidpf ZCALLBACK OpenZipFile(voidpf, const void *filename, int mode) {
 	if (!file->open(QIODevice::ReadOnly)) {
 		return nullptr;
 	}
-	return file.release();
+	return static_cast<QIODevice*>(file.release());
+}
+
+voidpf ZCALLBACK OpenZipBytes(voidpf, const void *data, int mode) {
+	if (!data || (mode & ZLIB_FILEFUNC_MODE_WRITE)) {
+		return nullptr;
+	}
+	auto buffer = std::make_unique<QBuffer>();
+	buffer->setData(*static_cast<const QByteArray*>(data));
+	return buffer->open(QIODevice::ReadOnly)
+		? static_cast<QIODevice*>(buffer.release())
+		: nullptr;
 }
 
 uLong ZCALLBACK ReadZipFile(voidpf, voidpf stream, void *buffer, uLong size) {
-	const auto file = static_cast<QFile*>(stream);
+	const auto file = static_cast<QIODevice*>(stream);
 	if (!file || !buffer) {
 		return 0;
 	}
@@ -207,7 +219,7 @@ uLong ZCALLBACK WriteZipFile(voidpf, voidpf, const void*, uLong) {
 }
 
 ZPOS64_T ZCALLBACK TellZipFile(voidpf, voidpf stream) {
-	const auto file = static_cast<QFile*>(stream);
+	const auto file = static_cast<QIODevice*>(stream);
 	const auto position = file ? file->pos() : -1;
 	return (position < 0) ? ZPOS64_T(-1) : ZPOS64_T(position);
 }
@@ -217,7 +229,7 @@ long ZCALLBACK SeekZipFile(
 		voidpf stream,
 		ZPOS64_T offset,
 		int origin) {
-	auto file = static_cast<QFile*>(stream);
+	auto file = static_cast<QIODevice*>(stream);
 	if (!file) {
 		return -1;
 	}
@@ -243,25 +255,26 @@ long ZCALLBACK SeekZipFile(
 }
 
 int ZCALLBACK CloseZipFile(voidpf, voidpf stream) {
-	delete static_cast<QFile*>(stream);
+	delete static_cast<QIODevice*>(stream);
 	return 0;
 }
 
 int ZCALLBACK ErrorZipFile(voidpf, voidpf stream) {
-	const auto file = static_cast<QFile*>(stream);
-	return !file || file->error() != QFileDevice::NoError;
+	const auto file = static_cast<QIODevice*>(stream);
+	const auto disk = qobject_cast<QFileDevice*>(file);
+	return !file || (disk && disk->error() != QFileDevice::NoError);
 }
 
-unzFile OpenZip(const QString &path) {
+unzFile OpenZip(const void *source, bool memory) {
 	auto functions = zlib_filefunc64_def();
-	functions.zopen64_file = OpenZipFile;
+	functions.zopen64_file = memory ? OpenZipBytes : OpenZipFile;
 	functions.zread_file = ReadZipFile;
 	functions.zwrite_file = WriteZipFile;
 	functions.ztell64_file = TellZipFile;
 	functions.zseek64_file = SeekZipFile;
 	functions.zclose_file = CloseZipFile;
 	functions.zerror_file = ErrorZipFile;
-	return unzOpen2_64(&path, &functions);
+	return unzOpen2_64(source, &functions);
 }
 
 bool ReadCurrentEntry(
@@ -313,15 +326,14 @@ bool ReadCurrentEntry(
 	return ok && quint64(result->size()) == info.uncompressed_size;
 }
 
-bool BuildArchiveIndex(const QString &path, Archive *archive, QString *error) {
-	const auto fileInfo = QFileInfo(path);
-	if (!fileInfo.isFile()
-		|| fileInfo.size() <= 0
-		|| fileInfo.size() > kMaxArchiveBytes) {
+bool IndexArchive(unzFile zip, qint64 size, Archive *archive, QString *error) {
+	if (size <= 0 || size > kMaxArchiveBytes) {
 		*error = ZipError(u"archive file size is outside the supported range."_q);
+		if (zip) {
+			unzClose(zip);
+		}
 		return false;
 	}
-	auto zip = OpenZip(fileInfo.absoluteFilePath());
 	if (!zip) {
 		*error = ZipError(u"file is not a readable ZIP archive."_q);
 		return false;
@@ -354,7 +366,7 @@ bool BuildArchiveIndex(const QString &path, Archive *archive, QString *error) {
 				0) != UNZ_OK
 			|| info.size_filename == 0
 			|| info.size_filename > 1024
-			|| info.compressed_size > quint64(fileInfo.size())
+			|| info.compressed_size > quint64(size)
 			|| info.uncompressed_size > kMaxEntryUnpacked) {
 			*error = ZipError(u"archive contains an invalid or oversized entry."_q);
 			return false;
@@ -454,6 +466,24 @@ bool BuildArchiveIndex(const QString &path, Archive *archive, QString *error) {
 	}
 	archive->pack.info.resources = archive->pack.icons.keys();
 	return true;
+}
+
+bool BuildArchiveIndex(const QString &path, Archive *archive, QString *error) {
+	const auto info = QFileInfo(path);
+	if (!info.isFile() || info.size() <= 0 || info.size() > kMaxArchiveBytes) {
+		*error = ZipError(u"archive file size is outside the supported range."_q);
+		return false;
+	}
+	const auto absolute = info.absoluteFilePath();
+	return IndexArchive(OpenZip(&absolute, false), info.size(), archive, error);
+}
+
+bool BuildArchiveIndex(const QByteArray &bytes, Archive *archive, QString *error) {
+	if (bytes.isEmpty() || bytes.size() > kMaxArchiveBytes) {
+		*error = ZipError(u"archive file size is outside the supported range."_q);
+		return false;
+	}
+	return IndexArchive(OpenZip(&bytes, true), bytes.size(), archive, error);
 }
 
 QByteArray MetadataBytes(const ParsedPack &pack) {
@@ -661,12 +691,17 @@ OperationResult Inspect(const QString &archivePath) {
 	return { .pack = archive.pack.info };
 }
 
-OperationResult Install(const QString &archivePath) {
+OperationResult Inspect(const QByteArray &bytes) {
 	auto archive = Archive();
 	auto error = QString();
-	if (!BuildArchiveIndex(archivePath, &archive, &error)) {
+	if (!BuildArchiveIndex(bytes, &archive, &error)) {
 		return { .error = std::move(error) };
 	}
+	return { .pack = archive.pack.info };
+}
+
+static OperationResult InstallArchive(Archive &archive) {
+	auto error = QString();
 	const auto parentPath = PacksDirectory();
 	if (!QDir().mkpath(parentPath)) {
 		return { .error = u"Icon pack storage directory could not be created."_q };
@@ -697,7 +732,10 @@ OperationResult Install(const QString &archivePath) {
 	}
 	if (!RenameSibling(staging, target)) {
 		if (hasOld) {
-			RenameSibling(backup, target);
+			if (!RenameSibling(backup, target)) {
+				QDir(staging).removeRecursively();
+				return { .error = u"Icon pack restoration failed. Backup: "_q + backup };
+			}
 		}
 		QDir(staging).removeRecursively();
 		return { .error = u"The new icon pack could not be installed."_q };
@@ -708,6 +746,24 @@ OperationResult Install(const QString &archivePath) {
 	ClearCache();
 	NotifyChanged();
 	return { .pack = archive.pack.info };
+}
+
+OperationResult Install(const QString &archivePath) {
+	auto archive = Archive();
+	auto error = QString();
+	if (!BuildArchiveIndex(archivePath, &archive, &error)) {
+		return { .error = std::move(error) };
+	}
+	return InstallArchive(archive);
+}
+
+OperationResult Install(const QByteArray &bytes) {
+	auto archive = Archive();
+	auto error = QString();
+	if (!BuildArchiveIndex(bytes, &archive, &error)) {
+		return { .error = std::move(error) };
+	}
+	return InstallArchive(archive);
 }
 
 std::vector<PackInfo> Installed() {
@@ -788,7 +844,7 @@ bool Remove(const QString &id) {
 		return true;
 	}
 	auto pack = ParsedPack();
-	if (!LoadInstalledPack(id, &pack)) {
+	if (!LoadInstalledPack(id, &pack, false)) {
 		return false;
 	}
 	const auto backup = target + u".remove-"_q
@@ -816,6 +872,7 @@ QImage Resolve(const QString &resourceName, QSize targetSize) {
 	const auto key = resourceName.toCaseFolded();
 	const auto cacheSize = targetSize.isEmpty() ? QSize(96, 96) : targetSize;
 	RegistryEntry resolved;
+	auto generation = quint64();
 	{
 		const auto lock = QMutexLocker(&CacheMutex);
 		EnsureRegistry();
@@ -830,6 +887,7 @@ QImage Resolve(const QString &resourceName, QSize targetSize) {
 			return {};
 		}
 		resolved = found.value();
+		generation = CacheGeneration;
 	}
 	const auto packRoot = QFileInfo(PackDirectory(resolved.packId)).canonicalFilePath();
 	const auto path = QFileInfo(
@@ -846,6 +904,9 @@ QImage Resolve(const QString &resourceName, QSize targetSize) {
 	}
 	{
 		const auto lock = QMutexLocker(&CacheMutex);
+		if (generation != CacheGeneration) {
+			return {};
+		}
 		auto imageCacheBytes = qint64(0);
 		for (const auto &entry : ImageCache) {
 			imageCacheBytes += entry.image.sizeInBytes();
@@ -890,6 +951,7 @@ void ClearCache() {
 	ImageCache.clear();
 	ActiveResourceFiles.clear();
 	RegistryReady = false;
+	++CacheGeneration;
 }
 
 rpl::producer<> Changes() {

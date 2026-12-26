@@ -100,11 +100,15 @@ func Execute(ctx context.Context, archive *zip.Reader, c Command, language strin
 	if err := Install(ctx, archive, options); err != nil {
 		return err
 	}
-	if err := Integrate(c.Root, BundleVersion(archive), language); err != nil {
+	root, err := installRoot(c.Root, false)
+	if err != nil {
+		return err
+	}
+	if err := Integrate(root, BundleVersion(archive), language); err != nil {
 		return fmt.Errorf("files installed, integration failed: %w", err)
 	}
 	if c.Restart {
-		if err := Launch(c.Root); err != nil {
+		if err := Launch(root); err != nil {
 			return fmt.Errorf("launch client: %w", err)
 		}
 	}

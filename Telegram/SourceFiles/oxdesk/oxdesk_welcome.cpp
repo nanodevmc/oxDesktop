@@ -502,8 +502,17 @@ void ShowSponsorBox(
 					? currentPeer->asChannel()
 					: nullptr;
 				if (session && target) {
-					session->api().joinChannel(target);
-					base::call_delayed(600, session, [=] {
+					session->api().joinChannel(target, ApiWrap::JoinChannelMode::Chats, [=] {
+						Config::Instance().setBool(u"sponsor_subscribed"_q, true);
+						if (const auto strongController = weakController.get()) {
+							strongController->showToast(
+								tr::lng_oxd_sponsor_success(tr::now));
+						}
+						if (const auto strongBox = boxWeak.data()) {
+							base::call_delayed(0, strongBox, [=] {
+								strongBox->closeBox();
+							});
+						}
 						const auto loaded = session->data().peerLoaded(channelId);
 						const auto ch = loaded ? loaded->asChannel() : nullptr;
 						if (!ch || !ch->amIn()) {
@@ -528,20 +537,9 @@ void ShowSponsorBox(
 						}).send();
 					});
 				}
-
-				Config::Instance().setBool(u"sponsor_subscribed"_q, true);
-				if (const auto strongController = weakController.get()) {
-					strongController->showToast(
-						tr::lng_oxd_sponsor_success(tr::now));
-				}
-				if (const auto strongBox = boxWeak.data()) {
-					base::call_delayed(0, strongBox, [=] {
-						strongBox->closeBox();
-					});
-				}
 			});
 		box->addTopButton(st::boxTitleClose, [=] {
-			Config::Instance().setBool(u"sponsor_subscribed"_q, true);
+			Config::Instance().setBool(u"sponsor_prompt_dismissed"_q, true);
 			if (const auto strongBox = boxWeak.data()) {
 				base::call_delayed(0, strongBox, [=] {
 					strongBox->closeBox();
@@ -552,7 +550,7 @@ void ShowSponsorBox(
 }
 
 void CheckSponsorChannel(not_null<Window::SessionController*> controller) {
-	if (Bool(u"sponsor_subscribed"_q)) {
+	if (Bool(u"sponsor_subscribed"_q) || Bool(u"sponsor_prompt_dismissed"_q)) {
 		return;
 	}
 	const auto weakController = base::make_weak(controller);

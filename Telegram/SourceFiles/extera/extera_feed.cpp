@@ -1,6 +1,7 @@
 #include "extera/extera_feed.h"
 
 #include "apiwrap.h"
+#include "base/call_delayed.h"
 #include "data/data_changes.h"
 #include "data/data_channel.h"
 #include "data/data_folder.h"
@@ -237,10 +238,10 @@ void CollectChannels(
 	for (const auto &history : channels) {
 		auto added = false;
 		auto count = 0;
-		for (const auto &block : history->blocks) {
-			for (const auto &view : block->messages) {
-				if (GoodPost(view->data())) {
-					items.push_back(view->data());
+		for (auto block = history->blocks.rbegin(); block != history->blocks.rend(); ++block) {
+			for (auto view = (*block)->messages.rbegin(); view != (*block)->messages.rend(); ++view) {
+				if (GoodPost((*view)->data())) {
+					items.push_back((*view)->data());
 					added = true;
 					if (++count >= kPerChannel) {
 						break;
@@ -266,10 +267,13 @@ void CollectChannels(
 			}
 		}
 	}
-	ranges::sort(items, ranges::less(), [](not_null<HistoryItem*> item) {
-		return item->date();
+	std::sort(begin(items), end(items), [](auto a, auto b) {
+		return std::less<HistoryItem*>()(a.get(), b.get());
 	});
-	items.erase(ranges::unique(items), end(items));
+	items.erase(std::unique(begin(items), end(items)), end(items));
+	ranges::sort(items, ranges::less(), [](not_null<HistoryItem*> item) {
+		return item->position();
+	});
 	if (int(items.size()) > kMaxPosts) {
 		items.erase(begin(items), end(items) - kMaxPosts);
 	}
@@ -289,11 +293,12 @@ void CollectChannels(
 	return result;
 }
 
-void Request(
+void RequestBatch(
 		not_null<Main::Session*> session,
-		const std::vector<not_null<History*>> &channels,
+		std::shared_ptr<const std::vector<not_null<History*>>> channels,
+		int offset,
 		const Fn<void()>& done) {
-	const auto count = std::min(int(channels.size()), kMaxChannels);
+	const auto count = std::min(int(channels->size()) - offset, kMaxChannels);
 	if (!count) {
 		done();
 		return;
@@ -301,11 +306,15 @@ void Request(
 	const auto left = std::make_shared<int>(count);
 	const auto finish = [=] {
 		if (!--*left) {
-			done();
+			if (offset + count < int(channels->size())) {
+				RequestBatch(session, channels, offset + count, done);
+			} else {
+				done();
+			}
 		}
 	};
 	for (auto i = 0; i != count; ++i) {
-		const auto history = channels[i];
+		const auto history = (*channels)[offset + i];
 		const auto received = [=](const MTPmessages_Messages &result) {
 			const auto owner = &session->data();
 			result.match([](const MTPDmessages_messagesNotModified &) {
@@ -349,6 +358,16 @@ void Request(
 			)).done(received).fail(finish).send();
 		}
 	}
+}
+
+void Request(
+		not_null<Main::Session*> session,
+		const std::vector<not_null<History*>> &channels,
+		const Fn<void()>& done) {
+	RequestBatch(session,
+		std::make_shared<const std::vector<not_null<History*>>>(channels),
+		0,
+		done);
 }
 
 
@@ -549,6 +568,7 @@ private:
 	void updateControlsGeometry();
 	void updateInnerVisibleArea();
 	void refresh();
+	void scheduleReload();
 
 	const not_null<Data::Session*> _owner;
 	std::shared_ptr<Ui::ChatTheme> _theme;
@@ -568,6 +588,7 @@ private:
 	Ui::IconButton *_menuToggle = nullptr;
 	rpl::event_stream<> _refreshes;
 	bool _skipScrollEvent = false;
+	bool _reloadScheduled = false;
 
 };
 
@@ -808,12 +829,16 @@ void FeedWidget::setupTabs() {
 	}, _tabs->lifetime());
 	Config::Instance().changes(
 	) | rpl::filter([](const QString &key) {
-		return key == u"feed_categories"_q || key == u"feed_category"_q;
+		return key == u"feed_categories"_q
+			|| key == u"feed_category"_q
+			|| key == u"feed_hidden"_q
+			|| key == u"feed_include_archived"_q;
 	}) | rpl::on_next([=] {
 		rebuildTexts();
 		updateControlsGeometry();
 		_tabs->update();
 		_topBar->update();
+		scheduleReload();
 	}, _tabs->lifetime());
 	rebuildTexts();
 }
@@ -877,6 +902,23 @@ void FeedWidget::showMenu() {
 
 void FeedWidget::refresh() {
 	_refreshes.fire({});
+}
+
+void FeedWidget::scheduleReload() {
+	if (_reloadScheduled) {
+		return;
+	}
+	_reloadScheduled = true;
+	base::call_delayed(0, this, [=] {
+		_reloadScheduled = false;
+		refresh();
+		const auto weak = base::make_weak(this);
+		Request(&controller()->session(), FeedChannels(_owner), [=] {
+			if (weak) {
+				refresh();
+			}
+		});
+	});
 }
 
 rpl::producer<Data::MessagesSlice> FeedWidget::listSource(

@@ -43,6 +43,14 @@ func DefaultRoot() string {
 }
 
 func EnsureClientClosed(root string) error {
+	absolute, err := filepath.Abs(root)
+	if err != nil {
+		return err
+	}
+	if resolved, err := filepath.EvalSymlinks(absolute); err == nil {
+		absolute = resolved
+	}
+	target := filepath.Join(absolute, "oxDesktop.exe")
 	snapshot, err := windows.CreateToolhelp32Snapshot(windows.TH32CS_SNAPPROCESS, 0)
 	if err != nil {
 		return err
@@ -52,7 +60,18 @@ func EnsureClientClosed(root string) error {
 	err = windows.Process32First(snapshot, &entry)
 	for err == nil {
 		if strings.EqualFold(windows.UTF16ToString(entry.ExeFile[:]), "oxDesktop.exe") {
-			return fmt.Errorf("close oxDesktop before continuing")
+			process, openErr := windows.OpenProcess(
+				windows.PROCESS_QUERY_LIMITED_INFORMATION, false, entry.ProcessID)
+			if openErr == nil {
+				var path [32768]uint16
+				size := uint32(len(path))
+				queryErr := windows.QueryFullProcessImageName(process, 0, &path[0], &size)
+				windows.CloseHandle(process)
+				if queryErr == nil && strings.EqualFold(
+					filepath.Clean(windows.UTF16ToString(path[:size])), target) {
+					return fmt.Errorf("close oxDesktop before continuing")
+				}
+			}
 		}
 		err = windows.Process32Next(snapshot, &entry)
 	}
@@ -101,7 +120,7 @@ func Integrate(root, version, language string) error {
 			}
 		}
 		shortcut := filepath.Join(dir, "oxDesktop.lnk")
-		if data, err := os.ReadFile(shortcut); err == nil && shortcutContainsPath(data, root) {
+		if shortcutTargetsRoot(shortcut, root) {
 			continue
 		}
 		if err := createShortcut(shortcut, filepath.Join(root, "oxDesktop.exe"), root); err != nil {
@@ -203,7 +222,7 @@ func RemoveIntegration(root string) error {
 				dir = filepath.Join(dir, "oxDesktop")
 			}
 			name := filepath.Join(dir, "oxDesktop.lnk")
-			if data, err := os.ReadFile(name); err == nil && shortcutContainsPath(data, root) {
+			if shortcutTargetsRoot(name, root) {
 				os.Remove(name)
 			}
 			if location == windows.FOLDERID_Programs {
@@ -214,38 +233,39 @@ func RemoveIntegration(root string) error {
 	return registry.DeleteKey(registry.CURRENT_USER, uninstallKey)
 }
 
-func shortcutContainsPath(data []byte, root string) bool {
-	wide, err := windows.UTF16FromString(strings.ToLower(root))
-	if err != nil {
+func shortcutTargetsRoot(name, root string) bool {
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+	ole := windows.NewLazySystemDLL("ole32.dll")
+	hr, _, _ := ole.NewProc("CoInitializeEx").Call(0, 2)
+	if int32(hr) < 0 {
 		return false
 	}
-	needle := make([]byte, 0, (len(wide)-1)*2)
-	for _, c := range wide[:len(wide)-1] {
-		needle = append(needle, byte(c), byte(c>>8))
+	defer ole.NewProc("CoUninitialize").Call()
+	cls, _ := windows.GUIDFromString("{00021401-0000-0000-C000-000000000046}")
+	linkID, _ := windows.GUIDFromString("{000214F9-0000-0000-C000-000000000046}")
+	persistID, _ := windows.GUIDFromString("{0000010B-0000-0000-C000-000000000046}")
+	var link, persist *comObject
+	hr, _, _ = ole.NewProc("CoCreateInstance").Call(uintptr(unsafe.Pointer(&cls)), 0, 1, uintptr(unsafe.Pointer(&linkID)), uintptr(unsafe.Pointer(&link)))
+	if int32(hr) < 0 {
+		return false
 	}
-	return strings.Contains(strings.ToLower(string(data)), strings.ToLower(root)) || bytesContainsFoldUTF16(data, needle)
-}
-
-func bytesContainsFoldUTF16(data, lower []byte) bool {
-	for i := 0; i+len(lower) <= len(data); i++ {
-		match := true
-		for j := 0; j < len(lower); j += 2 {
-			a, b := data[i+j], data[i+j+1]
-			if b == 0 && a >= 'A' && a <= 'Z' {
-				a += 'a' - 'A'
-			}
-			if a != lower[j] || b != lower[j+1] {
-				match = false
-				break
-			}
-		}
-		if match {
-			return true
-		}
+	defer comCall(link, 2)
+	if comCall(link, 0, uintptr(unsafe.Pointer(&persistID)), uintptr(unsafe.Pointer(&persist))) != nil {
+		return false
 	}
-	return false
+	defer comCall(persist, 2)
+	nameW, err := windows.UTF16PtrFromString(name)
+	if err != nil || comCall(persist, 5, uintptr(unsafe.Pointer(nameW)), 0) != nil {
+		return false
+	}
+	var target [32768]uint16
+	if comCall(link, 3, uintptr(unsafe.Pointer(&target[0])), uintptr(len(target)), 0, 4) != nil {
+		return false
+	}
+	return strings.EqualFold(filepath.Clean(filepath.Dir(windows.UTF16ToString(target[:]))), filepath.Clean(root)) &&
+		strings.EqualFold(filepath.Base(windows.UTF16ToString(target[:])), "oxDesktop.exe")
 }
-
 func removeUninstallerAfterExit(root string) error {
 	quote := func(s string) string { return "'" + strings.ReplaceAll(s, "'", "''") + "'" }
 	script := fmt.Sprintf(

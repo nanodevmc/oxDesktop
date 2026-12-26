@@ -726,26 +726,19 @@ void FilterZalgo(TextWithEntities &textWithEntities) {
 		const auto len = int(match.capturedLength());
 		textWithEntities.text.remove(start, len);
 		for (auto &entity : textWithEntities.entities) {
-			if (entity.offset() >= start + len) {
-				entity = EntityInText(
-					entity.type(),
-					entity.offset() - len,
-					entity.length(),
-					entity.data());
-			} else if (entity.offset() >= start) {
-				entity = EntityInText(
-					entity.type(),
-					start,
-					std::max(0, entity.length() - (start + len - entity.offset())),
-					entity.data());
-			} else if (entity.offset() + entity.length() > start) {
-				entity = EntityInText(
-					entity.type(),
-					entity.offset(),
-					std::max(0, entity.length() - len),
-					entity.data());
-			}
+			const auto adjust = [=](int position) {
+				return position <= start
+					? position
+					: std::max(start, position - len);
+			};
+			const auto from = adjust(entity.offset());
+			const auto till = adjust(entity.offset() + entity.length());
+			entity = EntityInText(entity.type(), from, till - from, entity.data());
 		}
+		textWithEntities.entities.erase(ranges::remove_if(
+			textWithEntities.entities,
+			[](const EntityInText &entity) { return !entity.length(); }),
+			end(textWithEntities.entities));
 		match = pattern.match(textWithEntities.text, start);
 	}
 }

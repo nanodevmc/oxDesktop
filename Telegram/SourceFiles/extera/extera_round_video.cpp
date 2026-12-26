@@ -18,6 +18,7 @@
 
 extern "C" {
 #include <libavutil/audio_fifo.h>
+#include <libavutil/samplefmt.h>
 #include <libswresample/swresample.h>
 #include <libswscale/swscale.h>
 
@@ -60,7 +61,7 @@ private:
 		AVFrame *frame);
 	void writeVideo(not_null<AVFrame*> frame, QRectF crop);
 	void writeAudio(not_null<AVFrame*> frame);
-	void drainAudio();
+	void drainAudio(bool final = false);
 
 	FFmpeg::ReadFileWrap _input;
 	FFmpeg::FormatPointer _format;
@@ -85,6 +86,8 @@ private:
 	int64_t _videoStart = AV_NOPTS_VALUE;
 	crl::time _duration = 0;
 	bool _finished = false;
+	bool _failed = false;
+	bool _readError = false;
 
 };
 
@@ -151,7 +154,11 @@ bool Transcoder::valid() const {
 }
 
 bool Transcoder::readPacket(FFmpeg::Packet &packet) {
-	return av_read_frame(_format.get(), &packet.fields()) >= 0;
+	const auto result = av_read_frame(_format.get(), &packet.fields());
+	if (result < 0 && result != AVERROR_EOF) {
+		_readError = true;
+	}
+	return result >= 0;
 }
 
 QImage Transcoder::toImage(not_null<AVFrame*> frame) {
@@ -166,6 +173,9 @@ QImage Transcoder::toImage(not_null<AVFrame*> frame) {
 		return QImage();
 	}
 	auto image = QImage(size, QImage::Format_ARGB32);
+	if (image.isNull()) {
+		return {};
+	}
 	uint8_t *data[AV_NUM_DATA_POINTERS] = { image.bits() };
 	int linesize[AV_NUM_DATA_POINTERS] = { int(image.bytesPerLine()) };
 	sws_scale(
@@ -214,7 +224,7 @@ bool Transcoder::initOutput() {
 		return false;
 	}
 	if (_audioIndex >= 0 && !initAudioEncoder()) {
-		_audioIndex = -1;
+		return false;
 	}
 	return avformat_write_header(_result.get(), nullptr) >= 0;
 }
@@ -302,16 +312,20 @@ bool Transcoder::encode(
 		return false;
 	}
 	auto packet = FFmpeg::Packet();
-	while (avcodec_receive_packet(codec, &packet.fields()) >= 0) {
+	auto result = 0;
+	while ((result = avcodec_receive_packet(codec, &packet.fields())) >= 0) {
 		av_packet_rescale_ts(
 			&packet.fields(),
 			codec->time_base,
 			stream->time_base);
 		packet.fields().stream_index = stream->index;
-		av_interleaved_write_frame(_result.get(), &packet.fields());
+		const auto written = av_interleaved_write_frame(_result.get(), &packet.fields());
 		av_packet_unref(&packet.fields());
+		if (written < 0) {
+			return false;
+		}
 	}
-	return true;
+	return result == AVERROR(EAGAIN) || result == AVERROR_EOF;
 }
 
 void Transcoder::writeVideo(not_null<AVFrame*> frame, QRectF crop) {
@@ -370,13 +384,22 @@ void Transcoder::writeVideo(not_null<AVFrame*> frame, QRectF crop) {
 		_videoFrame->linesize);
 	_videoFrame->pts = time * 1000;
 	_duration = std::max(_duration, time);
-	encode(_videoEncoder.get(), _videoStream, _videoFrame.get());
+	if (!encode(_videoEncoder.get(), _videoStream, _videoFrame.get())) {
+		_failed = true;
+	}
 }
 
 void Transcoder::writeAudio(not_null<AVFrame*> frame) {
 	if (_audioPts >= kMaxDuration * kAudioFrequency / 1000) {
 		return;
 	}
+	const auto audioStream = _format->streams[_audioIndex];
+	const auto videoStream = _format->streams[_videoIndex];
+	const auto videoStart = (_videoStart != AV_NOPTS_VALUE)
+		? _videoStart
+		: videoStream->start_time;
+	const auto audioTime = frame->best_effort_timestamp;
+	const auto delay = swr_get_delay(_resampler.get(), kAudioFrequency);
 	const auto count = swr_get_out_samples(_resampler.get(), frame->nb_samples);
 	if (count <= 0) {
 		return;
@@ -389,29 +412,79 @@ void Transcoder::writeAudio(not_null<AVFrame*> frame) {
 		count,
 		(const uint8_t**)frame->extended_data,
 		frame->nb_samples);
-	if (converted <= 0) {
+	if (converted < 0) {
+		_failed = true;
+		return;
+	} else if (!converted) {
 		return;
 	}
-	void *write[] = { buffer.data() };
-	av_audio_fifo_write(_fifo, write, converted);
+	auto skip = 0;
+	if (audioTime != AV_NOPTS_VALUE && videoStart != AV_NOPTS_VALUE) {
+		const auto position = av_rescale_q(audioTime, audioStream->time_base,
+			AVRational{ 1, kAudioFrequency })
+			- av_rescale_q(videoStart, videoStream->time_base,
+				AVRational{ 1, kAudioFrequency })
+			- delay;
+		const auto expected = _audioPts + av_audio_fifo_size(_fifo);
+		const auto difference = position - expected;
+		if (difference > kAudioFrequency / 1000) {
+			auto silence = std::vector<float>(kAudioFrequency, 0.f);
+			auto remaining = std::min<int64_t>(
+				difference,
+				kMaxDuration * kAudioFrequency / 1000 - expected);
+			while (remaining > 0) {
+				const auto amount = int(std::min<int64_t>(remaining, silence.size()));
+				void *data[] = { silence.data() };
+				if (av_audio_fifo_write(_fifo, data, amount) != amount) {
+					_failed = true;
+					return;
+				}
+				remaining -= amount;
+			}
+		} else if (difference < -kAudioFrequency / 1000) {
+			skip = int(std::min<int64_t>(-difference, converted));
+		}
+	}
+	void *write[] = { buffer.data() + skip };
+	if (av_audio_fifo_write(_fifo, write, converted - skip) != converted - skip) {
+		_failed = true;
+		return;
+	}
 	drainAudio();
 }
 
-void Transcoder::drainAudio() {
+void Transcoder::drainAudio(bool final) {
 	const auto size = _audioEncoder->frame_size;
-	while (av_audio_fifo_size(_fifo) >= size) {
+	if (size <= 0) {
+		_failed = true;
+		return;
+	}
+	while (av_audio_fifo_size(_fifo) >= size
+		|| (final && av_audio_fifo_size(_fifo) > 0)) {
 		auto frame = FFmpeg::MakeFramePointer();
 		frame->nb_samples = size;
 		frame->format = _audioEncoder->sample_fmt;
 		frame->sample_rate = _audioEncoder->sample_rate;
 		av_channel_layout_copy(&frame->ch_layout, &_audioEncoder->ch_layout);
 		if (av_frame_get_buffer(frame.get(), 0) < 0) {
+			_failed = true;
 			return;
 		}
-		av_audio_fifo_read(_fifo, (void**)frame->data, size);
+		const auto count = std::min(size, av_audio_fifo_size(_fifo));
+		if (av_audio_fifo_read(_fifo, (void**)frame->data, count) != count) {
+			_failed = true;
+			return;
+		}
+		if (count < size) {
+			av_samples_set_silence(frame->data, count, size - count, 1,
+				_audioEncoder->sample_fmt);
+		}
 		frame->pts = _audioPts;
 		_audioPts += size;
-		encode(_audioEncoder.get(), _audioStream, frame.get());
+		if (!encode(_audioEncoder.get(), _audioStream, frame.get())) {
+			_failed = true;
+			return;
+		}
 	}
 }
 
@@ -421,37 +494,75 @@ Result Transcoder::run(QRectF crop) {
 	}
 	auto frame = FFmpeg::MakeFramePointer();
 	auto packet = FFmpeg::Packet();
-	while (!_finished && readPacket(packet)) {
+	while (!_finished && !_failed && readPacket(packet)) {
 		const auto index = packet.fields().stream_index;
 		if (index == _videoIndex) {
-			if (avcodec_send_packet(
-					_videoDecoder.get(),
-					&packet.fields()) >= 0) {
-				while (!_finished
-					&& avcodec_receive_frame(
-						_videoDecoder.get(),
-						frame.get()) >= 0) {
-					writeVideo(frame.get(), crop);
-				}
+			if (avcodec_send_packet(_videoDecoder.get(), &packet.fields()) < 0) {
+				return {};
+			}
+			auto status = 0;
+			while (!_finished
+				&& (status = avcodec_receive_frame(_videoDecoder.get(), frame.get())) >= 0) {
+				writeVideo(frame.get(), crop);
+			}
+			if (!_finished && status != AVERROR(EAGAIN) && status != AVERROR_EOF) {
+				return {};
 			}
 		} else if (index == _audioIndex && _audioEncoder) {
-			if (avcodec_send_packet(
-					_audioDecoder.get(),
-					&packet.fields()) >= 0) {
-				while (avcodec_receive_frame(
-						_audioDecoder.get(),
-						frame.get()) >= 0) {
-					writeAudio(frame.get());
-				}
+			if (avcodec_send_packet(_audioDecoder.get(), &packet.fields()) < 0) {
+				return {};
+			}
+			auto status = 0;
+			while ((status = avcodec_receive_frame(_audioDecoder.get(), frame.get())) >= 0) {
+				writeAudio(frame.get());
+			}
+			if (status != AVERROR(EAGAIN) && status != AVERROR_EOF) {
+				return {};
 			}
 		}
 		av_packet_unref(&packet.fields());
 	}
-	encode(_videoEncoder.get(), _videoStream, nullptr);
-	if (_audioEncoder) {
-		encode(_audioEncoder.get(), _audioStream, nullptr);
+	if (_readError || _failed) {
+		return {};
 	}
-	av_write_trailer(_result.get());
+	if (!_finished) {
+		if (avcodec_send_packet(_videoDecoder.get(), nullptr) < 0) {
+			return {};
+		}
+		while (!_finished && avcodec_receive_frame(_videoDecoder.get(), frame.get()) >= 0) {
+			writeVideo(frame.get(), crop);
+		}
+	}
+	if (_audioEncoder) {
+		if (avcodec_send_packet(_audioDecoder.get(), nullptr) < 0) {
+			return {};
+		}
+		while (avcodec_receive_frame(_audioDecoder.get(), frame.get()) >= 0) {
+			writeAudio(frame.get());
+		}
+		auto buffer = std::vector<float>(4096);
+		uint8_t *out[] = { reinterpret_cast<uint8_t*>(buffer.data()) };
+		while (true) {
+			const auto count = swr_convert(_resampler.get(), out, int(buffer.size()), nullptr, 0);
+			if (count < 0) {
+				return {};
+			} else if (!count) {
+				break;
+			}
+			void *data[] = { buffer.data() };
+			if (av_audio_fifo_write(_fifo, data, count) != count) {
+				return {};
+			}
+			drainAudio();
+		}
+		drainAudio(true);
+	}
+	if (_failed
+		|| !encode(_videoEncoder.get(), _videoStream, nullptr)
+		|| (_audioEncoder && !encode(_audioEncoder.get(), _audioStream, nullptr))
+		|| av_write_trailer(_result.get()) < 0) {
+		return {};
+	}
 	if (_fifo) {
 		av_audio_fifo_free(_fifo);
 		_fifo = nullptr;
@@ -625,13 +736,21 @@ void ShowForPath(
 		not_null<Window::SessionController*> controller,
 		const QString &path,
 		const Api::SendAction &action) {
-	auto transcoder = Transcoder(path);
-	const auto frame = transcoder.firstFrame();
-	if (frame.isNull()) {
-		controller->showToast(tr::lng_oxd_round_video_failed(tr::now));
-		return;
-	}
-	ShowCropBox(controller, path, frame, action);
+	const auto weak = base::make_weak(controller);
+	crl::async([=] {
+		auto transcoder = Transcoder(path);
+		auto frame = transcoder.firstFrame();
+		crl::on_main([=, frame = std::move(frame)] {
+			const auto strong = weak.get();
+			if (!strong) {
+				return;
+			} else if (frame.isNull()) {
+				strong->showToast(tr::lng_oxd_round_video_failed(tr::now));
+				return;
+			}
+			ShowCropBox(strong, path, frame, action);
+		});
+	});
 }
 
 } // namespace Extera::RoundVideo
