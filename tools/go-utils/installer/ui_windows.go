@@ -125,8 +125,8 @@ func (s *dialogState) chooseOptions(hwnd uintptr) {
 		s.menuIcon(menu, 2, iconCheck),
 		s.menuIcon(menu, 3, iconRepair),
 		s.menuIcon(menu, 4, iconLanguage),
-		s.menuIcon(menu, 6, iconExternal),
-		s.menuIcon(menu, 7, iconExternal),
+		s.brandMenuIcon(menu, 6, githubMark),
+		s.brandMenuIcon(menu, 7, telegramMark),
 	}
 	defer func() {
 		for _, cleanup := range cleanups {
