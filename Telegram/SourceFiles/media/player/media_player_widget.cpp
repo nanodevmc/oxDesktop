@@ -285,9 +285,6 @@ void Widget::setupRightControls() {
 	const auto raw = rightControls();
 	raw->paintRequest(
 	) | rpl::on_next([=](QRect clip) {
-		if (Extera::MaterialPlayer()) {
-			return;
-		}
 		auto p = QPainter(raw);
 		const auto &icon = st::mediaPlayerControlsFade;
 		const auto fade = QRect(0, 0, icon.width(), raw->height());
@@ -462,25 +459,9 @@ void Widget::updateControlsWrapVisibility() {
 void Widget::paintEvent(QPaintEvent *e) {
 	auto fill = e->rect().intersected(
 		QRect(0, 0, width(), st::mediaPlayerHeight + st::lineWidth));
-	if (!fill.isEmpty() && Extera::MaterialPlayer()) {
-		Window::SectionWidget::PaintBackground(
-			_controller,
-			_controller->currentChatTheme(),
-			this,
-			fill);
-	}
 	auto p = QPainter(this);
 	if (!fill.isEmpty()) {
-		if (Extera::MaterialPlayer()) {
-			Window::SectionWidget::PaintBlurredBackdrop(
-				p,
-				_controller,
-				this,
-				fill);
-		}
-		if (!Extera::MaterialPlayer()) {
-			p.fillRect(fill, st::mediaPlayerBg);
-		}
+		p.fillRect(fill, st::mediaPlayerBg);
 		if (Ui::MaterialDesign() && Ui::MaterialMenus()) {
 			const auto inset = st::mediaPlayerPadding / 2;
 			const auto surface = QRectF(0, 0, width(), st::mediaPlayerHeight)
@@ -489,17 +470,9 @@ void Widget::paintEvent(QPaintEvent *e) {
 			p.save();
 			p.setRenderHint(QPainter::Antialiasing);
 			p.setPen(Qt::NoPen);
-			auto color = st::windowBgOver->c;
-			if (Extera::MaterialPlayer()) {
-				color.setAlpha(215);
-			}
-			p.setBrush(color);
+			p.setBrush(st::windowBgOver);
 			p.drawRoundedRect(surface, radius, radius);
 			p.restore();
-			if (Extera::MaterialPlayer()) {
-				Extera::PaintMaterialWash(p, surface, radius,
-					st::windowActiveTextFg->c);
-			}
 		}
 	}
 }

@@ -169,10 +169,6 @@ void Panel::paintEvent(QPaintEvent *e) {
 		| RectPart::Top;
 	Ui::Shadow::paint(p, shadowedRect, width(), st::roundShadowRadius8px, shadowedSides);
 	Ui::FillRoundRect(p, shadowedRect, st::menuBg, Ui::MenuCorners);
-	if (Extera::MaterialPlayer()) {
-		Extera::PaintMaterialWash(p, shadowedRect,
-			st::mediaPlayerPanelMarginLeft, st::windowActiveTextFg->c);
-	}
 }
 
 void Panel::enterEventHook(QEnterEvent *e) {
