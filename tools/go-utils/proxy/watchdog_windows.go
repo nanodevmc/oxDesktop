@@ -11,6 +11,7 @@ func watchParent(ctx context.Context, pid uint32, cancel context.CancelFunc) {
 	}
 	handle, err := windows.OpenProcess(windows.SYNCHRONIZE, false, pid)
 	if err != nil {
+		cancel()
 		return
 	}
 	go func() {
@@ -18,6 +19,7 @@ func watchParent(ctx context.Context, pid uint32, cancel context.CancelFunc) {
 		for ctx.Err() == nil {
 			result, err := windows.WaitForSingleObject(handle, 2000)
 			if err != nil {
+				cancel()
 				return
 			}
 			if result == windows.WAIT_OBJECT_0 {

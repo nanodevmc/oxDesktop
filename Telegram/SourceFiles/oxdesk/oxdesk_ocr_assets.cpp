@@ -23,11 +23,13 @@
 #include <QtCore/QProcess>
 #include <QtCore/QSaveFile>
 #include <QtCore/QTemporaryDir>
+#include <QtCore/QTemporaryFile>
 #include <QtCore/QUrl>
 #include <QtNetwork/QNetworkAccessManager>
 #include <QtNetwork/QNetworkProxy>
 #include <QtNetwork/QNetworkReply>
 #include <QtNetwork/QNetworkRequest>
+#include <utility>
 
 #include <algorithm>
 #include <memory>
@@ -138,10 +140,9 @@ struct Component {
 	};
 	for (const auto &dir : candidates) {
 		QDir().mkpath(dir);
-		auto test = QFile(dir + u"/.write_test"_q);
-		if (test.open(QIODevice::WriteOnly)) {
+		auto test = QTemporaryFile(dir + u"/.write_test_XXXXXX"_q);
+		if (test.open()) {
 			test.close();
-			test.remove();
 			return dir;
 		}
 	}
@@ -150,6 +151,21 @@ struct Component {
 
 [[nodiscard]] QString TargetPath(const QString &relative) {
 	return RuntimeDir() + '/' + relative;
+}
+
+bool CopyAtomically(const QString &source, const QString &target) {
+	auto input = QFile(source);
+	auto output = QSaveFile(target);
+	if (!input.open(QIODevice::ReadOnly) || !output.open(QIODevice::WriteOnly)) {
+		return false;
+	}
+	while (!input.atEnd()) {
+		const auto chunk = input.read(1024 * 1024);
+		if (chunk.isEmpty() || output.write(chunk) != chunk.size()) {
+			return false;
+		}
+	}
+	return input.error() == QFile::NoError && output.commit();
 }
 
 [[nodiscard]] bool RuntimeInstalled() {
@@ -290,6 +306,9 @@ public:
 		finished = true;
 		downloading = false;
 		cleanupNetwork();
+		if (const auto current = std::exchange(manager, nullptr)) {
+			current->deleteLater();
+		}
 		if (status) {
 			status->setText(ok
 				? tr::lng_oxd_ocr_assets_done(tr::now)
@@ -350,10 +369,10 @@ public:
 			file = nullptr;
 		}
 		hash = nullptr;
-		if (reply) {
-			reply->abort();
-			reply->deleteLater();
-			reply = nullptr;
+		if (const auto current = std::exchange(reply, nullptr)) {
+			QObject::disconnect(current, nullptr, nullptr, nullptr);
+			current->abort();
+			current->deleteLater();
 		}
 		if (process) {
 			process->kill();
@@ -389,6 +408,7 @@ public:
 		updateLabels();
 
 		auto request = QNetworkRequest(QUrl(component.url));
+		request.setTransferTimeout(30000);
 		request.setAttribute(
 			QNetworkRequest::RedirectPolicyAttribute,
 			QNetworkRequest::NoLessSafeRedirectPolicy);
@@ -426,17 +446,18 @@ public:
 	void componentFinished() {
 		const auto component = components[index];
 		const auto reply = this->reply;
-		this->reply = nullptr;
 		if (!reply) {
 			finish(false);
 			return;
 		}
 		if (reply->error() != QNetworkReply::NoError) {
+			this->reply = nullptr;
 			reply->deleteLater();
 			finish(false);
 			return;
 		}
 		readChunk();
+		this->reply = nullptr;
 		reply->deleteLater();
 		if (!file) {
 			finish(false);
@@ -475,14 +496,16 @@ public:
 				finish(false);
 				return;
 			}
-			QFile::remove(target);
-			auto out = QFile(target);
+			auto out = QSaveFile(target);
 			if (!out.open(QIODevice::WriteOnly)) {
 				finish(false);
 				return;
 			}
-			out.write(keys.toUtf8());
-			out.close();
+			const auto bytes = keys.toUtf8();
+			if (out.write(bytes) != bytes.size() || !out.commit()) {
+				finish(false);
+				return;
+			}
 			QFile::remove(temporary);
 			advance();
 			return;
@@ -491,8 +514,7 @@ public:
 			extractRapid(component, temporary);
 			return;
 		}
-		QFile::remove(target);
-		if (!QFile::copy(temporary, target)) {
+		if (!CopyAtomically(temporary, target)) {
 			finish(false);
 			return;
 		}
@@ -511,9 +533,13 @@ public:
 		status->setText(tr::lng_oxd_ocr_assets_extracting(tr::now));
 		process = new QProcess(QCoreApplication::instance());
 		const auto weak = this->weak;
-		QObject::connect(process, &QProcess::finished, [weak, archive, extractDir] {
+		QObject::connect(process, &QProcess::finished, [weak, archive, extractDir](int code, QProcess::ExitStatus status) {
 			if (const auto self = weak.lock()) {
-				self->rapidExtracted(archive, extractDir);
+				if (code != 0 || status != QProcess::NormalExit) {
+					self->finish(false);
+				} else {
+					self->rapidExtracted(archive, extractDir);
+				}
 			}
 		});
 		QObject::connect(process, &QProcess::errorOccurred, [weak] {
@@ -566,8 +592,7 @@ public:
 		}
 		const auto target = TargetPath(u"RapidOcrOnnx.exe"_q);
 		QDir().mkpath(QFileInfo(target).absolutePath());
-		QFile::remove(target);
-		if (source.isEmpty() || !QFile::copy(source, target)) {
+		if (source.isEmpty() || !CopyAtomically(source, target)) {
 			finish(false);
 			return;
 		}

@@ -50,6 +50,7 @@ struct State {
 	QNetworkAccessManager *manager = nullptr;
 	QString partial;
 	bool waiting = false;
+	uint64 generation = 0;
 };
 
 State &Chat() {
@@ -144,6 +145,7 @@ State &Chat() {
 		const QByteArray &headerName,
 		const QByteArray &headerValue) {
 	auto request = QNetworkRequest(QUrl(url));
+	request.setTransferTimeout(30000);
 	request.setHeader(QNetworkRequest::ContentTypeHeader, u"application/json"_q);
 	request.setRawHeader(headerName, headerValue);
 	Extera::WsProxy::PrepareFrontedRequest(request);
@@ -346,7 +348,9 @@ void Request(
 			buffer->append(reply->readAll());
 			buffer->append('\n');
 			parse();
-			if (!text->isEmpty()) {
+			if (reply->error() != QNetworkReply::NoError) {
+				done(reply->errorString(), false);
+			} else if (!text->isEmpty()) {
 				done(text->trimmed(), true);
 			} else if (!error->isEmpty()) {
 				done(*error, false);
@@ -418,11 +422,15 @@ void FillMessages(not_null<Ui::VerticalLayout*> list) {
 
 } // namespace
 
-void TestAiConnection(
+namespace {
+
+void TestAiConnectionValues(
 		not_null<Window::SessionController*> controller,
-		bool openKeyBoxIfMissing) {
+		bool openKeyBoxIfMissing,
+		const QString &key,
+		const QString &endpointValue,
+		const QString &modelValue) {
 	const auto provider = Int(u"ai_chat_provider"_q);
-	const auto key = String(u"ai_chat_key"_q).trimmed();
 	if (key.isEmpty()) {
 		if (openKeyBoxIfMissing) {
 			ShowKeyBox(controller);
@@ -444,8 +452,8 @@ void TestAiConnection(
 	const auto testPrompt = u"\u044D\u0439, \u043F\u0440\u0438\u0432\u0435\u0442.\u044D\u0442\u043E \u0442\u0435\u0441\u0442\u043E\u0432\u043E\u0435 \u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u0435, \u043F\u043E\u0436\u0430\u043B\u0443\u0439\u0441\u0442\u0430 \u043D\u0430\u043F\u0438\u0448\u0438 \u0441\u043B\u043E\u0432\u043E OK \u043D\u0430 \u0430\u043D\u0433\u043B\u0438\u0439\u0441\u043A\u043E\u043C \u044F\u0437\u044B\u043A\u0435 \u0438 \u043D\u0438\u0447\u0435\u0433\u043E \u0431\u043E\u043B\u0435\u0435, \u0435\u0441\u043B\u0438 \u0445\u043E\u0442\u044C \u043E\u0434\u0438\u043D \u043F\u0440\u043E\u0431\u0435\u043B \u0431\u0443\u0434\u0435\u0442 \u043B\u0438\u0448\u043D\u0438\u043C \u043B\u0438\u0431\u043E \u0431\u0443\u043A\u0432\u0430 - \u0441\u0438\u0441\u0442\u0435\u043C\u0430 \u043F\u043E\u0441\u0447\u0438\u0442\u0430\u0435\u0442 \u0447\u0442\u043E \u0442\u044B \u043D\u0435 \u0440\u0430\u0431\u043E\u0442\u0430\u0435\u0448\u044C"_q;
 
 	if (provider >= 1) {
-		const auto endpoint = OpenAiEndpoint(provider);
-		const auto model = ModelName();
+		const auto endpoint = endpointValue.isEmpty() ? OpenAiEndpoint(provider) : endpointValue;
+		const auto model = modelValue.isEmpty() ? ModelName() : modelValue;
 		const auto request = MakeOpenAiRequest(endpoint, key);
 		const auto body = QJsonDocument(QJsonObject{
 			{ u"model"_q, model },
@@ -477,7 +485,7 @@ void TestAiConnection(
 	// Provider 0: Gemini
 	auto request = QNetworkRequest(QUrl(
 		u"https://generativelanguage.googleapis.com/v1beta/models/"_q
-		+ ModelName()
+		+ (modelValue.isEmpty() ? ModelName() : modelValue)
 		+ u":generateContent"_q));
 	request.setHeader(QNetworkRequest::ContentTypeHeader, u"application/json"_q);
 	request.setRawHeader("x-goog-api-key", key.toUtf8());
@@ -510,6 +518,19 @@ void TestAiConnection(
 			toast(tr::lng_oxd_ai_test_error(tr::now) + u"\n"_q + (text.isEmpty() ? (err.isEmpty() ? reply->errorString() : err) : text));
 		}
 	});
+}
+
+} // namespace
+
+void TestAiConnection(
+		not_null<Window::SessionController*> controller,
+		bool openKeyBoxIfMissing) {
+	TestAiConnectionValues(
+		controller,
+		openKeyBoxIfMissing,
+		String(u"ai_chat_key"_q).trimmed(),
+		OpenAiEndpoint(Int(u"ai_chat_provider"_q)),
+		ModelName());
 }
 
 void SetAiProvider(int provider) {
@@ -604,8 +625,12 @@ void ShowKeyBox(not_null<Window::SessionController*> controller) {
 			box->closeBox();
 		});
 		box->addButton(tr::lng_oxd_ai_test_button(), [=] {
-			saveFields();
-			TestAiConnection(controller, false);
+			TestAiConnectionValues(
+				controller,
+				false,
+				field->getLastText().trimmed(),
+				customUrlField->getLastText().trimmed(),
+				customModelField->getLastText().trimmed());
 		});
 		box->addButton(tr::lng_cancel(), [=] { box->closeBox(); });
 	}));
@@ -652,7 +677,11 @@ void ShowAiChat(not_null<Window::SessionController*> controller) {
 			const auto weak = base::make_weak(box.get());
 			const auto weakController = base::make_weak(controller);
 			Chat().partial = QString();
+			const auto generation = ++Chat().generation;
 			Request([=](const QString& answer, bool ok) {
+				if (generation != Chat().generation) {
+					return;
+				}
 				Chat().waiting = false;
 				Chat().partial = QString();
 				if (ok) {
@@ -669,6 +698,9 @@ void ShowAiChat(not_null<Window::SessionController*> controller) {
 					refresh();
 				}
 			}, [=](QString partial) {
+				if (generation != Chat().generation) {
+					return;
+				}
 				Chat().partial = std::move(partial);
 				if (weak) {
 					refresh();
@@ -678,6 +710,9 @@ void ShowAiChat(not_null<Window::SessionController*> controller) {
 		field->submits() | rpl::on_next(send, field->lifetime());
 		box->addButton(tr::lng_extera_ai_send(), send);
 		box->addLeftButton(tr::lng_extera_ai_clear(), [=] {
+			++Chat().generation;
+			Chat().waiting = false;
+			Chat().partial = QString();
 			Chat().history.clear();
 			refresh();
 		});

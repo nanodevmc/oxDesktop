@@ -37,7 +37,7 @@ void Render(
 		const QString &path,
 		int width,
 		const std::shared_ptr<std::atomic<bool>>& cancelled,
-		const Fn<void(int count)>& counted,
+		const Fn<void(int count, bool truncated)>& counted,
 		const Fn<void(Page page)>& rendered) {
 	crl::async([=] {
 		auto uninit = false;
@@ -77,12 +77,15 @@ void Render(
 			return;
 		}
 		auto count = 0;
+		auto truncated = false;
 		if (document) {
 			base::WinRT::Try([&] {
-				count = int(std::min(document.PageCount(), uint32_t(kMaxPages)));
+				const auto total = document.PageCount();
+				count = int(std::min(total, uint32_t(kMaxPages)));
+				truncated = total > uint32_t(kMaxPages);
 			});
 		}
-		crl::on_main([=] { counted(count); });
+		crl::on_main([=] { counted(count, truncated); });
 		if (!document || count <= 0) {
 			return;
 		}
@@ -172,7 +175,7 @@ void Show(
 		box->lifetime().add([=] {
 			cancelled->store(true, std::memory_order_relaxed);
 		});
-		Render(document.path, pageWidth * ratio, cancelled, [=](int count) {
+		Render(document.path, pageWidth * ratio, cancelled, [=](int count, bool truncated) {
 			if (!guard) {
 				return;
 			}
@@ -180,7 +183,11 @@ void Show(
 				status->setText(tr::lng_oxd_pdf_failed(tr::now));
 				return;
 			}
-			status->hide();
+			if (truncated) {
+				status->setText(u"Showing the first %1 pages."_q.arg(count));
+			} else {
+				status->hide();
+			}
 			state->images.resize(count);
 			for (auto i = 0; i != count; ++i) {
 				const auto page = content->add(
@@ -192,6 +199,8 @@ void Show(
 					const auto &image = state->images[i];
 					if (image.isNull()) {
 						p.fillRect(page->rect(), st::boxDividerBg);
+						p.setPen(st::windowSubTextFg->c);
+						p.drawText(page->rect(), Qt::AlignCenter, tr::lng_oxd_pdf_failed(tr::now));
 						return;
 					}
 					auto hq = PainterHighQualityEnabler(p);
