@@ -36,6 +36,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "data/data_ai_compose_tones.h"
 #include "data/data_changes.h"
 #include "data/data_download_manager.h"
+#include "data/data_emoji_statuses.h"
 #include "data/data_session.h"
 #include "data/data_stories.h"
 #include "data/data_story_drafts.h"
@@ -190,6 +191,8 @@ Session::Session(
 , _fastButtonsBots(std::make_unique<Support::FastButtonsBots>(this))
 , _saveSettingsTimer([=] { saveSettings(); }) {
 	Expects(_settings != nullptr);
+
+	_data->emojiStatuses().refreshDefault();
 
 	crl::on_main(this, [=] { _data->aiComposeTones().refresh(); });
 
