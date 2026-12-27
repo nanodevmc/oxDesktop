@@ -701,10 +701,39 @@ jobs:
           name: oxWsProxy-windows-build
           path: proxy-bin
 
+      - name: Find a compatible installed Go
+        id: installed_go
+        shell: pwsh
+        run: |
+          $candidates = @()
+          $command = Get-Command go.exe -ErrorAction SilentlyContinue
+          if ($command) { $candidates += $command.Source }
+          $toolCache = Join-Path $env:RUNNER_TOOL_CACHE 'go'
+          if (Test-Path -LiteralPath $toolCache) {
+            $candidates += Get-ChildItem -LiteralPath $toolCache -Directory | ForEach-Object {
+              Join-Path $_.FullName 'x64\bin\go.exe'
+            }
+          }
+          $env:GOTOOLCHAIN = 'local'
+          foreach ($candidate in $candidates) {
+            if (!(Test-Path -LiteralPath $candidate -PathType Leaf)) { continue }
+            $version = & $candidate version
+            if ($LASTEXITCODE -eq 0 -and $version -match 'go(\d+)\.(\d+)(?:\.(\d+))?') {
+              $number = [version]::new([int]$Matches[1], [int]$Matches[2], [int]$Matches[3])
+              if ($number -ge [version]'1.24') {
+                Split-Path -Parent $candidate | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+                'found=true' | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
+                Write-Host "Using installed $version"
+                exit 0
+              }
+            }
+          }
+          'found=false' | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
       - uses: actions/setup-go@v6
+        if: steps.installed_go.outputs.found != 'true'
         with:
           go-version: '1.24.x'
-          cache-dependency-path: tdesktop/tools/go-utils/go.sum
+          cache: false
       - name: Package
         shell: pwsh
         run: |
