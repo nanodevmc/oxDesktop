@@ -1,4 +1,6 @@
 from collections import Counter
+from contextlib import redirect_stdout
+from io import StringIO
 import json
 from pathlib import Path
 import tempfile
@@ -101,6 +103,26 @@ class StrictCppAnalysisTests(unittest.TestCase):
         self.assertEqual(code, 124)
         self.assertTrue(timed_out)
         self.assertIn("timed out", output)
+
+    def test_report_keeps_traces_and_console_shows_new_findings(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = Path(__file__).resolve().parents[1] / "Telegram/SourceFiles/oxdesk/a.cpp"
+            database = root / "compile_commands.json"
+            database.write_text(json.dumps([{
+                "directory": str(source.parent), "file": str(source),
+            }]), encoding="utf-8")
+            report = root / "reports" / "clang-tidy.txt"
+            diagnostic = f"{source}:1:2: error: issue [bugprone-test,-warnings-as-errors]"
+            trace = diagnostic + "\n" + f"{source}:2:1: note: allocation happened here"
+            console = StringIO()
+            with patch("strict_cpp_analysis.run_tool", return_value=(1, trace, False)), \
+                    patch("strict_cpp_analysis.load_baseline", return_value=Counter()), \
+                    redirect_stdout(console):
+                result = analyze(database, "clang-tidy", report)
+            self.assertEqual(result, 1)
+            self.assertIn(diagnostic, console.getvalue())
+            self.assertIn("allocation happened here", report.read_text(encoding="utf-8"))
 
 
 if __name__ == "__main__":
