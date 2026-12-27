@@ -1,4 +1,4 @@
-package files
+package install
 
 import (
 	"archive/zip"
@@ -9,15 +9,18 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+
+	componentpkg "github.com/nanodevmc/oxDesktop/tools/go-utils/installer/components"
+	"github.com/nanodevmc/oxDesktop/tools/go-utils/installer/fs"
 )
 
-func stagePayload(ctx context.Context, root, stage string, files []*zip.File, components Components, downloaded map[string]string) ([]string, error) {
+func stagePayload(ctx context.Context, root, stage string, files []*zip.File, components componentpkg.Components, downloaded map[string]string) ([]string, error) {
 	names := make([]string, 0, len(files)+2)
 	for _, file := range files {
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
-		if _, err := checkedPath(root, file.Name); err != nil {
+		if _, err := fs.CheckedPath(root, file.Name); err != nil {
 			return nil, err
 		}
 		dest := filepath.Join(stage, filepath.FromSlash(file.Name))
@@ -51,26 +54,26 @@ func stagePayload(ctx context.Context, root, stage string, files []*zip.File, co
 		}
 		names = append(names, file.Name)
 	}
-	if err := os.MkdirAll(filepath.Join(stage, filepath.FromSlash(infoDir)), 0755); err != nil {
+	if err := os.MkdirAll(filepath.Join(stage, filepath.FromSlash(fs.InfoDir)), 0755); err != nil {
 		return nil, err
 	}
-	if err := os.WriteFile(filepath.Join(stage, filepath.FromSlash(componentsName)), components.encode(), 0600); err != nil {
+	if err := os.WriteFile(filepath.Join(stage, filepath.FromSlash(fs.ComponentsName)), components.Encode(), 0600); err != nil {
 		return nil, err
 	}
-	names = append(names, componentsName)
+	names = append(names, fs.ComponentsName)
 	if downloaded != nil {
 		data, err := json.Marshal(downloaded)
 		if err != nil {
 			return nil, err
 		}
-		if err := os.WriteFile(filepath.Join(stage, filepath.FromSlash(downloadedManifest)), data, 0600); err != nil {
+		if err := os.WriteFile(filepath.Join(stage, filepath.FromSlash(componentpkg.DownloadedManifest)), data, 0600); err != nil {
 			return nil, err
 		}
-		names = append(names, downloadedManifest)
+		names = append(names, componentpkg.DownloadedManifest)
 	}
-	if err := os.WriteFile(filepath.Join(stage, filepath.FromSlash(manifestName)), []byte(strings.Join(names, "\n")), 0600); err != nil {
+	if err := os.WriteFile(filepath.Join(stage, filepath.FromSlash(fs.ManifestName)), []byte(strings.Join(names, "\n")), 0600); err != nil {
 		return nil, err
 	}
-	names = append(names, manifestName)
+	names = append(names, fs.ManifestName)
 	return names, nil
 }

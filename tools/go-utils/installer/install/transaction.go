@@ -1,4 +1,4 @@
-package files
+package install
 
 import (
 	"context"
@@ -8,6 +8,9 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+
+	"github.com/nanodevmc/oxDesktop/tools/go-utils/installer/fs"
+	"github.com/nanodevmc/oxDesktop/tools/go-utils/installer/payload"
 )
 
 // A transaction moves existing files into a private backup before replacing
@@ -23,7 +26,7 @@ type fileChange struct {
 }
 
 func (t *fileTransaction) moveAside(name string) (string, error) {
-	target, err := checkedPath(t.root, name)
+	target, err := fs.CheckedPath(t.root, name)
 	if err != nil {
 		return "", err
 	}
@@ -81,11 +84,11 @@ func (t *fileTransaction) rollback() error {
 	return errors.Join(failures...)
 }
 
-func (t *fileTransaction) removeObsolete(options Options, downloaded map[string]string) error {
+func (t *fileTransaction) removeObsolete(options payload.Options, downloaded map[string]string) error {
 	if options.Components.OCR && downloaded == nil {
 		return nil
 	}
-	manifest, err := installedInfoPath(t.root, manifestName)
+	manifest, err := fs.InstalledInfoPath(t.root, fs.ManifestName)
 	if err != nil {
 		return err
 	}
@@ -100,7 +103,7 @@ func (t *fileTransaction) removeObsolete(options Options, downloaded map[string]
 		removeOCR := !options.Components.OCR && strings.HasPrefix(name, "ocr/")
 		_, retained := downloaded[name]
 		removeSDK := downloaded != nil && strings.HasPrefix(name, "python/extera/") && !retained
-		if (!removeOCR && !removeSDK) || !safeRelative(name) {
+		if (!removeOCR && !removeSDK) || !fs.SafeRelative(name) {
 			continue
 		}
 		if _, err := t.moveAside(name); err != nil {
@@ -110,8 +113,8 @@ func (t *fileTransaction) removeObsolete(options Options, downloaded map[string]
 	return nil
 }
 
-func (t *fileTransaction) migrateLegacy(options Options) error {
-	manifest, err := checkedPath(t.root, legacyManifestName)
+func (t *fileTransaction) migrateLegacy(options payload.Options) error {
+	manifest, err := fs.CheckedPath(t.root, fs.LegacyManifestName)
 	if err != nil {
 		return err
 	}
@@ -133,8 +136,8 @@ func (t *fileTransaction) migrateLegacy(options Options) error {
 	if !containsName(entries, client) {
 		return nil
 	}
-	for _, name := range []string{"version.txt", "changelog.txt", "git-revision.txt", legacyComponentsName, legacyManifestName} {
-		if name != legacyManifestName && !containsName(entries, name) {
+	for _, name := range []string{"version.txt", "changelog.txt", "git-revision.txt", fs.LegacyComponentsName, fs.LegacyManifestName} {
+		if name != fs.LegacyManifestName && !containsName(entries, name) {
 			continue
 		}
 		if _, err := t.moveAside(name); err != nil {
@@ -145,7 +148,7 @@ func (t *fileTransaction) migrateLegacy(options Options) error {
 }
 
 // commitInstallation returns whether the backup must be kept for recovery.
-func commitInstallation(ctx context.Context, root, stage, work string, names []string, options Options, downloaded map[string]string) (bool, error) {
+func commitInstallation(ctx context.Context, root, stage, work string, names []string, options payload.Options, downloaded map[string]string) (bool, error) {
 	t := &fileTransaction{root: root, stage: stage, backup: filepath.Join(work, "backup"), work: work}
 	err := t.apply(ctx, names, options, downloaded)
 	if err == nil {
@@ -157,7 +160,7 @@ func commitInstallation(ctx context.Context, root, stage, work string, names []s
 	return false, err
 }
 
-func (t *fileTransaction) apply(ctx context.Context, names []string, options Options, downloaded map[string]string) error {
+func (t *fileTransaction) apply(ctx context.Context, names []string, options payload.Options, downloaded map[string]string) error {
 	if err := t.removeObsolete(options, downloaded); err != nil {
 		return err
 	}

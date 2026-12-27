@@ -8,6 +8,8 @@ import (
 	"net"
 	"net/http"
 	"time"
+
+	"github.com/nanodevmc/oxDesktop/tools/go-utils/installer/settings"
 )
 
 type retryableHTTPError struct {
@@ -19,13 +21,13 @@ func (e *retryableHTTPError) Error() string {
 	return fmt.Sprintf("download %s: HTTP %d", e.url, e.status)
 }
 
-func fetchComponent(ctx context.Context, url string, limit int64) ([]byte, error) {
+func FetchComponent(ctx context.Context, url string, limit int64) ([]byte, error) {
 	transport := http.DefaultTransport.(*http.Transport).Clone()
-	transport.TLSHandshakeTimeout = time.Duration(defaults.TLSTimeoutSeconds) * time.Second
+	transport.TLSHandshakeTimeout = time.Duration(settings.Defaults.TLSTimeoutSeconds) * time.Second
 	defer transport.CloseIdleConnections()
-	client := &http.Client{Transport: transport, Timeout: time.Duration(defaults.DownloadTimeoutSeconds) * time.Second}
+	client := &http.Client{Transport: transport, Timeout: time.Duration(settings.Defaults.DownloadTimeoutSeconds) * time.Second}
 	var last error
-	for attempt := 0; attempt < defaults.DownloadAttempts; attempt++ {
+	for attempt := 0; attempt < settings.Defaults.DownloadAttempts; attempt++ {
 		data, err := fetchComponentOnce(ctx, client, url, limit)
 		if err == nil {
 			return data, nil
@@ -36,7 +38,7 @@ func fetchComponent(ctx context.Context, url string, limit int64) ([]byte, error
 		if !errors.As(err, &networkError) && !errors.As(err, &responseError) {
 			return nil, err
 		}
-		if attempt+1 < defaults.DownloadAttempts {
+		if attempt+1 < settings.Defaults.DownloadAttempts {
 			select {
 			case <-ctx.Done():
 				return nil, ctx.Err()

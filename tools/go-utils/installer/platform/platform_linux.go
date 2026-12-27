@@ -12,7 +12,7 @@ import (
 //go:embed assets/delta_avatar.png
 var desktopIcon []byte
 
-func systemLocaleCode() string {
+func SystemLocaleCode() string {
 	for _, key := range []string{"LC_ALL", "LC_MESSAGES", "LANG"} {
 		if value := os.Getenv(key); value != "" {
 			return strings.ToLower(strings.SplitN(value, "_", 2)[0])

@@ -1,6 +1,6 @@
 //go:build windows
 
-package ui_icons
+package dialog
 
 import (
 	"runtime"

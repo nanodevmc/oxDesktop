@@ -6,15 +6,18 @@ import (
 	"os"
 	"runtime"
 	"strings"
+
+	"github.com/nanodevmc/oxDesktop/tools/go-utils/installer/components"
+	"github.com/nanodevmc/oxDesktop/tools/go-utils/installer/fs"
 )
 
 type Options struct {
 	Root       string
-	Components Components
+	Components components.Components
 	Platform   string
 }
 
-func payloadEntries(archive *zip.Reader, options Options) ([]*zip.File, error) {
+func PayloadEntries(archive *zip.Reader, options Options) ([]*zip.File, error) {
 	platform := options.Platform
 	if platform == "" {
 		platform = runtime.GOOS
@@ -23,13 +26,13 @@ func payloadEntries(archive *zip.Reader, options Options) ([]*zip.File, error) {
 	var files []*zip.File
 	for _, file := range archive.File {
 		name := strings.TrimSuffix(file.Name, "/")
-		if !safeRelative(name) || file.Mode()&os.ModeSymlink != 0 {
+		if !fs.SafeRelative(name) || file.Mode()&os.ModeSymlink != 0 {
 			return nil, fmt.Errorf("invalid payload path: %q", file.Name)
 		}
 		if file.FileInfo().IsDir() {
 			continue
 		}
-		if legacyInfoName(name) {
+		if fs.LegacyInfoName(name) {
 			return nil, fmt.Errorf("legacy metadata in payload root: %s", name)
 		}
 		key := name
@@ -44,9 +47,9 @@ func payloadEntries(archive *zip.Reader, options Options) ([]*zip.File, error) {
 			files = append(files, file)
 		}
 	}
-	required := []string{"oxDesktop.AppImage", versionName, revisionName}
+	required := []string{"oxDesktop.AppImage", fs.VersionName, fs.RevisionName}
 	if platform == "windows" {
-		required = []string{"oxDesktop.exe", "uninstall.exe", versionName, changelogName, revisionName}
+		required = []string{"oxDesktop.exe", "uninstall.exe", fs.VersionName, fs.ChangelogName, fs.RevisionName}
 	} else if platform != "linux" {
 		return nil, fmt.Errorf("unsupported platform: %s", platform)
 	}

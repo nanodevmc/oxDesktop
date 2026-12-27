@@ -9,11 +9,19 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+
+	"github.com/nanodevmc/oxDesktop/tools/go-utils/installer/components"
+	"github.com/nanodevmc/oxDesktop/tools/go-utils/installer/fs"
+	"github.com/nanodevmc/oxDesktop/tools/go-utils/installer/i18n"
+	"github.com/nanodevmc/oxDesktop/tools/go-utils/installer/install"
+	"github.com/nanodevmc/oxDesktop/tools/go-utils/installer/payload"
+	"github.com/nanodevmc/oxDesktop/tools/go-utils/installer/platform"
+	"github.com/nanodevmc/oxDesktop/tools/go-utils/installer/process"
 )
 
 type Command struct {
 	Root                                             string
-	Components                                       Components
+	Components                                       components.Components
 	Silent, Verify, Repair, Uninstall, Help, Restart bool
 	WaitPID                                          int
 }
@@ -44,7 +52,7 @@ func ParseCommand(args []string, defaultRoot string) (Command, error) {
 				return c, fmt.Errorf("components must be specified once")
 			}
 			var err error
-			c.Components, err = ParseComponents(value)
+			c.Components, err = components.ParseComponents(value)
 			if err != nil {
 				return c, err
 			}
@@ -66,13 +74,13 @@ func ParseCommand(args []string, defaultRoot string) (Command, error) {
 		return c, fmt.Errorf("conflicting operations")
 	}
 	if !selected {
-		c.Components = LoadComponents(c.Root)
+		c.Components = components.LoadComponents(c.Root)
 	}
 	return c, nil
 }
 
 func BundleVersion(archive *zip.Reader) string {
-	data, err := ReadPayloadFile(archive, versionName)
+	data, err := fs.ReadPayloadFile(archive, fs.VersionName)
 	if err != nil {
 		return ""
 	}
@@ -83,32 +91,32 @@ func BundleVersion(archive *zip.Reader) string {
 
 func Execute(ctx context.Context, archive *zip.Reader, c Command, language string) error {
 	if c.WaitPID != 0 {
-		if err := WaitForProcess(c.WaitPID); err != nil {
+		if err := process.WaitForProcess(c.WaitPID); err != nil {
 			return err
 		}
 	}
 	if c.Uninstall {
-		return Uninstall(c.Root)
+		return platform.Uninstall(c.Root)
 	}
-	options := Options{Root: c.Root, Components: c.Components}
+	options := payload.Options{Root: c.Root, Components: c.Components}
 	if c.Verify {
-		return Verify(archive, options)
+		return payload.Verify(archive, options)
 	}
-	if err := EnsureClientClosed(c.Root); err != nil {
+	if err := platform.EnsureClientClosed(c.Root); err != nil {
 		return err
 	}
-	if err := Install(ctx, archive, options); err != nil {
+	if err := install.Install(ctx, archive, options); err != nil {
 		return err
 	}
-	root, err := installRoot(c.Root, false)
+	root, err := fs.InstallRoot(c.Root, false)
 	if err != nil {
 		return err
 	}
-	if err := Integrate(root, BundleVersion(archive), language); err != nil {
+	if err := platform.Integrate(root, BundleVersion(archive), language); err != nil {
 		return fmt.Errorf("files installed, integration failed: %w", err)
 	}
 	if c.Restart {
-		if err := Launch(root); err != nil {
+		if err := process.Launch(root); err != nil {
 			return fmt.Errorf("launch client: %w", err)
 		}
 	}
@@ -123,7 +131,7 @@ func RunTerminal(archive *zip.Reader, c Command) int {
 			return 1
 		}
 	}
-	if err := Execute(context.Background(), archive, c, SystemLocale()); err != nil {
+	if err := Execute(context.Background(), archive, c, i18n.SystemLocale()); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		return 1
 	}
@@ -140,7 +148,7 @@ func Usage() string {
 func ExecutableRoot() string {
 	exe, err := os.Executable()
 	if err != nil {
-		return DefaultRoot()
+		return platform.DefaultRoot()
 	}
 	return filepath.Dir(exe)
 }

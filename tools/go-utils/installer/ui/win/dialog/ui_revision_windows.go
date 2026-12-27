@@ -1,14 +1,18 @@
 //go:build windows
 
-package ui_icons
+package dialog
 
 import (
 	"path/filepath"
+
+	"github.com/nanodevmc/oxDesktop/tools/go-utils/installer/core"
+	"github.com/nanodevmc/oxDesktop/tools/go-utils/installer/fs"
+	"github.com/nanodevmc/oxDesktop/tools/go-utils/installer/revision"
 )
 
 type revisionResult struct {
 	generation uint64
-	revision   Revision
+	revision   revision.Revision
 	valid      bool
 }
 
@@ -20,7 +24,7 @@ func (s *dialogState) scheduleRevision(hwnd uintptr, root string, installed bool
 	s.revisionRoot = root
 	s.revisionGeneration++
 	s.sameRevision = false
-	s.installedRevision = Revision{}
+	s.installedRevision = revision.Revision{}
 	s.revisionPending = false
 	uiCall("KillTimer", hwnd, 2)
 	if installed && s.bundleValid {
@@ -34,7 +38,7 @@ func (s *dialogState) checkRevision(hwnd uintptr) {
 	root, generation := s.revisionRoot, s.revisionGeneration
 	go func() {
 		path := filepath.Join(root, "oxDesktop.exe")
-		revision, valid := ReadExecutableRevision(path, false)
+		revision, valid := revision.ReadExecutableRevision(path, false)
 		s.revisionResults <- revisionResult{generation, revision, valid}
 		uiCall("PostMessageW", hwnd, wmRevisionReady, 0, 0)
 	}()
@@ -58,9 +62,9 @@ func (s *dialogState) refreshPrimary(hwnd uintptr) {
 	if s.sameRevision {
 		s.primaryAction = "repair"
 	} else if s.status == s.locale["folder_installed"] {
-		target := BundleVersion(s.archive)
-		order := compareVersions(s.version, target)
-		revisionOrder, known := CompareRevisions(s.installedRevision, s.bundleRevision)
+		target := core.BundleVersion(s.archive)
+		order := core.CompareVersions(s.version, target)
+		revisionOrder, known := revision.CompareRevisions(s.installedRevision, s.bundleRevision)
 		if target != "" && (order < 0 || order == 0 && s.installedRevision.Hash != "" && s.bundleValid && known && revisionOrder < 0) {
 			s.primaryAction = "update"
 		}
@@ -77,8 +81,8 @@ func boolFlag(value bool) uintptr {
 }
 
 func (s *dialogState) loadBundleRevision() {
-	data, err := ReadPayloadFile(s.archive, revisionName)
+	data, err := fs.ReadPayloadFile(s.archive, fs.RevisionName)
 	if err == nil {
-		s.bundleRevision, s.bundleValid = ParseRevisionFile(data)
+		s.bundleRevision, s.bundleValid = revision.ParseRevisionFile(data)
 	}
 }

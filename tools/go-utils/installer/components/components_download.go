@@ -11,9 +11,11 @@ import (
 	"io"
 	"os"
 	"strings"
+
+	"github.com/nanodevmc/oxDesktop/tools/go-utils/installer/fs"
 )
 
-func componentArchive(ctx context.Context, files []*zip.File, components Components) ([]*zip.File, map[string]string, error) {
+func ComponentArchive(ctx context.Context, files []*zip.File, components Components) ([]*zip.File, map[string]string, error) {
 	var data []byte
 	for _, f := range files {
 		if f.Name == sdkCompatibility {
@@ -76,7 +78,7 @@ func componentArchive(ctx context.Context, files []*zip.File, components Compone
 	return append(files, archive.File...), hashes, nil
 }
 
-func verifyDownloaded(root string, files []*zip.File, components Components) error {
+func VerifyDownloaded(root string, files []*zip.File, components Components) error {
 	marked := false
 	for _, f := range files {
 		if f.Name == sdkCompatibility {
@@ -87,7 +89,7 @@ func verifyDownloaded(root string, files []*zip.File, components Components) err
 	if !marked {
 		return nil
 	}
-	name, err := checkedPath(root, downloadedManifest)
+	name, err := fs.CheckedPath(root, DownloadedManifest)
 	if err != nil {
 		return err
 	}
@@ -106,13 +108,13 @@ func verifyDownloaded(root string, files []*zip.File, components Components) err
 		return fmt.Errorf("missing OCR runtime")
 	}
 	for name, expected := range hashes {
-		if !safeRelative(name) || !(strings.HasPrefix(name, "python/extera/") || strings.HasPrefix(name, "ocr/")) {
+		if !fs.SafeRelative(name) || !(strings.HasPrefix(name, "python/extera/") || strings.HasPrefix(name, "ocr/")) {
 			return fmt.Errorf("invalid downloaded component path %q", name)
 		}
 		if strings.HasPrefix(name, "ocr/") && !components.OCR || strings.HasPrefix(name, "python/extera/") && !components.Plugins {
 			continue
 		}
-		target, err := checkedPath(root, name)
+		target, err := fs.CheckedPath(root, name)
 		if err != nil {
 			return err
 		}

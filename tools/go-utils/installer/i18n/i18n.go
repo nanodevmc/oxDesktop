@@ -4,6 +4,8 @@ import (
 	"embed"
 	"encoding/json"
 	"strings"
+
+	"github.com/nanodevmc/oxDesktop/tools/go-utils/installer/platform"
 )
 
 //go:embed assets/locales/*.json
@@ -40,7 +42,7 @@ func GetLocale(code string) Locale {
 }
 
 func SystemLocale() string {
-	code := systemLocaleCode()
+	code := platform.SystemLocaleCode()
 	return GetLocale(code)["code"]
 }
 

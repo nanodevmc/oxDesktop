@@ -33,7 +33,7 @@ func Launch(root string) error {
 	return cmd.Start()
 }
 
-func availableSpace(root string) (uint64, error) {
+func AvailableSpace(root string) (uint64, error) {
 	path, err := windows.UTF16PtrFromString(root)
 	if err != nil {
 		return 0, err

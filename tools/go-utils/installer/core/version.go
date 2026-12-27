@@ -29,7 +29,7 @@ func VersionFromHeader(header string) (string, bool) {
 	return token, true
 }
 
-func compareVersions(a, b string) int {
+func CompareVersions(a, b string) int {
 	parts := func(v string) []uint64 {
 		v = strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(v), "oxDesktop"))
 		v = strings.TrimPrefix(strings.TrimPrefix(v, "v"), "V")
@@ -64,7 +64,7 @@ func compareVersions(a, b string) int {
 }
 
 func IsDowngrade(installed, target string) bool {
-	order := compareVersions(installed, target)
+	order := CompareVersions(installed, target)
 	if order > 0 {
 		return true
 	}

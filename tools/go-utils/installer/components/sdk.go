@@ -12,12 +12,15 @@ import (
 	"fmt"
 	"io"
 	"os"
+
+	"github.com/nanodevmc/oxDesktop/tools/go-utils/installer/downloads"
+	"github.com/nanodevmc/oxDesktop/tools/go-utils/installer/fs"
 )
 
 const sdkRelease = "https://github.com/nanodevmc/oxDesktop/releases/download/sdk-latest/"
 const sdkPublicKey = "Z/EWT98x81V8naaqJgCTFuY8yZrLwspd1Nhc+z0AnzA="
-const sdkCompatibility = infoDir + "sdk-compatibility.json"
-const downloadedManifest = infoDir + "downloaded-components.json"
+const sdkCompatibility = fs.InfoDir + "sdk-compatibility.json"
+const DownloadedManifest = fs.InfoDir + "downloaded-components.json"
 
 type sdkManifest struct {
 	Schema       int               `json:"schema"`
@@ -91,7 +94,7 @@ func verifySDK(data []byte, key ed25519.PublicKey, supported compatibility) (sdk
 	}
 	for name, hash := range m.Files {
 		decoded, err := hex.DecodeString(hash)
-		if !safeRelative(name) || err != nil || len(decoded) != 32 {
+		if !fs.SafeRelative(name) || err != nil || len(decoded) != 32 {
 			return m, fmt.Errorf("invalid SDK file %q", name)
 		}
 	}
@@ -99,7 +102,7 @@ func verifySDK(data []byte, key ed25519.PublicKey, supported compatibility) (sdk
 }
 
 func sdkFiles(ctx context.Context, supported compatibility) (map[string][]byte, error) {
-	manifest, err := fetchComponent(ctx, sdkRelease+"oxdesktop-sdk.json", 65536)
+	manifest, err := downloads.FetchComponent(ctx, sdkRelease+"oxdesktop-sdk.json", 65536)
 	if err != nil {
 		return nil, err
 	}
@@ -108,7 +111,7 @@ func sdkFiles(ctx context.Context, supported compatibility) (map[string][]byte, 
 	if err != nil {
 		return nil, err
 	}
-	data, err := fetchComponent(ctx, sdkRelease+"oxdesktop-sdk.zip", 16<<20)
+	data, err := downloads.FetchComponent(ctx, sdkRelease+"oxdesktop-sdk.zip", 16<<20)
 	if err != nil {
 		return nil, err
 	}

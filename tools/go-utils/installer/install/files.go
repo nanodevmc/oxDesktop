@@ -1,4 +1,4 @@
-package files
+package install
 
 import (
 	"archive/zip"
@@ -6,26 +6,32 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+
+	"github.com/nanodevmc/oxDesktop/tools/go-utils/installer/components"
+	"github.com/nanodevmc/oxDesktop/tools/go-utils/installer/fs"
+	"github.com/nanodevmc/oxDesktop/tools/go-utils/installer/payload"
+	"github.com/nanodevmc/oxDesktop/tools/go-utils/installer/process"
+	"github.com/nanodevmc/oxDesktop/tools/go-utils/installer/settings"
 )
 
 // Install prepares a complete replacement before changing installed files.
-func Install(ctx context.Context, archive *zip.Reader, options Options) error {
-	files, err := payloadEntries(archive, options)
+func Install(ctx context.Context, archive *zip.Reader, options payload.Options) error {
+	files, err := payload.PayloadEntries(archive, options)
 	if err != nil {
 		return err
 	}
-	files, downloaded, err := componentArchive(ctx, files, options.Components)
+	files, downloaded, err := components.ComponentArchive(ctx, files, options.Components)
 	if err != nil {
 		return err
 	}
-	root, err := installRoot(options.Root, true)
+	root, err := fs.InstallRoot(options.Root, true)
 	if err != nil {
 		return err
 	}
 	if err := checkDiskSpace(root, files); err != nil {
 		return err
 	}
-	unlock, err := lockInstallation(root)
+	unlock, err := LockInstallation(root)
 	if err != nil {
 		return err
 	}
@@ -59,11 +65,11 @@ func checkDiskSpace(root string, files []*zip.File) error {
 		}
 		size += file.UncompressedSize64
 	}
-	reserve := max(defaults.MinimumDiskReserveBytes, size/defaults.DiskReserveDivisor)
+	reserve := max(settings.Defaults.MinimumDiskReserveBytes, size/settings.Defaults.DiskReserveDivisor)
 	if ^uint64(0)-size < reserve {
 		return fmt.Errorf("required space overflow")
 	}
-	available, err := availableSpace(root)
+	available, err := process.AvailableSpace(root)
 	if err != nil {
 		return fmt.Errorf("check free space: %w", err)
 	}
@@ -73,6 +79,6 @@ func checkDiskSpace(root string, files []*zip.File) error {
 	return nil
 }
 
-func lockInstallation(root string) (func(), error) {
-	return acquireInstallationLock(root)
+func LockInstallation(root string) (func(), error) {
+	return fs.AcquireInstallationLock(root)
 }

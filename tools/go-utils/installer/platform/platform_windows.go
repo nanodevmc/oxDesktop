@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"runtime"
 	"strings"
@@ -17,7 +16,7 @@ import (
 
 const uninstallKey = `Software\Microsoft\Windows\CurrentVersion\Uninstall\oxDesktop`
 
-func systemLocaleCode() string {
+func SystemLocaleCode() string {
 	id, _, _ := windows.NewLazySystemDLL("kernel32.dll").NewProc("GetUserDefaultUILanguage").Call()
 	switch id & 0x3ff {
 	case 0x19:
@@ -265,13 +264,4 @@ func shortcutTargetsRoot(name, root string) bool {
 	}
 	return strings.EqualFold(filepath.Clean(filepath.Dir(windows.UTF16ToString(target[:]))), filepath.Clean(root)) &&
 		strings.EqualFold(filepath.Base(windows.UTF16ToString(target[:])), "oxDesktop.exe")
-}
-func removeUninstallerAfterExit(root string) error {
-	quote := func(s string) string { return "'" + strings.ReplaceAll(s, "'", "''") + "'" }
-	script := fmt.Sprintf(
-		"Wait-Process -Id %d -ErrorAction SilentlyContinue; Remove-Item -LiteralPath %s -Force -ErrorAction SilentlyContinue; try { [IO.Directory]::Delete(%s) } catch {}",
-		os.Getpid(), quote(filepath.Join(root, "uninstall.exe")), quote(root))
-	cmd := exec.Command("powershell.exe", "-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden", "-Command", script)
-	hideConsole(cmd)
-	return cmd.Start()
 }

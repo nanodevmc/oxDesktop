@@ -1,9 +1,11 @@
 //go:build windows
 
-package render
+package dialog
 
 import (
 	"testing"
+
+	"github.com/nanodevmc/oxDesktop/tools/go-utils/installer/i18n"
 )
 
 // Exercise the actual Win32 drawing calls used after an update.
@@ -29,6 +31,6 @@ func TestFinishedPageDrawing(t *testing.T) {
 	saved := old_ver
 	old_ver = "v7.5.4"
 	defer func() { old_ver = saved }()
-	state := dialogState{dpi: baseDPI, locale: GetLocale("en"), newVersion: "v7.5.5", action: "update"}
+	state := dialogState{dpi: baseDPI, locale: i18n.GetLocale("en"), newVersion: "v7.5.5", action: "update"}
 	state.paintFinished(dc)
 }

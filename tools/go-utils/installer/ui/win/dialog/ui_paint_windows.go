@@ -1,10 +1,13 @@
-package render
+package dialog
 
 import (
 	"os"
 	"strings"
 	"time"
 	"unsafe"
+
+	"github.com/nanodevmc/oxDesktop/tools/go-utils/installer/core"
+	"github.com/nanodevmc/oxDesktop/tools/go-utils/installer/fs"
 )
 
 func (s *dialogState) paint(hwnd uintptr) {
@@ -53,7 +56,7 @@ func (s *dialogState) paintBrand(dc uintptr, title, subtitle string) {
 }
 
 func (s *dialogState) paintWelcome(dc uintptr) {
-	s.paintBrand(dc, s.locale["setup_title"], s.locale["setup_version"]+BundleVersion(s.archive))
+	s.paintBrand(dc, s.locale["setup_title"], s.locale["setup_version"]+core.BundleVersion(s.archive))
 	s.text(dc, s.rect(folderLabel), s.locale["folder"], 13, 600, canvasText, drawLeft)
 	s.round(dc, s.rect(folderBorder), controlRadius, canvasSurface, canvasBorder)
 	if s.status == s.locale["folder_installed"] {
@@ -63,7 +66,7 @@ func (s *dialogState) paintWelcome(dc uintptr) {
 }
 
 func (s *dialogState) installedVersion(root string) string {
-	versionPath, err := installedInfoPath(root, versionName)
+	versionPath, err := fs.InstalledInfoPath(root, fs.VersionName)
 	if err != nil {
 		return "—"
 	}
@@ -72,7 +75,7 @@ func (s *dialogState) installedVersion(root string) string {
 		return "—"
 	}
 	header, _, _ := strings.Cut(string(data), "\n")
-	if version, ok := VersionFromHeader(header); ok {
+	if version, ok := core.VersionFromHeader(header); ok {
 		return "v" + version
 	}
 	return "—"

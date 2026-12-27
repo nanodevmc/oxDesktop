@@ -7,22 +7,25 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+
+	"github.com/nanodevmc/oxDesktop/tools/go-utils/installer/fs"
+	"github.com/nanodevmc/oxDesktop/tools/go-utils/installer/process"
 )
 
 func Uninstall(root string) error {
-	root, err := installRoot(root, false)
+	root, err := fs.InstallRoot(root, false)
 	if err != nil {
 		return err
 	}
 	if err := EnsureClientClosed(root); err != nil {
 		return err
 	}
-	unlock, err := lockInstallation(root)
+	unlock, err := fs.AcquireInstallationLock(root)
 	if err != nil {
 		return err
 	}
 	defer unlock()
-	manifest, err := installedInfoPath(root, manifestName)
+	manifest, err := fs.InstalledInfoPath(root, fs.ManifestName)
 	if err != nil {
 		return err
 	}
@@ -43,10 +46,10 @@ func Uninstall(root string) error {
 		if name == client {
 			found = true
 		}
-		if name != componentsName && name != legacyComponentsName && !safeRelative(name) {
+		if name != fs.ComponentsName && name != fs.LegacyComponentsName && !fs.SafeRelative(name) {
 			return fmt.Errorf("invalid manifest entry: %q", name)
 		}
-		if _, err := checkedPath(root, name); err != nil {
+		if _, err := fs.CheckedPath(root, name); err != nil {
 			return err
 		}
 	}
@@ -58,7 +61,7 @@ func Uninstall(root string) error {
 		if name == "uninstall.exe" && runtime.GOOS == "windows" {
 			continue
 		}
-		target, err := checkedPath(root, name)
+		target, err := fs.CheckedPath(root, name)
 		if err != nil {
 			return err
 		}
@@ -79,7 +82,7 @@ func Uninstall(root string) error {
 		os.Remove(dir)
 	}
 	if runtime.GOOS == "windows" {
-		return removeUninstallerAfterExit(root)
+		return process.RemoveUninstallerAfterExit(root)
 	}
 	os.Remove(root)
 	return nil

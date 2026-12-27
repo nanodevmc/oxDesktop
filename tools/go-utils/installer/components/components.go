@@ -5,6 +5,8 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+
+	"github.com/nanodevmc/oxDesktop/tools/go-utils/installer/fs"
 )
 
 // Components contains the optional features selected by the user.
@@ -35,7 +37,7 @@ func ParseComponents(list string) (Components, error) {
 }
 
 // encode preserves the format used by older installations.
-func (c Components) encode() []byte {
+func (c Components) Encode() []byte {
 	flag := func(enabled bool) byte {
 		if enabled {
 			return '1'
@@ -47,7 +49,7 @@ func (c Components) encode() []byte {
 
 func LoadComponents(root string) Components {
 	all := Components{OCR: true, Plugins: true, Proxy: true}
-	path, err := installedInfoPath(root, componentsName)
+	path, err := fs.InstalledInfoPath(root, fs.ComponentsName)
 	if err != nil {
 		return all
 	}
