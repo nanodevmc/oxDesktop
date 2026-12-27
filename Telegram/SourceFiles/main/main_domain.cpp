@@ -87,7 +87,12 @@ Storage::StartResult Domain::startWith(
 
 	const auto result = _local->start(std::move(derived));
 	if (result == Storage::StartResult::Success) {
-		Extera::Config::Instance().openPrivateStorage(*_local);
+		const auto storage = _local.get();
+		Extera::Config::Instance().openPrivateStorage(
+			[storage] { return storage->readExteraAiKey(); },
+			[storage](const QByteArray &bytes) {
+				return storage->writeExteraAiKey(bytes);
+			});
 		activateAfterStarting();
 		Wallet::DropUnusedPasscode();
 		crl::on_main(&Core::App(), [=] { suggestExportIfNeeded(); });

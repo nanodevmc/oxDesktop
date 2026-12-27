@@ -12,6 +12,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "data/stickers/data_stickers_set.h"
 #include "data/data_drafts.h"
 #include "storage/cache/storage_cache_database.h"
+#include "storage/extera_private_storage.h"
 #include "webview/webview_common.h"
 
 class History;
@@ -75,14 +76,6 @@ struct MessageDraftSource {
 	Fn<MessageCursor()> cursor;
 	const void *owner = nullptr;
 };
-
-struct ExteraPrivateValue {
-	enum class State : uchar { Read, Absent, Broken };
-	State state = State::Absent;
-	QByteArray bytes;
-};
-
-enum class ExteraPrivateRecord : uchar { BotCache, BotChats, Lastseen };
 
 struct WalletEngineValue {
 	enum class State : uchar {
