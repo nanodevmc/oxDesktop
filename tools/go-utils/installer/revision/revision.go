@@ -8,8 +8,8 @@ import (
 	"time"
 )
 
-const revisionPrefix = "OXDESKTOP_GIT_REVISION_V1["
-const revisionLength = len(revisionPrefix) + 12 + 1 + 20 + 1
+const RevisionPrefix = "OXDESKTOP_GIT_REVISION_V1["
+const revisionLength = len(RevisionPrefix) + 12 + 1 + 20 + 1
 
 type Revision struct {
 	Hash string
@@ -41,11 +41,11 @@ func ParseRevisionFile(data []byte) (Revision, bool) {
 }
 
 func parseRecord(data []byte) (Revision, bool) {
-	if len(data) != revisionLength || !bytes.HasPrefix(data, []byte(revisionPrefix)) ||
-		data[len(revisionPrefix)+12] != '|' || data[len(data)-1] != ']' {
+	if len(data) != revisionLength || !bytes.HasPrefix(data, []byte(RevisionPrefix)) ||
+		data[len(RevisionPrefix)+12] != '|' || data[len(data)-1] != ']' {
 		return Revision{}, false
 	}
-	start := len(revisionPrefix)
+	start := len(RevisionPrefix)
 	return ParseRevision(string(data[start:start+12]), string(data[start+13:len(data)-1]))
 }
 
@@ -71,7 +71,7 @@ func ReadExecutableRevision(path string, appImage bool) (Revision, bool) {
 		n, err := file.Read(buffer[carry:])
 		data := buffer[:carry+n]
 		for offset := 0; offset+revisionLength <= len(data); {
-			i := bytes.Index(data[offset:], []byte(revisionPrefix))
+			i := bytes.Index(data[offset:], []byte(RevisionPrefix))
 			if i < 0 {
 				break
 			}

@@ -9,7 +9,7 @@ import (
 	"golang.org/x/sys/windows"
 )
 
-func acquireInstallationLock(root string) (func(), error) {
+func AcquireInstallationLock(root string) (func(), error) {
 	hash := sha256.Sum256([]byte(strings.ToLower(root)))
 	name, err := windows.UTF16PtrFromString(fmt.Sprintf("Local\\oxDesktopInstall-%x", hash))
 	if err != nil {

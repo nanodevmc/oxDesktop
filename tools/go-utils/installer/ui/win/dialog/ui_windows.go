@@ -12,6 +12,13 @@ import (
 	"unsafe"
 
 	"golang.org/x/sys/windows"
+
+	"github.com/nanodevmc/oxDesktop/tools/go-utils/installer/core"
+	"github.com/nanodevmc/oxDesktop/tools/go-utils/installer/i18n"
+	"github.com/nanodevmc/oxDesktop/tools/go-utils/installer/payload"
+	"github.com/nanodevmc/oxDesktop/tools/go-utils/installer/platform"
+	"github.com/nanodevmc/oxDesktop/tools/go-utils/installer/process"
+	"github.com/nanodevmc/oxDesktop/tools/go-utils/installer/revision"
 )
 
 var user32 = windows.NewLazySystemDLL("user32.dll")
@@ -47,9 +54,9 @@ func message(hwnd uintptr, title, text string, flags uintptr) uintptr {
 
 type dialogState struct {
 	archive                                    *zip.Reader
-	command                                    Command
-	languages                                  []Locale
-	locale                                     Locale
+	command                                    core.Command
+	languages                                  []i18n.Locale
+	locale                                     i18n.Locale
 	busy                                       bool
 	result                                     int
 	completed                                  chan error
@@ -67,7 +74,7 @@ type dialogState struct {
 	revisionRoot                               string
 	revisionGeneration                         uint64
 	revisionPending, sameRevision, bundleValid bool
-	bundleRevision, installedRevision          Revision
+	bundleRevision, installedRevision          revision.Revision
 	revisionResults                            chan revisionResult
 	primaryAction                              string
 }
@@ -109,7 +116,7 @@ func (s *dialogState) chooseOptions(hwnd uintptr) {
 	defer uiCall("DestroyMenu", menu)
 
 	components := uiCall("CreatePopupMenu")
-	labels := ComponentLabels(s.locale["code"])
+	labels := i18n.ComponentLabels(s.locale["code"])
 	for i, checked := range []bool{s.command.Components.OCR, s.command.Components.Plugins, s.command.Components.Proxy} {
 		flags := uintptr(0)
 		if checked {
@@ -185,12 +192,12 @@ func (s *dialogState) start(hwnd uintptr, action string) {
 	s.command.Repair = action == "repair"
 	s.command.Verify = action == "verify"
 	if action != "verify" {
-		if WouldDowngrade(s.command.Root, s.archive) {
+		if core.WouldDowngrade(s.command.Root, s.archive) {
 			if message(hwnd, s.locale["downgrade_title"], s.locale["downgrade_msg"], 0x34) != 6 {
 				return
 			}
 		}
-		if err := EnsureClientClosed(s.command.Root); err != nil {
+		if err := platform.EnsureClientClosed(s.command.Root); err != nil {
 			message(hwnd, s.locale["error_title"], s.locale["client_running"]+"\n"+err.Error(), 0x30)
 			return
 		}
@@ -202,7 +209,7 @@ func (s *dialogState) start(hwnd uintptr, action string) {
 				old_ver = version
 			}
 		}
-		s.newVersion = BundleVersion(s.archive)
+		s.newVersion = core.BundleVersion(s.archive)
 		if s.newVersion != "" {
 			s.newVersion = "v" + s.newVersion
 		}
@@ -213,17 +220,17 @@ func (s *dialogState) start(hwnd uintptr, action string) {
 	uiCall("InvalidateRect", hwnd, 0, 0)
 	command, locale := s.command, s.locale["code"]
 	go func() {
-		s.completed <- Execute(context.Background(), s.archive, command, locale)
+		s.completed <- core.Execute(context.Background(), s.archive, command, locale)
 		uiCall("PostMessageW", hwnd, wmCompleted, 0, 0)
 	}()
 }
 
-func verificationMessage(err error, locale Locale) string {
-	var mismatch *RevisionMismatch
+func verificationMessage(err error, locale i18n.Locale) string {
+	var mismatch *payload.RevisionMismatch
 	if !errors.As(err, &mismatch) {
 		return err.Error()
 	}
-	if displayBuildDate(mismatch.Installed.Date) == displayBuildDate(mismatch.Installer.Date) {
+	if payload.DisplayBuildDate(mismatch.Installed.Date) == payload.DisplayBuildDate(mismatch.Installer.Date) {
 		return locale["revision_different"]
 	}
 	key := "revision_unordered"
@@ -233,7 +240,7 @@ func verificationMessage(err error, locale Locale) string {
 	if mismatch.Known && mismatch.Order < 0 {
 		key = "revision_installer_newer"
 	}
-	return locale[key] + "\n\n" + locale["build_installed"] + ": " + displayBuildDate(mismatch.Installed.Date) + "\n" + locale["build_installer"] + ": " + displayBuildDate(mismatch.Installer.Date)
+	return locale[key] + "\n\n" + locale["build_installed"] + ": " + payload.DisplayBuildDate(mismatch.Installed.Date) + "\n" + locale["build_installer"] + ": " + payload.DisplayBuildDate(mismatch.Installer.Date)
 }
 
 func dialogProc(hwnd, msg, wp uintptr, lp unsafe.Pointer) uintptr {
@@ -280,7 +287,7 @@ func dialogProc(hwnd, msg, wp uintptr, lp unsafe.Pointer) uintptr {
 		case id == idInstall:
 			if s.finished {
 				if s.launch {
-					if err := Launch(s.command.Root); err != nil {
+					if err := process.Launch(s.command.Root); err != nil {
 						message(hwnd, "oxDesktop", err.Error(), 0x10)
 					}
 				}
@@ -381,10 +388,10 @@ func browseFolder(hwnd uintptr) string {
 	return windows.UTF16ToString(path[:])
 }
 
-func RunUI(archive *zip.Reader, c Command) int {
+func RunUI(archive *zip.Reader, c core.Command) int {
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
-	state := &dialogState{archive: archive, command: c, languages: Languages(), locale: GetLocale(SystemLocale()), result: 1, completed: make(chan error, 1), hover: make(map[int]float64)}
+	state := &dialogState{archive: archive, command: c, languages: i18n.Languages(), locale: i18n.GetLocale(i18n.SystemLocale()), result: 1, completed: make(chan error, 1), hover: make(map[int]float64)}
 	state.revisionResults = make(chan revisionResult, 32)
 	state.loadBundleRevision()
 	activeDialog = state
@@ -403,5 +410,5 @@ func RunUI(archive *zip.Reader, c Command) int {
 }
 
 func ConfirmUninstall() bool {
-	return message(0, "oxDesktop", "Remove oxDesktop?\n"+filepath.Base(ExecutableRoot()), 0x24) == 6
+	return message(0, "oxDesktop", "Remove oxDesktop?\n"+filepath.Base(core.ExecutableRoot()), 0x24) == 6
 }

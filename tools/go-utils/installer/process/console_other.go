@@ -4,4 +4,4 @@ package process
 
 import "os/exec"
 
-func hideConsole(cmd *exec.Cmd) {}
+func HideConsole(cmd *exec.Cmd) {}

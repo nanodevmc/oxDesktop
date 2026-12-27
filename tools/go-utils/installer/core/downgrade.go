@@ -1,4 +1,4 @@
-package revision
+package core
 
 import (
 	"archive/zip"
@@ -6,10 +6,13 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+
+	"github.com/nanodevmc/oxDesktop/tools/go-utils/installer/fs"
+	"github.com/nanodevmc/oxDesktop/tools/go-utils/installer/revision"
 )
 
 func WouldDowngrade(root string, archive *zip.Reader) bool {
-	versionPath, err := installedInfoPath(root, versionName)
+	versionPath, err := fs.InstalledInfoPath(root, fs.VersionName)
 	if err != nil {
 		return false
 	}
@@ -26,25 +29,25 @@ func WouldDowngrade(root string, archive *zip.Reader) bool {
 	if IsDowngrade(installed, target) {
 		return true
 	}
-	if compareVersions(installed, target) != 0 {
+	if CompareVersions(installed, target) != 0 {
 		return false
 	}
 	image := "oxDesktop.exe"
 	if runtime.GOOS == "linux" {
 		image = "oxDesktop.AppImage"
 	}
-	current, ok := ReadExecutableRevision(filepath.Join(root, image), runtime.GOOS == "linux")
+	current, ok := revision.ReadExecutableRevision(filepath.Join(root, image), runtime.GOOS == "linux")
 	if !ok {
 		return false
 	}
-	data, err = ReadPayloadFile(archive, revisionName)
+	data, err = fs.ReadPayloadFile(archive, fs.RevisionName)
 	if err != nil {
 		return false
 	}
-	bundled, ok := ParseRevisionFile(data)
+	bundled, ok := revision.ParseRevisionFile(data)
 	if !ok {
 		return false
 	}
-	order, known := CompareRevisions(current, bundled)
+	order, known := revision.CompareRevisions(current, bundled)
 	return known && order > 0
 }

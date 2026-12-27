@@ -8,7 +8,7 @@ import (
 	"syscall"
 )
 
-func acquireInstallationLock(root string) (func(), error) {
+func AcquireInstallationLock(root string) (func(), error) {
 	dir, err := os.Open(root)
 	if err != nil {
 		return nil, err

@@ -7,6 +7,10 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+
+	"github.com/nanodevmc/oxDesktop/tools/go-utils/installer/downloads"
+	"github.com/nanodevmc/oxDesktop/tools/go-utils/installer/process"
+	"github.com/nanodevmc/oxDesktop/tools/go-utils/installer/settings"
 )
 
 type ocrDownload struct{ name, url, sha string }
@@ -58,7 +62,7 @@ func ocrFiles(ctx context.Context) (map[string][]byte, error) {
 	defer os.RemoveAll(work)
 	files := make(map[string][]byte)
 	for _, item := range ocrDownloads {
-		b, err := fetchComponent(ctx, item.url, defaults.OCRDownloadLimitBytes)
+		b, err := downloads.FetchComponent(ctx, item.url, settings.Defaults.OCRDownloadLimitBytes)
 		if err != nil {
 			return nil, err
 		}
@@ -81,7 +85,7 @@ func ocrFiles(ctx context.Context) (map[string][]byte, error) {
 		}
 	}
 	cmd := exec.CommandContext(ctx, filepath.Join(work, "7zr.exe"), "x", "-so", filepath.Join(work, "rapid.7z"), "windows-bin-vs2022-mt/win-BIN-CPU-x64/RapidOcrOnnx.exe")
-	hideConsole(cmd)
+	process.HideConsole(cmd)
 	binary, err := cmd.Output()
 	if err != nil || len(binary) < 1000000 {
 		return nil, fmt.Errorf("extract OCR runtime: %v", err)

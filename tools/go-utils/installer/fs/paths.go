@@ -9,32 +9,32 @@ import (
 	"strings"
 )
 
-const infoDir = "modules/infos/"
-const manifestName = infoDir + "install_manifest.txt"
-const componentsName = infoDir + "ox-components.ini"
-const versionName = infoDir + "version.txt"
-const revisionName = infoDir + "git-revision.txt"
-const changelogName = infoDir + "changelog.txt"
-const legacyManifestName = "install_manifest.txt"
-const legacyComponentsName = "ox-components.ini"
+const InfoDir = "modules/infos/"
+const ManifestName = InfoDir + "install_manifest.txt"
+const ComponentsName = InfoDir + "ox-components.ini"
+const VersionName = InfoDir + "version.txt"
+const RevisionName = InfoDir + "git-revision.txt"
+const ChangelogName = InfoDir + "changelog.txt"
+const LegacyManifestName = "install_manifest.txt"
+const LegacyComponentsName = "ox-components.ini"
 
-func legacyInfoName(name string) bool {
+func LegacyInfoName(name string) bool {
 	switch strings.ToLower(name) {
-	case "version.txt", "changelog.txt", "git-revision.txt", legacyManifestName, legacyComponentsName:
+	case "version.txt", "changelog.txt", "git-revision.txt", LegacyManifestName, LegacyComponentsName:
 		return true
 	}
 	return false
 }
 
-func safeRelative(name string) bool {
+func SafeRelative(name string) bool {
 	if name == "" || strings.ContainsAny(name, "\\:\x00\r\n") || path.IsAbs(name) || path.Clean(name) != name {
 		return false
 	}
 	parts := strings.Split(name, "/")
 	first := strings.ToLower(parts[0])
 	if first == "." || first == ".." || first == "tdata" || first == "profiles" || first == "old_logs" ||
-		first == legacyManifestName || first == legacyComponentsName || strings.HasPrefix(first, ".ox-install-") ||
-		strings.EqualFold(name, manifestName) || strings.EqualFold(name, componentsName) {
+		first == LegacyManifestName || first == LegacyComponentsName || strings.HasPrefix(first, ".ox-install-") ||
+		strings.EqualFold(name, ManifestName) || strings.EqualFold(name, ComponentsName) {
 		return false
 	}
 	for _, part := range parts {
@@ -50,7 +50,7 @@ func safeRelative(name string) bool {
 	return true
 }
 
-func checkedPath(root, relative string) (string, error) {
+func CheckedPath(root, relative string) (string, error) {
 	target := filepath.Join(root, filepath.FromSlash(relative))
 	rel, err := filepath.Rel(root, target)
 	if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
@@ -71,9 +71,9 @@ func checkedPath(root, relative string) (string, error) {
 	return target, nil
 }
 
-func installedInfoPath(root, name string) (string, error) {
+func InstalledInfoPath(root, name string) (string, error) {
 	for _, candidate := range []string{name, path.Base(name)} {
-		target, err := checkedPath(root, candidate)
+		target, err := CheckedPath(root, candidate)
 		if err != nil {
 			return "", err
 		}
@@ -83,10 +83,10 @@ func installedInfoPath(root, name string) (string, error) {
 			return "", err
 		}
 	}
-	return checkedPath(root, name)
+	return CheckedPath(root, name)
 }
 
-func installRoot(root string, create bool) (string, error) {
+func InstallRoot(root string, create bool) (string, error) {
 	absolute, err := filepath.Abs(root)
 	if err != nil || root == "" {
 		return "", fmt.Errorf("invalid installation directory")

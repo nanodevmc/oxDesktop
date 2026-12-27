@@ -11,6 +11,8 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	"github.com/nanodevmc/oxDesktop/tools/go-utils/installer/downloads"
 )
 
 func TestSDKSignatureAndCompatibility(t *testing.T) {
@@ -65,7 +67,7 @@ func TestComponentDownloadAndKeys(t *testing.T) {
 		}
 	}))
 	defer server.Close()
-	if _, err := fetchComponent(context.Background(), server.URL, 4); err == nil {
+	if _, err := downloads.FetchComponent(context.Background(), server.URL, 4); err == nil {
 		t.Fatal("accepted oversized download")
 	}
 	keys, err := extractKeys([]byte("other: 1\ncharacter_dict:\n  - 'a'\n  - ''''\nnext: 1\n"))
@@ -82,7 +84,7 @@ func TestDownloadedFilesAreVerified(t *testing.T) {
 	name := "python/extera/extera_host.py"
 	for path, data := range map[string][]byte{
 		name:               []byte("host"),
-		downloadedManifest: []byte(`{"python/extera/extera_host.py":"` + digest([]byte("host")) + `"}`),
+		DownloadedManifest: []byte(`{"python/extera/extera_host.py":"` + digest([]byte("host")) + `"}`),
 	} {
 		target := filepath.Join(root, filepath.FromSlash(path))
 		if err := os.MkdirAll(filepath.Dir(target), 0755); err != nil {
@@ -93,13 +95,13 @@ func TestDownloadedFilesAreVerified(t *testing.T) {
 		}
 	}
 	files := []*zip.File{{FileHeader: zip.FileHeader{Name: sdkCompatibility}}}
-	if err := verifyDownloaded(root, files, Components{OCR: false, Plugins: true, Proxy: false}); err != nil {
+	if err := VerifyDownloaded(root, files, Components{OCR: false, Plugins: true, Proxy: false}); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(filepath.Join(root, filepath.FromSlash(name)), []byte("changed"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	if err := verifyDownloaded(root, files, Components{OCR: false, Plugins: true, Proxy: false}); err == nil {
+	if err := VerifyDownloaded(root, files, Components{OCR: false, Plugins: true, Proxy: false}); err == nil {
 		t.Fatal("accepted modified SDK")
 	}
 }

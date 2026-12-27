@@ -1,10 +1,17 @@
-package installer
+package platform
 
 import (
+	"archive/zip"
+	"bytes"
 	"context"
 	"os"
 	"path/filepath"
 	"testing"
+
+	"github.com/nanodevmc/oxDesktop/tools/go-utils/installer/components"
+	"github.com/nanodevmc/oxDesktop/tools/go-utils/installer/fs"
+	"github.com/nanodevmc/oxDesktop/tools/go-utils/installer/install"
+	"github.com/nanodevmc/oxDesktop/tools/go-utils/installer/payload"
 )
 
 func TestLinuxIntegrationPreservesForeignFiles(t *testing.T) {
@@ -34,9 +41,9 @@ func TestLinuxUninstallKeepsUnmanagedData(t *testing.T) {
 	t.Setenv("XDG_DATA_HOME", t.TempDir())
 	root := filepath.Join(t.TempDir(), "client")
 	archive := testArchive(t, [][2]string{
-		{"oxDesktop.AppImage", "image"}, {versionName, "7.5.3"}, {revisionName, "revision"},
+		{"oxDesktop.AppImage", "image"}, {fs.VersionName, "7.5.3"}, {fs.RevisionName, "revision"},
 	})
-	if err := Install(context.Background(), archive, Options{Root: root, Components: Components{OCR: true, Plugins: true, Proxy: true}}); err != nil {
+	if err := install.Install(context.Background(), archive, payload.Options{Root: root, Components: components.Components{OCR: true, Plugins: true, Proxy: true}}); err != nil {
 		t.Fatal(err)
 	}
 	profile := filepath.Join(root, "tdata", "profile")
@@ -55,4 +62,27 @@ func TestLinuxUninstallKeepsUnmanagedData(t *testing.T) {
 	if data, err := os.ReadFile(profile); err != nil || string(data) != "keep" {
 		t.Fatal("lost profile", err)
 	}
+}
+
+func testArchive(t *testing.T, files [][2]string) *zip.Reader {
+	t.Helper()
+	var data bytes.Buffer
+	writer := zip.NewWriter(&data)
+	for _, file := range files {
+		entry, err := writer.Create(file[0])
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := entry.Write([]byte(file[1])); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := writer.Close(); err != nil {
+		t.Fatal(err)
+	}
+	archive, err := zip.NewReader(bytes.NewReader(data.Bytes()), int64(data.Len()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return archive
 }

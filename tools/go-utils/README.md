@@ -54,17 +54,17 @@ files and preserves user data.
 
 ## Source layout and settings
 
-- `installer/paths.go` validates installation paths. `payload.go` validates
-  archives, `stage.go` prepares files, and `transaction.go` handles rollback.
-- `installer/sdk.go`, `ocr.go` and `downloads.go` handle optional downloads.
-  Verification lives in `verify.go`.
-- `installer/internal/settings/defaults.json` contains installer limits.
-- `proxy/internal/settings/defaults.json` contains routes, timeouts and
-  connection limits. Both settings files are embedded at build time.
-- `proxy/protocol.go` and `splitter.go` implement MTProto framing.
-  `relay.go` handles both stream directions.
-- `internal/pack` owns archive creation. The command in
-  `cmd/pack-installer` provides its CLI.
+- `installer/fs` validates installation paths and manages installation locks.
+- `installer/payload`, `installer/install` and `installer/platform` validate,
+  stage, install and integrate the client.
+- `installer/components` and `installer/downloads` handle optional downloads.
+- `installer/core` orchestrates commands and downgrade checks.
+- `installer/ui` contains the platform interfaces and `installer/i18n`
+  contains the embedded translations.
+- `installer/settings/defaults.json` contains installer limits.
+- `proxy/internal/settings/defaults.json` contains proxy routes, timeouts and
+  connection limits.
+- `cmd/pack-installer` creates the payload archive.
 
 Edit the appropriate defaults file and rebuild to change embedded settings.
 Wire-format constants and Windows API values remain in source.

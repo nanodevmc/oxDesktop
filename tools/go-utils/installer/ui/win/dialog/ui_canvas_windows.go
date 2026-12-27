@@ -1,4 +1,4 @@
-package render
+package dialog
 
 import (
 	_ "embed"
@@ -9,10 +9,10 @@ import (
 	"golang.org/x/sys/windows"
 )
 
-//go:embed assets/delta_avatar.png
+//go:embed assets/render/delta_avatar.png
 var logoBytes []byte
 
-//go:embed assets/material-symbols.ttf
+//go:embed assets/render/material-symbols.ttf
 var materialSymbols []byte
 
 var canvasGDI = windows.NewLazySystemDLL("gdi32.dll")

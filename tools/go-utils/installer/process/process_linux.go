@@ -67,11 +67,11 @@ func Launch(root string) error {
 	return exec.Command(filepath.Join(root, "oxDesktop.AppImage")).Start()
 }
 
-func removeUninstallerAfterExit(root string) error {
+func RemoveUninstallerAfterExit(root string) error {
 	return nil
 }
 
-func availableSpace(root string) (uint64, error) {
+func AvailableSpace(root string) (uint64, error) {
 	var stats unix.Statfs_t
 	if err := unix.Statfs(root, &stats); err != nil {
 		return 0, err

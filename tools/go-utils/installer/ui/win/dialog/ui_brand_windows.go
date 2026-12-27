@@ -1,6 +1,6 @@
 //go:build windows
 
-package ui_icons
+package dialog
 
 import (
 	"bytes"
@@ -11,11 +11,11 @@ import (
 )
 
 // Brand marks are embedded as transparent masks for the native menu.
-// See assets/brands/README.md for their sources and licenses.
-//go:embed assets/brands/github.png
+// See assets/icons/README.md for their sources and licenses.
+//go:embed assets/icons/github.png
 var githubMark []byte
 
-//go:embed assets/brands/telegram.png
+//go:embed assets/icons/telegram.png
 var telegramMark []byte
 
 type bitmapHeader struct {

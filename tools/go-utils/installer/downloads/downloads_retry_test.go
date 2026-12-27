@@ -18,7 +18,7 @@ func TestFetchComponentRetriesTransientStatus(t *testing.T) {
 		_, _ = w.Write([]byte("payload"))
 	}))
 	defer server.Close()
-	data, err := fetchComponent(context.Background(), server.URL, 100)
+	data, err := FetchComponent(context.Background(), server.URL, 100)
 	if err != nil || string(data) != "payload" || attempts.Load() != 2 {
 		t.Fatalf("data=%q attempts=%d err=%v", data, attempts.Load(), err)
 	}
@@ -31,7 +31,7 @@ func TestFetchComponentDoesNotRetryNotFound(t *testing.T) {
 		w.WriteHeader(http.StatusNotFound)
 	}))
 	defer server.Close()
-	_, err := fetchComponent(context.Background(), server.URL, 100)
+	_, err := FetchComponent(context.Background(), server.URL, 100)
 	if err == nil || attempts.Load() != 1 {
 		t.Fatalf("attempts=%d err=%v", attempts.Load(), err)
 	}

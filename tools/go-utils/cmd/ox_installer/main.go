@@ -9,6 +9,8 @@ import (
 
 	"github.com/nanodevmc/oxDesktop/tools/go-utils/bundle"
 	"github.com/nanodevmc/oxDesktop/tools/go-utils/installer/core"
+	"github.com/nanodevmc/oxDesktop/tools/go-utils/installer/platform"
+	"github.com/nanodevmc/oxDesktop/tools/go-utils/installer/ui"
 )
 
 // Keep fatal Go runtime reports even when the installer has no console.
@@ -37,13 +39,13 @@ func main() {
 	if log := openCrashLog(); log != nil {
 		defer log.Close()
 	}
-	command, err := installer.ParseCommand(os.Args[1:], installer.DefaultRoot())
+	command, err := core.ParseCommand(os.Args[1:], platform.DefaultRoot())
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(2)
 	}
 	if command.Help {
-		fmt.Println(installer.Usage())
+		fmt.Println(core.Usage())
 		return
 	}
 	archive, err := bundle.Open()
@@ -52,7 +54,7 @@ func main() {
 		os.Exit(1)
 	}
 	if !command.Silent && !command.Verify && !command.Repair && !command.Uninstall {
-		os.Exit(installer.RunUI(archive, command))
+		os.Exit(ui.RunUI(archive, command))
 	}
-	os.Exit(installer.RunTerminal(archive, command))
+	os.Exit(core.RunTerminal(archive, command))
 }
