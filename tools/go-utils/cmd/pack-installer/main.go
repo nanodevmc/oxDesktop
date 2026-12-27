@@ -30,7 +30,7 @@ func pack(source, destination string) error {
 	}
 	archive := zip.NewWriter(out)
 	archive.RegisterCompressor(zip.Deflate, func(out io.Writer) (io.WriteCloser, error) {
-		return flate.NewWriter(out, flate.BestCompression)
+		return flate.NewWriter(out, flate.DefaultCompression)
 	})
 	err = filepath.WalkDir(source, func(path string, entry fs.DirEntry, walkErr error) error {
 		if walkErr != nil {
@@ -71,9 +71,12 @@ func pack(source, destination string) error {
 		if err != nil {
 			return err
 		}
-		defer file.Close()
 		_, err = io.Copy(writer, file)
-		return err
+		closeErr := file.Close()
+		if err != nil {
+			return err
+		}
+		return closeErr
 	})
 	if err == nil {
 		err = archive.Close()
