@@ -75,18 +75,39 @@ def load_baseline():
     return result
 
 
+def is_known_translation_allocation(key, trace):
+    if not key or key[1:] != ("clang-analyzer-cplusplus.NewDeleteLeaks", "Potential memory leak"):
+        return True
+    return all(marker in trace for marker in (
+        "Memory is allocated", "_Func_impl", "type_erased_generator",
+        "lang_values.h", "lang_auto.h",
+    ))
+
+
+def diagnostic_trace(lines, index):
+    end = next(
+        (i for i in range(index + 1, len(lines))
+         if DIAGNOSTIC.match(lines[i].strip())),
+        len(lines),
+    )
+    return "\n".join(lines[index + 1:end])
+
+
 def check_output(output, baseline):
     new = []
     known = 0
     external = 0
     compiler_error = False
-    for line in output.splitlines():
+    lines = output.splitlines()
+    for index, line in enumerate(lines):
         match = DIAGNOSTIC.match(line.strip())
         if match and not match.group(3).startswith("clang-diagnostic-"):
             key = diagnostic_key(line)
             if key is None:
                 external += 1
-            elif baseline[key] > 0:
+            elif baseline[key] > 0 and is_known_translation_allocation(
+                key, diagnostic_trace(lines, index),
+            ):
                 baseline[key] -= 1
                 known += 1
             else:

@@ -63,6 +63,16 @@ class StrictCppAnalysisTests(unittest.TestCase):
         line = r"C:\work\Telegram\SourceFiles\oxdesk\a.cpp:1:2: error: invalid code [clang-diagnostic-error]"
         self.assertTrue(check_output(line, Counter())[3])
 
+    def test_leak_baseline_requires_translation_allocation_trace(self):
+        line = (
+            r"C:\work\Telegram\SourceFiles\oxdesk\a.cpp:1:2: error: "
+            r"Potential memory leak [clang-analyzer-cplusplus.NewDeleteLeaks,-warnings-as-errors]"
+        )
+        key = diagnostic_key(line)
+        markers = "Memory is allocated _Func_impl type_erased_generator lang_values.h lang_auto.h"
+        self.assertEqual(check_output(line, Counter({key: 1}))[0], 0)
+        self.assertEqual(check_output(line + "\n" + markers, Counter({key: 1}))[0], 1)
+
     def test_external_findings_and_baseline_are_readable(self):
         line = r"C:\work\Telegram\lib_base\a.h:1:2: error: issue [bugprone-test,-warnings-as-errors]"
         self.assertEqual(check_output(line, Counter()), (0, 1, [], False))
