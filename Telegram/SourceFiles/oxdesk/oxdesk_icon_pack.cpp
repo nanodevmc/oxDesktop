@@ -205,6 +205,7 @@ voidpf ZCALLBACK OpenZipBytes(voidpf, const void *data, int mode) {
 		: nullptr;
 }
 
+// NOLINTNEXTLINE(bugprone-easily-swappable-parameters) minizip callback ABI.
 uLong ZCALLBACK ReadZipFile(voidpf, voidpf stream, void *buffer, uLong size) {
 	const auto file = static_cast<QIODevice*>(stream);
 	if (!file || !buffer) {
@@ -227,6 +228,7 @@ ZPOS64_T ZCALLBACK TellZipFile(voidpf, voidpf stream) {
 long ZCALLBACK SeekZipFile(
 		voidpf,
 		voidpf stream,
+		// NOLINTNEXTLINE(bugprone-easily-swappable-parameters) minizip callback ABI.
 		ZPOS64_T offset,
 		int origin) {
 	auto file = static_cast<QIODevice*>(stream);
