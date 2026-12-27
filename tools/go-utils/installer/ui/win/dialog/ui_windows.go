@@ -89,7 +89,6 @@ func (s *dialogState) refresh(hwnd uintptr) {
 	setText(hwnd, idBrowse, l["browse"])
 	setText(hwnd, idVerify, l["options"])
 	s.updateSettingsTip(hwnd)
-	setText(hwnd, idInstall, l["install"])
 	s.refreshStatus(hwnd)
 	uiCall("InvalidateRect", hwnd, 0, 1)
 }
@@ -181,7 +180,7 @@ func popupForControl(hwnd uintptr, id int, menu uintptr) uintptr {
 }
 
 func (s *dialogState) start(hwnd uintptr, action string) {
-	if s.busy {
+	if s.busy || s.revisionPending {
 		return
 	}
 	s.command.Root = getText(hwnd, idFolder)

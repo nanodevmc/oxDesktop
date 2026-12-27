@@ -58,6 +58,12 @@ func (s *dialogState) applyRevision(hwnd uintptr) {
 }
 
 func (s *dialogState) refreshPrimary(hwnd uintptr) {
+	if s.revisionPending {
+		s.primaryAction = ""
+		setText(hwnd, idInstall, "...")
+		uiCall("EnableWindow", uiCall("GetDlgItem", hwnd, idInstall), 0)
+		return
+	}
 	s.primaryAction = "install"
 	if s.sameRevision {
 		s.primaryAction = "repair"
