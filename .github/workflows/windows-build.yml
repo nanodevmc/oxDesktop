@@ -842,6 +842,8 @@ jobs:
           $builtInstaller = Join-Path $outputDir 'ox_installer.exe'
           $finalInstaller = Join-Path $release "oxDesktop-setup-x64.$packageVersion.exe"
           Copy-Item $builtInstaller $finalInstaller -Force
+          $installerHash = (Get-FileHash -LiteralPath $finalInstaller -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$installerHash  $([IO.Path]::GetFileName($finalInstaller))" | Set-Content -LiteralPath "$finalInstaller.sha256" -Encoding ascii
           Remove-Item Env:CGO_ENABLED
           "BUILD_VERSION=$packageVersion" >> $env:GITHUB_ENV
 
@@ -860,8 +862,11 @@ jobs:
         uses: actions/upload-artifact@v6
         with:
           name: oxDesktop-windows-installer
-          path: package-build/oxDesktop-setup-x64.${{ env.BUILD_VERSION }}.exe
-          compression-level: 9
+          path: |
+            package-build/oxDesktop-setup-x64.${{ env.BUILD_VERSION }}.exe
+            package-build/oxDesktop-setup-x64.${{ env.BUILD_VERSION }}.exe.sha256
+          if-no-files-found: error
+          compression-level: 0
 
       - name: Upload portable artifact
         uses: actions/upload-artifact@v6
@@ -884,7 +889,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           RELEASE_TAG: ${{ github.event.release.tag_name }}
           GH_REPO: ${{ github.repository }}
-        run: gh release upload "$env:RELEASE_TAG" "oxDesktop-portable-x64.$env:BUILD_VERSION.zip" "package-build\oxDesktop-setup-x64.$env:BUILD_VERSION.exe" -R "$env:GH_REPO" --clobber
+        run: gh release upload "$env:RELEASE_TAG" "oxDesktop-portable-x64.$env:BUILD_VERSION.zip" "package-build\oxDesktop-setup-x64.$env:BUILD_VERSION.exe" "package-build\oxDesktop-setup-x64.$env:BUILD_VERSION.exe.sha256" -R "$env:GH_REPO" --clobber
 
       - name: Wait for incremental cache saves
         wait: [save_tree, save_sccache, cpp_analysis]
