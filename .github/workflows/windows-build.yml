@@ -181,7 +181,10 @@ jobs:
         run: |
           $needBuild = $true
           try {
-            $lastRuns = python tools/ci_last_successful_build.py windows "$env:GH_REPO" "$env:GITHUB_REF_NAME" | ConvertFrom-Json
+            $lastRuns = python tools/ci_last_successful_build.py --windows-native "$env:GH_REPO" "$env:GITHUB_REF_NAME" | ConvertFrom-Json
+            if (-not $lastRuns) {
+              $lastRuns = python tools/ci_last_successful_build.py windows "$env:GH_REPO" "$env:GITHUB_REF_NAME" | ConvertFrom-Json
+            }
             if (-not $lastRuns) {
               $lastRuns = gh run list --workflow=windows-build.yml --status=success --limit=1 -R "$env:GH_REPO" --json databaseId,headSha | ConvertFrom-Json
             }
@@ -199,24 +202,34 @@ jobs:
               if ($LASTEXITCODE -ne 0) { throw "Could not compare against $lastSha" }
               if ($cppDiff.Count -eq 0) {
                 Write-Host "No C++ core changes detected between $lastSha and HEAD!"
-                Write-Host "Fetching previous portable artifact from run $lastRunId..."
+                $releaseDir = Join-Path $env:GITHUB_WORKSPACE 'tdesktop\out\Release'
+                New-Item -ItemType Directory -Path $releaseDir -Force | Out-Null
                 $tempDir = Join-Path $env:GITHUB_WORKSPACE 'temp_prev_portable'
                 New-Item -ItemType Directory -Path $tempDir -Force | Out-Null
-                gh run download "$lastRunId" -n oxDesktop-windows-portable --dir $tempDir -R "$env:GH_REPO"
-                $zip = Get-ChildItem -Path $tempDir -Filter "*.zip" | Select-Object -First 1
-                if ($zip) {
-                  $releaseDir = Join-Path $env:GITHUB_WORKSPACE 'tdesktop\out\Release'
-                  New-Item -ItemType Directory -Path $releaseDir -Force | Out-Null
-                  Expand-Archive -Path $zip.FullName -DestinationPath $releaseDir -Force
-                  if ((Test-Path (Join-Path $releaseDir 'oxDesktop.exe')) -and
-                      (Test-Path (Join-Path $releaseDir 'python\python311.dll')) -and
-                      (Test-Path (Join-Path $releaseDir 'python\python.manifest'))) {
-                    Copy-Item (Join-Path $releaseDir 'oxDesktop.exe') (Join-Path $releaseDir 'Telegram.exe') -Force
-                    Write-Host "Restored prebuilt Windows binaries successfully from run $lastRunId!"
-                    $needBuild = $false
+                if ($lastRuns.native) {
+                  Write-Host "Fetching native client from run $lastRunId..."
+                  gh run download "$lastRunId" -n oxDesktop-windows-native --dir $tempDir -R "$env:GH_REPO"
+                  if ($LASTEXITCODE -eq 0) {
+                    Copy-Item (Join-Path $tempDir '*') $releaseDir -Recurse -Force
                   }
-                  Remove-Item $tempDir -Recurse -Force -ErrorAction SilentlyContinue
+                } else {
+                  Write-Host "Fetching previous portable artifact from run $lastRunId..."
+                  gh run download "$lastRunId" -n oxDesktop-windows-portable --dir $tempDir -R "$env:GH_REPO"
+                  $zip = Get-ChildItem -Path $tempDir -Filter "*.zip" | Select-Object -First 1
+                  if ($zip) { Expand-Archive -Path $zip.FullName -DestinationPath $releaseDir -Force }
                 }
+                $client = Join-Path $releaseDir 'Telegram.exe'
+                if (!(Test-Path $client)) { $client = Join-Path $releaseDir 'oxDesktop.exe' }
+                if ((Test-Path $client) -and
+                    (Test-Path (Join-Path $releaseDir 'python\python311.dll')) -and
+                    (Test-Path (Join-Path $releaseDir 'python\python.manifest'))) {
+                  if ($client -ne (Join-Path $releaseDir 'Telegram.exe')) {
+                    Copy-Item $client (Join-Path $releaseDir 'Telegram.exe') -Force
+                  }
+                  Write-Host "Restored prebuilt Windows client from run $lastRunId!"
+                  $needBuild = $false
+                }
+                Remove-Item $tempDir -Recurse -Force -ErrorAction SilentlyContinue
               } else {
                 Write-Host "C++ core files changed ($($cppDiff.Count) files):"
                 $cppDiff | ForEach-Object { Write-Host " - $_" }
@@ -585,6 +598,42 @@ jobs:
           type nul > "%RUNNER_TEMP%\ox-build-start" || exit /b 1
           rem -k 0: report every failing translation unit in one run; the step still fails.
           cmake --build . --config Release --target Telegram --parallel -- -k 0 || exit /b 1
+
+      - name: Stage native client snapshot
+        id: native_snapshot
+        if: steps.build.outcome == 'success'
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          $release = Join-Path $env:GITHUB_WORKSPACE 'tdesktop\out\Release'
+          $snapshot = Join-Path $env:GITHUB_WORKSPACE 'native-client'
+          New-Item -ItemType Directory -Path $snapshot -Force | Out-Null
+          foreach ($name in @('Telegram.exe', 'oxDesktop.exe', 'Updater.exe', 'modules')) {
+            $source = Join-Path $release $name
+            if (Test-Path -LiteralPath $source) {
+              Copy-Item -LiteralPath $source -Destination $snapshot -Recurse -Force
+            }
+          }
+          if (!(Test-Path (Join-Path $snapshot 'Telegram.exe')) -and
+              !(Test-Path (Join-Path $snapshot 'oxDesktop.exe'))) {
+            throw 'Native client executable is missing'
+          }
+          $python = Join-Path $snapshot 'python'
+          New-Item -ItemType Directory -Path $python -Force | Out-Null
+          Copy-Item (Join-Path $env:GITHUB_WORKSPACE 'Libraries\win64\python311\embed\*') $python -Recurse -Force
+          Copy-Item (Join-Path $env:GITHUB_WORKSPACE 'tdesktop\out\Telegram\python.manifest') $python -Force
+          if (!(Test-Path (Join-Path $python 'python311.dll'))) { throw 'Python runtime is missing' }
+
+      - name: Upload native client snapshot
+        if: steps.native_snapshot.outcome == 'success'
+        continue-on-error: true
+        uses: actions/upload-artifact@v6
+        with:
+          name: oxDesktop-windows-native
+          path: native-client/
+          if-no-files-found: error
+          compression-level: 1
+          retention-days: 7
 
       - name: Analyze oxDesktop C++ modules
         if: always() && !cancelled() && steps.build.outcome == 'success'
