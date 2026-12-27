@@ -131,11 +131,14 @@ def analyze_with_retries(paths, run):
         yield run(path, RETRY_TIMEOUT)
 
 
-def analyze(database, tool):
+def analyze(database, tool, report_path=None):
     entries = json.loads(database.read_text(encoding="utf-8-sig"))
     selected = select_commands(entries, ROOT)
     if not selected:
         raise ValueError("No oxDesktop C++ translation units in compilation database")
+    if report_path:
+        report_path.parent.mkdir(parents=True, exist_ok=True)
+        report_path.write_text("", encoding="utf-8")
     with tempfile.TemporaryDirectory() as directory:
         Path(directory, "compile_commands.json").write_text(
             json.dumps(list(selected.values())), encoding="utf-8")
@@ -159,17 +162,18 @@ def analyze(database, tool):
         counts = Counter()
         baseline = load_baseline()
         for path, code, output, timed_out in analyze_with_retries(selected, run):
+            if report_path and output:
+                with report_path.open("a", encoding="utf-8") as report:
+                    report.write(f"\n=== {path} ===\n{output}\n")
             if timed_out:
                 failed += 1
                 print(f"Analysis incomplete: {path}: {output}", flush=True)
                 continue
             known, external, new, compiler_error = check_output(output, baseline)
-            if output:
-                for line in output.splitlines():
-                    match = DIAGNOSTIC.match(line.strip())
-                    if match and not match.group(3).startswith("clang-diagnostic-") and line not in new:
-                        line = line.replace(": error:", ": warning:").replace(",-warnings-as-errors]", "]")
-                    print(line)
+            for line in new:
+                print(line)
+            if compiler_error or (code and not (known or external or new)):
+                print(output)
             known_total += known
             counts.update(diagnostic_counts(output))
             if compiler_error or new or (code and not (known or external)):
@@ -186,9 +190,10 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("database", type=Path)
     parser.add_argument("--tool", default="clang-tidy")
+    parser.add_argument("--report", type=Path)
     args = parser.parse_args()
     try:
-        return analyze(args.database, args.tool)
+        return analyze(args.database, args.tool, args.report)
     except (OSError, ValueError, KeyError) as error:
         print(error, file=sys.stderr)
         return 1

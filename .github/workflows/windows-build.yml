@@ -596,7 +596,7 @@ jobs:
           if errorlevel 1 exit /b 1
           set "TIDY=C:\Program Files\LLVM\bin\clang-tidy.exe"
           if not exist "%TIDY%" exit /b 1
-          python -B tdesktop/tools/strict_cpp_analysis.py tdesktop/out/compile_commands.json --tool "%TIDY%"
+          python -B tdesktop/tools/strict_cpp_analysis.py tdesktop/out/compile_commands.json --tool "%TIDY%" --report "%RUNNER_TEMP%\oxdesktop-clang-tidy.txt"
           if errorlevel 1 exit /b 1
 
       - name: Remove superseded ThirdParty cache volumes
@@ -888,3 +888,11 @@ jobs:
 
       - name: Wait for incremental cache saves
         wait: [save_tree, save_sccache, cpp_analysis]
+
+      - name: Upload C++ analysis diagnostics
+        if: always() && !cancelled()
+        uses: actions/upload-artifact@v6
+        with:
+          name: oxdesktop-windows-clang-tidy
+          path: ${{ runner.temp }}/oxdesktop-clang-tidy.txt
+          if-no-files-found: ignore
