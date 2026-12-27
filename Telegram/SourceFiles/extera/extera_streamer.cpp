@@ -80,6 +80,7 @@ void ApplyCapture(QWidget *widget) {
 		: (mode == 2)
 		? DWORD(0x00000011)
 		: DWORD(0x00000000);
+	// NOLINTNEXTLINE(performance-no-int-to-ptr) Qt supplies the native HWND as WId.
 	if (SetWindowDisplayAffinity(HWND(widget->internalWinId()), affinity)) {
 		widget->setProperty("oxd_capture", mode);
 	}
