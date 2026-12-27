@@ -1,7 +1,6 @@
 #include "oxdesk/oxdesk_config.h"
 #include "oxdesk/oxdesk_portable_settings.h"
-#include "storage/storage_account.h"
-#include "storage/storage_domain.h"
+#include "storage/extera_private_storage.h"
 
 #include <QtCore/QCoreApplication>
 #include <QtCore/QJsonDocument>
@@ -32,12 +31,15 @@ bool IsPrivateAiKey(const QString &key) {
 	return false;
 }
 
-bool WritePrivateKeys(Storage::Domain &domain, const QJsonObject &keys) {
+bool WritePrivateKeys(
+		const Config::PrivateRead &read,
+		const Config::PrivateWrite &write,
+		const QJsonObject &keys) {
 	const auto bytes = QJsonDocument(keys).toJson(QJsonDocument::Compact);
-	if (!domain.writeExteraAiKey(bytes)) {
+	if (!write(bytes)) {
 		return false;
 	}
-	const auto verified = domain.readExteraAiKey();
+	const auto verified = read();
 	return verified.state == Storage::ExteraPrivateValue::State::Read
 		&& verified.bytes == bytes;
 }
@@ -312,10 +314,10 @@ void Config::setWorkingDir(const QString &path) {
 	load();
 }
 
-void Config::openPrivateStorage(Storage::Domain &domain) {
+void Config::openPrivateStorage(PrivateRead read, PrivateWrite write) {
 	using State = Storage::ExteraPrivateValue::State;
 	load();
-	const auto stored = domain.readExteraAiKey();
+	const auto stored = read();
 	if (stored.state == State::Broken) {
 		LOG(("Extera: Could not read protected AI keys."));
 		return;
@@ -357,11 +359,12 @@ void Config::openPrivateStorage(Storage::Domain &domain) {
 			}
 		}
 	}
-	if (!WritePrivateKeys(domain, keys)) {
+	if (!WritePrivateKeys(read, write, keys)) {
 		LOG(("Extera: Could not migrate protected AI keys."));
 		return;
 	}
-	_privateDomain = &domain;
+	_readPrivate = std::move(read);
+	_writePrivate = std::move(write);
 	_privateKeys = keys;
 	for (auto i = keys.begin(); i != keys.end(); ++i) {
 		if (!IsPrivateAiKey(i.key())) {
@@ -380,10 +383,11 @@ void Config::openPrivateStorage(Storage::Domain &domain) {
 }
 
 void Config::closePrivateStorage() {
-	if (!_privateDomain) {
+	if (!_writePrivate) {
 		return;
 	}
-	_privateDomain = nullptr;
+	_readPrivate = {};
+	_writePrivate = {};
 	for (auto i = _privateKeys.begin(); i != _privateKeys.end(); ++i) {
 		if (IsPrivateAiKey(i.key())) {
 			_values.insert(i.key(), QString());
@@ -525,7 +529,7 @@ void Config::set(const QString &key, const QJsonValue& value) {
 bool Config::setNow(const QString &key, const QJsonValue& value) {
 	load();
 	if (IsPrivateAiKey(key)) {
-		if (!_privateDomain || !value.isString()) {
+		if (!_writePrivate || !value.isString()) {
 			return false;
 		}
 		if (_privateKeys.contains(key) && _privateKeys.value(key) == value) {
@@ -533,7 +537,7 @@ bool Config::setNow(const QString &key, const QJsonValue& value) {
 		}
 		auto keys = _privateKeys;
 		keys.insert(key, value);
-		if (!WritePrivateKeys(*_privateDomain, keys)) {
+		if (!WritePrivateKeys(_readPrivate, _writePrivate, keys)) {
 			return false;
 		}
 		_privateKeys = std::move(keys);
@@ -729,7 +733,7 @@ bool Config::saveNow() {
 	auto persisted = _values;
 	for (auto i = _values.begin(); i != _values.end(); ++i) {
 		if (IsPrivateAiKey(i.key())) {
-			if (!_privateDomain && !i.value().toString().isEmpty()) {
+			if (!_writePrivate && !i.value().toString().isEmpty()) {
 				LOG(("Extera: Protected AI key storage is unavailable."));
 				return false;
 			}
@@ -741,7 +745,7 @@ bool Config::saveNow() {
 		LOG(("Extera: Could not save config %1: %2").arg(path(), file.errorString()));
 		return false;
 	}
-	if (_privateDomain) {
+	if (_writePrivate) {
 		const auto dir = QFileInfo(p).dir();
 		for (const auto index : { 1, 2, 3 }) {
 			const auto backup = dir.filePath(
