@@ -104,28 +104,26 @@ scratch/*
 *.bak
 /ocr_runtime/
 *.bak.*
-/tools/ox_installer/target/
-/tools/ox_installer/payload/
-/Telegram/SourceFiles/oxdesk/rust/ox_ws_proxy_v2/target/
 /*.patch
 
 
-# The oxDesktop official bot. NOT Open-source
+# The oxDesktop official bot. DON'T Open-source
 /bot/
 
 # Open-source projects
 # github.com/ExteraSquad/ExteraGram
-/exteragram/ 
 # github.com/AyuGram/AyuGramDesktop
-/ayugramdesktop/
-# Local Extera plugin sources
-/ElyxPlugins/
 # github.com/Flowseal/tg-ws-proxy
+/exteragram/
+/ayugramdesktop/
 /tg-ws-proxy-upstream/
 
+# Local Extera plugin sources
+/ElyxPlugins/
+
+
 # Github Actions artefacts
-/oxDesktop-windows-installer
-/oxDesktop-windows-portable
-/oxWsProxy-windows-x64
+/cpp-*
+/ox*
 
 REVIEW.md

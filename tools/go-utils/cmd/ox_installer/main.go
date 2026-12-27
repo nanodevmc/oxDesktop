@@ -8,7 +8,7 @@ import (
 	"time"
 
 	"github.com/nanodevmc/oxDesktop/tools/go-utils/bundle"
-	"github.com/nanodevmc/oxDesktop/tools/go-utils/installer"
+	"github.com/nanodevmc/oxDesktop/tools/go-utils/installer/core"
 )
 
 // Keep fatal Go runtime reports even when the installer has no console.
