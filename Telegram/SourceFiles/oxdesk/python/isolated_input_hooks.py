@@ -372,6 +372,43 @@ class _JavaArrayList(list):
             return False
 
 
+class _JavaHashMap(dict):
+    """Worker-local map with the commonly used Java map methods."""
+
+    def __init__(self, value=()):
+        if isinstance(value, int):
+            if value < 0:
+                raise ValueError("negative capacity")
+            value = ()
+        super().__init__(value)
+
+    def put(self, key, value):
+        old = self.get(key)
+        self[key] = value
+        return old
+
+    def putAll(self, values):
+        self.update(values)
+
+    def containsKey(self, key):
+        return key in self
+
+    def containsValue(self, value):
+        return value in self.values()
+
+    def size(self):
+        return len(self)
+
+    def isEmpty(self):
+        return not self
+
+    def keySet(self):
+        return self.keys()
+
+    def remove(self, key):
+        return self.pop(key, None)
+
+
 def _get_field(obj, name):
     if obj is None:
         return None
@@ -413,6 +450,8 @@ def modules():
     def find_class(name):
         if name == "java.util.ArrayList":
             return _JavaArrayList
+        if name == "java.util.HashMap":
+            return _JavaHashMap
         if name == "org.telegram.ui.Components.Reactions.ReactionsLayoutInBubble$VisibleReaction":
             return ReactionsLayoutInBubble.VisibleReaction
         if name == "org.telegram.ui.Components.Reactions.ReactionsLayoutInBubble":
@@ -436,6 +475,7 @@ def modules():
     result["java.lang"].Class = _JavaClass
     result["java.util"].Locale = _JavaLocale
     result["java.util"].ArrayList = _JavaArrayList
+    result["java.util"].HashMap = _JavaHashMap
     result["hook_utils"].find_class = find_class
     for name in ("get_private_field", "get_static_private_field"):
         setattr(result["hook_utils"], name, _get_field)
