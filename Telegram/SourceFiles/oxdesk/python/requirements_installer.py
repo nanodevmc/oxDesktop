@@ -634,6 +634,50 @@ def _download_wheel(url: str, expected_sha256: str):
         raise
 
 
+def _pins_path():
+    if not _target:
+        return None
+    root = os.path.dirname(os.path.abspath(_target))
+    return os.path.join(root, os.path.basename(os.path.abspath(_target)) + ".pins.json")
+
+
+def _load_pins():
+    path = _pins_path()
+    try:
+        with open(path, encoding="utf-8") as f:
+            data = json.load(f)
+        return data if isinstance(data, dict) else {}
+    except Exception:
+        return {}
+
+
+def _check_pin(key: str, sha256: str):
+    """First use pins a wheel's hash; a different hash for the same
+    release file later means it was swapped on the index, so refuse it."""
+    pinned = _load_pins().get(key)
+    if pinned and sha256 and pinned != sha256:
+        raise RuntimeError(
+            f"{key} no longer matches the hash seen before "
+            f"({sha256[:12]} instead of {pinned[:12]}); refusing to install")
+
+
+def _store_pin(key: str, sha256: str):
+    path = _pins_path()
+    if not path or not sha256:
+        return
+    pins = _load_pins()
+    if pins.get(key) == sha256:
+        return
+    pins[key] = sha256
+    try:
+        tmp = path + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(pins, f, indent=0, sort_keys=True)
+        os.replace(tmp, path)
+    except Exception:
+        pass
+
+
 def _install_one(spec: str, depth: int = 0, transaction=None):
     if transaction is None:
         transaction = []
@@ -720,11 +764,16 @@ def _install_one(spec: str, depth: int = 0, transaction=None):
                 wheel.get("filename", "?"),
                 (wheel.get("digests") or {}).get("sha256", "?")),
             file=sys.stderr)
-        wheel_file = _download_wheel(
-            wheel["url"], (wheel.get("digests") or {}).get("sha256"))
+        wheel_sha = (wheel.get("digests") or {}).get("sha256")
+        pin_key = "%s==%s:%s" % (
+            name, info.get("info", {}).get("version", "?"),
+            wheel.get("filename", "?"))
+        _check_pin(pin_key, wheel_sha)
+        wheel_file = _download_wheel(wheel["url"], wheel_sha)
         try:
             with zipfile.ZipFile(wheel_file) as archive:
                 _extract_wheel(archive, transaction)
+            _store_pin(pin_key, wheel_sha)
         except Exception:
             _discard(transaction)
             raise
