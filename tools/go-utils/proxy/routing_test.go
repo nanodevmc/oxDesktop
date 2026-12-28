@@ -47,3 +47,22 @@ func TestDeadRouteExpiresIndependently(t *testing.T) {
 		t.Fatal("expired route remains blocked")
 	}
 }
+
+func TestPreferredRouteKeepsFallbacks(t *testing.T) {
+	r := NewRouter(NewLogger(""))
+	key := routeKey{dc: 2}
+	r.preferred[key] = routeAttempt{description: "working"}
+	attempts := []routeAttempt{
+		{description: "other", delay: time.Second},
+		{description: "working", delay: time.Second},
+	}
+	r.prefer(attempts, key)
+	if attempts[1].delay != 0 || attempts[0].delay <= time.Second {
+		t.Fatal("preferred route did not get a head start")
+	}
+	other := []routeAttempt{{description: "working", delay: time.Second}}
+	r.prefer(other, routeKey{dc: 2, media: true})
+	if other[0].delay != time.Second {
+		t.Fatal("media routes must have independent preferences")
+	}
+}
