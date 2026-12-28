@@ -204,7 +204,14 @@ void LayerWidget::parentResized() {
 	//} else if (_controller->canShowThirdSectionWithoutResize()) {
 	//	takeToThirdSection();
 	} else {
-		resizeToWidth(MaxVisibleSize(parentSize).width());
+		const auto settings = _contentWrap->controller()->section().type()
+			== Section::Type::Settings;
+		const auto desired = settings
+			? st::infoSettingsDesiredWidth
+			: st::infoDesiredWidth;
+		resizeToWidth(std::min(
+			parentSize.width() - 2 * st::infoMinimalLayerMargin,
+			desired));
 	}
 }
 
