@@ -448,7 +448,7 @@ void ShowSdkUpdateBox(not_null<Window::SessionController*> controller) {
 		button->setFullRadius(true);
 		button->setTextTransform(Ui::RoundButtonTextTransform::NoTransform);
 		const auto read = [] {
-			return Plugins::Call(u"sdk_update_status"_q).toObject();
+			return Plugins::SdkStatus();
 		};
 		const auto refresh = [=] {
 			const auto status = read();

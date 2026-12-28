@@ -142,6 +142,7 @@ struct State {
 	rpl::event_stream<> sdkChanges;
 	rpl::event_stream<QString> settingsChanges;
 	QString sdkNotified;
+	QJsonObject sdkStatus;
 	bool sdkRetry = false;
 	bool eventInFlight = false;
 	bool intentInFlight = false;
@@ -605,7 +606,7 @@ void NotifySdkUpdate() {
 	if (!state.started) {
 		return;
 	}
-	const auto status = Call(u"sdk_update_status"_q).toObject();
+	const auto status = state.sdkStatus;
 	const auto version = status.value(u"version"_q).toString();
 	if (status.value(u"state"_q).toString() != u"available"_q
 		|| version.isEmpty() || version == state.sdkNotified) {
@@ -989,7 +990,16 @@ PyObject *NativePluginsChanged(PyObject *, PyObject *args) {
 }
 
 PyObject *NativeSdkUpdateChanged(PyObject *, PyObject *args) {
-	crl::on_main([] {
+	const char *payload = nullptr;
+	if (!PyArg_ParseTuple(args, "|s", &payload)) {
+		return nullptr;
+	}
+	const auto data = payload ? QByteArray(payload) : QByteArray();
+	crl::on_main([data] {
+		// Older SDKs notify without a payload.
+		Instance().sdkStatus = data.isEmpty()
+			? Call(u"sdk_update_status"_q).toObject()
+			: QJsonDocument::fromJson(data).object();
 		Instance().sdkChanges.fire({});
 		NotifySdkUpdate();
 	});
@@ -2679,6 +2689,10 @@ void ClickMenuItem(const QString &id, QJsonObject context) {
 
 rpl::producer<> listChanges() {
 	return Instance().listChanges.events();
+}
+
+QJsonObject SdkStatus() {
+	return Instance().sdkStatus;
 }
 
 rpl::producer<> sdkChanges() {

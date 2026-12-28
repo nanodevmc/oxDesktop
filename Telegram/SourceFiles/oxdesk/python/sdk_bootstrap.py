@@ -335,7 +335,7 @@ def _notify():
     try:
         import _extera
         if _extera.sdk_update_ui:
-            _extera.sdk_update_changed()
+            _extera.sdk_update_changed(json.dumps(status()))
     except (ImportError, AttributeError):
         pass
 
