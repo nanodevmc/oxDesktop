@@ -165,7 +165,9 @@ def on_start(result):
             modules = isolated_compat._make_modules()
             controller = modules["client_utils"].get_messages_controller()
             self.assertEqual(controller.getUser(12).name, "Alice")
-            self.assertEqual(controller.getChat(34).id, 34)
+            chat = controller.getChat(34)
+            self.assertEqual(chat.id, 34)
+            self.assertEqual(chat.title, "Group")
             with self.assertRaises(PermissionError):
                 modules["org.telegram.messenger"].MessagesController.getInstance(1)
             with self.assertRaises(AttributeError):

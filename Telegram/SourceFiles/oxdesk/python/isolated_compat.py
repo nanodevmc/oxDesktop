@@ -571,7 +571,11 @@ def _make_modules():
             return self._snapshot(get_public_user(peer_id))
 
         def getChat(self, peer_id):
-            return self._snapshot(get_public_chat(peer_id))
+            value = get_public_chat(peer_id)
+            if value is not None:
+                value = dict(value)
+                value["title"] = value.get("name", "")
+            return self._snapshot(value)
 
     modules["org.telegram.messenger"].MessagesController = MessagesController
     client.get_messages_controller = lambda account=None: MessagesController.getInstance(
