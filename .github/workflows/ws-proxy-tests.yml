@@ -24,14 +24,14 @@ jobs:
       - uses: actions/setup-go@v6
         with:
           go-version: '1.24.x'
-          cache-dependency-path: tools/oxdesktop-go/go.sum
+          cache-dependency-path: tools/go-utils/go.sum
       - name: Test Go tools
-        run: go -C tools/oxdesktop-go test ./...
+        run: go -C tools/go-utils test ./...
       - name: Vet Go tools
-        run: go -C tools/oxdesktop-go vet ./...
+        run: go -C tools/go-utils vet ./...
       - name: Proxy race tests
         if: runner.os == 'Linux'
-        run: go -C tools/oxdesktop-go test -race ./proxy
+        run: go -C tools/go-utils test -race ./proxy
       - name: Proxy parser fuzzing
         if: runner.os == 'Linux'
-        run: go -C tools/oxdesktop-go test ./proxy -run '^$' -fuzz FuzzSplitter -fuzztime 15s
+        run: go -C tools/go-utils test ./proxy -run '^$' -fuzz FuzzSplitter -fuzztime 15s

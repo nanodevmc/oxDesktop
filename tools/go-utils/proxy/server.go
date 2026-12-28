@@ -3,11 +3,17 @@ package proxy
 import (
 	"bufio"
 	"context"
+	"github.com/nanodevmc/oxDesktop/tools/go-utils/proxy/internal/settings"
 	"io"
 	"net"
 	"strconv"
 	"sync"
 	"time"
+)
+
+const (
+	minDataCenter = 1
+	maxDataCenter = 5
 )
 
 type routeGate struct {
@@ -17,7 +23,9 @@ type routeGate struct {
 	until    time.Time
 }
 
-func newRouteGate() *routeGate { return &routeGate{slots: make(chan struct{}, 2)} }
+func newRouteGate() *routeGate {
+	return &routeGate{slots: make(chan struct{}, defaults.MaxConcurrentRoutes)}
+}
 
 func (g *routeGate) ready(now time.Time) bool {
 	g.mu.Lock()
@@ -32,7 +40,7 @@ func (g *routeGate) record(success bool, now time.Time) {
 		g.failures, g.until = 0, time.Time{}
 		return
 	}
-	if g.failures < 4 {
+	if g.failures < defaults.MaxRouteFailures {
 		g.failures++
 	}
 	g.until = now.Add(time.Second * time.Duration(1<<g.failures))
@@ -43,7 +51,7 @@ func standardDC(index int16) (uint16, bool) {
 	if n < 0 {
 		n = -n
 	}
-	return uint16(n), n >= 1 && n <= 5
+	return uint16(n), n >= minDataCenter && n <= maxDataCenter
 }
 
 var httpMethods = []string{"GET ", "POST ", "HEAD ", "PUT ", "DELETE ", "OPTIONS ", "CONNECT ", "PATCH "}
@@ -83,7 +91,7 @@ func Serve(parent context.Context, config Config) error {
 	defer stop()
 	logger := NewLogger(config.LogFile)
 	router := NewRouter(logger)
-	var gates [5]*routeGate
+	var gates [maxDataCenter]*routeGate
 	for i := range gates {
 		gates[i] = newRouteGate()
 	}
@@ -109,9 +117,9 @@ func Serve(parent context.Context, config Config) error {
 	}
 }
 
-func handleClient(ctx context.Context, conn net.Conn, config Config, router *Router, gates [5]*routeGate, logger *Logger) {
+func handleClient(ctx context.Context, conn net.Conn, config Config, router *Router, gates [maxDataCenter]*routeGate, logger *Logger) {
 	reader := bufio.NewReader(conn)
-	_ = conn.SetReadDeadline(time.Now().Add(15 * time.Second))
+	_ = conn.SetReadDeadline(time.Now().Add(settings.Milliseconds(defaults.HandshakeTimeoutMS)))
 	if looksHTTP(reader) {
 		handleHTTP(conn, reader, config.Port, logger)
 		return
@@ -132,7 +140,7 @@ func handleClient(ctx context.Context, conn net.Conn, config Config, router *Rou
 		return
 	}
 	gate := gates[dc-1]
-	timer := time.NewTimer(12 * time.Second)
+	timer := time.NewTimer(settings.Milliseconds(defaults.QueueTimeoutMS))
 	defer timer.Stop()
 	select {
 	case gate.slots <- struct{}{}:
@@ -149,7 +157,6 @@ func handleClient(ctx context.Context, conn net.Conn, config Config, router *Rou
 	gate.record(backend != nil, time.Now())
 	<-gate.slots
 	if backend == nil {
-		logger.Warn("[%s] no route available for DC%d", conn.RemoteAddr(), dc)
 		return
 	}
 	relay(&bufferedConn{conn, reader}, handshake, backend, router, logger)

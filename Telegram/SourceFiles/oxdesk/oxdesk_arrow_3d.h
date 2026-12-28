@@ -98,6 +98,7 @@ private:
 	[[nodiscard]] bool ensureGl();
 	[[nodiscard]] bool initGlResources();
 	[[nodiscard]] bool renderFrame();
+	void invalidateFrame();
 	void drawScene();
 
 	[[nodiscard]] bool loadBinObj(
@@ -125,6 +126,7 @@ private:
 	std::unique_ptr<QOffscreenSurface> _surface;
 	std::unique_ptr<QOpenGLFramebufferObject> _fbo;
 	QImage _frame;
+	bool _frameDirty = true;
 
 	std::unique_ptr<QOpenGLShaderProgram> _program;
 	std::unique_ptr<QOpenGLBuffer> _vbo;

@@ -80,6 +80,7 @@ void ApplyCapture(QWidget *widget) {
 		: (mode == 2)
 		? DWORD(0x00000011)
 		: DWORD(0x00000000);
+	// NOLINTNEXTLINE(performance-no-int-to-ptr) Qt supplies the native HWND as WId.
 	if (SetWindowDisplayAffinity(HWND(widget->internalWinId()), affinity)) {
 		widget->setProperty("oxd_capture", mode);
 	}
@@ -496,6 +497,8 @@ IdMode Id() {
 ChatType TypeOf(not_null<PeerData*> peer) {
 	if (const auto user = peer->asUser()) {
 		return user->isBot() ? ChatType::Bot : ChatType::Private;
+	} else if (peer->isMegagroup()) {
+		return ChatType::Group;
 	} else if (peer->isBroadcast() || peer->isChannel()) {
 		return ChatType::Channel;
 	}
@@ -628,6 +631,7 @@ void ShowSettings(not_null<Window::SessionController*> controller) {
 			u"streamer_full"_q,
 			tr::lng_extera_streamer_full_mode(),
 			changed);
+#ifdef Q_OS_WIN
 		AddChoiceRow(content, controller, u"streamer_capture"_q,
 			tr::lng_extera_streamer_capture(),
 			{
@@ -637,6 +641,7 @@ void ShowSettings(not_null<Window::SessionController*> controller) {
 			},
 			changed);
 		Ui::AddDividerText(content, tr::lng_extera_streamer_capture_about());
+#endif
 
 		Ui::AddDivider(content);
 		Ui::AddSkip(content);

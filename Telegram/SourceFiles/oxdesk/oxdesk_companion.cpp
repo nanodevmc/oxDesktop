@@ -48,13 +48,15 @@
 #include <QtNetwork/QNetworkAccessManager>
 #include <QtNetwork/QNetworkReply>
 #include <algorithm>
-#include <atomic>
+#include <array>
 #include <cmath>
 #include <functional>
 #include <memory>
 #include <map>
-#include <set>
 #include <optional>
+#include <set>
+#include <tuple>
+#include <vector>
 
 namespace Extera {
 namespace {
@@ -66,7 +68,6 @@ constexpr auto kFrameWidth = 240;
 constexpr auto kFrameHeight = 174;
 
 struct FrameCache {
-	std::atomic<bool> cancelled = false;
 	std::vector<QImage> images;
 
 	void paint(QPainter &p, const QRectF &rect, qint64 elapsed) const {
@@ -89,25 +90,37 @@ struct FrameCache {
 };
 
 void ClearFrames(std::shared_ptr<FrameCache> &frames) {
-	if (frames) {
-		frames->cancelled.store(true);
-		frames.reset();
-	}
+	frames.reset();
 }
 
 std::shared_ptr<FrameCache> PrepareFrames(
-		Ui::RpWidget *widget,
 		CompanionAppearance appearance,
 		float rotation = 0) {
-	auto frames = std::make_shared<FrameCache>();
-	const auto target = QPointer<Ui::RpWidget>(widget);
-	const auto weak = std::weak_ptr<FrameCache>(frames);
-	QObject::connect(widget, &QObject::destroyed, [weak] {
-		if (const auto frames = weak.lock()) {
-			frames->cancelled.store(true);
+	using Key = std::tuple<int, int, int, int, bool, float>;
+	static auto cache = std::map<Key, std::weak_ptr<FrameCache>>();
+	for (auto i = cache.begin(); i != cache.end();) {
+		if (i->second.expired()) {
+			i = cache.erase(i);
+		} else {
+			++i;
 		}
-	});
+	}
 	const auto moving = appearance.motion && !anim::Disabled();
+	const auto key = Key{
+		appearance.model,
+		appearance.outfit,
+		appearance.palette,
+		appearance.customColor,
+		moving,
+		rotation,
+	};
+	const auto existing = cache.find(key);
+	if (existing != cache.end()) {
+		if (auto frames = existing->second.lock()) {
+			return frames;
+		}
+	}
+	auto frames = std::make_shared<FrameCache>();
 	auto first = QImage(kFrameWidth, kFrameHeight,
 		QImage::Format_ARGB32_Premultiplied);
 	if (first.isNull()) {
@@ -120,15 +133,19 @@ std::shared_ptr<FrameCache> PrepareFrames(
 		auto p = QPainter(&first);
 		model.paint(p, QRectF(first.rect()), { moving ? 0.f : -1.f, rotation, 0.f });
 	}
+	frames->images.reserve(moving ? kFrameCount : 1);
 	frames->images.push_back(std::move(first));
+	cache[key] = frames;
 	if (!moving) {
 		return frames;
 	}
+	const auto weak = std::weak_ptr<FrameCache>(frames);
 	crl::async([=] {
 		auto model = CompanionModel();
 		model.setAppearance(appearance);
+		auto batch = std::vector<QImage>();
 		for (auto i = 1; i != kFrameCount; ++i) {
-			if (frames->cancelled.load()) {
+			if (weak.expired()) {
 				return;
 			}
 			auto image = QImage(kFrameWidth, kFrameHeight,
@@ -139,20 +156,23 @@ std::shared_ptr<FrameCache> PrepareFrames(
 			image.fill(Qt::transparent);
 			{
 				auto p = QPainter(&image);
-				model.paint(p, QRectF(image.rect()), { moving ? float(i) / 30.f : -1.f, rotation, 0.f });
+				model.paint(p, QRectF(image.rect()), { float(i) / 30.f, rotation, 0.f });
 			}
-			crl::on_main([=, image = std::move(image)]() mutable {
-				if (!target || frames->cancelled.load()) {
-					return;
-				}
-				frames->images.push_back(std::move(image));
-				target->update();
-			});
+			batch.push_back(std::move(image));
+			if (batch.size() == 8 || i == kFrameCount - 1) {
+				crl::on_main([weak, batch = std::move(batch)]() mutable {
+					if (const auto frames = weak.lock()) {
+						for (auto &image : batch) {
+							frames->images.push_back(std::move(image));
+						}
+					}
+				});
+				batch.clear();
+			}
 		}
 	});
 	return frames;
 }
-
 
 std::vector<QString> ModelNames() {
 	return {
@@ -238,8 +258,30 @@ public:
 		}
 		_timer.setInterval(kRefreshInterval);
 		QObject::connect(&_timer, &QTimer::timeout, this, [=] { refresh(); });
-		_timer.start();
-		refresh();
+	}
+
+	void watch(uint64 id) {
+		++_watchers[id];
+		if (!_timer.isActive()) {
+			_timer.start();
+			refresh();
+		}
+		const auto hash = _hashes.find(id);
+		const auto file = _files.find(id);
+		if (hash != end(_hashes)
+			&& (file == end(_files) || GitBlobHash(file->second) != hash->second)) {
+			download(id, hash->second);
+		}
+	}
+
+	void unwatch(uint64 id) {
+		const auto i = _watchers.find(id);
+		if (i != end(_watchers) && !--i->second) {
+			_watchers.erase(i);
+		}
+		if (_watchers.empty()) {
+			_timer.stop();
+		}
 	}
 
 	bool ready(uint64 id) const {
@@ -304,6 +346,7 @@ private:
 			}
 			const auto entries = doc.array();
 			auto present = std::set<uint64>();
+			auto hashes = std::map<uint64, QByteArray>();
 			for (const auto &entry : entries) {
 				const auto item = entry.toObject();
 				const auto id = FileId(item.value(u"name"_q).toString());
@@ -313,18 +356,21 @@ private:
 					continue;
 				}
 				present.insert(id);
+				hashes.emplace(id, hash);
 				const auto i = _files.find(id);
-				if (i == end(_files) || GitBlobHash(i->second) != hash) {
+				if (_watchers.contains(id)
+					&& (i == end(_files) || GitBlobHash(i->second) != hash)) {
 					download(id, hash);
 				}
 			}
 			_offline = false;
 			_listed = true;
-			_present = present;
+			_present = std::move(present);
+			_hashes = std::move(hashes);
 			_failed.clear();
 			if (entries.size() < 1000) {
 				for (auto i = _files.begin(); i != _files.end();) {
-					if (!present.contains(i->first)) {
+					if (!_present.contains(i->first)) {
 						const auto id = i->first;
 						i = _files.erase(i);
 						QFile::remove(path(id));
@@ -366,9 +412,11 @@ private:
 				return;
 			}
 			auto file = QSaveFile(path(id));
-			if (file.open(QIODevice::WriteOnly)
-				&& file.write(bytes) == bytes.size()) {
-				file.commit();
+			if (!file.open(QIODevice::WriteOnly)
+				|| file.write(bytes) != bytes.size()
+				|| !file.commit()) {
+				failed();
+				return;
 			}
 			_files[id] = bytes;
 			_changes.fire_copy(id);
@@ -379,6 +427,8 @@ private:
 	QTimer _timer;
 	QString _directory;
 	std::map<uint64, QByteArray> _files;
+	std::map<uint64, QByteArray> _hashes;
+	std::map<uint64, int> _watchers;
 	std::set<uint64> _pending;
 	std::set<uint64> _present;
 	std::set<uint64> _failed;
@@ -401,13 +451,22 @@ public:
 		std::function<void(CompanionAppearance)> changed)
 	: QObject(widget)
 	, _peer(peer)
+	, _id(PeerIdValue(peer))
+	, _cache(&Cache())
 	, _changed(std::move(changed)) {
+		_cache->watch(_id);
 		refresh();
-		Cache().changes() | rpl::on_next([=](uint64 id) {
-			if (!id || id == PeerIdValue(_peer)) {
+		_cache->changes() | rpl::on_next([=](uint64 id) {
+			if (!id || id == _id) {
 				refresh();
 			}
 		}, _lifetime);
+	}
+
+	~CompanionFeed() override {
+		if (_cache) {
+			_cache->unwatch(_id);
+		}
 	}
 
 private:
@@ -415,10 +474,10 @@ private:
 		const auto kind = BadgeKindFor(_peer);
 		const auto id = PeerIdValue(_peer);
 		if (kind == BadgeKind::None || !IsOxDesktopBadge(_peer)
-			|| !Cache().ready(id)) {
+			|| !_cache || !_cache->ready(id)) {
 			return;
 		}
-		const auto value = Cache().appearance(id, kind);
+		const auto value = _cache->appearance(id, kind);
 		if (_last && _last->model == value.model
 			&& _last->outfit == value.outfit
 			&& _last->palette == value.palette
@@ -433,6 +492,8 @@ private:
 
 	std::optional<CompanionAppearance> _last;
 	PeerData *_peer = nullptr;
+	const uint64 _id;
+	QPointer<CompanionCache> _cache;
 	std::function<void(CompanionAppearance)> _changed;
 	rpl::lifetime _lifetime;
 };
@@ -449,6 +510,9 @@ QImage TileImage(CompanionModel &model, const TileSpec &tile) {
 	auto image = QImage(
 		QSize(pixelSize, pixelSize),
 		QImage::Format_ARGB32_Premultiplied);
+	if (image.isNull()) {
+		return {};
+	}
 	image.setDevicePixelRatio(ratio);
 	image.fill(Qt::transparent);
 	model.setAppearance({ .model = index, .outfit = 0 });
@@ -475,11 +539,11 @@ struct Preview {
 
 void UpdatePreview(Preview *preview) {
 	preview->model.setAppearance(preview->appearance);
-	ClearFrames(preview->frames);
 	if (preview->ready && preview->widget && preview->widget->isVisible()) {
-		preview->frames = PrepareFrames(
-			preview->widget, preview->appearance, preview->rotation);
+		preview->frames = PrepareFrames(preview->appearance, preview->rotation);
 		preview->clock.restart();
+	} else {
+		ClearFrames(preview->frames);
 	}
 	if (preview->timer) {
 		if (preview->ready && preview->appearance.motion && !anim::Disabled()
@@ -620,10 +684,15 @@ QString Payload(CompanionAppearance value) {
 		.arg(value.size);
 }
 
+struct TileImages {
+	qreal ratio = 0;
+	std::array<QImage, kCompanionModelCount> images;
+};
+
 struct Editor {
 	Preview preview;
 	Ui::FixedHeightWidget *grid = nullptr;
-	std::array<QImage, kCompanionModelCount> images;
+	std::shared_ptr<TileImages> tiles;
 	std::vector<std::function<void()>> refreshChoices;
 	bool dirty = false;
 	bool sending = false;
@@ -712,7 +781,30 @@ void AddModelGrid(Ui::GenericBox *box, Editor *editor, int count) {
 		const auto height = st::companionTileHeight;
 		const auto size = st::companionTileImage;
 		const auto ratio = grid->devicePixelRatioF();
-		auto model = std::unique_ptr<CompanionModel>();
+		if (!editor->tiles || editor->tiles->ratio != ratio) {
+			editor->tiles = std::make_shared<TileImages>();
+			editor->tiles->ratio = ratio;
+			const auto weak = std::weak_ptr<TileImages>(editor->tiles);
+			const auto target = QPointer<Ui::FixedHeightWidget>(grid);
+			crl::async([=] {
+				auto model = CompanionModel();
+				auto images = std::array<QImage, kCompanionModelCount>();
+				for (auto i = 0; i != count; ++i) {
+					if (weak.expired()) {
+						return;
+					}
+					images[i] = TileImage(model, { i, size, float(ratio) });
+				}
+				crl::on_main([weak, target, images = std::move(images)]() mutable {
+					if (const auto tiles = weak.lock()) {
+						tiles->images = std::move(images);
+						if (target) {
+							target->update();
+						}
+					}
+				});
+			});
+		}
 		for (auto i = 0; i != count; ++i) {
 			const auto cell = QRect(
 				(i % columns) * width,
@@ -729,17 +821,12 @@ void AddModelGrid(Ui::GenericBox *box, Editor *editor, int count) {
 				: st::windowBgOver->c;
 			p.setBrush(background);
 			p.drawRoundedRect(card, st::companionRadius, st::companionRadius);
-			if (editor->images[i].isNull()
-				|| editor->images[i].devicePixelRatio() != ratio) {
-				if (!model) {
-					model = std::make_unique<CompanionModel>();
-				}
-				editor->images[i] = TileImage(*model, { i, size, float(ratio) });
+			if (!editor->tiles->images[i].isNull()) {
+				p.drawImage(QRect(
+					cell.center().x() - size / 2,
+					cell.top() + st::companionGap,
+					size, size), editor->tiles->images[i]);
 			}
-			p.drawImage(QRect(
-				cell.center().x() - size / 2,
-				cell.top() + st::companionGap,
-				size, size), editor->images[i]);
 			auto foreground = selected
 				? st::windowActiveTextFg->c
 				: st::windowFg->c;
@@ -786,10 +873,6 @@ void AddModelGrid(Ui::GenericBox *box, Editor *editor, int count) {
 
 } // namespace
 
-void StartCompanionCache() {
-	Cache();
-}
-
 bool HasBadgeCompanion(PeerData *peer) {
 	return peer && peer->isUser()
 		&& Bool(u"companion_visible"_q)
@@ -818,10 +901,11 @@ void SetupBadgeCompanionCard(
 	const auto rebuild = [=](CompanionAppearance value) {
 		card->ready = true;
 		card->appearance = value;
-		ClearFrames(card->frames);
 		card->clock.restart();
 		if (widget->isVisible()) {
-			card->frames = PrepareFrames(widget, value);
+			card->frames = PrepareFrames(value);
+		} else {
+			ClearFrames(card->frames);
 		}
 		if (value.motion && !anim::Disabled() && widget->isVisible()) {
 			card->timer->start(kFrameInterval);

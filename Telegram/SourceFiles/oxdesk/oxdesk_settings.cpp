@@ -1,8 +1,10 @@
 #include "oxdesk/oxdesk_settings.h"
 #include "base/weak_ptr.h"
 #include "ui/new_badges.h"
+#include "ui/unread_badge.h"
 #include "ui/painter.h"
 
+#include <QtCore/QFile>
 #include <QtCore/QPointer>
 #include <QtCore/QRegularExpression>
 #include <QtCore/QTimer>
@@ -178,8 +180,10 @@ void AddToggle(
 		}
 	}
 	if (button) {
-		button->toggledValue(
-		) | rpl::on_next([=](bool value) {
+		button->toggledChanges(
+		) | rpl::filter([=](bool value) {
+			return value != Config().boolValue(key);
+		}) | rpl::on_next([=](bool value) {
 			Config().setBool(key, value);
 		}, button->lifetime());
 	}
@@ -503,6 +507,26 @@ void AddSwitchGroup(
 	});
 }
 
+void AddAppearanceGroup(
+		SectionBuilder &builder,
+		const QString &id,
+		const Phrase &title,
+		FnMut<void()> contents) {
+	const auto controller = builder.controller();
+	const auto expanded = std::make_shared<rpl::variable<bool>>(
+		controller && !controller->highlightControlId().isEmpty());
+	builder.addButton({
+		.id = u"extera/appearance_group/"_q + id,
+		.title = title(),
+		.st = &st::settingsButtonNoIcon,
+		.label = expanded->value() | rpl::map([](bool open) {
+			return open ? u"⌃"_q : u"⌄"_q;
+		}),
+		.onClick = [expanded] { *expanded = !expanded->current(); },
+	});
+	builder.scope(std::move(contents), expanded->value());
+}
+
 void AddPreview(
 		SectionBuilder &builder,
 		const QString &key,
@@ -822,6 +846,21 @@ void PaintGesturesPreview(
 	});
 }
 
+QString BadgeKindLabel(Extera::BadgeKind kind) {
+	switch (kind) {
+	case Extera::BadgeKind::Owner: return tr::lng_oxd_badge_role_owner(tr::now);
+	case Extera::BadgeKind::Developer: return tr::lng_oxd_badge_role_developer(tr::now);
+	case Extera::BadgeKind::Official: return tr::lng_oxd_badge_role_official(tr::now);
+	case Extera::BadgeKind::Extera: return tr::lng_oxd_badge_role_supporter(tr::now);
+	case Extera::BadgeKind::Bughelper: return tr::lng_oxd_badge_role_bughunter(tr::now);
+	case Extera::BadgeKind::Donor: return tr::lng_oxd_badge_role_donor(tr::now);
+	case Extera::BadgeKind::Trusted: return tr::lng_oxd_badge_trusted_label(tr::now);
+	case Extera::BadgeKind::Custom:
+	case Extera::BadgeKind::None: return tr::lng_oxd_badge_title(tr::now);
+	}
+	Unexpected("Badge kind");
+}
+
 void ShowBadgeInfoBox(
 		not_null<Window::SessionController*> controller,
 		bool personal = false) {
@@ -858,6 +897,15 @@ void ShowBadgeInfoBox(
 		arrowWidget->setModel(Extera::Arrow3DWidget::Model::OxDelta);
 		arrowWidget->setSupporterNumber(
 			personal ? ((selfNumber > 0) ? selfNumber : (isTeam ? 1 : 0)) : 0);
+		if (personal) {
+			const auto color = QColor(Config().stringValue(u"badge_preview_color"_q));
+			if (color.isValid()) {
+				arrowWidget->setAccentColor({ color, st::boxBg->c });
+			}
+			arrowWidget->setIdleAnimationEnabled(
+				!Config().hasKey(u"badge_preview_motion"_q)
+				|| Config().boolValue(u"badge_preview_motion"_q));
+		}
 		arrowWidget->setGeometry(6, (kHeaderHeight - 96) / 2, 96, 96);
 		arrowWidget->show();
 
@@ -991,10 +1039,121 @@ void ShowBadgeInfoBox(
 			});
 		}
 		if (personal) {
-			box->addButton(tr::lng_oxd_companion_mine(), [=] {
-				box->closeBox();
-				Extera::ShowCompanionSettings(controller);
+			const auto preview = box->addRow(
+				object_ptr<Ui::FixedHeightWidget>(
+					box, st::exteraPreviewBubble * 2),
+				style::margins(16, 4, 16, 8));
+			const auto badge = box->lifetime().make_state<Ui::PeerBadge>();
+			preview->paintRequest() | rpl::on_next([=] {
+				auto p = QPainter(preview);
+				auto hq = PainterHighQualityEnabler(p);
+				const auto rect = QRectF(preview->rect()).adjusted(
+					0.5, 0.5, -0.5, -0.5);
+				p.setPen(QPen(st::windowBgRipple->c, 1));
+				p.setBrush(st::windowBgOver->c);
+				p.drawRoundedRect(rect, st::bubbleRadiusLarge, st::bubbleRadiusLarge);
+				const auto skip = st::exteraPreviewSkip;
+				const auto name = st::semiboldFont->elided(
+					self->name(),
+					std::max(0, preview->width() - skip * 4 - st::emojiSize));
+				const auto width = st::semiboldFont->width(name);
+				const auto lineHeight = std::max(st::semiboldFont->height, st::emojiSize);
+				const auto nameRect = QRect(
+					skip,
+					(preview->height() - lineHeight) / 2,
+					preview->width() - skip * 2,
+					lineHeight);
+				p.setFont(st::semiboldFont);
+				p.setPen(st::windowFg->c);
+				p.drawText(nameRect, Qt::AlignLeft | Qt::AlignVCenter, name);
+				badge->drawGetWidth(p, {
+					.peer = self,
+					.rectForName = nameRect,
+					.nameWidth = width,
+					.outerWidth = preview->width(),
+					.premium = &st::menuIconPremium,
+					.premiumFg = &st::windowActiveTextFg,
+					.customEmojiRepaint = [=] { preview->update(); },
+					.now = crl::now(),
+				});
+			}, preview->lifetime());
+
+			const auto description = Extera::BadgeCustomText(self);
+			const auto type = BadgeKindLabel(kind);
+			box->addRow(object_ptr<Ui::FlatLabel>(
+				box, rpl::single(tr::lng_oxd_badge_type(
+					tr::now, lt_type, type)), st::boxLabel),
+				style::margins(16, 2, 16, 6));
+			if (!description.isEmpty()) {
+				box->addRow(object_ptr<Ui::FlatLabel>(
+					box, rpl::single(description), st::boxLabel),
+					style::margins(16, 2, 16, 6));
+			}
+			const auto registered = Extera::BadgeRegistrationDate(self);
+			if (registered.isValid()) {
+				box->addRow(object_ptr<Ui::FlatLabel>(
+					box,
+					rpl::single(tr::lng_oxd_badge_registered(
+						tr::now, lt_date, QLocale().toString(registered, QLocale::ShortFormat))),
+					st::boxLabel), style::margins(16, 2, 16, 6));
+			}
+			const auto color = box->addRow(object_ptr<Ui::SettingsButton>(
+				box, tr::lng_oxd_badge_preview_color(), st::defaultSettingsButton));
+			color->setClickedCallback([=] {
+				controller->show(Box([=](not_null<Ui::GenericBox*> colorBox) {
+					colorBox->setTitle(tr::lng_oxd_badge_preview_color());
+					const auto stored = QColor(Config().stringValue(u"badge_preview_color"_q));
+					const auto picker = colorBox->addRow(object_ptr<ColorEditor>(
+						colorBox, ColorEditor::Mode::RGBA,
+						stored.isValid() ? stored : st::windowActiveTextFg->c));
+					colorBox->setWidth(picker->width());
+					colorBox->setFocusCallback([=] { picker->setInnerFocus(); });
+					const auto save = [=] {
+						const auto selected = picker->color();
+						Config().setString(u"badge_preview_color"_q, selected.name(QColor::HexArgb));
+						arrowWidget->setAccentColor({ selected, st::boxBg->c });
+						colorBox->closeBox();
+					};
+					picker->submitRequests() | rpl::on_next(save, picker->lifetime());
+					colorBox->addButton(tr::lng_settings_save(), save);
+					colorBox->addButton(tr::lng_cancel(), [=] { colorBox->closeBox(); });
+				}));
 			});
+			const auto motion = box->addRow(object_ptr<Ui::Checkbox>(
+				box, tr::lng_oxd_badge_preview_motion(tr::now),
+				arrowWidget->isIdleAnimationEnabled(), st::defaultBoxCheckbox),
+				st::companionCheckboxPadding);
+			motion->checkedChanges() | rpl::on_next([=](bool enabled) {
+				Config().setBool(u"badge_preview_motion"_q, enabled);
+				arrowWidget->setIdleAnimationEnabled(enabled);
+			}, motion->lifetime());
+			if (Extera::IsOxDesktopBadge(self)) {
+				const auto pet = box->addRow(object_ptr<Ui::Checkbox>(
+					box, tr::lng_oxd_companion_visible(tr::now),
+					Extera::Bool(u"companion_visible"_q), st::defaultBoxCheckbox),
+					st::companionCheckboxPadding);
+				pet->checkedChanges() | rpl::on_next([=](bool enabled) {
+					Config().setBool(u"companion_visible"_q, enabled);
+				}, pet->lifetime());
+			}
+			const auto copy = box->addRow(object_ptr<Ui::SettingsButton>(
+				box, tr::lng_oxd_badge_copy_info(), st::defaultSettingsButton));
+			copy->setClickedCallback([=] {
+				const auto info = tr::lng_oxd_badge_mine(tr::now)
+					+ u"\n"_q + type + u"\n"_q + badgeStatusStr
+					+ (description.isEmpty() ? QString() : u"\n"_q + description)
+					+ (registered.isValid()
+						? u"\n"_q + registered.toString(Qt::ISODate)
+						: QString());
+				QGuiApplication::clipboard()->setText(info);
+			});
+			if (Extera::IsOxDesktopBadge(self)) {
+				box->addButton(tr::lng_oxd_companion_mine(), [=] {
+					box->closeBox();
+					Extera::ShowCompanionSettings(controller);
+				});
+			}
+			box->addLeftButton(tr::lng_close(), [=] { box->closeBox(); });
 		}
 	}));
 }
@@ -1271,8 +1430,20 @@ void ShowQuickActionsBox(not_null<Window::SessionController*> controller) {
 		auto chosen = Extera::String(u"menu_quick_items"_q).split(
 			',',
 			Qt::SkipEmptyParts);
+		const auto available = Extera::QuickActionIds();
+		auto valid = QStringList();
+		for (const auto &id : chosen) {
+			if (available.contains(id) && !valid.contains(id)
+				&& valid.size() < kLimit) {
+				valid.push_back(id);
+			}
+		}
+		if (chosen != valid) {
+			chosen = valid;
+			Config().setString(u"menu_quick_items"_q, chosen.join(','));
+		}
 		auto order = chosen;
-		for (const auto &id : Extera::QuickActionIds()) {
+		for (const auto &id : available) {
 			if (!order.contains(id)) {
 				order.push_back(id);
 			}
@@ -1888,10 +2059,9 @@ void ChooseMonetImage(not_null<Window::SessionController*> controller) {
 		});
 }
 
-void AddMonetSource(
-		SectionBuilder &builder,
-		not_null<Window::SessionController*> controller) {
+void AddMonetSource(SectionBuilder &builder) {
 	builder.add([=](const WidgetContext &ctx) {
+		const auto controller = ctx.controller;
 		const auto source = [](bool theme, bool image) {
 			return image ? 2 : theme ? 1 : 0;
 		};
@@ -1948,7 +2118,21 @@ void ImportIconPack(not_null<Window::SessionController*> controller) {
 			}
 			const auto path = result.paths.front();
 			crl::async([=] {
-				auto inspected = Extera::IconPacks::Inspect(path);
+				auto archive = QByteArray();
+				auto inspected = Extera::IconPacks::OperationResult();
+				auto file = QFile(path);
+				if (!file.open(QIODevice::ReadOnly)
+					|| file.size() > Extera::IconPacks::kMaxArchiveBytes) {
+					inspected.error = u"Unable to read icon pack."_q;
+				} else {
+					archive = file.read(Extera::IconPacks::kMaxArchiveBytes + 1);
+					if (file.error() != QFileDevice::NoError
+						|| archive.size() > Extera::IconPacks::kMaxArchiveBytes) {
+						inspected.error = u"Unable to read icon pack."_q;
+					} else {
+						inspected = Extera::IconPacks::Inspect(archive);
+					}
+				}
 				crl::on_main(controller, [=, inspected = std::move(inspected)]() mutable {
 					if (!inspected) {
 						controller->showToast(tr::lng_oxd_icon_packs_install_failed(
@@ -1973,7 +2157,7 @@ void ImportIconPack(not_null<Window::SessionController*> controller) {
 						.confirmed = [=](const Fn<void()>& close) {
 							close();
 							crl::async([=] {
-								auto installed = Extera::IconPacks::Install(path);
+								auto installed = Extera::IconPacks::Install(archive);
 								crl::on_main(controller, [=, installed = std::move(installed)]() mutable {
 									if (!installed) {
 										controller->showToast(tr::lng_oxd_icon_packs_install_failed(
@@ -2163,58 +2347,94 @@ void PartAppearance4(SectionBuilder &builder) {
 					.confirmText = tr::lng_extera_restart(),
 				}));
 			});
-		AddSwitchGroup(
-			builder,
-			u"material_design"_q,
-			tr::lng_extera_material,
-			{
-				{ u"md3_sliders"_q, &tr::lng_extera_md3_sliders },
-				{ u"md3_expressive_cards"_q, &tr::lng_extera_md3_containers },
-				{ u"md3_switches"_q, &tr::lng_extera_md3_switches },
-				{ u"ox_md3_chats"_q, &tr::lng_oxd_md3_chats },
-			});
-		AddToggle(builder, u"md3_motion"_q, tr::lng_oxd_md3_motion());
-		AddSwitchGroup(
-			builder,
-			u"md3_surfaces"_q,
-			tr::lng_extera_md3_surfaces,
-			{
-				{ u"md3_settings_catalog"_q, &tr::lng_extera_md3_settings_catalog },
-				{ u"md3_chat_list"_q, &tr::lng_extera_md3_chat_list },
-				{ u"md3_profile_gifts"_q, &tr::lng_extera_md3_profile_gifts },
-				{ u"md3_menus_media"_q, &tr::lng_extera_md3_menus_media },
-			});
-		AddToggle(builder, u"monet_colors"_q, tr::lng_extera_monet());
-		AddMonetSource(builder, controller);
-		builder.addButton({
-			.id = u"extera/monet_image"_q,
-			.title = tr::lng_oxd_monet_choose_image(),
-			.icon = { &st::menuIconPhotoSet, IconType::Simple },
-			.onClick = [=] { ChooseMonetImage(controller); },
+		AddAppearanceGroup(builder, u"material"_q, tr::lng_extera_material, [&] {
+			AddSwitchGroup(
+				builder,
+				u"material_design"_q,
+				tr::lng_extera_material,
+				{
+					{ u"md3_sliders"_q, &tr::lng_extera_md3_sliders },
+					{ u"md3_expressive_cards"_q, &tr::lng_extera_md3_containers },
+					{ u"md3_switches"_q, &tr::lng_extera_md3_switches },
+					{ u"ox_md3_chats"_q, &tr::lng_oxd_md3_chats },
+				});
+			AddToggle(builder, u"md3_motion"_q, tr::lng_oxd_md3_motion());
+			AddSwitchGroup(
+				builder,
+				u"md3_surfaces"_q,
+				tr::lng_extera_md3_surfaces,
+				{
+					{ u"md3_settings_catalog"_q, &tr::lng_extera_md3_settings_catalog },
+					{ u"md3_chat_list"_q, &tr::lng_extera_md3_chat_list },
+					{ u"md3_profile_gifts"_q, &tr::lng_extera_md3_profile_gifts },
+					{ u"md3_menus_media"_q, &tr::lng_extera_md3_menus_media },
+				});
 		});
-		AddToggle(builder, u"rounded_menu_panels"_q, tr::lng_oxd_rounded_menu_panels());
-		AddToggle(builder, u"menu_item_separators"_q, tr::lng_oxd_menu_item_separators());
-		AddToggle(builder, u"ox_md3_glow"_q, tr::lng_oxd_md3_glow());
-		AddSwitchGroup(
-			builder,
-			u"md3_glass_surfaces"_q,
-			tr::lng_oxd_md3_glass_surfaces,
-			{
-				{ u"md3_glass_media"_q, &tr::lng_oxd_md3_glass_media },
-				{ u"md3_glass_profiles"_q, &tr::lng_oxd_md3_glass_profiles },
-				{ u"md3_glass_player"_q, &tr::lng_oxd_md3_glass_player },
-			});
-		auto blurPercentValues = std::vector<int>();
-		for (auto value = 0; value <= 100; ++value) {
-			blurPercentValues.push_back(value);
-		}
-		AddSlider(
-			builder,
-			u"ox_md3_glow_blur_percent"_q,
-			tr::lng_oxd_md3_glow_blur_percent,
-			blurPercentValues,
-			{},
-			[](int value) { return QString::number(value) + u"%"_q; });
+		AddAppearanceGroup(builder, u"colors"_q, tr::lng_extera_monet, [&] {
+			AddToggle(builder, u"monet_colors"_q, tr::lng_extera_monet());
+			builder.scope([&] {
+				AddMonetSource(builder);
+				builder.addButton({
+					.id = u"extera/monet_image"_q,
+					.title = tr::lng_oxd_monet_choose_image(),
+					.icon = { &st::menuIconPhotoSet, IconType::Simple },
+					.onClick = [=] {
+						if (controller) {
+							ChooseMonetImage(controller);
+						}
+					},
+					.shown = Config().boolChanges(u"monet_image_enabled"_q),
+				});
+			}, Config().boolChanges(u"monet_colors"_q));
+		});
+		AddAppearanceGroup(builder, u"menus"_q, tr::lng_extera_md3_menus_media, [&] {
+			AddSwitchGroup(
+				builder,
+				u"md3_menu_options"_q,
+				tr::lng_extera_md3_menus_media,
+				{
+					{ u"rounded_menu_panels"_q, &tr::lng_oxd_rounded_menu_panels },
+					{ u"menu_item_separators"_q, &tr::lng_oxd_menu_item_separators },
+				});
+			builder.scope([&] {
+				auto values = std::vector<int>();
+				for (auto value = 0; value <= 100; ++value) {
+					values.push_back(value);
+				}
+				AddSlider(
+					builder,
+					u"rounded_panel_radius"_q,
+					tr::lng_oxd_panel_radius,
+					values,
+					{},
+					[](int value) { return QString::number(value) + u"%"_q; });
+			}, Config().boolChanges(u"rounded_menu_panels"_q));
+		});
+		AddAppearanceGroup(builder, u"glass"_q, tr::lng_oxd_md3_glass_surfaces, [&] {
+			AddToggle(builder, u"ox_md3_glow"_q, tr::lng_oxd_md3_glow());
+			builder.scope([&] {
+				AddSwitchGroup(
+					builder,
+					u"md3_glass_surfaces"_q,
+					tr::lng_oxd_md3_glass_surfaces,
+					{
+						{ u"md3_glass_media"_q, &tr::lng_oxd_md3_glass_media },
+						{ u"md3_glass_profiles"_q, &tr::lng_oxd_md3_glass_profiles },
+						{ u"md3_glass_player"_q, &tr::lng_oxd_md3_glass_player },
+					});
+				auto blurPercentValues = std::vector<int>();
+				for (auto value = 0; value <= 100; ++value) {
+					blurPercentValues.push_back(value);
+				}
+				AddSlider(
+					builder,
+					u"ox_md3_glow_blur_percent"_q,
+					tr::lng_oxd_md3_glow_blur_percent,
+					blurPercentValues,
+					{},
+					[](int value) { return QString::number(value) + u"%"_q; });
+			}, Config().boolChanges(u"ox_md3_glow"_q));
+		});
 		AddToggle(
 			builder,
 			u"custom_chat_themes"_q,
@@ -2751,6 +2971,11 @@ void PartPlugins0(SectionBuilder &builder) {
 			.title = tr::lng_extera_plugins_engine_title(),
 			.targetSection = ExteraPluginsEngineId(),
 			.icon = { &st::menuIconSettings },
+		});
+		builder.addSectionButton({
+			.title = tr::lng_extera_ai_chat(),
+			.targetSection = ExteraAiChatId(),
+			.icon = { &st::menuIconBotCommands },
 		});
 		builder.addButton({
 			.id = u"extera/plugins_install"_q,
@@ -4229,7 +4454,7 @@ void PartSmartGhost(SectionBuilder &builder) {
 						const auto save = [=] {
 							Config().setString(
 								u"deleted_mark_color"_q,
-								editor->color().name(QColor::HexRgb).toUpper());
+								editor->color().name(QColor::HexArgb).toUpper());
 							box->closeBox();
 						};
 						editor->submitRequests() | rpl::on_next(save, editor->lifetime());

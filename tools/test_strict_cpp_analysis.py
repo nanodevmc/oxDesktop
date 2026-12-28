@@ -1,4 +1,6 @@
 from collections import Counter
+from contextlib import redirect_stdout
+from io import StringIO
 import json
 from pathlib import Path
 import tempfile
@@ -61,6 +63,16 @@ class StrictCppAnalysisTests(unittest.TestCase):
         line = r"C:\work\Telegram\SourceFiles\oxdesk\a.cpp:1:2: error: invalid code [clang-diagnostic-error]"
         self.assertTrue(check_output(line, Counter())[3])
 
+    def test_leak_baseline_requires_translation_allocation_trace(self):
+        line = (
+            r"C:\work\Telegram\SourceFiles\oxdesk\a.cpp:1:2: error: "
+            r"Potential memory leak [clang-analyzer-cplusplus.NewDeleteLeaks,-warnings-as-errors]"
+        )
+        key = diagnostic_key(line)
+        markers = "Memory is allocated _Func_impl type_erased_generator lang_values.h lang_auto.h"
+        self.assertEqual(check_output(line, Counter({key: 1}))[0], 0)
+        self.assertEqual(check_output(line + "\n" + markers, Counter({key: 1}))[0], 1)
+
     def test_external_findings_and_baseline_are_readable(self):
         line = r"C:\work\Telegram\lib_base\a.h:1:2: error: issue [bugprone-test,-warnings-as-errors]"
         self.assertEqual(check_output(line, Counter()), (0, 1, [], False))
@@ -101,6 +113,26 @@ class StrictCppAnalysisTests(unittest.TestCase):
         self.assertEqual(code, 124)
         self.assertTrue(timed_out)
         self.assertIn("timed out", output)
+
+    def test_report_keeps_traces_and_console_shows_new_findings(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = Path(__file__).resolve().parents[1] / "Telegram/SourceFiles/oxdesk/a.cpp"
+            database = root / "compile_commands.json"
+            database.write_text(json.dumps([{
+                "directory": str(source.parent), "file": str(source),
+            }]), encoding="utf-8")
+            report = root / "reports" / "clang-tidy.txt"
+            diagnostic = f"{source}:1:2: error: issue [bugprone-test,-warnings-as-errors]"
+            trace = diagnostic + "\n" + f"{source}:2:1: note: allocation happened here"
+            console = StringIO()
+            with patch("strict_cpp_analysis.run_tool", return_value=(1, trace, False)), \
+                    patch("strict_cpp_analysis.load_baseline", return_value=Counter()), \
+                    redirect_stdout(console):
+                result = analyze(database, "clang-tidy", report)
+            self.assertEqual(result, 1)
+            self.assertIn(diagnostic, console.getvalue())
+            self.assertIn("allocation happened here", report.read_text(encoding="utf-8"))
 
 
 if __name__ == "__main__":

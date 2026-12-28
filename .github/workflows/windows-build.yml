@@ -112,14 +112,14 @@ jobs:
         if: steps.proxy_reuse.outputs.reused != 'true'
         with:
           go-version: '1.24.x'
-          cache-dependency-path: tools/oxdesktop-go/go.sum
+          cache-dependency-path: tools/go-utils/go.sum
       - name: Build native proxy
         if: steps.proxy_reuse.outputs.reused != 'true'
         shell: bash
         env:
           CGO_ENABLED: '0'
         run: |
-          go -C tools/oxdesktop-go build -trimpath -ldflags="-s -w" -o "$GITHUB_WORKSPACE/proxy-output/oxWsProxy.exe" ./cmd/oxWsProxy
+          go -C tools/go-utils build -trimpath -ldflags="-s -w" -o "$GITHUB_WORKSPACE/proxy-output/oxWsProxy.exe" ./cmd/oxWsProxy
       - name: Upload proxy
         uses: actions/upload-artifact@v6
         with:
@@ -181,7 +181,10 @@ jobs:
         run: |
           $needBuild = $true
           try {
-            $lastRuns = python tools/ci_last_successful_build.py windows "$env:GH_REPO" "$env:GITHUB_REF_NAME" | ConvertFrom-Json
+            $lastRuns = python tools/ci_last_successful_build.py --windows-native "$env:GH_REPO" "$env:GITHUB_REF_NAME" | ConvertFrom-Json
+            if (-not $lastRuns) {
+              $lastRuns = python tools/ci_last_successful_build.py windows "$env:GH_REPO" "$env:GITHUB_REF_NAME" | ConvertFrom-Json
+            }
             if (-not $lastRuns) {
               $lastRuns = gh run list --workflow=windows-build.yml --status=success --limit=1 -R "$env:GH_REPO" --json databaseId,headSha | ConvertFrom-Json
             }
@@ -199,24 +202,34 @@ jobs:
               if ($LASTEXITCODE -ne 0) { throw "Could not compare against $lastSha" }
               if ($cppDiff.Count -eq 0) {
                 Write-Host "No C++ core changes detected between $lastSha and HEAD!"
-                Write-Host "Fetching previous portable artifact from run $lastRunId..."
+                $releaseDir = Join-Path $env:GITHUB_WORKSPACE 'tdesktop\out\Release'
+                New-Item -ItemType Directory -Path $releaseDir -Force | Out-Null
                 $tempDir = Join-Path $env:GITHUB_WORKSPACE 'temp_prev_portable'
                 New-Item -ItemType Directory -Path $tempDir -Force | Out-Null
-                gh run download "$lastRunId" -n oxDesktop-windows-portable --dir $tempDir -R "$env:GH_REPO"
-                $zip = Get-ChildItem -Path $tempDir -Filter "*.zip" | Select-Object -First 1
-                if ($zip) {
-                  $releaseDir = Join-Path $env:GITHUB_WORKSPACE 'tdesktop\out\Release'
-                  New-Item -ItemType Directory -Path $releaseDir -Force | Out-Null
-                  Expand-Archive -Path $zip.FullName -DestinationPath $releaseDir -Force
-                  if ((Test-Path (Join-Path $releaseDir 'oxDesktop.exe')) -and
-                      (Test-Path (Join-Path $releaseDir 'python\python311.dll')) -and
-                      (Test-Path (Join-Path $releaseDir 'python\python.manifest'))) {
-                    Copy-Item (Join-Path $releaseDir 'oxDesktop.exe') (Join-Path $releaseDir 'Telegram.exe') -Force
-                    Write-Host "Restored prebuilt Windows binaries successfully from run $lastRunId!"
-                    $needBuild = $false
+                if ($lastRuns.native) {
+                  Write-Host "Fetching native client from run $lastRunId..."
+                  gh run download "$lastRunId" -n oxDesktop-windows-native --dir $tempDir -R "$env:GH_REPO"
+                  if ($LASTEXITCODE -eq 0) {
+                    Copy-Item (Join-Path $tempDir '*') $releaseDir -Recurse -Force
                   }
-                  Remove-Item $tempDir -Recurse -Force -ErrorAction SilentlyContinue
+                } else {
+                  Write-Host "Fetching previous portable artifact from run $lastRunId..."
+                  gh run download "$lastRunId" -n oxDesktop-windows-portable --dir $tempDir -R "$env:GH_REPO"
+                  $zip = Get-ChildItem -Path $tempDir -Filter "*.zip" | Select-Object -First 1
+                  if ($zip) { Expand-Archive -Path $zip.FullName -DestinationPath $releaseDir -Force }
                 }
+                $client = Join-Path $releaseDir 'Telegram.exe'
+                if (!(Test-Path $client)) { $client = Join-Path $releaseDir 'oxDesktop.exe' }
+                if ((Test-Path $client) -and
+                    (Test-Path (Join-Path $releaseDir 'python\python311.dll')) -and
+                    (Test-Path (Join-Path $releaseDir 'python\python.manifest'))) {
+                  if ($client -ne (Join-Path $releaseDir 'Telegram.exe')) {
+                    Copy-Item $client (Join-Path $releaseDir 'Telegram.exe') -Force
+                  }
+                  Write-Host "Restored prebuilt Windows client from run $lastRunId!"
+                  $needBuild = $false
+                }
+                Remove-Item $tempDir -Recurse -Force -ErrorAction SilentlyContinue
               } else {
                 Write-Host "C++ core files changed ($($cppDiff.Count) files):"
                 $cppDiff | ForEach-Object { Write-Host " - $_" }
@@ -323,6 +336,66 @@ jobs:
         if: steps.cache-ocr.outputs.cache-hit != 'true'
         shell: cmd
         run: python tdesktop\tools\prepare_ocr.py --platform win64 --out "%GITHUB_WORKSPACE%\ocr_runtime"
+
+      - name: Find a compatible installed Go
+        id: installed_go
+        background: true
+        shell: pwsh
+        run: |
+          $candidates = @()
+          $command = Get-Command go.exe -ErrorAction SilentlyContinue
+          if ($command) { $candidates += $command.Source }
+          $toolCache = Join-Path $env:RUNNER_TOOL_CACHE 'go'
+          if (Test-Path -LiteralPath $toolCache) {
+            $candidates += Get-ChildItem -LiteralPath $toolCache -Directory | ForEach-Object {
+              Join-Path $_.FullName 'x64\bin\go.exe'
+            }
+          }
+          $env:GOTOOLCHAIN = 'local'
+          foreach ($candidate in $candidates) {
+            if (!(Test-Path -LiteralPath $candidate -PathType Leaf)) { continue }
+            $version = & $candidate version
+            if ($LASTEXITCODE -eq 0 -and $version -match 'go(\d+)\.(\d+)(?:\.(\d+))?') {
+              $number = [version]::new([int]$Matches[1], [int]$Matches[2], [int]$Matches[3])
+              if ($number -ge [version]'1.24') {
+                Split-Path -Parent $candidate | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+                'found=true' | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
+                Write-Host "Using installed $version"
+                exit 0
+              }
+            }
+          }
+          'found=false' | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
+      - name: Wait for installed Go detection
+        wait: [installed_go]
+      - uses: actions/setup-go@v6
+        if: steps.installed_go.outputs.found != 'true'
+        with:
+          go-version: '1.24.x'
+          cache: false
+      - name: Restore Go module cache
+        id: go_modules
+        background: true
+        continue-on-error: true
+        uses: actions/cache@v5
+        with:
+          path: .go-mod-cache
+          key: windows-go-mod-v1-${{ hashFiles('tdesktop/tools/go-utils/go.sum') }}
+      - name: Wait for Go module cache
+        wait: [go_modules]
+      - name: Download Go installer dependencies
+        id: go_deps
+        background: true
+        shell: pwsh
+        working-directory: tdesktop/tools/go-utils
+        env:
+          GOTOOLCHAIN: local
+          GOMODCACHE: ${{ github.workspace }}\.go-mod-cache
+        run: |
+          go version
+          if ($LASTEXITCODE -ne 0) { throw 'Go is unavailable' }
+          go mod download
+          if ($LASTEXITCODE -ne 0) { throw 'Go dependency download failed' }
 
       - name: Wait for ThirdParty libraries
         wait: libs_release
@@ -586,6 +659,42 @@ jobs:
           rem -k 0: report every failing translation unit in one run; the step still fails.
           cmake --build . --config Release --target Telegram --parallel -- -k 0 || exit /b 1
 
+      - name: Stage native client snapshot
+        id: native_snapshot
+        if: steps.build.outcome == 'success'
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          $release = Join-Path $env:GITHUB_WORKSPACE 'tdesktop\out\Release'
+          $snapshot = Join-Path $env:GITHUB_WORKSPACE 'native-client'
+          New-Item -ItemType Directory -Path $snapshot -Force | Out-Null
+          foreach ($name in @('Telegram.exe', 'oxDesktop.exe', 'Updater.exe', 'modules')) {
+            $source = Join-Path $release $name
+            if (Test-Path -LiteralPath $source) {
+              Copy-Item -LiteralPath $source -Destination $snapshot -Recurse -Force
+            }
+          }
+          if (!(Test-Path (Join-Path $snapshot 'Telegram.exe')) -and
+              !(Test-Path (Join-Path $snapshot 'oxDesktop.exe'))) {
+            throw 'Native client executable is missing'
+          }
+          $python = Join-Path $snapshot 'python'
+          New-Item -ItemType Directory -Path $python -Force | Out-Null
+          Copy-Item (Join-Path $env:GITHUB_WORKSPACE 'Libraries\win64\python311\embed\*') $python -Recurse -Force
+          Copy-Item (Join-Path $env:GITHUB_WORKSPACE 'tdesktop\out\Telegram\python.manifest') $python -Force
+          if (!(Test-Path (Join-Path $python 'python311.dll'))) { throw 'Python runtime is missing' }
+
+      - name: Upload native client snapshot
+        if: steps.native_snapshot.outcome == 'success'
+        continue-on-error: true
+        uses: actions/upload-artifact@v6
+        with:
+          name: oxDesktop-windows-native
+          path: native-client/
+          if-no-files-found: error
+          compression-level: 1
+          retention-days: 7
+
       - name: Analyze oxDesktop C++ modules
         if: always() && !cancelled() && steps.build.outcome == 'success'
         id: cpp_analysis
@@ -596,7 +705,7 @@ jobs:
           if errorlevel 1 exit /b 1
           set "TIDY=C:\Program Files\LLVM\bin\clang-tidy.exe"
           if not exist "%TIDY%" exit /b 1
-          python -B tdesktop/tools/strict_cpp_analysis.py tdesktop/out/compile_commands.json --tool "%TIDY%"
+          python -B tdesktop/tools/strict_cpp_analysis.py tdesktop/out/compile_commands.json --tool "%TIDY%" --report "%RUNNER_TEMP%\oxdesktop-clang-tidy.txt"
           if errorlevel 1 exit /b 1
 
       - name: Remove superseded ThirdParty cache volumes
@@ -693,7 +802,7 @@ jobs:
           key: windows-cmake-tree-v2-${{ runner.os }}-${{ hashFiles('tdesktop/Telegram/build/qt_version.py') }}-${{ steps.diff_check.outputs.libs_cache_key }}-${{ github.sha }}
 
       - name: Wait for packaging dependencies
-        wait: [prepare_ocr]
+        wait: [prepare_ocr, go_deps]
 
       - name: Download proxy
         uses: actions/download-artifact@v7
@@ -701,10 +810,6 @@ jobs:
           name: oxWsProxy-windows-build
           path: proxy-bin
 
-      - uses: actions/setup-go@v6
-        with:
-          go-version: '1.24.x'
-          cache-dependency-path: tdesktop/tools/oxdesktop-go/go.sum
       - name: Package
         shell: pwsh
         run: |
@@ -810,14 +915,17 @@ jobs:
           if ($clientCheck.ExitCode -ne 0 -or (Get-Content $hashOutput -Raw).Trim() -ne $expectedHash) {
             throw 'Packaged client reports an incorrect Git revision.'
           }
+          $timer = [Diagnostics.Stopwatch]::StartNew()
           $destZip = Join-Path $env:GITHUB_WORKSPACE $portableZip
           if (Get-Command 7z -ErrorAction SilentlyContinue) {
             7z a -mx4 $destZip (Join-Path $portable '*')
           } else {
             Compress-Archive -Path (Join-Path $portable '*') -DestinationPath $destZip -Force
           }
+          Write-Host "Portable ZIP took $($timer.Elapsed.TotalSeconds.ToString('F1')) s"
+          $timer.Restart()
           Write-Host "Building Go oxDesktop installer..."
-          $goDir = Join-Path $env:GITHUB_WORKSPACE 'tdesktop\tools\oxdesktop-go'
+          $goDir = Join-Path $env:GITHUB_WORKSPACE 'tdesktop\tools\go-utils'
           $payloadDir = Join-Path $goDir 'build\payload'
           $outputDir = Join-Path $goDir 'build'
           if (Test-Path $payloadDir) { Remove-Item -Recurse -Force $payloadDir }
@@ -830,18 +938,27 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'SDK compatibility metadata generation failed' }
           Copy-Item (Join-Path $sdkMetadata 'oxdesktop-sdk.json') (Join-Path $payloadDir 'modules\infos\sdk-compatibility.json')
           $env:CGO_ENABLED = '0'
+          $env:GOTOOLCHAIN = 'local'
+          $env:GOMODCACHE = Join-Path $env:GITHUB_WORKSPACE '.go-mod-cache'
           go -C $goDir build -trimpath '-ldflags=-s -w -H=windowsgui' -o (Join-Path $outputDir 'ox_uninstaller.exe') ./cmd/ox_uninstaller
           if ($LASTEXITCODE -ne 0) { throw 'Uninstaller build failed' }
+          Write-Host "Go setup and uninstaller took $($timer.Elapsed.TotalSeconds.ToString('F1')) s"
+          $timer.Restart()
           $remover = Join-Path $outputDir 'ox_uninstaller.exe'
           if ((Get-Item -LiteralPath $remover).Length -gt 5MB) { throw 'Uninstaller unexpectedly exceeds 5 MiB' }
           Copy-Item -LiteralPath $remover -Destination (Join-Path $payloadDir 'uninstall.exe') -Force
           go -C $goDir run ./cmd/pack-installer $payloadDir (Join-Path $goDir 'bundle\payload\client.zip')
           if ($LASTEXITCODE -ne 0) { throw 'Payload packing failed' }
+          Write-Host "Installer payload packing took $($timer.Elapsed.TotalSeconds.ToString('F1')) s"
+          $timer.Restart()
           go -C $goDir build -trimpath '-ldflags=-s -w -H=windowsgui' -o (Join-Path $outputDir 'ox_installer.exe') ./cmd/ox_installer
           if ($LASTEXITCODE -ne 0) { throw 'Installer build failed' }
+          Write-Host "Go installer build took $($timer.Elapsed.TotalSeconds.ToString('F1')) s"
           $builtInstaller = Join-Path $outputDir 'ox_installer.exe'
           $finalInstaller = Join-Path $release "oxDesktop-setup-x64.$packageVersion.exe"
           Copy-Item $builtInstaller $finalInstaller -Force
+          $installerHash = (Get-FileHash -LiteralPath $finalInstaller -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$installerHash  $([IO.Path]::GetFileName($finalInstaller))" | Set-Content -LiteralPath "$finalInstaller.sha256" -Encoding ascii
           Remove-Item Env:CGO_ENABLED
           "BUILD_VERSION=$packageVersion" >> $env:GITHUB_ENV
 
@@ -860,8 +977,11 @@ jobs:
         uses: actions/upload-artifact@v6
         with:
           name: oxDesktop-windows-installer
-          path: package-build/oxDesktop-setup-x64.${{ env.BUILD_VERSION }}.exe
-          compression-level: 9
+          path: |
+            package-build/oxDesktop-setup-x64.${{ env.BUILD_VERSION }}.exe
+            package-build/oxDesktop-setup-x64.${{ env.BUILD_VERSION }}.exe.sha256
+          if-no-files-found: error
+          compression-level: 0
 
       - name: Upload portable artifact
         uses: actions/upload-artifact@v6
@@ -884,7 +1004,15 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           RELEASE_TAG: ${{ github.event.release.tag_name }}
           GH_REPO: ${{ github.repository }}
-        run: gh release upload "$env:RELEASE_TAG" "oxDesktop-portable-x64.$env:BUILD_VERSION.zip" "package-build\oxDesktop-setup-x64.$env:BUILD_VERSION.exe" -R "$env:GH_REPO" --clobber
+        run: gh release upload "$env:RELEASE_TAG" "oxDesktop-portable-x64.$env:BUILD_VERSION.zip" "package-build\oxDesktop-setup-x64.$env:BUILD_VERSION.exe" "package-build\oxDesktop-setup-x64.$env:BUILD_VERSION.exe.sha256" -R "$env:GH_REPO" --clobber
 
       - name: Wait for incremental cache saves
         wait: [save_tree, save_sccache, cpp_analysis]
+
+      - name: Upload C++ analysis diagnostics
+        if: always() && !cancelled()
+        uses: actions/upload-artifact@v6
+        with:
+          name: oxdesktop-windows-clang-tidy
+          path: ${{ runner.temp }}/oxdesktop-clang-tidy.txt
+          if-no-files-found: ignore

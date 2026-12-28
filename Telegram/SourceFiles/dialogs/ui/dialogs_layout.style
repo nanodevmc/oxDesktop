@@ -111,4 +111,5 @@ dialogsMuteIcon: ThreeStateIcon {
 }
 dialogsMuteIconSkip: 4px;
 dialogsMaterialRowInset: margins(8px, 2px, 8px, 2px);
+dialogsMaterialRowRadius: 10px;
 dialogsMaterialMarker: size(3px, 24px);

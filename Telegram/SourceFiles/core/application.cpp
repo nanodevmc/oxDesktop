@@ -371,8 +371,9 @@ Application::Application()
 }) {
 	Ui::Integration::Set(&_private->uiIntegration);
 	Extera::Config::Instance().setWorkingDir(cWorkingDir());
+	Ui::SetRoundedLayerRadius(Extera::Int(u"rounded_panel_radius"_q));
 	Ui::SetRoundedLayers(Extera::Bool(u"rounded_menu_panels"_q, true));
-	Ui::Menu::SetItemSeparators(Extera::Bool(u"menu_item_separators"_q, true));
+	Ui::Menu::SetItemSeparators(Extera::Bool(u"menu_item_separators"_q, false));
 	Ui::SetMaterialSwitches(Extera::Bool(u"md3_switches"_q));
 	Ui::SetMaterialDesign(Extera::Bool(u"material_design"_q));
 	Ui::SetMaterialMotion(Extera::Bool(u"md3_motion"_q, true));
@@ -404,6 +405,13 @@ Application::Application()
 		u"rounded_menu_panels"_q
 	) | rpl::on_next([](bool enabled) {
 		Ui::SetRoundedLayers(enabled);
+		ScheduleAppearanceUpdate();
+	}, _lifetime);
+	Extera::Config::Instance().intChanges(
+		u"rounded_panel_radius"_q
+	) | rpl::on_next([](int value) {
+		Ui::SetRoundedLayerRadius(value);
+		ScheduleAppearanceUpdate();
 	}, _lifetime);
 	Extera::Config::Instance().boolChanges(
 		u"menu_item_separators"_q
@@ -847,7 +855,6 @@ void Application::run() {
 		}
 		_savedWindows->startRestore();
 		Extera::StartBadges();
-		Extera::StartCompanionCache();
 		Extera::Plugins::Start();
 		Extera::MemoryTrim::Start();
 		Extera::Update::Start();

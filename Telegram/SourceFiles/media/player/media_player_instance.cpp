@@ -8,6 +8,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "media/player/media_player_instance.h"
 #include "oxdesk/oxdesk_config.h"
 
+#include "apiwrap.h"
 #include "base/options.h"
 #include "base/power_save_blocker.h"
 #include "base/random.h"
@@ -240,6 +241,14 @@ Instance::Instance()
 		} else {
 			resumeOnCall(AudioMsgId::Type::Voice);
 			resumeOnCall(AudioMsgId::Type::Song);
+		}
+	}, _lifetime);
+
+	Core::App().domain().activeSessionValue(
+	) | rpl::on_next([=](Main::Session *session) {
+		const auto generation = ++_restoreGeneration;
+		if (session) {
+			restoreSong(session, generation);
 		}
 	}, _lifetime);
 
@@ -964,6 +973,7 @@ void Instance::play(AudioMsgId::Type type) {
 void Instance::play(
 		const AudioMsgId &audioId,
 		std::optional<PlaylistContext> context) {
+	++_restoreGeneration;
 	const auto document = audioId.audio();
 	if (!document) {
 		return;
@@ -982,6 +992,17 @@ void Instance::play(
 		if (audioId.type() == AudioMsgId::Type::Voice) {
 			pauseSongForVoice();
 		}
+		if (audioId.type() == AudioMsgId::Type::Song && audioId.contextId()) {
+			const auto item = document->owner().message(audioId.contextId());
+			if (item && IsRealPlaybackContext(item)
+				&& (!item->media() || !item->media()->ttlSeconds())) {
+				const auto id = audioId.contextId();
+				const auto key = "last-song-" + std::to_string(document->session().uniqueId());
+				const auto value = QByteArray::number(quint64(id.peer.value))
+					+ ':' + QByteArray::number(qint64(id.msg.bare));
+				Core::App().settings().writePref<QByteArray>(key, value);
+			}
+		}
 		playStreamed(audioId, std::move(shared));
 	}
 	if (document->isVoiceMessage()
@@ -989,6 +1010,44 @@ void Instance::play(
 		document->owner().markMediaRead(document);
 	}
 	_playerStartedPlay.fire_copy({audioId.type()});
+}
+
+void Instance::restoreSong(Main::Session *session, int generation) {
+	const auto key = "last-song-" + std::to_string(session->uniqueId());
+	const auto parts = Core::App().settings().readPref<QByteArray>(key).split(':');
+	if (parts.size() != 2) {
+		return;
+	}
+	auto peerOk = false;
+	auto msgOk = false;
+	const auto peerId = PeerId(parts[0].toULongLong(&peerOk));
+	const auto msgId = MsgId(parts[1].toLongLong(&msgOk));
+	if (!peerOk || !msgOk || !peerId || !msgId) {
+		return;
+	}
+	const auto peer = session->data().peer(peerId);
+	const auto restore = crl::guard(session, [=] {
+		if (SingleInstance != this || generation != _restoreGeneration
+			|| _songData.current) {
+			return;
+		}
+		const auto item = session->data().message(peer, msgId);
+		const auto media = item ? item->media() : nullptr;
+		const auto document = media ? media->document() : nullptr;
+		if (!document || !document->isAudioFile() || media->ttlSeconds()) {
+			return;
+		}
+		const auto shared = document->owner().streaming().sharedDocument(
+			document, item->fullId());
+		if (shared) {
+			playStreamed(AudioMsgId(document, item->fullId()), shared, true);
+		}
+	});
+	if (session->data().message(peer, msgId)) {
+		restore();
+	} else {
+		session->api().requestMessageData(peer, msgId, restore);
+	}
 }
 
 void Instance::playPause(
@@ -1005,7 +1064,8 @@ void Instance::playPause(
 
 void Instance::playStreamed(
 		const AudioMsgId &audioId,
-		std::shared_ptr<Streaming::Document> shared) {
+		std::shared_ptr<Streaming::Document> shared,
+		bool paused) {
 	Expects(audioId.audio() != nullptr);
 
 	const auto data = getData(audioId.type());
@@ -1025,6 +1085,9 @@ void Instance::playStreamed(
 	}, data->streamed->lifetime);
 
 	data->streamed->instance.play(streamingOptions(audioId));
+	if (paused) {
+		data->streamed->instance.pause();
+	}
 
 	emitUpdate(audioId.type());
 }

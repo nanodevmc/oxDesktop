@@ -58,12 +58,7 @@ Account::Account(not_null<Domain*> domain, const QString &dataName, int index)
 }
 
 Account::~Account() {
-	if (const auto session = maybeSession()) {
-		// Flush the locally observed online timestamps while the account storage
-		// path and session are still alive. The normal save is debounced, so a
-		// quick application exit could otherwise lose the last few seconds.
-		Extera::Lastseen::Save(local().accountPath());
-	}
+	Extera::Lastseen::Save(local());
 	destroySession(DestroyReason::Quitting);
 }
 

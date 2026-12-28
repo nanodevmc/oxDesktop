@@ -4,6 +4,10 @@
 
 #include <cstdint>
 
+namespace Storage {
+class Account;
+} // namespace Storage
+
 namespace Extera::Lastseen {
 
 // Stores the last moment the client itself saw a peer online, per account.
@@ -12,15 +16,8 @@ namespace Extera::Lastseen {
 [[nodiscard]] bool Enabled();
 void SetEnabled(bool value);
 
-// accountPath is Storage::Account::accountPath() of the peer's account.
-void Observe(
-	const QString &accountPath,
-	quint64 peerId,
-	int timestamp);
-[[nodiscard]] int Observed(
-	const QString &accountPath,
-	quint64 peerId);
-
-void Save(const QString &accountPath);
+void Observe(Storage::Account &account, quint64 peerId, int timestamp);
+[[nodiscard]] int Observed(Storage::Account &account, quint64 peerId);
+void Save(Storage::Account &account);
 
 } // namespace Extera::Lastseen

@@ -139,6 +139,7 @@ void Download(bool confirmed) {
 		state.manager->setProxy(QNetworkProxy(QNetworkProxy::NoProxy));
 	}
 	auto request = QNetworkRequest(QUrl(state.assetUrl));
+	request.setTransferTimeout(120000);
 	request.setRawHeader("User-Agent", "oxDesktop/" APP_VERSION);
 	request.setAttribute(
 		QNetworkRequest::RedirectPolicyAttribute,
@@ -204,7 +205,6 @@ void CleanupProxyBackups() {
 
 void UpdateProxyEngine(
 		const QUrl &proxyUrl,
-		const QString &proxyName,
 		const QString &proxyDigest) {
 	if (proxyUrl.isEmpty() || proxyDigest.isEmpty()) {
 		return;
@@ -222,7 +222,11 @@ void UpdateProxyEngine(
 		localFile.close();
 	}
 
+	if (QString::fromLatin1(localHash) == proxyDigest.mid(7)) {
+		return;
+	}
 	auto request = QNetworkRequest(proxyUrl);
+	request.setTransferTimeout(120000);
 	request.setRawHeader("User-Agent", "oxDesktop/" APP_VERSION);
 	request.setAttribute(
 		QNetworkRequest::RedirectPolicyAttribute,
@@ -245,19 +249,31 @@ void UpdateProxyEngine(
 			return;
 		}
 		const auto newPath = localPath + u".new"_q;
-		auto newFile = QFile(newPath);
-		if (newFile.open(QIODevice::WriteOnly)) {
-			newFile.write(bytes);
-			newFile.close();
+		auto newFile = QSaveFile(newPath);
+		if (!newFile.open(QIODevice::WriteOnly) || newFile.write(bytes) != bytes.size()
+			|| !newFile.commit()) {
+			return;
+		}
 #if !defined Q_OS_WIN
-			newFile.setPermissions(QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner | QFile::ReadGroup | QFile::ExeGroup | QFile::ReadOther | QFile::ExeOther);
+		if (!QFile::setPermissions(newPath, QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner | QFile::ReadGroup | QFile::ExeGroup | QFile::ReadOther | QFile::ExeOther)) {
+			QFile::remove(newPath);
+			return;
+		}
 #endif
-			const auto bakPath = localPath + u".bak"_q;
+		const auto bakPath = localPath + u".bak"_q;
+		QFile::remove(bakPath);
+		const auto hadOriginal = QFile::exists(localPath);
+		if (hadOriginal && !QFile::rename(localPath, bakPath)) {
+			QFile::remove(newPath);
+			return;
+		}
+		if (QFile::rename(newPath, localPath)) {
 			QFile::remove(bakPath);
-			QFile::rename(localPath, bakPath);
-			if (QFile::rename(newPath, localPath)) {
-				QFile::remove(bakPath);
+		} else {
+			if (hadOriginal) {
+				QFile::rename(bakPath, localPath);
 			}
+			QFile::remove(newPath);
 		}
 	});
 }
@@ -302,7 +318,6 @@ void Check(const Fn<void(CheckResult)>& done = nullptr) {
 		state.assetUrl = QString();
 		state.assetName = QString();
 		auto proxyAssetUrl = QString();
-		auto proxyAssetName = QString();
 		auto proxyAssetDigest = QString();
 
 		for (const auto &asset : object.value(u"assets"_q).toArray()) {
@@ -319,7 +334,6 @@ void Check(const Fn<void(CheckResult)>& done = nullptr) {
 				state.assetUrl = info.value(
 					u"browser_download_url"_q).toString();
 			} else if (name.startsWith(u"oxWsProxy"_q, Qt::CaseInsensitive) && name.endsWith(u".exe"_q)) {
-				proxyAssetName = name;
 				proxyAssetDigest = info.value(u"digest"_q).toString();
 				proxyAssetUrl = info.value(
 					u"browser_download_url"_q).toString();
@@ -332,7 +346,6 @@ void Check(const Fn<void(CheckResult)>& done = nullptr) {
 				state.assetUrl = info.value(
 					u"browser_download_url"_q).toString();
 			} else if (name.startsWith(u"oxWsProxy"_q, Qt::CaseInsensitive) && !name.contains(u"windows"_q)) {
-				proxyAssetName = name;
 				proxyAssetDigest = info.value(u"digest"_q).toString();
 				proxyAssetUrl = info.value(
 					u"browser_download_url"_q).toString();
@@ -357,7 +370,7 @@ void Check(const Fn<void(CheckResult)>& done = nullptr) {
 		if (!proxyAssetUrl.isEmpty()
 			&& ((remoteVer > currentVer && remoteVer > appVer)
 				|| !QFile::exists(LocalProxyPath()))) {
-			UpdateProxyEngine(QUrl(proxyAssetUrl), proxyAssetName, proxyAssetDigest);
+			UpdateProxyEngine(QUrl(proxyAssetUrl), proxyAssetDigest);
 		}
 		state.available = (remoteVer > currentVer);
 		if (state.available.current()) {

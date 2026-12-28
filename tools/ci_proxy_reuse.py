@@ -9,7 +9,16 @@ else:
     from ci_last_successful_build import last_build
 
 
-PROXY = 'tools/oxdesktop-go/proxy/'
+PROXY_PATHS = (
+    'tools/go-utils/proxy/',
+    'tools/go-utils/cmd/oxWsProxy/',
+)
+PROXY_FILES = {'tools/go-utils/go.mod', 'tools/go-utils/go.sum'}
+
+
+def proxy_changed(paths):
+    return any(path.startswith(PROXY_PATHS) or path in PROXY_FILES
+               for path in paths)
 
 
 def proxy_job(workflow):
@@ -32,10 +41,7 @@ def previous_proxy_run(platform, repo, branch):
         ['git', 'diff', '--no-renames', '--name-only', '-z', sha, 'HEAD']
     ).decode('utf-8').split('\0')
     workflow = f'.github/workflows/{platform}-build.yml'
-    if any(path.startswith(PROXY)
-           or path.startswith('tools/oxdesktop-go/cmd/oxWsProxy/')
-           or path in ('tools/oxdesktop-go/go.mod', 'tools/oxdesktop-go/go.sum')
-           for path in changes):
+    if proxy_changed(changes) or 'tools/ci_proxy_reuse.py' in changes:
         return ''
     if workflow in changes:
         old = subprocess.check_output(

@@ -12,6 +12,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "data/stickers/data_stickers_set.h"
 #include "data/data_drafts.h"
 #include "storage/cache/storage_cache_database.h"
+#include "storage/extera_private_storage.h"
 #include "webview/webview_common.h"
 
 class History;
@@ -234,6 +235,16 @@ public:
 
 	[[nodiscard]] QByteArray readInlineBotsDownloads();
 	void writeInlineBotsDownloads(const QByteArray &bytes);
+
+	[[nodiscard]] ExteraPrivateValue readExteraPrivate(
+		ExteraPrivateRecord record) const;
+	[[nodiscard]] QByteArray readExteraPrivateMigrating(
+		ExteraPrivateRecord record,
+		const QString &legacyPath,
+		bool *writable) const;
+	[[nodiscard]] bool writeExteraPrivate(
+		ExteraPrivateRecord record,
+		const QByteArray &bytes) const;
 
 	void writeBotStorage(PeerId botId, const QByteArray &serialized);
 	[[nodiscard]] QByteArray readBotStorage(PeerId botId);

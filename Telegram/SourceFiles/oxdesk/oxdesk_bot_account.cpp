@@ -127,6 +127,7 @@ template <typename T>
 }
 
 struct Collected {
+	bool failed = false;
 	QVector<MTPMessage> messages;
 	QVector<MTPUser> users;
 	QVector<MTPChat> chats;
@@ -200,6 +201,8 @@ private:
 	const not_null<Main::Session*> _session;
 	const QString _idsPath;
 	const QString _cachePath;
+	bool _idsWritable = true;
+	bool _cacheWritable = true;
 	base::flat_map<PeerId, Entry> _chats;
 	base::flat_map<PeerId, std::pair<uint64, crl::time>> _channelFailures;
 	base::flat_map<PeerId, QByteArray> _users;
@@ -246,11 +249,11 @@ Tracker::~Tracker() {
 }
 
 void Tracker::loadIds() {
-	auto file = QFile(_idsPath);
-	if (!file.open(QIODevice::ReadOnly)) {
-		return;
-	}
-	const auto list = QJsonDocument::fromJson(file.readAll()).array();
+	const auto bytes = _session->local().readExteraPrivateMigrating(
+		Storage::ExteraPrivateRecord::BotChats,
+		_idsPath,
+		&_idsWritable);
+	const auto list = QJsonDocument::fromJson(bytes).array();
 	for (const auto &value : list) {
 		const auto object = value.toObject();
 		const auto peer = DeserializePeerId(
@@ -276,11 +279,14 @@ void Tracker::loadIds() {
 }
 
 void Tracker::loadCache() {
-	auto file = QFile(_cachePath);
-	if (!file.open(QIODevice::ReadOnly)) {
+	const auto bytes = _session->local().readExteraPrivateMigrating(
+		Storage::ExteraPrivateRecord::BotCache,
+		_cachePath,
+		&_cacheWritable);
+	if (bytes.isEmpty()) {
 		return;
 	}
-	auto stream = QDataStream(&file);
+	auto stream = QDataStream(bytes);
 	stream.setVersion(QDataStream::Qt_5_12);
 	auto magic = quint32();
 	auto version = qint32();
@@ -363,7 +369,9 @@ void Tracker::remember(PeerId peer, MsgId id, uint64 accessHash) {
 			[](const auto &pair) { return pair.second.lastId.bare; });
 		_chats.erase(oldest);
 	}
-	_saveTimer.callOnce(kSaveDelay);
+	if (!_saveTimer.isActive()) {
+		_saveTimer.callOnce(kSaveDelay);
+	}
 }
 
 void Tracker::storeMessage(const MTPMessage &data) {
@@ -385,7 +393,9 @@ void Tracker::storeMessage(const MTPMessage &data) {
 	while (messages.size() > kCachedPerChat) {
 		messages.erase(begin(messages));
 	}
-	_saveTimer.callOnce(kSaveDelay);
+	if (!_saveTimer.isActive()) {
+		_saveTimer.callOnce(kSaveDelay);
+	}
 }
 
 void Tracker::storeUser(const MTPUser &data) {
@@ -394,7 +404,9 @@ void Tracker::storeUser(const MTPUser &data) {
 	}
 	if (const auto peer = UserPeer(data)) {
 		_users[peer] = Serialize(data);
-		_saveTimer.callOnce(kSaveDelay);
+		if (!_saveTimer.isActive()) {
+			_saveTimer.callOnce(kSaveDelay);
+		}
 	}
 }
 
@@ -404,7 +416,9 @@ void Tracker::storeChat(const MTPChat &data) {
 	}
 	if (const auto peer = ChatPeer(data)) {
 		_chatsData[peer] = Serialize(data);
-		_saveTimer.callOnce(kSaveDelay);
+		if (!_saveTimer.isActive()) {
+			_saveTimer.callOnce(kSaveDelay);
+		}
 	}
 }
 
@@ -431,7 +445,12 @@ void Tracker::forget(PeerId peer, MsgId id) {
 	if (j != end(entry.recent) && *j == id) {
 		entry.recent.erase(j);
 	}
-	_saveTimer.callOnce(kSaveDelay);
+	if (entry.lastId == id) {
+		entry.lastId = entry.recent.empty() ? MsgId() : entry.recent.back();
+	}
+	if (!_saveTimer.isActive()) {
+		_saveTimer.callOnce(kSaveDelay);
+	}
 }
 
 void Tracker::forgetCommon(MsgId id) {
@@ -461,7 +480,9 @@ MsgId Tracker::newestCommonId() const {
 void Tracker::setScanCursor(MsgId id) {
 	if (_scanCursor != id) {
 		_scanCursor = id;
-		_saveTimer.callOnce(kSaveDelay);
+		if (!_saveTimer.isActive()) {
+			_saveTimer.callOnce(kSaveDelay);
+		}
 	}
 }
 
@@ -585,17 +606,16 @@ void Tracker::save() {
 		object.insert(u"ids"_q, ids);
 		list.push_back(object);
 	}
-	auto idsFile = QSaveFile(_idsPath);
-	if (idsFile.open(QIODevice::WriteOnly)) {
-		idsFile.write(QJsonDocument(list).toJson(QJsonDocument::Compact));
-		idsFile.commit();
+	if (_idsWritable) {
+		const auto ids = QJsonDocument(list).toJson(QJsonDocument::Compact);
+		if (!_session->local().writeExteraPrivate(
+				Storage::ExteraPrivateRecord::BotChats,
+				ids)) {
+			_idsWritable = false;
+		}
 	}
-
-	auto cacheFile = QSaveFile(_cachePath);
-	if (!cacheFile.open(QIODevice::WriteOnly)) {
-		return;
-	}
-	auto stream = QDataStream(&cacheFile);
+	auto cache = QByteArray();
+	auto stream = QDataStream(&cache, QIODevice::WriteOnly);
 	stream.setVersion(QDataStream::Qt_5_12);
 	stream << kCacheMagic << kCacheVersion << qint64(_scanCursor.bare);
 	stream << quint32(_users.size());
@@ -616,10 +636,11 @@ void Tracker::save() {
 			stream << qint64(id.bare) << bytes;
 		}
 	}
-	if (stream.status() == QDataStream::Ok) {
-		cacheFile.commit();
-	} else {
-		cacheFile.cancelWriting();
+	if (_cacheWritable && stream.status() == QDataStream::Ok
+		&& !_session->local().writeExteraPrivate(
+			Storage::ExteraPrivateRecord::BotCache,
+			cache)) {
+		_cacheWritable = false;
 	}
 }
 
@@ -706,6 +727,7 @@ mtpRequestId FetchIds(
 			finishOne();
 		});
 		const auto failed = crl::guard(session, [=](const MTP::Error &error) {
+			state->result.failed = true;
 			if (channelPeer && (error.type() == u"CHANNEL_INVALID"_q
 				|| error.type() == u"CHANNEL_PRIVATE"_q
 				|| error.type() == u"PEER_ID_INVALID"_q
@@ -770,6 +792,10 @@ mtpRequestId ScanCommonBox(
 	return FetchIds(session, nullptr, std::move(ids), crl::guard(session, [=](
 			const Collected& collected) {
 		if (const auto tracker = Find(session)) {
+			if (collected.failed) {
+				done();
+				return;
+			}
 			tracker->setScanCursor(till);
 			auto peers = std::vector<PeerId>();
 			for (const auto &message : collected.messages) {

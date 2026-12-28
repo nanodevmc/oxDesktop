@@ -259,7 +259,9 @@ private:
 	void setupShortcuts();
 	void playStreamed(
 		const AudioMsgId &audioId,
-		std::shared_ptr<Streaming::Document> shared);
+		std::shared_ptr<Streaming::Document> shared,
+		bool paused = false);
+	void restoreSong(Main::Session *session, int generation);
 	Streaming::PlaybackOptions streamingOptions(
 		const AudioMsgId &audioId,
 		crl::time position = -1);
@@ -362,6 +364,7 @@ private:
 	std::optional<PlaylistContext> _pendingContext;
 	AudioMsgId _pendingContextFor;
 
+	int _restoreGeneration = 0;
 	Data _songData;
 	Data _voiceData;
 	std::unique_ptr<MusicListenTracker> _listenTracker;

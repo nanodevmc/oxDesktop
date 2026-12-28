@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="tools/oxdesktop-go/installer/assets/delta_avatar.png" width="112" alt="Delta, the oxDesktop avatar">
+  <img src="tools/go-utils/installer/platform/assets/delta_avatar.png" width="112" alt="Delta, the oxDesktop avatar">
 </p>
 
 <h1 align="center">oxDesktop</h1>
@@ -89,16 +89,18 @@ Some features need a setting turned on or a service configured first. Install pl
 
 ## Screenshots
 
-![oxDesktop main window](docs/screenshots/oxdesktop.png)
+<p align="center">
+  <img src="docs/screenshots/chat.png" width="800" alt="Public oxDesktop chat">
+</p>
 
 <table>
   <tr>
-    <td><img src="docs/screenshots/appearance.png" alt="Appearance settings"></td>
-    <td><img src="docs/screenshots/chats.png" alt="Chat settings"></td>
+    <td><img src="docs/screenshots/badge.png" width="400" alt="3D community badge"></td>
+    <td><img src="docs/screenshots/icons.png" width="400" alt="Application icon gallery"></td>
   </tr>
   <tr>
-    <td><img src="docs/screenshots/plugins.png" alt="Plugin settings"></td>
-    <td><img src="docs/screenshots/settings.png" alt="oxDesktop settings"></td>
+    <td><img src="docs/screenshots/privacy.png" width="400" alt="Ghost mode"></td>
+    <td><img src="docs/screenshots/companions.png" width="400" alt="3D companions"></td>
   </tr>
 </table>
 
