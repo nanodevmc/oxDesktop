@@ -89,16 +89,18 @@
 
 ## Скриншоты
 
-![Главное окно oxDesktop](docs/screenshots/oxdesktop.png)
+<p align="center">
+  <img src="docs/screenshots/chat.png" width="800" alt="Публичный чат oxDesktop">
+</p>
 
 <table>
   <tr>
-    <td><img src="docs/screenshots/appearance.png" alt="Настройки оформления"></td>
-    <td><img src="docs/screenshots/chats.png" alt="Настройки чатов"></td>
+    <td><img src="docs/screenshots/badge.png" width="400" alt="3D-бейдж сообщества"></td>
+    <td><img src="docs/screenshots/icons.png" width="400" alt="Галерея иконок приложения"></td>
   </tr>
   <tr>
-    <td><img src="docs/screenshots/plugins.png" alt="Настройки плагинов"></td>
-    <td><img src="docs/screenshots/settings.png" alt="Настройки oxDesktop"></td>
+    <td><img src="docs/screenshots/privacy.png" width="400" alt="Режим призрака"></td>
+    <td><img src="docs/screenshots/companions.png" width="400" alt="3D-питомцы"></td>
   </tr>
 </table>
 
