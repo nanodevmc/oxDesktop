@@ -181,6 +181,39 @@ class DexBridgeTests(unittest.TestCase):
             with self.assertRaises(PermissionError):
                 DexClassLoader("outside/test.apk")
 
+    def test_isolated_multidex_is_ordered_and_bounded(self):
+        import io
+        import zipfile
+        from unittest.mock import patch
+        from isolated_dex import DexClassLoader
+
+        def archive(entries):
+            output = io.BytesIO()
+            with zipfile.ZipFile(output, "w") as package:
+                for name, value in entries:
+                    package.writestr(name, value)
+            return output.getvalue()
+
+        seen = []
+        def module(data, isolated):
+            self.assertTrue(isolated)
+            seen.append(bytes(data))
+            return types.SimpleNamespace(load_class=lambda name: None)
+
+        payload = archive([("classes10.dex", b"ten"), ("classes2.dex", b"two"),
+                           ("classes.dex", b"one"), ("unrelated.dex", b"ignored")])
+        with patch("file_utils.read_file_bytes", return_value=payload), \
+                patch.object(dex_bridge, "DexModule", side_effect=module):
+            DexClassLoader("plugin/test.apk")
+        self.assertEqual(seen, [b"one", b"two", b"ten"])
+        with patch("file_utils.read_file_bytes", return_value=archive([("classes2.dex", b"x")])):
+            with self.assertRaises(ValueError):
+                DexClassLoader("plugin/test.apk")
+        many = [("classes.dex", b"x")] + [(f"classes{i}.dex", b"x") for i in range(2, 34)]
+        with patch("file_utils.read_file_bytes", return_value=archive(many)):
+            with self.assertRaises(ValueError):
+                DexClassLoader("plugin/test.apk")
+
     def test_isolated_network_uses_broker(self):
         from unittest.mock import patch
         import isolated_requests

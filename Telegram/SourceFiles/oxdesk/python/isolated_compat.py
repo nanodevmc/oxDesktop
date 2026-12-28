@@ -470,7 +470,17 @@ def _make_modules():
     android = types.ModuleType("android_utils")
     android.log = lambda data: _log("[%s] %s" % (_plugin_id, data))
     android.run_on_ui_thread = _run_now
-    android.safe_call = lambda fn, *a, **k: fn(*a, **k)
+    def safe_call(fn, *args, **kwargs):
+        if fn is None:
+            return None
+        try:
+            return fn(*args, **kwargs)
+        except Exception:
+            import traceback
+            _log("callback failed:\n" + traceback.format_exc())
+            return None
+
+    android.safe_call = safe_call
     android.R = lambda fn: fn
     android.dp = isolated_ui.dp
     android.get_context = isolated_ui.Activity
@@ -479,14 +489,7 @@ def _make_modules():
             self.callback = callback
 
         def onClick(self, view=None):
-            if self.callback is None:
-                return None
-            try:
-                return self.callback(view)
-            except Exception:
-                import traceback
-                _log("callback failed:\n" + traceback.format_exc())
-                return None
+            return safe_call(self.callback, view)
 
     android.OnClickListener = OnClickListener
     android.__getattr__ = lambda name: _Unsupported("android_utils").__getattr__(name)

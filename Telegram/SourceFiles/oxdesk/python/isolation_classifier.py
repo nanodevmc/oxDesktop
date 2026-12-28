@@ -24,7 +24,7 @@ _STDLIB = frozenset((
     "contextlib", "types", "warnings", "inspect", "locale", "pprint",
     "threading", "concurrent.futures", "pathlib", "weakref", "os", "__future__",
     "sys", "io", "ast", "platform", "errno", "stat", "shutil",
-    "argparse", "xml", "xml.sax", "xml.sax.saxutils",
+    "argparse", "xml", "xml.sax", "xml.sax.saxutils", "queue", "gzip", "zipfile",
     "requests", "requests.adapters", "requests.exceptions", "bs4",
 ))
 
