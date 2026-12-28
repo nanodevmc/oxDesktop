@@ -8,6 +8,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "data/components/promo_suggestions.h"
 
 #include "api/api_text_entities.h"
+#include "oxdesk/oxdesk_bot_account.h"
 #include "apiwrap.h"
 #include "base/unixtime.h"
 #include "core/application.h"
@@ -58,6 +59,9 @@ PromoSuggestions::PromoSuggestions(
 PromoSuggestions::~PromoSuggestions() = default;
 
 void PromoSuggestions::refreshTopPromotion() {
+	if (Extera::BotAccount::Is(_session)) {
+		return;
+	}
 	if (_contactBirthdaysLastDayRequest != -1
 		&& _contactBirthdaysLastDayRequest != QDate::currentDate().day()) {
 		_refreshed.fire({});
