@@ -433,6 +433,36 @@ void ShowInFolder(not_null<DocumentData*> document) {
 	}
 }
 
+// Right-clicking the media itself skips the text branch, so a photo or a file
+// with a caption would otherwise lose "Translate".
+void AddCaptionTranslateAction(
+		not_null<Ui::PopupMenu*> menu,
+		HistoryItem *item,
+		not_null<ListWidget*> list) {
+	if (!item || !item->computeUnavailableReason().isEmpty()) {
+		return;
+	}
+	const auto text = item->originalText();
+	if (text.text.isEmpty()
+		|| Ui::SkipTranslate(text)
+		|| (item->translation() && item->history()->translatedTo())) {
+		return;
+	}
+	const auto itemId = item->fullId();
+	const auto owner = &item->history()->owner();
+	menu->addAction(tr::lng_context_translate(tr::now), [=] {
+		const auto item = owner->message(itemId);
+		if (item && item->computeUnavailableReason().isEmpty()) {
+			list->controller()->show(Box(
+				Ui::TranslateBox,
+				item->history()->peer,
+				item->fullId().msg,
+				item->originalText(),
+				list->hasCopyRestriction(item)));
+		}
+	}, &st::menuIconTranslate);
+}
+
 void AddDocumentActions(
 		not_null<Ui::PopupMenu*> menu,
 		not_null<DocumentData*> document,
@@ -447,7 +477,8 @@ void AddDocumentActions(
 	const auto controller = list->controller();
 	const auto contextId = item ? item->fullId() : FullMsgId();
 	const auto session = &document->session();
-	if (!document->sticker()) {
+	if (!document->sticker()
+		&& (document->loaded() || !document->filepath().isEmpty())) {
 		menu->addAction(tr::lng_logout_clear_cache(tr::now), [=] {
 			document->clearLocalCache();
 			controller->showToast(tr::lng_oxd_cache_cleared(tr::now));
@@ -2103,8 +2134,10 @@ void FillContextMenuItems(
 	AddTopMessageActions(result, request, list);
 	if (lnkPhoto && request.selectedItems.empty()) {
 		AddPhotoActions(result, lnkPhoto, item, list);
+		AddCaptionTranslateAction(result, item, list);
 	} else if (lnkDocument) {
 		AddDocumentActions(result, lnkDocument, item, list);
+		AddCaptionTranslateAction(result, item, list);
 	} else if (poll) {
 		const auto context = list->elementContext();
 		AddPollActions(
