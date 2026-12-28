@@ -23,11 +23,13 @@ _STDLIB = frozenset((
     "heapq", "struct", "zlib", "difflib", "secrets", "traceback", "abc",
     "contextlib", "types", "warnings", "inspect", "locale", "pprint",
     "threading", "concurrent.futures", "pathlib", "weakref", "os", "__future__",
+    "sys", "io", "ast", "platform", "errno", "stat", "shutil",
+    "argparse", "xml", "xml.sax", "xml.sax.saxutils",
     "requests", "requests.adapters", "requests.exceptions", "bs4",
 ))
 
 _SDK = frozenset(("base_plugin", "ui", "ui.settings", "ui.bulletin", "ui.alert",
-                  "saved_tags", "file_utils", "sdk_capabilities"))
+                  "saved_tags", "file_utils", "sdk_capabilities", "markdown_utils"))
 
 _MODULE_ATTRS = {
     "http": frozenset(("server",)),
@@ -41,8 +43,8 @@ _MODULE_ATTRS = {
     )),
     "java": frozenset(("jclass", "dynamic_proxy", "jarray", "cast", "jint", "jlong",
                        "jbyte", "jfloat", "jdouble", "jboolean")),
-    "java.lang": frozenset(("Class", "Boolean", "Integer", "Long", "Float")),
-    "java.util": frozenset(("Locale",)),
+    "java.lang": frozenset(("Class", "String", "Boolean", "Integer", "Long", "Float")),
+    "java.util": frozenset(("Locale", "ArrayList")),
     "gc": frozenset(("collect",)),
     "android.view": frozenset(("View", "ViewGroup", "Gravity")),
     "android.widget": frozenset(("TextView", "EditText", "LinearLayout", "FrameLayout", "ScrollView")),
@@ -50,7 +52,7 @@ _MODULE_ATTRS = {
     "android.graphics": frozenset(("Typeface", "Color", "RectF", "Path", "Paint",
                                    "PorterDuff", "PorterDuffColorFilter", "Shader",
                                    "LinearGradient", "RadialGradient")),
-    "android.util": frozenset(("TypedValue",)),
+    "android.util": frozenset(("TypedValue", "Log")),
     "android.text": frozenset(("TextWatcher", "InputFilter", "TextUtils")),
     "android.content.pm": frozenset(("ActivityInfo",)),
     "android.view.inputmethod": frozenset(("EditorInfo",)),
@@ -61,21 +63,23 @@ _MODULE_ATTRS = {
     "android.app": frozenset(("AlertDialog", "Activity")),
     "android.webkit": frozenset(("CookieManager",)),
     "org.telegram.ui.ActionBar": frozenset(("AlertDialog", "Theme", "BottomSheet")),
-    "hook_utils": frozenset(("find_class",)),
-    "org.telegram.ui": frozenset(("ChatActivity",)),
-    "org.telegram.messenger": frozenset(("SendMessagesHelper", "MessagesController", "UserObject")),
+    "hook_utils": frozenset(("find_class", "get_private_field", "set_private_field",
+                              "get_static_private_field", "set_static_private_field", "set_field")),
+    "org.telegram.ui": frozenset(("ChatActivity", "LaunchActivity")),
+    "org.telegram.messenger": frozenset(("SendMessagesHelper", "MessagesController", "UserObject", "ApplicationLoader", "UserConfig", "AndroidUtilities")),
     "org.telegram.tgnet": frozenset(("TLRPC", "ConnectionsManager")),
     "org.telegram.ui.Components": frozenset((
         "ChatActivityEnterView", "EditTextBoldCursor", "EditTextEmoji",
         "PhotoViewerCaptionEnterView", "BottomSheet", "LayoutHelper", "ScaleStateListAnimator",
     )),
-    "android_utils": frozenset(("log", "run_on_ui_thread", "safe_call", "R", "dp", "get_context")),
+    "android_utils": frozenset(("log", "run_on_ui_thread", "safe_call", "R", "dp", "get_context",
+                                "OnClickListener")),
     "client_utils": frozenset((
         "send_message", "send_text", "run_on_queue", "get_selected_account", "get_user_config",
         "get_last_fragment", "get_current_fragment",
         "show_info_bulletin", "show_error_bulletin", "list_dialogs",
         "get_public_user", "get_public_chat",
-        "get_message", "edit_message", "delete_message",
+        "get_message", "edit_message", "delete_message", "get_messages_controller",
     )),
 }
 
@@ -83,7 +87,7 @@ _MODULE_ATTRS = {
 # worker cannot broker.
 _FORBIDDEN_NAMES = frozenset((
     "hook_all_constructors",
-    "__import__", "send_request", "get_messages_controller",
+    "__import__", "send_request",
     "get_account_instance",
     "get_send_messages_helper", "get_notification_center",
 ))
@@ -131,10 +135,31 @@ def check(source, meta=None, *, local_modules=(), require_plugin=True):
 
     imported = {}  # local alias -> module for client modules
     class_loaders = set()
+    android_utilities = set()
+    controllers = set()
+    controller_factories = {"get_messages_controller"}
     for node in ast.walk(tree):
+        if isinstance(node, ast.ImportFrom) and node.module == "client_utils":
+            controller_factories.update(alias.asname or alias.name for alias in node.names
+                                        if alias.name == "get_messages_controller")
+        if isinstance(node, ast.ImportFrom) and node.module == "org.telegram.messenger":
+            android_utilities.update(alias.asname or alias.name for alias in node.names
+                                     if alias.name == "AndroidUtilities")
         if isinstance(node, ast.ImportFrom) and node.module == "java":
             class_loaders.update(alias.asname or alias.name for alias in node.names
                                  if alias.name == "jclass")
+    for node in ast.walk(tree):
+        if isinstance(node, (ast.Assign, ast.AnnAssign)):
+            value = node.value
+            if isinstance(value, ast.Call):
+                func = value.func
+                direct = isinstance(func, ast.Name) and func.id in controller_factories
+                class_factory = (isinstance(func, ast.Attribute) and func.attr == "getInstance"
+                                 and isinstance(func.value, ast.Name)
+                                 and func.value.id == "MessagesController")
+                if direct or class_factory:
+                    targets = node.targets if isinstance(node, ast.Assign) else [node.target]
+                    controllers.update(target.id for target in targets if isinstance(target, ast.Name))
     has_plugin_class = False
     for node in ast.walk(tree):
         if isinstance(node, ast.Import):
@@ -160,6 +185,12 @@ def check(source, meta=None, *, local_modules=(), require_plugin=True):
                 elif allowed is not None and alias.name not in allowed:
                     reasons.append("%s.%s" % (module, alias.name))
         elif isinstance(node, ast.Attribute):
+            if (isinstance(node.value, ast.Name) and node.value.id in controllers
+                    and node.attr not in ("getUser", "getChat")):
+                reasons.append("MessagesController." + node.attr)
+            if (isinstance(node.value, ast.Name)
+                    and node.value.id in android_utilities and node.attr != "dp"):
+                reasons.append("AndroidUtilities." + node.attr)
             if node.attr in _FORBIDDEN_NAMES:
                 reasons.append(node.attr)
             if (isinstance(node.value, ast.Name)

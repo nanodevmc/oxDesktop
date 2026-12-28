@@ -462,6 +462,10 @@ def _make_modules():
     alert.AlertDialogBuilder = _AlertBuilder
     modules = isolated_ui.modules(input_modules())
     modules["org.telegram.messenger"].UserObject = _UserObject
+    class AndroidUtilities:
+        dp = staticmethod(isolated_ui.dp)
+
+    modules["org.telegram.messenger"].AndroidUtilities = AndroidUtilities
 
     android = types.ModuleType("android_utils")
     android.log = lambda data: _log("[%s] %s" % (_plugin_id, data))
@@ -470,6 +474,21 @@ def _make_modules():
     android.R = lambda fn: fn
     android.dp = isolated_ui.dp
     android.get_context = isolated_ui.Activity
+    class OnClickListener:
+        def __init__(self, callback):
+            self.callback = callback
+
+        def onClick(self, view=None):
+            if self.callback is None:
+                return None
+            try:
+                return self.callback(view)
+            except Exception:
+                import traceback
+                _log("callback failed:\n" + traceback.format_exc())
+                return None
+
+    android.OnClickListener = OnClickListener
     android.__getattr__ = lambda name: _Unsupported("android_utils").__getattr__(name)
 
     client = types.ModuleType("client_utils")
@@ -507,11 +526,23 @@ def _make_modules():
     client.get_last_fragment = FragmentContext
     client.get_current_fragment = FragmentContext
     client.get_selected_account = lambda: 0
-    class UserConfig:
+    class UserConfigMeta(type):
+        @property
+        def selectedAccount(cls):
+            return int(_call("client.account", {})["account"])
+
+    class UserConfig(metaclass=UserConfigMeta):
         def __init__(self):
             data = _call("client.account", {})
             self.currentAccount = int(data["account"])
             self.clientUserId = int(data["user_id"])
+
+        @classmethod
+        def getInstance(cls, account):
+            config = cls()
+            if isinstance(account, bool) or int(account) != config.currentAccount:
+                raise PermissionError("account is unavailable to this plugin")
+            return config
 
         def getClientUserId(self):
             return self.clientUserId
@@ -519,7 +550,32 @@ def _make_modules():
         def isClientActivated(self):
             return bool(self.clientUserId)
 
-    client.get_user_config = lambda account=None: UserConfig()
+    modules["org.telegram.messenger"].UserConfig = UserConfig
+    client.get_user_config = lambda account=None: (
+        UserConfig() if account is None else UserConfig.getInstance(account))
+    client.get_selected_account = lambda: UserConfig.selectedAccount
+    class MessagesController:
+        @classmethod
+        def getInstance(cls, account):
+            UserConfig.getInstance(account)
+            return cls()
+
+        @staticmethod
+        def _snapshot(value):
+            if value is None:
+                return None
+            from types import SimpleNamespace
+            return SimpleNamespace(**value)
+
+        def getUser(self, peer_id):
+            return self._snapshot(get_public_user(peer_id))
+
+        def getChat(self, peer_id):
+            return self._snapshot(get_public_chat(peer_id))
+
+    modules["org.telegram.messenger"].MessagesController = MessagesController
+    client.get_messages_controller = lambda account=None: MessagesController.getInstance(
+        UserConfig.selectedAccount if account is None else account)
     client.show_info_bulletin = lambda message, *a, **k: _toast(message)
     client.show_error_bulletin = lambda message, *a, **k: _toast(message)
     client.__getattr__ = lambda name: _Unsupported("client_utils").__getattr__(name)
