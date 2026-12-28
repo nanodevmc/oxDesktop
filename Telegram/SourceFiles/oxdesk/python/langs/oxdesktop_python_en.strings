@@ -48,3 +48,9 @@
 "ox_py_worker_timeout" = "The isolated plugin process did not become ready in time.";
 "ox_py_worker_failed" = "The isolated plugin process failed. See the log for details.";
 "ox_py_worker_cleanup_failed" = "Could not close the isolated plugin process. See the log for details.";
+"ox_py_sandbox_inproc_title" = "Plugin runs without isolation";
+"ox_py_sandbox_inproc_text" = "Plugin \"{name}\" is not from a trusted source and cannot run isolated. Inside the client it can read your account data and files. Run it anyway?";
+"ox_py_sandbox_deps_title" = "Install plugin dependencies";
+"ox_py_sandbox_deps_text" = "Plugin \"{name}\" wants to download and install these packages from PyPI: {target}. Install them?";
+"ox_py_sandbox_consent_allow" = "Allow";
+"ox_py_consent_waiting" = "Waiting for your permission (see the dialog)";
