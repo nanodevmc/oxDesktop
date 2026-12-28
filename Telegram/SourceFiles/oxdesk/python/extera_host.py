@@ -4,6 +4,7 @@ Runs plugins in the client's embedded Python interpreter and dispatches
 their lifecycle/events. This is not an OS-level process sandbox.
 """
 
+import hashlib
 import contextlib
 import importlib.abc
 import importlib.machinery
@@ -806,6 +807,44 @@ def _instantiate(record):
     record.instance = instance
 
 
+def _file_token(record):
+    try:
+        return file_sha256(record.path)
+    except Exception:
+        return record.id
+
+
+def _consent(record, kind, token, detail, proceed):
+    """True when the user already approved `token` for this plugin. Otherwise
+    asks (without blocking), marks the plugin as waiting and returns False;
+    `proceed` runs on the main thread after "Allow"."""
+    module = sys.modules[__name__]
+    given = getattr(module, "_oxd_consent_given", None)
+    request = getattr(module, "_oxd_request_consent", None)
+    if given is None or request is None:
+        return True  # the in-process guards are off: nothing to ask with
+    if given(record.id, kind, token):
+        return True
+
+    def allowed():
+        if _records.get(record.id) is record and is_enabled(record.id) and not _safe_mode:
+            record.error = None
+            proceed()
+        try:
+            _extera.plugins_changed()
+        except Exception:
+            pass
+
+    record.error = _text("ox_py_consent_waiting")
+    if not request(record.id, kind, token, detail, allowed):
+        record.error = _text("ox_py_consent_waiting")
+    try:
+        _extera.plugins_changed()
+    except Exception:
+        pass
+    return False
+
+
 def _activate(record):
     record.error = None
     record.diagnostic = None
@@ -824,6 +863,10 @@ def _activate(record):
         log(f"[Plugin security] {record.id} is not from a trusted source and "
             "cannot run isolated: it runs inside the client with full "
             "access to your account and files")
+        if not _consent(record, "inproc", _file_token(record),
+                        str(record.meta.get("name") or record.id),
+                        lambda: _activate(record)):
+            return
     try:
         if record.instance is None and not record.library:
             import requirements_installer
@@ -1270,6 +1313,13 @@ def _set_language(args):
 def _install_requirements(record, requirements):
     if record.installing:
         return
+    if not is_trusted_file(record.path) and not is_forced_file(record.path):
+        packages = ", ".join(sorted(str(r) for r in requirements))
+        if not _consent(record, "deps",
+                        hashlib.sha256(packages.encode("utf-8")).hexdigest(),
+                        packages,
+                        lambda: _install_requirements(record, requirements)):
+            return
     record.installing = True
     log(f"plugin {record.id} installing requirements: {', '.join(map(str, requirements))}")
 

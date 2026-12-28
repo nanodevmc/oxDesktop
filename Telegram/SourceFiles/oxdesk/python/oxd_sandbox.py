@@ -95,6 +95,9 @@ def install(host, plugins_dir, settings_dir, files_dir, deps_dir, interactive=Tr
     paths_allowed = {k: set(v) for k, v in (stored.get("paths") or {}).items()}
     files_granted = {}
     net_rules = {k: dict(v) for k, v in (stored.get("net") or {}).items()}
+    # plugin id -> {kind: token}; a token ties the answer to what was approved
+    # (the file hash, the package list), so a changed plugin asks again.
+    consents = {k: dict(v) for k, v in (stored.get("consent") or {}).items()}
     once = set()
     pending = {}
     recent_dns = threading.local()
@@ -162,6 +165,7 @@ def install(host, plugins_dir, settings_dir, files_dir, deps_dir, interactive=Tr
         data = {
             "paths": {k: sorted(v) for k, v in paths_allowed.items()},
             "net": net_rules,
+            "consent": consents,
         }
         try:
             guard.active = True
@@ -418,6 +422,9 @@ def install(host, plugins_dir, settings_dir, files_dir, deps_dir, interactive=Tr
                 if kind == "net":
                     builder.set_title(text("net_title"))
                     builder.set_message(text("net_text", name=plugin_name(plugin_id), target=target))
+                elif kind in ("inproc", "deps"):
+                    builder.set_title(text(kind + "_title"))
+                    builder.set_message(text(kind + "_text", name=plugin_name(plugin_id), target=target))
                 else:
                     builder.set_title(text("path_title"))
                     builder.set_message(text("path_text", name=plugin_name(plugin_id), target=target))
@@ -749,7 +756,9 @@ def install(host, plugins_dir, settings_dir, files_dir, deps_dir, interactive=Tr
                     paths_allowed.pop(plugin_id, None)
                 changed = True
             elif kind == "all":
-                changed = bool(net_rules.pop(plugin_id, None)) | bool(paths_allowed.pop(plugin_id, None))
+                changed = (bool(net_rules.pop(plugin_id, None))
+                           | bool(paths_allowed.pop(plugin_id, None))
+                           | bool(consents.pop(plugin_id, None)))
         if changed:
             save_state()
         return changed
@@ -831,4 +840,40 @@ def install(host, plugins_dir, settings_dir, files_dir, deps_dir, interactive=Tr
             files_granted.setdefault(plugin_id, set()).add(key)
         return True
 
+    def consent_given(plugin_id, kind, token):
+        with lock:
+            return consents.get(plugin_id, {}).get(kind) == token
+
+    def request_consent(plugin_id, kind, token, detail, on_allow):
+        """Ask the user once (host only). Never blocks: on_allow runs on the
+        main thread after "Allow"; "Deny" or closing the dialog does nothing."""
+        if plugin_in_stack() or kind not in ("inproc", "deps"):
+            return False
+
+        def answer(value):
+            if value != "always":
+                return
+            with lock:
+                consents.setdefault(plugin_id, {})[kind] = token
+            save_state()
+            mod = native()
+            try:
+                guard.active = True
+                if mod is not None and hasattr(mod, "run_on_main"):
+                    mod.run_on_main(on_allow, 0)
+                else:
+                    on_allow()
+            except Exception as e:
+                log("consent callback failed: %r" % e)
+            finally:
+                guard.active = False
+
+        ask(kind, plugin_id, detail, answer, (
+            (text("consent_allow"), "always", "positive"),
+            (text("deny"), "deny", "negative"),
+        ))
+        return True
+
+    host._oxd_consent_given = consent_given
+    host._oxd_request_consent = request_consent
     return list_permissions, revoke, grant_file, text, plugin_in_stack
