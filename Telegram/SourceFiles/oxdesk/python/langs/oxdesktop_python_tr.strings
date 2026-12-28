@@ -29,3 +29,9 @@
 "ox_py_worker_timeout" = "Yalıtılmış eklenti işlemi zamanında hazır olmadı.";
 "ox_py_worker_failed" = "Yalıtılmış eklenti işlemi başarısız oldu. Ayrıntılar için günlüğe bakın.";
 "ox_py_worker_cleanup_failed" = "Yalıtılmış eklenti işlemi kapatılamadı. Günlüğe bakın.";
+"ox_py_sandbox_inproc_title" = "Yalıtımsız eklenti";
+"ox_py_sandbox_inproc_text" = "“{name}” eklentisi güvenilir bir kaynaktan değil ve yalıtılmış çalışamıyor. İstemci içinde hesap verilerinize ve dosyalarınıza erişebilir. Yine de çalıştırılsın mı?";
+"ox_py_sandbox_deps_title" = "Eklenti bağımlılıklarını yükle";
+"ox_py_sandbox_deps_text" = "“{name}” eklentisi PyPI’dan şu paketleri indirip yüklemek istiyor: {target}. Yüklensin mi?";
+"ox_py_sandbox_consent_allow" = "İzin ver";
+"ox_py_consent_waiting" = "İzninizi bekliyor (iletişim kutusuna bakın)";
