@@ -93,7 +93,9 @@ void MarkAsReadThread(
 		not_null<Data::Thread*> thread,
 		MarkAsReadMuted muted) {
 	const auto readHistory = [&](not_null<History*> history) {
-		history->owner().histories().readInbox(history, true);
+		history->owner().histories().readInbox(
+			history,
+			Data::Histories::ReadMode::Manual);
 	};
 	if (!IsUnreadThread(thread)
 		|| ((muted == MarkAsReadMuted::Skip) && SkipMutedThread(thread))) {
@@ -108,7 +110,7 @@ void MarkAsReadThread(
 			readHistory(migrated);
 		}
 	} else if (const auto topic = thread->asTopic()) {
-		topic->readTillEnd();
+		topic->readTillEnd(true);
 	} else if (const auto sublist = thread->asSublist()) {
 		sublist->readTillEnd();
 	}

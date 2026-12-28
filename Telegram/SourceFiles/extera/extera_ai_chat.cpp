@@ -3,6 +3,7 @@
 #include "oxdesk/oxdesk_config.h"
 #include "oxdesk/oxdesk_ws_proxy.h"
 #include "lang/lang_keys.h"
+#include "main/main_session.h"
 #include "ui/layers/generic_box.h"
 #include "ui/vertical_list.h"
 #include "ui/widgets/buttons.h"
@@ -22,6 +23,8 @@
 #include <QtNetwork/QNetworkAccessManager>
 #include <QtNetwork/QNetworkReply>
 #include <QtNetwork/QNetworkRequest>
+#include <map>
+#include <memory>
 #include <utility>
 
 namespace Extera {
@@ -29,14 +32,10 @@ namespace {
 
 [[nodiscard]] const auto &Models() {
 	static const auto result = std::array{
-	u"gemini-4-argon"_q,
-	u"gemini-3.8-flash"_q,
-	u"gemini-3.6-flash"_q,
-	u"gemini-3.5-flash-lite"_q,
-	u"gemini-3.1-flash-lite"_q,
-	u"gemini-3.1-pro-preview"_q,
-	u"gemini-3-flash-preview"_q,
-};
+		u"gemini-2.5-flash"_q,
+		u"gemini-2.5-pro"_q,
+		u"gemini-2.5-flash-lite"_q,
+	};
 	return result;
 }
 
@@ -47,16 +46,11 @@ struct Message {
 
 struct State {
 	std::vector<Message> history;
-	QNetworkAccessManager *manager = nullptr;
+	rpl::event_stream<> updates;
 	QString partial;
 	bool waiting = false;
 	uint64 generation = 0;
 };
-
-State &Chat() {
-	static auto result = State();
-	return result;
-}
 
 [[nodiscard]] QString ModelName() {
 	auto configured = String(u"ai_chat_custom_model"_q).trimmed();
@@ -105,12 +99,9 @@ State &Chat() {
 }
 
 [[nodiscard]] QNetworkAccessManager *EnsureManager() {
-	auto &chat = Chat();
-	if (!chat.manager) {
-		chat.manager = new QNetworkAccessManager(qApp);
-	}
-	Extera::WsProxy::ApplyHttpProxy(chat.manager);
-	return chat.manager;
+	static const auto manager = new QNetworkAccessManager(qApp);
+	Extera::WsProxy::ApplyHttpProxy(manager);
+	return manager;
 }
 
 [[nodiscard]] QString OpenAiEndpoint(int provider) {
@@ -131,6 +122,22 @@ State &Chat() {
 	}
 	default: return u"https://api.openai.com/v1/chat/completions"_q;
 	}
+}
+
+[[nodiscard]] std::shared_ptr<State> Chat(not_null<Main::Session*> session) {
+	using Chats = std::map<std::pair<int, QString>, std::shared_ptr<State>>;
+	static auto sessions = std::map<Main::Session*, Chats>();
+	const auto [i, added] = sessions.try_emplace(session.get());
+	if (added) {
+		session->lifetime().add([=] { sessions.erase(session.get()); });
+	}
+	const auto provider = Int(u"ai_chat_provider"_q);
+	const auto endpoint = provider ? OpenAiEndpoint(provider) : QString();
+	auto &state = i->second[{ provider, endpoint }];
+	if (!state) {
+		state = std::make_shared<State>();
+	}
+	return state;
 }
 
 [[nodiscard]] QString OpenAiModel(int provider, bool hasImage) {
@@ -220,8 +227,7 @@ void ConnectStandardReply(
 }
 
 template <typename FnBuild>
-void CollectRecentMessages(int limit, FnBuild &&append) {
-	const auto &chat = Chat();
+void CollectRecentMessages(const State &chat, int limit, FnBuild &&append) {
 	auto skip = std::max(int(chat.history.size()) - limit, 0);
 	while (skip < int(chat.history.size()) && !chat.history[skip].user) {
 		++skip;
@@ -236,6 +242,7 @@ void CollectRecentMessages(int limit, FnBuild &&append) {
 }
 
 void Request(
+		const State &chat,
 		const Fn<void(QString answer, bool ok)>& done,
 		const Fn<void(QString partial)>& progress) {
 	const auto manager = EnsureManager();
@@ -253,7 +260,7 @@ void Request(
 			{ u"role"_q, u"system"_q },
 			{ u"content"_q, RolePrompt() },
 		});
-		CollectRecentMessages(limit, [&](const Message &message) {
+		CollectRecentMessages(chat, limit, [&](const Message &message) {
 			messages.push_back(QJsonObject{
 				{ u"role"_q, message.user ? u"user"_q : u"assistant"_q },
 				{ u"content"_q, message.text },
@@ -275,7 +282,7 @@ void Request(
 	}
 
 	auto contents = QJsonArray();
-	CollectRecentMessages(limit, [&](const Message &message) {
+	CollectRecentMessages(chat, limit, [&](const Message &message) {
 		contents.push_back(QJsonObject{
 			{ u"role"_q, message.user ? u"user"_q : u"model"_q },
 			{ u"parts"_q, QJsonArray{ QJsonObject{
@@ -367,9 +374,9 @@ void Request(
 	ConnectStandardReply(reply, false, done);
 }
 
-void FillMessages(not_null<Ui::VerticalLayout*> list) {
+void FillMessages(not_null<Ui::VerticalLayout*> list, const State &chat) {
 	list->clear();
-	const auto &history = Chat().history;
+	const auto &history = chat.history;
 	if (history.empty()) {
 		list->add(
 			object_ptr<Ui::FlatLabel>(
@@ -395,8 +402,8 @@ void FillMessages(not_null<Ui::VerticalLayout*> list) {
 			st::exteraAiMessagePadding);
 		label->setSelectable(true);
 	}
-	if (Chat().waiting) {
-		if (Chat().partial.isEmpty()) {
+	if (chat.waiting) {
+		if (chat.partial.isEmpty()) {
 			list->add(
 				object_ptr<Ui::FlatLabel>(
 					list,
@@ -413,7 +420,7 @@ void FillMessages(not_null<Ui::VerticalLayout*> list) {
 			list->add(
 				object_ptr<Ui::FlatLabel>(
 					list,
-					rpl::single(Chat().partial),
+					rpl::single(chat.partial),
 					st::boxLabel),
 				st::exteraAiMessagePadding);
 		}
@@ -650,20 +657,26 @@ void ShowAiChat(not_null<Window::SessionController*> controller) {
 		const auto list = box->addRow(
 			object_ptr<Ui::VerticalLayout>(box),
 			style::margins());
-		FillMessages(list);
+		const auto session = &controller->session();
 		const auto field = box->addRow(object_ptr<Ui::InputField>(
 			box,
 			st::defaultInputField,
 			Ui::InputField::Mode::MultiLine,
 			tr::lng_extera_ai_placeholder()));
 		box->setFocusCallback([=] { field->setFocusFast(); });
-		const auto refresh = [=] {
-			FillMessages(list);
+		rpl::combine(
+			Config::Instance().intChanges(u"ai_chat_provider"_q),
+			Config::Instance().stringChanges(u"ai_chat_custom_url"_q)
+		) | rpl::map([=](int, const QString &) {
+			return Chat(session)->updates.events_starting_with({});
+		}) | rpl::flatten_latest() | rpl::on_next([=] {
+			FillMessages(list, *Chat(session));
 			list->resizeToWidth(list->width());
-		};
+		}, list->lifetime());
 		const auto send = [=] {
+			const auto chat = Chat(session);
 			const auto text = field->getLastText().trimmed();
-			if (text.isEmpty() || Chat().waiting) {
+			if (text.isEmpty() || chat->waiting) {
 				return;
 			}
 			if (String(u"ai_chat_key"_q).trimmed().isEmpty()) {
@@ -671,50 +684,46 @@ void ShowAiChat(not_null<Window::SessionController*> controller) {
 				return;
 			}
 			field->clear();
-			Chat().history.push_back({ .user = true, .text = text });
-			Chat().waiting = true;
-			refresh();
-			const auto weak = base::make_weak(box.get());
+			chat->history.push_back({ .user = true, .text = text });
+			chat->waiting = true;
+			chat->updates.fire({});
 			const auto weakController = base::make_weak(controller);
-			Chat().partial = QString();
-			const auto generation = ++Chat().generation;
-			Request([=](const QString& answer, bool ok) {
-				if (generation != Chat().generation) {
+			chat->partial = QString();
+			const auto generation = ++chat->generation;
+			Request(*chat, [=](const QString& answer, bool ok) {
+				if (generation != chat->generation) {
 					return;
 				}
-				Chat().waiting = false;
-				Chat().partial = QString();
+				chat->waiting = false;
+				chat->partial = QString();
 				if (ok) {
-					Chat().history.push_back({ .text = answer });
+					chat->history.push_back({ .text = answer });
 				} else {
-					if (!Chat().history.empty()) {
-						Chat().history.pop_back();
+					if (!chat->history.empty()) {
+						chat->history.pop_back();
 					}
 					if (const auto strong = weakController.get()) {
 						strong->showToast(answer);
 					}
 				}
-				if (weak) {
-					refresh();
-				}
+				chat->updates.fire({});
 			}, [=](QString partial) {
-				if (generation != Chat().generation) {
+				if (generation != chat->generation) {
 					return;
 				}
-				Chat().partial = std::move(partial);
-				if (weak) {
-					refresh();
-				}
+				chat->partial = std::move(partial);
+				chat->updates.fire({});
 			});
 		};
 		field->submits() | rpl::on_next(send, field->lifetime());
 		box->addButton(tr::lng_extera_ai_send(), send);
 		box->addLeftButton(tr::lng_extera_ai_clear(), [=] {
-			++Chat().generation;
-			Chat().waiting = false;
-			Chat().partial = QString();
-			Chat().history.clear();
-			refresh();
+			const auto chat = Chat(session);
+			++chat->generation;
+			chat->waiting = false;
+			chat->partial = QString();
+			chat->history.clear();
+			chat->updates.fire({});
 		});
 	}));
 }

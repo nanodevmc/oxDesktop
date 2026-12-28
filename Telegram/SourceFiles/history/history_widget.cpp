@@ -6716,7 +6716,9 @@ void HistoryWidget::send(Api::SendOptions options, bool withAiStyle) {
 	if (!_history || (withAiStyle && _aiRewrite->cancelActive())) {
 		return;
 	}
-	session().data().histories().readInbox(_history, true /* force */);
+	session().data().histories().readInbox(
+		_history,
+		Data::Histories::ReadMode::Immediate);
 	if (const auto value = Extera::InlineMathValue(_field->getLastText())) {
 		auto cursor = _field->textCursor();
 		cursor.movePosition(QTextCursor::End);

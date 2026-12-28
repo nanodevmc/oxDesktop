@@ -196,23 +196,23 @@ void Histories::clearAll() {
 	_map.clear();
 }
 
-void Histories::readInbox(not_null<History*> history, bool force) {
+void Histories::readInbox(not_null<History*> history, ReadMode mode) {
 	DEBUG_LOG(("Reading: readInbox called."));
 	if (history->lastServerMessageKnown()) {
 		const auto last = history->lastServerMessage();
 		DEBUG_LOG(("Reading: last known, reading till %1."
 			).arg(last ? last->id.bare : 0));
-		readInboxTill(history, last ? last->id : 0, force);
+		readInboxTill(history, last ? last->id : 0, mode);
 		return;
 	} else if (history->loadedAtBottom()) {
 		if (const auto lastId = history->maxMsgId()) {
 			DEBUG_LOG(("Reading: loaded at bottom, maxMsgId %1."
 				).arg(lastId.bare));
-			readInboxTill(history, lastId, force);
+			readInboxTill(history, lastId, mode);
 			return;
 		} else if (history->loadedAtTop()) {
 			DEBUG_LOG(("Reading: loaded at bottom, loaded at top."));
-			readInboxTill(history, 0, force);
+			readInboxTill(history, 0, mode);
 			return;
 		}
 		DEBUG_LOG(("Reading: loaded at bottom, but requesting entry."));
@@ -223,7 +223,7 @@ void Histories::readInbox(not_null<History*> history, bool force) {
 		const auto last = history->lastServerMessage();
 		DEBUG_LOG(("Reading: got entry, reading till %1."
 			).arg(last ? last->id.bare : 0));
-		readInboxTill(history, last ? last->id : 0, force);
+		readInboxTill(history, last ? last->id : 0, mode);
 	});
 }
 
@@ -263,31 +263,26 @@ void Histories::readInboxTill(not_null<HistoryItem*> item) {
 			return;
 		}
 	}
-	readShownTill(shown, item->id, false);
+	readShownTill(shown, item->id, ReadMode::Normal);
 }
 
 void Histories::readInboxTill(not_null<History*> history, MsgId tillId) {
-	readInboxTill(history, tillId, false);
+	readInboxTill(history, tillId, ReadMode::Normal);
 }
 
 void Histories::readInboxTill(
 		not_null<History*> history,
 		MsgId tillId,
-		bool force) {
+		ReadMode mode) {
 	if (!IsServerMsgId(tillId) && tillId) { return; }
 	Expects(IsServerMsgId(tillId) || !tillId);
 
-	const auto isGhostHidden = Extera::HideReadFor(history->peer);
-	if (isGhostHidden && !force) {
+	const auto force = (mode != ReadMode::Normal);
+	if (mode != ReadMode::Manual && Extera::HideReadFor(history->peer)) {
 		history->inboxRead(tillId);
-		if (history->folderKnown()) {
-			history->setUnreadCount(0);
-		}
-		history->updateChatListEntry();
 		session().changes().historyUpdated(
 			history,
 			Data::HistoryUpdate::Flag::UnreadView);
-		Core::App().notifications().clearIncomingFromHistory(history);
 		return;
 	}
 
@@ -332,6 +327,7 @@ void Histories::readInboxTill(
 			).arg(maybeState->sentReadTill.bare
 			).arg(Logs::b(force)));
 		if (force) {
+			maybeState->willReadManual = (mode == ReadMode::Manual);
 			sendPendingReadInbox(history);
 		}
 		return;
@@ -351,6 +347,7 @@ void Histories::readInboxTill(
 	}
 	auto &state = maybeState ? *maybeState : _states[history];
 	state.willReadTill = tillId;
+	state.willReadManual = (mode == ReadMode::Manual);
 	if (force || !stillUnread || !*stillUnread) {
 		DEBUG_LOG(("Reading: will read till %1 with still unread %2"
 			).arg(tillId.bare
@@ -383,17 +380,17 @@ void Histories::readInboxOnNewMessage(not_null<HistoryItem*> item) {
 	if (!item->isRegular()) {
 		readClientSideMessage(item);
 	} else {
-		readShownTill(item, item->id, true);
+		readShownTill(item, item->id, ReadMode::Immediate);
 	}
 }
 
 void Histories::readShownTill(
 		not_null<HistoryItem*> shown,
 		MsgId tillId,
-		bool force) {
+		ReadMode mode) {
 	const auto history = shown->history();
 	const auto wasReadTill = history->inboxReadTillId();
-	readInboxTill(history, tillId, force);
+	readInboxTill(history, tillId, mode);
 	const auto readTill = history->inboxReadTillId();
 	if (readTill > wasReadTill) {
 		_shownReads.fire({
@@ -824,6 +821,11 @@ void Histories::sendReadRequests() {
 void Histories::sendReadRequest(not_null<History*> history, State &state) {
 	Expects(state.willReadTill > state.sentReadTill);
 
+	if (!base::take(state.willReadManual) && Extera::HideReadFor(history->peer)) {
+		state.willReadTill = 0;
+		state.willReadWhen = 0;
+		return;
+	}
 	const auto tillId = state.sentReadTill = base::take(state.willReadTill);
 	state.willReadWhen = 0;
 	state.sentReadDone = false;

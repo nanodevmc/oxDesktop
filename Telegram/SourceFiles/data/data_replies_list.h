@@ -62,7 +62,7 @@ public:
 	void requestUnreadCount();
 
 	void readTill(not_null<HistoryItem*> item);
-	void readTill(MsgId tillId);
+	void readTill(MsgId tillId, bool manual = false);
 
 	[[nodiscard]] bool canDeleteMyTopic() const;
 	[[nodiscard]] bool hasNonServiceMessage() const;
@@ -102,9 +102,9 @@ private:
 
 	void changeUnreadCountByPost(MsgId id, int delta);
 	void setUnreadCount(std::optional<int> count);
-	void readTill(MsgId tillId, HistoryItem *tillIdItem);
+	void readTill(MsgId tillId, HistoryItem *tillIdItem, bool manual);
 	void checkReadTillEnd();
-	void sendReadTillRequest();
+	void sendReadTillRequest(bool manual = false);
 	void reloadUnreadCountIfNeeded();
 
 	const not_null<History*> _history;

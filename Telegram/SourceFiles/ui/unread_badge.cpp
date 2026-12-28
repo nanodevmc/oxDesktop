@@ -368,7 +368,7 @@ int PeerBadge::drawGetWidthInner(QPainter &p, Descriptor &&descriptor) {
 	auto result = 0;
 	if (paintEmoji) {
 		auto &rectForName = descriptor.rectForName;
-		const auto verifyWidth = descriptor.verified->width();
+		const auto verifyWidth = paintVerify ? descriptor.verified->width() : 0;
 		if (paintVerify) {
 			rectForName.setWidth(rectForName.width() - verifyWidth);
 		}

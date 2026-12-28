@@ -853,7 +853,7 @@ void AddModelGrid(Ui::GenericBox *box, Editor *editor, int count) {
 		const auto mouse = static_cast<QMouseEvent*>(event.get());
 		const auto pos = mouse->position().toPoint();
 		const auto width = grid->width() / columns;
-		if (width <= 0 || !grid->rect().contains(pos)
+		if (!editor->preview.ready || width <= 0 || !grid->rect().contains(pos)
 			|| mouse->button() != Qt::LeftButton) {
 			return;
 		}
@@ -1120,27 +1120,16 @@ void ShowCompanionSettings(Window::SessionController *controller) {
 			tr::lng_oxd_companion_visible(tr::now),
 			Bool(u"companion_visible"_q),
 			st::defaultBoxCheckbox), st::companionCheckboxPadding);
-		visible->checkedChanges() | rpl::on_next([=](bool enabled) {
-			Config::Instance().setBool(u"companion_visible"_q, enabled);
-		}, visible->lifetime());
 		AddHint(box, tr::lng_oxd_companion_restricted(tr::now));
 		AddHint(box, tr::lng_oxd_companion_publish_hint(tr::now));
-		new CompanionFeed(editor->preview.widget, self.get(), [=](CompanionAppearance value) {
-			editor->preview.ready = true;
-			if (!editor->dirty) {
-				editor->preview.appearance = value;
-				motion->setChecked(value.motion);
-				UpdatePreview(&editor->preview);
-				for (const auto &refresh : editor->refreshChoices) {
-					refresh();
-				}
-				editor->grid->update();
-			} else {
-				UpdatePreview(&editor->preview);
+		const auto save = box->addButton(tr::lng_settings_save(), [=] {
+			if (!editor->preview.ready || editor->sending) {
+				return;
 			}
-		});
-		box->addButton(tr::lng_settings_save(), [=] {
-			if (editor->sending) {
+			const auto showPets = visible->checked();
+			if (!editor->dirty) {
+				Config::Instance().setBool(u"companion_visible"_q, showPets);
+				box->closeBox();
 				return;
 			}
 			const auto value = editor->preview.appearance;
@@ -1164,7 +1153,7 @@ void ShowCompanionSettings(Window::SessionController *controller) {
 				}
 			};
 			const auto payload = Payload(value);
-			const auto send = [weak, weakBox, failed, payload] {
+			const auto send = [weak, weakBox, failed, payload, showPets] {
 				const auto controller = weak.get();
 				if (!controller) {
 					return;
@@ -1185,6 +1174,7 @@ void ShowCompanionSettings(Window::SessionController *controller) {
 				)).done([=](const MTPUpdates &result) {
 					session->api().applyUpdates(result);
 					if (const auto box = weakBox.get()) {
+						Config::Instance().setBool(u"companion_visible"_q, showPets);
 						box->closeBox();
 					}
 					if (const auto controller = weak.get()) {
@@ -1218,6 +1208,24 @@ void ShowCompanionSettings(Window::SessionController *controller) {
 							tr::now, lt_user, u"oxsup_bot"_q));
 					}
 				}).send();
+			}
+		});
+		box->verticalLayout()->setEnabled(false);
+		save->setDisabled(true);
+		new CompanionFeed(editor->preview.widget, self.get(), [=](CompanionAppearance value) {
+			editor->preview.ready = true;
+			box->verticalLayout()->setEnabled(true);
+			save->setDisabled(false);
+			if (!editor->dirty) {
+				editor->preview.appearance = value;
+				motion->setChecked(
+					value.motion,
+					Ui::Checkbox::NotifyAboutChange::DontNotify);
+				UpdatePreview(&editor->preview);
+				for (const auto &refresh : editor->refreshChoices) {
+					refresh();
+				}
+				editor->grid->update();
 			}
 		});
 		box->addLeftButton(tr::lng_cancel(), [=] { box->closeBox(); });

@@ -17,6 +17,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "data/data_messages.h"
 #include "data/data_session.h"
 #include "data/data_unread_value.h"
+#include "extera/extera_ghost.h"
 #include "history/history.h"
 #include "history/history_item.h"
 #include "history/history_item_helpers.h"
@@ -917,16 +918,20 @@ void RepliesList::requestUnreadCount() {
 }
 
 void RepliesList::readTill(not_null<HistoryItem*> item) {
-	readTill(item->id, item);
+	readTill(item->id, item, false);
 }
 
-void RepliesList::readTill(MsgId tillId) {
-	readTill(tillId, _history->owner().message(_history->peer->id, tillId));
+void RepliesList::readTill(MsgId tillId, bool manual) {
+	readTill(
+		tillId,
+		_history->owner().message(_history->peer->id, tillId),
+		manual);
 }
 
 void RepliesList::readTill(
 		MsgId tillId,
-		HistoryItem *tillIdItem) {
+		HistoryItem *tillIdItem,
+		bool manual) {
 	if (!IsServerMsgId(tillId)) {
 		return;
 	}
@@ -953,7 +958,11 @@ void RepliesList::readTill(
 				post->setCommentsInboxReadTill(now);
 			}
 		}
-		if (!_readRequestTimer.isActive()) {
+		if (manual) {
+			sendReadTillRequest(true);
+		} else if (Extera::HideReadFor(_history->peer)) {
+			_readRequestTimer.cancel();
+		} else if (!_readRequestTimer.isActive()) {
 			_readRequestTimer.callOnce(fast ? 0 : kReadRequestTimeout);
 		} else if (fast && _readRequestTimer.remainingTime() > 0) {
 			_readRequestTimer.callOnce(0);
@@ -964,9 +973,12 @@ void RepliesList::readTill(
 	}
 }
 
-void RepliesList::sendReadTillRequest() {
+void RepliesList::sendReadTillRequest(bool manual) {
 	if (_readRequestTimer.isActive()) {
 		_readRequestTimer.cancel();
+	}
+	if (!manual && Extera::HideReadFor(_history->peer)) {
+		return;
 	}
 	const auto api = &_history->session().api();
 	api->request(base::take(_readRequestId)).cancel();

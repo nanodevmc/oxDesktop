@@ -2486,27 +2486,6 @@ void PartChats0(SectionBuilder &builder) {
 	builder.addDivider();
 }
 
-void PartChats1(SectionBuilder &builder) {
-	[[maybe_unused]] const auto actions = std::vector<const Phrase*>{
-		&tr::lng_extera_action_reply,
-		&tr::lng_extera_action_reaction,
-		&tr::lng_extera_action_edit,
-		&tr::lng_extera_action_copy,
-		&tr::lng_extera_action_forward,
-		&tr::lng_extera_action_none,
-	};
-
-	builder.addSkip();
-	builder.card([&] {
-		builder.addSectionButton({
-			.title = tr::lng_extera_ai_chat(),
-			.targetSection = ExteraAiChatId(),
-			.icon = { &st::menuIconBotCommands },
-		});
-	});
-	AddAbout(builder, tr::lng_extera_ai_settings_about());
-}
-
 void PartChats2(SectionBuilder &builder) {
 	[[maybe_unused]] const auto actions = std::vector<const Phrase*>{
 		&tr::lng_extera_action_reply,
@@ -4072,6 +4051,17 @@ void BuildPluginsEngine(SectionBuilder &builder) {
 
 void BuildAiChat(SectionBuilder &builder) {
 	const auto controller = builder.controller();
+	const auto providerName = [](int provider) {
+		static const auto names = std::array{
+			u"Google Gemini"_q, u"OpenAI"_q, u"DeepSeek"_q,
+			u"Groq"_q, u"OpenRouter"_q, u"Custom API"_q,
+		};
+		return names[std::clamp(provider, 0, int(names.size()) - 1)];
+	};
+	const auto gemini = [] {
+		return Config().intChanges(u"ai_chat_provider"_q)
+			| rpl::map(rpl::mappers::_1 == 0);
+	};
 
 	builder.add([=](const WidgetContext &ctx) {
 		auto header = object_ptr<Ui::VerticalLayout>(ctx.container);
@@ -4086,7 +4076,7 @@ void BuildAiChat(SectionBuilder &builder) {
 		raw->add(
 			object_ptr<Ui::FlatLabel>(
 				raw,
-				tr::lng_extera_ai_header_about(),
+				Config().intChanges(u"ai_chat_provider"_q) | rpl::map(providerName),
 				st::exteraAppIconAuthor),
 			st::exteraAiHeaderAboutPadding,
 			style::al_top);
@@ -4113,12 +4103,7 @@ void BuildAiChat(SectionBuilder &builder) {
 			.title = tr::lng_extera_ai_service(),
 			.icon = { &st::exteraIconWebsite },
 			.label = Config().intChanges(u"ai_chat_provider"_q)
-				| rpl::map([](int provider) {
-					const auto names = std::vector<QString>{
-						u"Google Gemini"_q, u"OpenAI"_q, u"DeepSeek"_q,
-						u"Groq"_q, u"OpenRouter"_q, u"Custom API"_q };
-					return names[std::clamp(provider, 0, int(names.size()) - 1)];
-				}),
+				| rpl::map(providerName),
 			.onClick = [=] {
 				if (controller) {
 					controller->show(Box([=](not_null<Ui::GenericBox*> box) {
@@ -4162,15 +4147,17 @@ void BuildAiChat(SectionBuilder &builder) {
 				}
 			},
 		});
-		AddChoice(
-			builder,
-			u"ai_chat_model"_q,
-			tr::lng_extera_ai_model,
-			{
-				&tr::lng_extera_ai_model_flash,
-				&tr::lng_extera_ai_model_pro,
-				&tr::lng_extera_ai_model_lite,
-			});
+		builder.scope([&] {
+			AddChoice(
+				builder,
+				u"ai_chat_model"_q,
+				tr::lng_extera_ai_model,
+				{
+					&tr::lng_extera_ai_model_flash,
+					&tr::lng_extera_ai_model_pro,
+					&tr::lng_extera_ai_model_lite,
+				});
+		}, gemini());
 		AddChoice(
 			builder,
 			u"ai_chat_role"_q,
@@ -4194,17 +4181,19 @@ void BuildAiChat(SectionBuilder &builder) {
 	});
 	AddAbout(builder, tr::lng_extera_ai_history_about());
 
-	builder.addSkip();
-	builder.addSubsectionTitle(tr::lng_extera_ai_generation());
-	builder.card([&] {
-		AddToggle(
-			builder,
-			u"ai_chat_streaming"_q,
-			tr::lng_extera_ai_streaming(),
-			{},
-			tr::lng_extera_ai_streaming_about());
-	});
-	builder.addDivider();
+	builder.scope([&] {
+		builder.addSkip();
+		builder.addSubsectionTitle(tr::lng_extera_ai_generation());
+		builder.card([&] {
+			AddToggle(
+				builder,
+				u"ai_chat_streaming"_q,
+				tr::lng_extera_ai_streaming(),
+				{},
+				tr::lng_extera_ai_streaming_about());
+		});
+		builder.addDivider();
+	}, gemini());
 
 	builder.addSkip();
 	builder.addSubsectionTitle(tr::lng_extera_ai_temperature());
@@ -4225,7 +4214,9 @@ void BuildAiChat(SectionBuilder &builder) {
 			false);
 	});
 	AddAbout(builder, tr::lng_extera_ai_temperature_about());
-	AddAbout(builder, tr::lng_extera_ai_about());
+	builder.scope([&] {
+		AddAbout(builder, tr::lng_extera_ai_about());
+	}, gemini());
 }
 
 // Navigation
@@ -4301,7 +4292,6 @@ void BuildPlugins(SectionBuilder &builder) {
 		PartPlugins0(builder);
 		PartPlugins1(builder);
 		PartPlugins2(builder);
-		PartChats1(builder);
 	});
 	const auto controller = builder.controller();
 	builder.addSkip();
