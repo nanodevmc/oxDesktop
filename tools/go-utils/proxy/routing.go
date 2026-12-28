@@ -34,11 +34,17 @@ func (b *Backend) Close() {
 	}
 }
 
+type routeKey struct {
+	dc    uint16
+	media bool
+}
+
 type Router struct {
-	mu      sync.Mutex
-	blocked map[string]time.Time
-	cursor  atomic.Uint64
-	logger  *Logger
+	mu        sync.Mutex
+	blocked   map[string]time.Time
+	preferred map[routeKey]routeAttempt
+	cursor    atomic.Uint64
+	logger    *Logger
 }
 
 type routeFailures struct {
@@ -81,7 +87,7 @@ func (f *routeFailures) summary() string {
 }
 
 func NewRouter(logger *Logger) *Router {
-	return &Router{blocked: make(map[string]time.Time), logger: logger}
+	return &Router{blocked: make(map[string]time.Time), preferred: make(map[routeKey]routeAttempt), logger: logger}
 }
 
 func (r *Router) markDead(address string) {
@@ -120,6 +126,33 @@ func decodeDomains() []string {
 		result = append(result, decoded.String()+".co.uk")
 	}
 	return result
+}
+
+// Keep a working route ahead of the fallback race on subsequent connections.
+func (r *Router) prefer(attempts []routeAttempt, key routeKey) {
+	r.mu.Lock()
+	preferred, ok := r.preferred[key]
+	r.mu.Unlock()
+	if !ok {
+		return
+	}
+	found := -1
+	for i, attempt := range attempts {
+		if attempt.description == preferred.description {
+			found = i
+			break
+		}
+	}
+	if found < 0 {
+		return
+	}
+	for i := range attempts {
+		if i == found {
+			attempts[i].delay = 0
+		} else {
+			attempts[i].delay += settings.Milliseconds(defaults.PreferredRouteDelayMS)
+		}
+	}
 }
 
 // A route attempt describes one connection without starting network I/O.
@@ -204,7 +237,13 @@ func (r *Router) Connect(parent context.Context, dc uint16, media bool) *Backend
 	}
 	ctx, cancel := context.WithTimeout(parent, settings.Milliseconds(defaults.ConnectTimeoutMS))
 	defer cancel()
-	results := make(chan *Backend)
+	key := routeKey{dc: dc, media: media}
+	r.prefer(attempts, key)
+	type connectionResult struct {
+		backend *Backend
+		attempt routeAttempt
+	}
+	results := make(chan connectionResult)
 	failures := &routeFailures{counts: make(map[string]int)}
 	var workers sync.WaitGroup
 	for _, attempt := range attempts {
@@ -231,7 +270,7 @@ func (r *Router) Connect(parent context.Context, dc uint16, media bool) *Backend
 			}
 			// Only the winning connection is handed to the caller.
 			select {
-			case results <- backend:
+			case results <- connectionResult{backend: backend, attempt: a}:
 			case <-ctx.Done():
 				backend.Close()
 			}
@@ -240,9 +279,12 @@ func (r *Router) Connect(parent context.Context, dc uint16, media bool) *Backend
 	done := make(chan struct{})
 	go func() { workers.Wait(); close(done) }()
 	select {
-	case backend := <-results:
-		r.logger.Info("connected via %s to DC%d", backend.Description, dc)
-		return backend
+	case result := <-results:
+		r.mu.Lock()
+		r.preferred[key] = result.attempt
+		r.mu.Unlock()
+		r.logger.Info("connected via %s to DC%d", result.backend.Description, dc)
+		return result.backend
 	case <-done:
 	case <-ctx.Done():
 	}

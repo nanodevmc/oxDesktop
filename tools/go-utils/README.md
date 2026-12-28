@@ -16,6 +16,11 @@ go test -race ./proxy
 go test ./proxy -run '^$' -fuzz FuzzSplitter -fuzztime 15s
 ```
 
+To test actual Telegram connectivity, set `OXWSPROXY_LIVE_TEST=1` and run
+`go test ./proxy -run TestLiveTelegramThroughProxy -v -count=1`.
+This opt-in test sends unauthenticated requests through the local proxy to
+DC1?DC5 and verifies the returned nonces. It requires network access.
+
 The race detector requires a supported platform and C toolchain.
 The Windows installer uses native dialogs, per-user shortcuts and the
 per-user uninstall registry entry. Linux uses Zenity when available and
