@@ -17,15 +17,18 @@ The client checks the official repository on startup and every five minutes.
 An available version opens an update dialog. You can also select **Settings →
 Plugins → oxDesktop SDK** to check manually. Download and installation start
 when you select **Download and install**. Restart the client to activate it.
-The client verifies archive and individual file checksums and rejects unsafe
+The client verifies the Ed25519 signature of the release manifest, then archive
+and individual file checksums, and rejects downgrades and unsafe
 archive paths. The manifest lists required native exports. Clients missing any export retain
 their bundled SDK until a compatible client release is installed. The
 active version appears in the same settings row.
 The bundled SDK is used when the update is missing, incompatible or damaged.
 
-The update source is the official GitHub repository over HTTPS. Checksums
-detect incomplete or corrupted downloads. They do not authenticate a release
-against a compromised repository account. Changes to the native bridge or
+The update source is the official GitHub repository over HTTPS. The manifest
+signature authenticates a release against a hijacked download source. It does
+not protect against a compromised signing key or CI pipeline: whoever can run
+the release workflow can publish a signed SDK. Protect `main` and the release
+environment accordingly. Changes to the native bridge or
 plugin runtime require a client release and a new SDK runtime API number.
 The **Plugin API compatibility** workflow checks Python references to
 `_extera` against the C++ native method and constant registrations.

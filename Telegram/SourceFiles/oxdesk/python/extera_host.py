@@ -143,7 +143,7 @@ _SENSITIVE_PATTERNS = (
 
 class _ShieldedEnviron:
     def __init__(self, orig_environ, active_fn):
-        self._orig = orig_environ
+        self.__orig = orig_environ
         self._active_fn = active_fn
 
     def _is_blocked(self, key):
@@ -155,38 +155,38 @@ class _ShieldedEnviron:
     def __getitem__(self, key):
         if self._is_blocked(key):
             raise KeyError(key)
-        return self._orig[key]
+        return self.__orig[key]
 
     def __setitem__(self, key, value):
-        self._orig[key] = value
+        self.__orig[key] = value
 
     def __delitem__(self, key):
-        del self._orig[key]
+        del self.__orig[key]
 
     def get(self, key, default=None):
         if self._is_blocked(key):
             return default
-        return self._orig.get(key, default)
+        return self.__orig.get(key, default)
 
     def __contains__(self, key):
         if self._is_blocked(key):
             return False
-        return key in self._orig
+        return key in self.__orig
 
     def keys(self):
         if self._active_fn():
-            return [k for k in self._orig.keys() if not self._is_blocked(k)]
-        return self._orig.keys()
+            return [k for k in self.__orig.keys() if not self._is_blocked(k)]
+        return self.__orig.keys()
 
     def items(self):
         if self._active_fn():
-            return [(k, v) for k, v in self._orig.items() if not self._is_blocked(k)]
-        return self._orig.items()
+            return [(k, v) for k, v in self.__orig.items() if not self._is_blocked(k)]
+        return self.__orig.items()
 
     def values(self):
         if self._active_fn():
-            return [v for k, v in self._orig.items() if not self._is_blocked(k)]
-        return self._orig.values()
+            return [v for k, v in self.__orig.items() if not self._is_blocked(k)]
+        return self.__orig.values()
 
     def __iter__(self):
         return iter(self.keys())
@@ -199,6 +199,17 @@ class _ShieldedEnviron:
 
     def __repr__(self):
         return "environ(%r)" % (dict(self.items()),)
+
+
+class _ShieldedEnvironBytes(_ShieldedEnviron):
+    """os.environb view with the same filter: keys and values are bytes."""
+
+    def _is_blocked(self, key):
+        try:
+            key = os.fsdecode(key)
+        except Exception:
+            return True
+        return super()._is_blocked(key)
 
 
 def _plugin_thread():
@@ -214,6 +225,10 @@ def _install_environment_shield():
     if not isinstance(os.environ, _ShieldedEnviron):
         os.environ = _ShieldedEnviron(
             os.environ, lambda: is_in_plugin_context() or _plugin_thread())
+    environb = getattr(os, "environb", None)
+    if environb is not None and not isinstance(environb, _ShieldedEnviron):
+        os.environb = _ShieldedEnvironBytes(
+            environb, lambda: is_in_plugin_context() or _plugin_thread())
 
 _install_environment_shield()
 
@@ -503,6 +518,11 @@ class Record:
             "enabled": enabled,
             "safe_mode": _safe_mode,
             "trusted": is_trusted_file(self.path),
+            "in_process_untrusted": bool(
+                not is_trusted_file(self.path)
+                and not is_forced_file(self.path)
+                and self.worker is None
+                and (self.instance is not None or self.library)),
             "obfuscated": bool((self.capabilities or {}).get("obfuscation")),
             "loaded": self.instance is not None or (self.library and self.module is not None)
                 or worker_running,
@@ -800,6 +820,10 @@ def _activate(record):
     if _auto_isolation_compatible(record):
         _activate_isolated_worker(record, mode="compat")
         return
+    if not is_trusted_file(record.path) and not is_forced_file(record.path):
+        log(f"[Plugin security] {record.id} is not from a trusted source and "
+            "cannot run isolated: it runs inside the client with full "
+            "access to your account and files")
     try:
         if record.instance is None and not record.library:
             import requirements_installer
