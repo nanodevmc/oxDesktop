@@ -103,13 +103,12 @@ class SandboxBypassTests(unittest.TestCase):
             s.sendto(b'x', ('192.0.2.1', 9))
         """), "blocked:PermissionError")
 
-    def test_udp_sendto_loopback_still_allowed(self):
-        self.assertTrue(scenario("""
+    def test_loopback_needs_consent_for_untrusted_plugin(self):
+        self.assertEqual(scenario("""
             import socket
             s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
             s.sendto(b'x', ('127.0.0.1', 9))
-            R = 'sent'
-        """).startswith("passed"))
+        """), "blocked:PermissionError")
 
     def test_plugin_thread_cannot_read_secret_env(self):
         result = scenario("""

@@ -536,9 +536,22 @@ def install(host, plugins_dir, settings_dir, files_dir, deps_dir, interactive=Tr
             return ".".join(parts[-3:])
         return ".".join(parts[-2:]) if len(parts) >= 2 else name
 
+    def loopback_free(plugin_id):
+        # Trusted plugins may use loopback freely. Anything else is asked
+        # once, because a local service (a proxy, a database, an admin
+        # port) is reachable without leaving the machine.
+        try:
+            record = host._records.get(plugin_id)
+            return bool(record is not None and (
+                host.is_trusted_file(record.path) or host.is_forced_file(record.path)))
+        except Exception:
+            return False
+
     def check_net(plugin_id, host_name):
         if is_local_host(host_name):
-            return
+            if loopback_free(plugin_id):
+                return
+            host_name = "localhost"
         domain = domain_key(host_name)
         rule = net_rules.get(plugin_id, {}).get(domain)
         if rule == "allow":
@@ -686,7 +699,7 @@ def install(host, plugins_dir, settings_dir, files_dir, deps_dir, interactive=Tr
             address = args[1] if len(args) > 1 else None
             if isinstance(address, tuple) and address:
                 target = str(address[0])
-                if is_local_host(target):
+                if is_local_host(target) and loopback_free(plugin_id):
                     return
                 # A recent allowed lookup only covers the addresses that domain
                 # really resolves to, not any IP the plugin picks afterwards.
@@ -701,7 +714,7 @@ def install(host, plugins_dir, settings_dir, files_dir, deps_dir, interactive=Tr
                 return
             if isinstance(address, tuple) and address:
                 target = str(address[0])
-                if is_local_host(target):
+                if is_local_host(target) and loopback_free(plugin_id):
                     return
                 last = getattr(recent_dns, "domain", None)
                 if last and time.time() - last[1] < 60 and resolves_to(last[0], target):
