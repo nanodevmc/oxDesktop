@@ -567,6 +567,39 @@ MessageIdsList ExtractIdsList(const SelectedItems &items) {
 	) | ranges::to_vector;
 }
 
+void AddForwardWithOptions(
+		not_null<Ui::PopupMenu*> menu,
+		const ContextMenuRequest &request,
+		Fn<MessageIdsList()> ids,
+		bool hasMedia,
+		Fn<void()> done) {
+	const auto add = [&](
+			const QString &text,
+			Data::ForwardOptions options) {
+		menu->addAction(text, [=] {
+			auto draft = Data::ForwardDraft{
+				.ids = ids(),
+				.options = options,
+			};
+			if (draft.ids.empty()) {
+				return;
+			}
+			Window::ShowForwardMessagesBox(
+				request.navigation,
+				std::move(draft),
+				Fn<void()>(done));
+		}, &st::menuIconForward);
+	};
+	add(
+		tr::lng_oxd_forward_without_quote(tr::now),
+		Data::ForwardOptions::NoSenderNames);
+	if (hasMedia) {
+		add(
+			tr::lng_oxd_forward_without_caption(tr::now),
+			Data::ForwardOptions::NoNamesAndCaptions);
+	}
+}
+
 bool AddForwardSelectedAction(
 		not_null<Ui::PopupMenu*> menu,
 		const ContextMenuRequest &request,
@@ -590,6 +623,22 @@ bool AddForwardSelectedAction(
 			ExtractIdsList(request.selectedItems),
 			callback);
 	}, &st::menuIconForward);
+	const auto hasMedia = ranges::any_of(
+		request.selectedItems,
+		[&](const SelectedItem &selected) {
+			const auto item = list->session().data().message(selected.msgId);
+			return item && item->media();
+		});
+	AddForwardWithOptions(
+		menu,
+		request,
+		[=] { return ExtractIdsList(request.selectedItems); },
+		hasMedia,
+		[=] {
+			if (const auto strong = base::make_weak(list).get()) {
+				strong->cancelSelection();
+			}
+		});
 	return true;
 }
 
@@ -624,6 +673,19 @@ bool AddForwardMessageAction(
 					: MessageIdsList{ 1, itemId }));
 		}
 	}, &st::menuIconForward);
+	AddForwardWithOptions(
+		menu,
+		request,
+		[=]() -> MessageIdsList {
+			if (const auto item = owner->message(itemId)) {
+				return asGroup
+					? owner->itemOrItsGroup(item)
+					: MessageIdsList{ 1, itemId };
+			}
+			return {};
+		},
+		item->media() != nullptr,
+		nullptr);
 	Extera::AddMessageMenuActions(menu, item, list->controller());
 	return true;
 }

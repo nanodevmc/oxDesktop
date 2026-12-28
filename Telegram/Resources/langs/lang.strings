@@ -9871,6 +9871,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 "lng_oxd_player_cover_system_about" = "Open audio covers in the system viewer. When off, open them in oxDesktop.";
 "lng_oxd_player_cover_failed" = "Could not save the album cover";
 "lng_oxd_no_administered_chats" = "No groups or channels you administer";
+"lng_oxd_forward_without_quote" = "Forward without quote";
+"lng_oxd_forward_without_caption" = "Forward without caption";
 "lng_oxd_cache_cleared" = "Cached data cleared";
 "lng_oxd_pdf_loading" = "Loading document";
 "lng_oxd_pdf_failed" = "Failed to open the document";
