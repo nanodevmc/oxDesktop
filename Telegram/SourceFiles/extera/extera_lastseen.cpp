@@ -1,9 +1,10 @@
-﻿#include "extera/extera_lastseen.h"
+#include "extera/extera_lastseen.h"
 #include "extera/extera_lastseen_data.h"
 
 #include "oxdesk/oxdesk_config.h"
 
 #include "base/timer.h"
+#include "storage/storage_account.h"
 
 #include <QtCore/QDir>
 #include <QtCore/QFile>
@@ -25,7 +26,7 @@ constexpr auto kSaveDelay = crl::time(3000);
 
 class Store final {
 public:
-	explicit Store(const QString &accountPath);
+	explicit Store(Storage::Account &account);
 
 	void observe(quint64 peerId, int timestamp);
 	[[nodiscard]] int observed(quint64 peerId) const;
@@ -35,15 +36,18 @@ private:
 	void load();
 	void scheduleSave();
 
+	Storage::Account &_account;
 	QString _path;
+	bool _writable = true;
 	QMap<quint64, int> _values;
 	base::Timer _saveTimer;
 	bool _loaded = false;
 
 };
 
-Store::Store(const QString &accountPath)
-: _path(QDir(accountPath).filePath(u"extera_lastseen.json"_q))
+Store::Store(Storage::Account &account)
+: _account(account)
+, _path(QDir(account.accountPath()).filePath(u"extera_lastseen.json"_q))
 , _saveTimer([=] { saveNow(); }) {
 }
 
@@ -52,11 +56,11 @@ void Store::load() {
 		return;
 	}
 	_loaded = true;
-	auto file = QFile(_path);
-	if (!file.open(QIODevice::ReadOnly)) {
-		return;
-	}
-	_values = ReadLastseenValues(file.readAll());
+	const auto bytes = _account.readExteraPrivateMigrating(
+		Storage::ExteraPrivateRecord::Lastseen,
+		_path,
+		&_writable);
+	_values = ReadLastseenValues(bytes);
 }
 
 void Store::scheduleSave() {
@@ -86,34 +90,27 @@ void Store::saveNow() {
 	if (!_loaded || _path.isEmpty()) {
 		return;
 	}
-	const auto bytes = WriteLastseenValues(_values);
-	QDir().mkpath(QFileInfo(_path).absolutePath());
-	auto file = QSaveFile(_path);
-	if (!file.open(QIODevice::WriteOnly)) {
-		return;
+	if (_writable) {
+		const auto bytes = WriteLastseenValues(_values);
+		_writable = _account.writeExteraPrivate(
+			Storage::ExteraPrivateRecord::Lastseen,
+			bytes);
 	}
-	if (file.write(bytes) != bytes.size()) {
-		return;
-	}
-	file.commit();
 }
 
-QHash<QString, Store*> &Stores() {
-	static auto result = QHash<QString, Store*>();
+QHash<Storage::Account*, Store*> &Stores() {
+	static auto result = QHash<Storage::Account*, Store*>();
 	return result;
 }
 
-Store *Find(const QString &accountPath) {
-	if (accountPath.isEmpty()) {
-		return nullptr;
-	}
+Store *Find(Storage::Account &account) {
 	auto &stores = Stores();
-	const auto i = stores.find(accountPath);
+	const auto i = stores.find(&account);
 	if (i != stores.end()) {
 		return i.value();
 	}
-	const auto store = new Store(accountPath);
-	stores.insert(accountPath, store);
+	const auto store = new Store(account);
+	stores.insert(&account, store);
 	return store;
 }
 
@@ -127,25 +124,21 @@ void SetEnabled(bool value) {
 	Extera::Config::Instance().setBool(u"lastseen_local"_q, value);
 }
 
-void Observe(
-		const QString &accountPath,
-		quint64 peerId,
-		int timestamp) {
-	if (const auto store = Find(accountPath)) {
-		store->observe(peerId, timestamp);
-	}
+void Observe(Storage::Account &account, quint64 peerId, int timestamp) {
+	Find(account)->observe(peerId, timestamp);
 }
 
-int Observed(const QString &accountPath, quint64 peerId) {
-	if (const auto store = Find(accountPath)) {
-		return store->observed(peerId);
-	}
-	return 0;
+int Observed(Storage::Account &account, quint64 peerId) {
+	return Find(account)->observed(peerId);
 }
 
-void Save(const QString &accountPath) {
-	if (const auto store = Find(accountPath)) {
-		store->saveNow();
+void Save(Storage::Account &account) {
+	auto &stores = Stores();
+	const auto i = stores.find(&account);
+	if (i != stores.end()) {
+		i.value()->saveNow();
+		delete i.value();
+		stores.erase(i);
 	}
 }
 

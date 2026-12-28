@@ -14,13 +14,19 @@ struct PortableOption {
 
 	[[nodiscard]] bool accepts(const QJsonValue &value) const {
 		if (key == QStringLiteral("video_seek_step")) {
+			if (!value.isDouble()) {
+				return false;
+			}
 			const auto seconds = value.toInt();
 			return seconds == 5 || seconds == 10 || seconds == 15 || seconds == 30;
 		}
 		if (!max) {
 			return value.isBool();
 		}
-		const auto number = value.toInt(-1);
+		if (!value.isDouble()) {
+			return false;
+		}
+		const auto number = value.toInt(-2);
 		return number >= min && number <= max && (number - min) % step == 0;
 	}
 };
@@ -62,6 +68,7 @@ struct PortableOption {
 		{ QStringLiteral("md3_profile_gifts") },
 		{ QStringLiteral("md3_menus_media") },
 		{ QStringLiteral("rounded_menu_panels") },
+		{ QStringLiteral("rounded_panel_radius"), 0, 100 },
 		{ QStringLiteral("menu_item_separators") },
 		{ QStringLiteral("sticker_size"), 4, 20 },
 		{ QStringLiteral("sticker_time"), 0, 2 },

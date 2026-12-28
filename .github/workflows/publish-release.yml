@@ -131,6 +131,17 @@ jobs:
           mkdir -p final_assets
           find release_assets -type f -exec cp {} final_assets/ \;
 
+          # Offer a ZIP transport for Windows systems that cannot copy the EXE.
+          setup="final_assets/oxDesktop-setup-x64.$VERSION.exe"
+          archive="final_assets/oxDesktop-setup-x64.$VERSION.zip"
+          if [ ! -f "$setup" ]; then
+            echo "Windows installer missing: $setup"
+            exit 1
+          fi
+          python3 -m zipfile -c "$archive" "$setup"
+          unzip -t "$archive"
+          unzip -p "$archive" "$(basename "$setup")" | cmp - "$setup"
+
           echo "Generating SHA-256 release hashes..."
           python3 .github/scripts/generate_release_hashes.py final_assets "$VERSION"
 

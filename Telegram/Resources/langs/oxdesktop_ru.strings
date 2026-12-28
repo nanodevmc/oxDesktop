@@ -91,7 +91,7 @@
 "lng_extera_ai_editor" = "ИИ-редактор текста";
 "lng_extera_ai_summaries" = "ИИ-краткие сводки чатов";
 "lng_extera_disable_markdown" = "Отключить Markdown-разметку";
-"lng_extera_disable_markdown_about" = "ОтключаеÑ автоматическое форматирование при наборе сообщений.";
+"lng_extera_disable_markdown_about" = "Отключает автоматическое форматирование при наборе сообщений.";
 "lng_extera_disable_greeting" = "Эмодзи 👋 вместо приветственного стикера";
 "lng_extera_comma_mention" = "Запятая после упоминания";
 "lng_extera_inline_math" = "Вычисления в поле ввода";
@@ -384,9 +384,9 @@
 "lng_oxd_crash_saved" = "Отчёт сохранён:";
 "lng_oxd_crash_open" = "Открыть @radoqi";
 "lng_oxd_ocr_extract" = "Распознать текст";
-"lng_oxd_ocr_enabled" = "Включить распознавание текста (OCR)";
+"lng_oxd_ocr_enabled" = "Распознавать текст";
 "lng_oxd_deleted_opacity" = "Затемнение удалённых сообщений";
-"lng_oxd_ocr_show_button" = "Показывать «Распознать текст» в меню изображений";
+"lng_oxd_ocr_show_button" = "Распознавание в меню";
 "lng_oxd_ocr_assets_title" = "Компоненты OCR";
 "lng_oxd_ocr_assets_installed" = "Компоненты установлены";
 "lng_oxd_ocr_assets_missing" = "Компоненты не установлены";
@@ -978,3 +978,11 @@
 "lng_oxd_plugins_refreshed" = "Список плагинов обновлён";
 
 "lng_oxd_plugins_refresh_failed" = "Не удалось обновить список плагинов";
+"lng_oxd_menu_item_separators" = "Разделители меню";
+"lng_oxd_badge_registered" = "Дата записи: {date}";
+"lng_oxd_badge_type" = "Тип: {type}";
+"lng_oxd_badge_trusted_label" = "Доверенный";
+"lng_oxd_badge_preview_color" = "Цвет 3D-превью";
+"lng_oxd_badge_preview_motion" = "Анимация 3D-превью";
+"lng_oxd_badge_copy_info" = "Скопировать данные бейджа";
+"lng_oxd_panel_radius" = "Скругление панелей";

@@ -39,10 +39,19 @@ namespace {
 
 constexpr auto kWaitControllerAttempts = 100;
 constexpr auto kWaitControllerDelay = crl::time(100);
+constexpr auto kDownloadTimeout = crl::time(60000);
+
+void ShowFailure() {
+	const auto window = Core::App().activePrimaryWindow();
+	if (const auto controller = window ? window->sessionController() : nullptr) {
+		controller->showToast(u"Unable to send the selected messages."_q);
+	}
+}
 
 struct Part {
 	TextWithEntities text;
 	QString path;
+	QImage image;
 	bool photo = false;
 	DocumentData *document = nullptr;
 	std::shared_ptr<Data::PhotoMedia> photoMedia;
@@ -75,6 +84,24 @@ void SendParts(
 	const auto session = &thread->session();
 	const auto api = &session->api();
 	for (const auto &part : parts) {
+		if (!part.image.isNull()) {
+			auto image = part.image;
+			auto list = Storage::PrepareMediaFromImage(
+				std::move(image),
+				QByteArray(),
+				st::sendMediaPreviewSize);
+			if (list.error != Ui::PreparedList::Error::None || list.files.empty()) {
+				ShowFailure();
+				continue;
+			}
+			list.files.front().caption = ToTags(part.text);
+			api->sendFiles(
+				std::move(list),
+				SendMediaType::Photo,
+				nullptr,
+				Api::SendAction(thread));
+			continue;
+		}
 		if (part.path.isEmpty()) {
 			if (part.text.text.trimmed().isEmpty()) {
 				continue;
@@ -90,6 +117,7 @@ void SendParts(
 			session->premium());
 		if (list.error != Ui::PreparedList::Error::None
 			|| list.files.empty()) {
+			ShowFailure();
 			continue;
 		}
 		list.files.front().caption = ToTags(part.text);
@@ -148,12 +176,11 @@ void Proceed(const std::shared_ptr<State>& state, not_null<Main::Account*> to) {
 			const auto image = part.photoMedia->image(
 				Data::PhotoSize::Large);
 			if (image) {
-				const auto path = TempFolder() + u"/photo.jpg"_q;
-				if (image->original().save(path, "JPG", 95)) {
-					part.path = path;
-					part.photoMedia = nullptr;
-				} else {
+				part.image = image->original();
+				if (part.image.isNull()) {
 					ready = false;
+				} else {
+					part.photoMedia = nullptr;
 				}
 			} else {
 				ready = false;
@@ -209,6 +236,14 @@ void SendFromAccount(
 	const auto owner = &from->data();
 	for (const auto &id : ids) {
 		const auto item = owner->message(id);
+		const auto media = item ? item->media() : nullptr;
+		if (media && !media->photo() && !media->document()) {
+			ShowFailure();
+			return;
+		}
+	}
+	for (const auto &id : ids) {
+		const auto item = owner->message(id);
 		if (!item) {
 			continue;
 		}
@@ -238,6 +273,13 @@ void SendFromAccount(
 		Proceed(state, to);
 		return;
 	}
+	base::call_delayed(kDownloadTimeout, [state] {
+		if (!state->finished) {
+			state->finished = true;
+			state->lifetime.destroy();
+			ShowFailure();
+		}
+	});
 	rpl::merge(
 		from->downloaderTaskFinished(),
 		from->data().viewRepaintRequest() | rpl::to_empty

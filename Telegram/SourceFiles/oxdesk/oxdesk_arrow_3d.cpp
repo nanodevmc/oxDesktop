@@ -191,11 +191,11 @@ Arrow3DWidget::Arrow3DWidget(QWidget *parent)
 	) | rpl::on_next([=] {
 		if (!_customColors) {
 			updatePaletteColors();
-			update();
+			invalidateFrame();
 		}
 	}, _lifetime);
 
-	_animTimer.setInterval(16);
+	_animTimer.setInterval(33);
 	connect(&_animTimer, &QTimer::timeout, this, [=] {
 		onAnimationTick();
 	});
@@ -225,7 +225,7 @@ void Arrow3DWidget::setModel(Model model) {
 		_hasEngraving = false;
 		_engravingDirty = true;
 	}
-	update();
+	invalidateFrame();
 }
 
 // The oxDesktop "Aero Delta" glyph (Resources/art/app_icon_glyph.png) as a
@@ -340,7 +340,7 @@ void Arrow3DWidget::setSupporterText(const QString &text) {
 		_hasEngraving = !_engravingMask.isNull();
 	}
 	_engravingDirty = true;
-	update();
+	invalidateFrame();
 }
 
 int Arrow3DWidget::supporterNumber() const {
@@ -356,7 +356,7 @@ void Arrow3DWidget::setColors(const Colors &colors) {
 		? edgeColor
 		: BlendColors(gradient1, st::boxBg->c, 0.5f);
 	_backgroundDirty = true;
-	update();
+	invalidateFrame();
 }
 
 void Arrow3DWidget::setAccentColor(const AccentColors &colors) {
@@ -378,6 +378,13 @@ void Arrow3DWidget::setIdleAnimationEnabled(bool enabled) {
 	} else {
 		_idleWait = 0.8f;
 	}
+	if (isVisible() && enabled) {
+		_frameClock.restart();
+		_animTimer.start();
+	} else if (!enabled && !_returning && _enterAlpha >= 1.0f) {
+		_animTimer.stop();
+		invalidateFrame();
+	}
 }
 
 bool Arrow3DWidget::isIdleAnimationEnabled() const {
@@ -392,7 +399,7 @@ void Arrow3DWidget::setNightMode(bool night) {
 		_spec1 = 2.0f;
 		_spec2 = 0.13f;
 	}
-	update();
+	invalidateFrame();
 }
 
 void Arrow3DWidget::resetRotation() {
@@ -402,7 +409,7 @@ void Arrow3DWidget::resetRotation() {
 	_angleY = 0.0f;
 	_angleX2 = 0.0f;
 	_angleX3 = 0.0f;
-	update();
+	invalidateFrame();
 }
 
 bool Arrow3DWidget::isGlActive() const {
@@ -534,6 +541,11 @@ bool Arrow3DWidget::initGlResources() {
 	_backgroundDirty = true;
 	_glInitialized = true;
 	return true;
+}
+
+void Arrow3DWidget::invalidateFrame() {
+	_frameDirty = true;
+	update();
 }
 
 bool Arrow3DWidget::renderFrame() {
@@ -730,7 +742,13 @@ void Arrow3DWidget::drawScene() {
 
 void Arrow3DWidget::paintEvent(QPaintEvent *) {
 	auto painter = QPainter(this);
-	const auto guarded = !_glProven && OpenGLAllowed() && !_glFailed;
+	const auto dpr = devicePixelRatioF();
+	const auto pixels = QSize(
+		std::max(1, int(std::lround(std::max(1, width()) * dpr))),
+		std::max(1, int(std::lround(std::max(1, height()) * dpr))));
+	const auto needsRender = _frameDirty || _frame.isNull()
+		|| _frame.size() != pixels || _frame.devicePixelRatio() != dpr;
+	const auto guarded = needsRender && !_glProven && OpenGLAllowed() && !_glFailed;
 	if (guarded) {
 		// A driver fault during the first GL frame kills the process before
 		// any fallback can run. Leave a marker for that window: if it is
@@ -740,7 +758,10 @@ void Arrow3DWidget::paintEvent(QPaintEvent *) {
 			marker.close();
 		}
 	}
-	const auto rendered = ensureGl() && renderFrame();
+	const auto rendered = !needsRender || (ensureGl() && renderFrame());
+	if (rendered) {
+		_frameDirty = false;
+	}
 	if (guarded) {
 		QFile::remove(GlGuardPath());
 	}
@@ -756,7 +777,7 @@ void Arrow3DWidget::paintEvent(QPaintEvent *) {
 void Arrow3DWidget::showEvent(QShowEvent *event) {
 	QWidget::showEvent(event);
 	_frameClock.restart();
-	if (!_animTimer.isActive()) {
+	if (!_animTimer.isActive() && (_idleEnabled || _returning || _enterAlpha < 1.0f)) {
 		_animTimer.start();
 	}
 }
@@ -793,7 +814,7 @@ void Arrow3DWidget::mouseMoveEvent(QMouseEvent *event) {
 
 	_angleX -= float(delta.x()) * 0.7f;
 	_angleY = std::clamp(_angleY - float(delta.y()) * 0.35f, -65.0f, 65.0f);
-	update();
+	invalidateFrame();
 	event->accept();
 }
 
@@ -1052,7 +1073,7 @@ void Arrow3DWidget::handleGlFailure(const QString &reason) {
 		_glInitialized = false;
 	}
 	_glFailed = true;
-	update();
+	invalidateFrame();
 }
 
 void Arrow3DWidget::paintFallback2D(QPainter &painter) {
@@ -1127,6 +1148,12 @@ void Arrow3DWidget::paintFallback2D(QPainter &painter) {
 }
 
 void Arrow3DWidget::onAnimationTick() {
+	const auto interval = (_dragging || _returning || _enterAlpha < 1.0f)
+		? 16
+		: 33;
+	if (_animTimer.interval() != interval) {
+		_animTimer.setInterval(interval);
+	}
 	const auto elapsedMs = _frameClock.restart();
 	const auto dt = std::clamp(float(elapsedMs) / 1000.0f, 0.001f, 0.05f);
 
@@ -1197,11 +1224,18 @@ void Arrow3DWidget::onAnimationTick() {
 		}
 	}
 
-	update();
+	invalidateFrame();
+	if (!_idleEnabled && !_returning && _enterAlpha >= 1.0f) {
+		_animTimer.stop();
+	}
 }
 
 void Arrow3DWidget::startReturnAnimation() {
 	_returning = true;
+	if (isVisible() && !_animTimer.isActive()) {
+		_frameClock.restart();
+		_animTimer.start();
+	}
 	_returnElapsed = 0.0f;
 	_returnFromX = std::fmod(_angleX, 360.0f);
 	if (_returnFromX > 180.0f) {

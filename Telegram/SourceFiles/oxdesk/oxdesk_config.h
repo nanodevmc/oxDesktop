@@ -1,10 +1,12 @@
 #pragma once
 
 #include "base/timer.h"
+#include "storage/extera_private_storage.h"
 
 #include <QtCore/QHash>
 #include <QtCore/QJsonObject>
 #include <QtCore/QJsonValue>
+#include <functional>
 
 namespace Extera {
 
@@ -12,7 +14,11 @@ class Config final {
 public:
 	[[nodiscard]] static Config &Instance();
 
+	using PrivateRead = std::function<Storage::ExteraPrivateValue()>;
+	using PrivateWrite = std::function<bool(const QByteArray &)>;
 	void setWorkingDir(const QString &path);
+	void openPrivateStorage(PrivateRead read, PrivateWrite write);
+	void closePrivateStorage();
 
 	[[nodiscard]] bool boolValue(const QString &key) const;
 	[[nodiscard]] int intValue(const QString &key) const;
@@ -52,6 +58,9 @@ private:
 	QHash<QString, QJsonValue> _index;
 	rpl::event_stream<QString> _changes;
 	base::Timer _saveTimer;
+	PrivateRead _readPrivate;
+	PrivateWrite _writePrivate;
+	QJsonObject _privateKeys;
 	bool _loaded = false;
 
 };

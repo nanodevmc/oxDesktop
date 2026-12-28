@@ -50,3 +50,21 @@ Verification compares installed files with the embedded payload and checks
 the Git revision. Installation stages files before replacing them and
 rolls back failed replacements. Uninstall removes only manifest-owned
 files and preserves user data.
+
+
+## Source layout and settings
+
+- `installer/fs` validates installation paths and manages installation locks.
+- `installer/payload`, `installer/install` and `installer/platform` validate,
+  stage, install and integrate the client.
+- `installer/components` and `installer/downloads` handle optional downloads.
+- `installer/core` orchestrates commands and downgrade checks.
+- `installer/ui` contains the platform interfaces and `installer/i18n`
+  contains the embedded translations.
+- `installer/settings/defaults.json` contains installer limits.
+- `proxy/internal/settings/defaults.json` contains proxy routes, timeouts and
+  connection limits.
+- `cmd/pack-installer` creates the payload archive.
+
+Edit the appropriate defaults file and rebuild to change embedded settings.
+Wire-format constants and Windows API values remain in source.

@@ -19,6 +19,11 @@ mainMenuAdminButton: IconButton(defaultIconButton) {
 	iconPosition: point(-1px, -1px);
 }
 mainMenuAdminRight: 20px;
+adminListPadding: 16px;
+adminListGap: 12px;
+adminListPhoto: 40px;
+adminListRowHeight: 60px;
+adminListRadius: 10px;
 mainMenuCloudButton: IconButton {
 	width: 48px;
 	height: 48px;

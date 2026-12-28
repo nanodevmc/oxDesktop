@@ -126,7 +126,7 @@ void WriteMinidump(EXCEPTION_POINTERS *info) {
 	exception.ThreadId = GetCurrentThreadId();
 	exception.ExceptionPointers = info;
 	exception.ClientPointers = FALSE;
-	MiniDumpWriteDump(
+	const auto written = MiniDumpWriteDump(
 		GetCurrentProcess(),
 		GetCurrentProcessId(),
 		file,
@@ -134,7 +134,13 @@ void WriteMinidump(EXCEPTION_POINTERS *info) {
 		&exception,
 		nullptr,
 		nullptr);
+	const auto error = written ? ERROR_SUCCESS : GetLastError();
 	CloseHandle(file);
+	if (!written) {
+		DeleteFileW(path);
+		CrashText.append("minidump failed: %lu\r\n", error);
+		return;
+	}
 	char utf8[MAX_PATH * 3] = { 0 };
 	WideCharToMultiByte(CP_UTF8, 0, path, -1, utf8, sizeof(utf8), nullptr, nullptr);
 	CrashText.append("minidump: %s\r\n", utf8);
@@ -161,7 +167,7 @@ LONG WINAPI Filter(EXCEPTION_POINTERS *info) {
 		}
 		CrashText.append("\r\n");
 	}
-	CrashText.append("thread %lu\r\nstack:\r\n", GetCurrentThreadId());
+	CrashText.append("thread %lu\r\nhandler stack:\r\n", GetCurrentThreadId());
 	void *frames[64] = { nullptr };
 	const auto count = RtlCaptureStackBackTrace(0, 64, frames, nullptr);
 	for (auto i = 0; i != int(count); ++i) {

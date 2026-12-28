@@ -75,18 +75,39 @@ def load_baseline():
     return result
 
 
+def is_known_translation_allocation(key, trace):
+    if not key or key[1:] != ("clang-analyzer-cplusplus.NewDeleteLeaks", "Potential memory leak"):
+        return True
+    return all(marker in trace for marker in (
+        "Memory is allocated", "_Func_impl", "type_erased_generator",
+        "lang_values.h", "lang_auto.h",
+    ))
+
+
+def diagnostic_trace(lines, index):
+    end = next(
+        (i for i in range(index + 1, len(lines))
+         if DIAGNOSTIC.match(lines[i].strip())),
+        len(lines),
+    )
+    return "\n".join(lines[index + 1:end])
+
+
 def check_output(output, baseline):
     new = []
     known = 0
     external = 0
     compiler_error = False
-    for line in output.splitlines():
+    lines = output.splitlines()
+    for index, line in enumerate(lines):
         match = DIAGNOSTIC.match(line.strip())
         if match and not match.group(3).startswith("clang-diagnostic-"):
             key = diagnostic_key(line)
             if key is None:
                 external += 1
-            elif baseline[key] > 0:
+            elif baseline[key] > 0 and is_known_translation_allocation(
+                key, diagnostic_trace(lines, index),
+            ):
                 baseline[key] -= 1
                 known += 1
             else:
@@ -131,11 +152,14 @@ def analyze_with_retries(paths, run):
         yield run(path, RETRY_TIMEOUT)
 
 
-def analyze(database, tool):
+def analyze(database, tool, report_path=None):
     entries = json.loads(database.read_text(encoding="utf-8-sig"))
     selected = select_commands(entries, ROOT)
     if not selected:
         raise ValueError("No oxDesktop C++ translation units in compilation database")
+    if report_path:
+        report_path.parent.mkdir(parents=True, exist_ok=True)
+        report_path.write_text("", encoding="utf-8")
     with tempfile.TemporaryDirectory() as directory:
         Path(directory, "compile_commands.json").write_text(
             json.dumps(list(selected.values())), encoding="utf-8")
@@ -159,17 +183,18 @@ def analyze(database, tool):
         counts = Counter()
         baseline = load_baseline()
         for path, code, output, timed_out in analyze_with_retries(selected, run):
+            if report_path and output:
+                with report_path.open("a", encoding="utf-8") as report:
+                    report.write(f"\n=== {path} ===\n{output}\n")
             if timed_out:
                 failed += 1
                 print(f"Analysis incomplete: {path}: {output}", flush=True)
                 continue
             known, external, new, compiler_error = check_output(output, baseline)
-            if output:
-                for line in output.splitlines():
-                    match = DIAGNOSTIC.match(line.strip())
-                    if match and not match.group(3).startswith("clang-diagnostic-") and line not in new:
-                        line = line.replace(": error:", ": warning:").replace(",-warnings-as-errors]", "]")
-                    print(line)
+            for line in new:
+                print(line)
+            if compiler_error or (code and not (known or external or new)):
+                print(output)
             known_total += known
             counts.update(diagnostic_counts(output))
             if compiler_error or new or (code and not (known or external)):
@@ -186,9 +211,10 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("database", type=Path)
     parser.add_argument("--tool", default="clang-tidy")
+    parser.add_argument("--report", type=Path)
     args = parser.parse_args()
     try:
-        return analyze(args.database, args.tool)
+        return analyze(args.database, args.tool, args.report)
     except (OSError, ValueError, KeyError) as error:
         print(error, file=sys.stderr)
         return 1

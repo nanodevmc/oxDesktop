@@ -206,17 +206,17 @@ bool UserData::updateLastseen(
 		Data::LastseenStatus value,
 		bool serverStatusUpdate) {
 	const auto now = base::unixtime::now();
-	const auto accountPath = session().local().accountPath();
+	auto &account = session().local();
 	const auto peerId = id.value;
 	if (!isSelf() && !isBot() && !isServiceUser()
 		&& Extera::Lastseen::Enabled()) {
 		if (serverStatusUpdate
 			&& !value.isLocalOnlineValue()
 			&& value.isOnline(now)) {
-			Extera::Lastseen::Observe(accountPath, peerId, now);
+			Extera::Lastseen::Observe(account, peerId, now);
 		}
 		if (const auto observed = Extera::Lastseen::Observed(
-				accountPath,
+				account,
 				peerId)) {
 			if (value.isHidden()) {
 				value = Data::LastseenStatus::OnlineTill(observed, true);

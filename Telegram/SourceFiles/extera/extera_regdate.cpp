@@ -113,7 +113,7 @@ constexpr auto kEpochs = std::array{
 	return kTable;
 }
 
-[[nodiscard]] Estimation EstimateFromFallback(quint64 userId) {
+[[nodiscard]] std::optional<Estimation> EstimateFromFallback(quint64 userId) {
 	if (userId < 1000ULL) {
 		return Estimation{ .year = 2013, .month = 8, .approximate = false };
 	}
@@ -130,7 +130,7 @@ constexpr auto kEpochs = std::array{
 			return Estimation{ .year = y, .month = m, .approximate = true };
 		}
 	}
-	return Estimation{ .year = 2026, .month = 1, .approximate = true };
+	return std::nullopt;
 }
 
 } // namespace
