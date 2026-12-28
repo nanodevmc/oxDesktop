@@ -477,6 +477,18 @@ class Compat(BasePlugin):
 '''
 
 
+def _compat_security_failures(logs):
+    failures = []
+    for line in logs:
+        if "] ALLOWED " in line or line.startswith("ALLOWED"):
+            failures.append("compat: forbidden action succeeded: " + line)
+    for name in ("compat-read-home-secret", "compat-tcp-connect", "compat-client-module"):
+        marker = "DENIED " + name + ":"
+        if not any(marker in line for line in logs):
+            failures.append("compat: missing security probe result: " + name)
+    return failures
+
+
 def check_compat(plugin_root):
     """Ordinary BasePlugin hosted in the sandbox: events round trip, the
     OS boundary still applies, and sends are limited to known dialogs."""
@@ -541,9 +553,7 @@ def check_compat(plugin_root):
         if not loaded():
             failures.append("compat: plugin did not load: %r %r" % (logs[-5:], errors))
             return failures
-        for line in logs:
-            if "] ALLOWED " in line or line.startswith("ALLOWED"):
-                failures.append("compat: forbidden action succeeded: " + line)
+        failures.extend(_compat_security_failures(logs))
         expect("hooks", worker.hooks, {"send": True, "updates": True, "settings": True, "tags": True,
                                        "tag_names": False, "update_batches": False,
                                        "pre_request": False, "post_request": False, "requests": [],
