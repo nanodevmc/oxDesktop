@@ -163,7 +163,12 @@ class DexModule:
             register_json(registry)
             java = {}
             register_java(java, self)
-            registry.update({sig: fn for sig, fn in java.items() if sig.startswith((
+            safe_handler = {
+                "Landroid/os/Looper;->getMainLooper()Landroid/os/Looper;",
+                "Landroid/os/Handler;-><init>()V",
+                "Landroid/os/Handler;-><init>(Landroid/os/Looper;)V",
+            }
+            registry.update({sig: fn for sig, fn in java.items() if sig in safe_handler or sig.startswith((
                 "Ljava/lang/", "Ljava/util/Locale;->", "Ljava/util/concurrent/atomic/",
                 "Ljava/security/MessageDigest;->"))})
             register_network(registry, self)
