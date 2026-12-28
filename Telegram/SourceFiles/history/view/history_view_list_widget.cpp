@@ -6,6 +6,7 @@ For license and copyright information please follow this link:
 https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "extera/extera_menu.h"
+#include "oxdesk/oxdesk_config.h"
 #include "history/view/history_view_list_widget.h"
 
 #include "api/api_views.h"
@@ -3322,6 +3323,12 @@ void ListWidget::keepRoomAtTheEnd(int idsLimit) {
 
 void ListWidget::startItemRevealAnimations() {
 	for (const auto &view : base::take(_itemRevealPending)) {
+		if (!Extera::Bool(u"message_animations"_q, true)) {
+			if (const auto sending = _delegate->listSendingAnimation()) {
+				sending->dropPendingSnapshot(view->data());
+			}
+			continue;
+		}
 		if (const auto height = view->height()) {
 			const auto reveal = startMessageSendingAnimation(view->data());
 			if (!_itemRevealAnimations.contains(view)) {

@@ -10711,3 +10711,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 "lng_oxd_badge_preview_motion" = "Animate 3D preview";
 "lng_oxd_badge_copy_info" = "Copy badge details";
 "lng_oxd_panel_radius" = "Panel corner radius";
+
+"lng_oxd_message_animations" = "Message animations";
+"lng_oxd_gifts_total" = "Calculate gift value";
+"lng_oxd_gifts_unpriced" = "Gifts without a star price";
+"lng_oxd_gifts_total_failed" = "Could not calculate gift value";

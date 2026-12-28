@@ -9,6 +9,7 @@
 #include <QtCore/QRegularExpression>
 #include <QtCore/QTimer>
 #include <QtGui/QFontDatabase>
+#include <QtGui/QFontMetrics>
 
 #include "ui/search_field_controller.h"
 
@@ -515,15 +516,34 @@ void AddAppearanceGroup(
 	const auto controller = builder.controller();
 	const auto expanded = std::make_shared<rpl::variable<bool>>(
 		controller && !controller->highlightControlId().isEmpty());
-	builder.addButton({
+	const auto button = builder.addButton({
 		.id = u"extera/appearance_group/"_q + id,
 		.title = title(),
 		.st = &st::settingsButtonNoIcon,
-		.label = expanded->value() | rpl::map([](bool open) {
-			return open ? u"⌃"_q : u"⌄"_q;
-		}),
 		.onClick = [expanded] { *expanded = !expanded->current(); },
 	});
+	const auto indicator = Ui::CreateChild<Ui::RpWidget>(button);
+	indicator->setAttribute(Qt::WA_TransparentForMouseEvents);
+	indicator->resize(16, 16);
+	button->widthValue() | rpl::on_next([=](int) {
+		indicator->moveToRight(st::settingsButtonNoIcon.padding.right(),
+			(button->height() - indicator->height()) / 2);
+	}, indicator->lifetime());
+	expanded->value() | rpl::on_next([=](bool) {
+		indicator->update();
+	}, indicator->lifetime());
+	indicator->paintRequest() | rpl::on_next([=] {
+		auto p = QPainter(indicator);
+		auto hq = PainterHighQualityEnabler(p);
+		auto pen = QPen(st::windowSubTextFg->c, 1.5);
+		pen.setCapStyle(Qt::RoundCap);
+		p.setPen(pen);
+		p.drawLine(QPointF(3, 8), QPointF(13, 8));
+		if (!expanded->current()) {
+			p.drawLine(QPointF(8, 3), QPointF(8, 13));
+		}
+	}, indicator->lifetime());
+	indicator->show();
 	builder.scope(std::move(contents), expanded->value());
 }
 
@@ -2347,6 +2367,7 @@ void PartAppearance4(SectionBuilder &builder) {
 					.confirmText = tr::lng_extera_restart(),
 				}));
 			});
+		AddToggle(builder, u"message_animations"_q, tr::lng_oxd_message_animations());
 		AddAppearanceGroup(builder, u"material"_q, tr::lng_extera_material, [&] {
 			AddSwitchGroup(
 				builder,
@@ -3547,9 +3568,6 @@ void FillSearchResults(
 			const auto toggleWidth = toggle
 				? (st.toggleSkip + st.toggle.diameter * 2)
 				: 0;
-			jump->moveToRight(
-				st.padding.right() + toggleWidth,
-				(button->height() - jump->height()) / 2);
 			const auto available = std::max(0, width
 				- st.padding.left()
 				- st.padding.right()
@@ -3558,9 +3576,17 @@ void FillSearchResults(
 			title->resizeToWidth(available);
 			path->resizeToWidth(available);
 			title->moveToLeft(st.padding.left(), st.padding.top());
-			path->moveToLeft(
-				st.padding.left(),
-				st.padding.top() + st.height + st::exteraSubtitleSkip);
+			const auto titleHeight = std::max(st.height, title->height());
+			const auto pathTop = st.padding.top() + titleHeight
+				+ st::exteraSubtitleSkip;
+			path->moveToLeft(st.padding.left(), pathTop);
+			auto padding = st.padding;
+			padding.setBottom(padding.bottom() + titleHeight - st.height
+				+ st::exteraSubtitleSkip + path->height());
+			button->setPaddingOverride(padding);
+			jump->moveToRight(
+				st.padding.right() + toggleWidth,
+				(button->height() - jump->height()) / 2);
 		}, button->lifetime());
 		if (toggle) {
 			button->toggleOn(rpl::single(Extera::Bool(key)));
@@ -3708,16 +3734,14 @@ void AddCategoryGrid(SectionBuilder &builder) {
 				QColor(0xF2, 0x54, 0x5B) },
 		});
 		const auto count = int(cards->size());
-		const auto rows = (count + 1) / 2;
-		const auto cardHeight = st::exteraCategoryCardHeight;
 		const auto skip = st::exteraCategoryCardSkip;
-		auto result = object_ptr<Ui::FixedHeightWidget>(
-			ctx.container,
-			rows * cardHeight + (rows - 1) * skip);
+		auto result = object_ptr<Ui::FixedHeightWidget>(ctx.container, 0);
 		const auto grid = result.data();
 		struct State {
 			int over = -1;
 			int pressed = -1;
+			int columns = 2;
+			int cardHeight = 0;
 			std::vector<QString> titles;
 			std::vector<QString> abouts;
 			std::vector<QImage> icons;
@@ -3725,23 +3749,52 @@ void AddCategoryGrid(SectionBuilder &builder) {
 		const auto state = grid->lifetime().make_state<State>();
 		state->titles.resize(cards->size());
 		state->abouts.resize(cards->size());
+		const auto textHeight = [](const style::font &font, int width, const QString &text) {
+			return QFontMetrics(font->f).boundingRect(
+				QRect(0, 0, std::max(width, 1), 100000),
+				Qt::TextWordWrap, text).height();
+		};
+		const auto updateGeometry = [=] {
+			const auto width = grid->width();
+			if (width <= 0) return;
+			state->columns = (width >= 320) ? 2 : 1;
+			const auto cardWidth = (width - (state->columns - 1) * skip) / state->columns;
+			const auto textWidth = cardWidth - 2 * st::exteraCategoryCardPadding
+				- st::exteraCategoryTileSize - st::exteraCategoryTitleSkip;
+			auto height = st::exteraCategoryCardHeight;
+			for (auto i = 0; i != count; ++i) {
+				height = std::max(height,
+					textHeight(st::semiboldFont, textWidth, state->titles[i])
+					+ st::exteraCategoryAboutSkip
+					+ textHeight(st::exteraCategoryAboutFont, textWidth, state->abouts[i])
+					+ 2 * st::exteraCategoryCardPadding);
+			}
+			state->cardHeight = height;
+			const auto rows = (count + state->columns - 1) / state->columns;
+			grid->resize(width, rows * height + (rows - 1) * skip);
+			grid->update();
+		};
 		for (auto i = 0; i != count; ++i) {
 			(*cards)[i].title() | rpl::on_next([=](const QString &text) {
 				state->titles[i] = text;
-				grid->update();
+				updateGeometry();
 			}, grid->lifetime());
 			(*cards)[i].about() | rpl::on_next([=](const QString &text) {
 				state->abouts[i] = text;
-				grid->update();
+				updateGeometry();
 			}, grid->lifetime());
 		}
+		grid->widthValue() | rpl::on_next([=](int) {
+			updateGeometry();
+		}, grid->lifetime());
 		const auto cardRect = [=](int index) {
-			const auto width = (grid->width() - skip) / 2;
+			const auto width = (grid->width() - (state->columns - 1) * skip)
+				/ state->columns;
 			return QRect(
-				(index % 2) * (width + skip),
-				(index / 2) * (cardHeight + skip),
+				(index % state->columns) * (width + skip),
+				(index / state->columns) * (state->cardHeight + skip),
 				width,
-				cardHeight);
+				state->cardHeight);
 		};
 		const auto cardAt = [=](QPoint point) {
 			for (auto i = 0; i != count; ++i) {
@@ -3801,28 +3854,19 @@ void AddCategoryGrid(SectionBuilder &builder) {
 				const auto textLeft = tileRect.x() + tile + st::exteraCategoryTitleSkip;
 				const auto textWidth = rect.x() + rect.width() - padding - textLeft;
 				const auto &aboutFont = st::exteraCategoryAboutFont;
-				const auto aboutLines = (aboutFont->width(state->abouts[i]) > textWidth) ? 2 : 1;
-				const auto textHeight = st::semiboldFont->height
-					+ st::exteraCategoryAboutSkip
-					+ aboutLines * aboutFont->height;
-				auto top = rect.y() + (rect.height() - textHeight) / 2;
+				const auto titleHeight = textHeight(st::semiboldFont, textWidth, state->titles[i]);
+				const auto aboutHeight = textHeight(aboutFont, textWidth, state->abouts[i]);
+				const auto totalHeight = titleHeight + st::exteraCategoryAboutSkip + aboutHeight;
+				auto top = rect.y() + (rect.height() - totalHeight) / 2;
 				p.setPen(st::windowBoldFg);
 				p.setFont(st::semiboldFont);
-				p.drawText(
-					QRect(textLeft, top, textWidth, st::semiboldFont->height),
-					Qt::AlignLeft | Qt::AlignTop,
-					st::semiboldFont->elided(state->titles[i], textWidth));
-				top += st::semiboldFont->height + st::exteraCategoryAboutSkip;
+				p.drawText(QRect(textLeft, top, textWidth, titleHeight),
+					Qt::AlignLeft | Qt::AlignTop | Qt::TextWordWrap, state->titles[i]);
+				top += titleHeight + st::exteraCategoryAboutSkip;
 				p.setPen(st::windowSubTextFg);
 				p.setFont(aboutFont);
-				p.drawText(
-					QRect(
-						textLeft,
-						top,
-						textWidth,
-						aboutLines * aboutFont->height),
-					Qt::AlignLeft | Qt::AlignTop | Qt::TextWordWrap,
-					state->abouts[i]);
+				p.drawText(QRect(textLeft, top, textWidth, aboutHeight),
+					Qt::AlignLeft | Qt::AlignTop | Qt::TextWordWrap, state->abouts[i]);
 			}
 		}, grid->lifetime());
 		grid->setMouseTracking(true);

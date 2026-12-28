@@ -51,6 +51,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "styles/style_media_player.h" // mediaPlayerMenuCheck
 #include "styles/style_menu_icons.h"
 
+#include <QtCore/QLocale>
 #include <QtWidgets/QApplication>
 #include <cstring>
 
@@ -251,6 +252,7 @@ private:
 	void showGift(int index);
 	void showMenuFor(not_null<GiftButton*> button, QPoint point);
 	void showMenuForCollection(int id);
+	void countGiftValue(int collectionId, QString offset = {}, int64 total = 0, int unknown = 0);
 	void refreshAbout();
 	void refreshCollectionsTabs();
 
@@ -305,6 +307,7 @@ private:
 
 	MTP::Sender _api;
 	mtpRequestId _loadMoreRequestId = 0;
+	bool _countingGiftValue = false;
 	Fn<void()> _collectionsLoadedCallback;
 	QString _offset;
 	bool _collectionsLoaded = false;
@@ -1059,12 +1062,58 @@ auto InnerWidget::pinnedSavedGifts()
 	};
 }
 
+void InnerWidget::countGiftValue(int collectionId, QString offset, int64 total, int unknown) {
+	if (offset.isEmpty()) {
+		if (_countingGiftValue) return;
+		_countingGiftValue = true;
+	}
+	using Flag = MTPpayments_GetSavedStarGifts::Flag;
+	_api.request(MTPpayments_GetSavedStarGifts(
+		MTP_flags(collectionId ? Flag::f_collection_id : Flag()),
+		_peer->input(), MTP_int(collectionId), MTP_string(offset), MTP_int(kPerPage)
+	)).done([=](const MTPpayments_SavedStarGifts &result) {
+		const auto &data = result.data();
+		_peer->owner().processUsers(data.vusers());
+		_peer->owner().processChats(data.vchats());
+		auto sum = total;
+		auto missing = unknown;
+		for (const auto &gift : data.vgifts().v) {
+			const auto parsed = Api::FromTL(_peer, gift);
+			if (!parsed) { ++missing; continue; }
+			const auto &info = parsed->info;
+			const auto price = !info.unique ? info.stars
+				: (info.unique->starsForResale > 0) ? int64(info.unique->starsForResale)
+				: (info.unique->value && info.unique->value->currency == u"XTR"_q)
+				? info.unique->value->valuePrice : 0;
+			if (price > 0) sum += price;
+			else ++missing;
+		}
+		const auto next = data.vnext_offset();
+		if (next && !qs(*next).isEmpty() && qs(*next) != offset) {
+			countGiftValue(collectionId, qs(*next), sum, missing);
+			return;
+		}
+		_countingGiftValue = false;
+		auto text = tr::lng_oxd_gifts_total(tr::now)
+			+ u": "_q + QLocale().toString(sum) + u" \u2b50"_q;
+		if (missing) {
+			text += u"\n"_q + tr::lng_oxd_gifts_unpriced(tr::now)
+				+ u": "_q + QLocale().toString(missing);
+		}
+		_window->showToast(text);
+	}).fail([=] {
+		_countingGiftValue = false;
+		_window->showToast(tr::lng_oxd_gifts_total_failed(tr::now));
+	}).send();
+}
+
 void InnerWidget::showMenuForCollection(int id) {
 	if (_menu || _addingToCollectionId) {
 		return;
 	}
 	_menu = base::make_unique_q<Ui::PopupMenu>(this, st::popupMenuWithIcons);
 	const auto addAction = Ui::Menu::CreateAddActionCallback(_menu);
+	addAction(tr::lng_oxd_gifts_total(tr::now), [=] { countGiftValue(id); }, &st::menuIconGiftPremium);
 
 	if (_collectionsTabs && _collectionsTabs->reorderEnabled()) {
 		addAction(
@@ -1267,6 +1316,10 @@ void InnerWidget::showMenuFor(not_null<GiftButton*> button, QPoint point) {
 			},
 		});
 	}
+	Ui::Menu::CreateAddActionCallback(_menu)(
+		tr::lng_oxd_gifts_total(tr::now),
+		[=] { countGiftValue(collectionId); },
+		&st::menuIconGiftPremium);
 	::Settings::FillSavedStarGiftMenu(
 		_window->uiShow(),
 		_menu.get(),
