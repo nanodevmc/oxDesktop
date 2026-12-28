@@ -10,6 +10,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "apiwrap.h"
 #include "base/platform/base_platform_info.h"
 #include "base/flat_set.h"
+#include "data/data_changes.h"
 #include "data/data_channel.h"
 #include "data/data_chat.h"
 #include "data/data_document.h"
@@ -28,6 +29,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/layers/generic_box.h"
 #include "ui/userpic_view.h"
 #include "ui/widgets/buttons.h"
+#include "ui/widgets/labels.h"
 #include "ui/widgets/popup_menu.h"
 #include "ui/widgets/tooltip.h"
 #include "ui/wrap/slide_wrap.h"
@@ -107,7 +109,8 @@ void ShowAdministratedChats(not_null<SessionController*> controller) {
 			*ids = std::move(current);
 			list->clear();
 			for (const auto peer : peers) {
-				const auto row = list->add(object_ptr<Ui::RpWidget>(list));
+				const auto group = list->add(object_ptr<Ui::VerticalLayout>(list));
+				const auto row = group->add(object_ptr<Ui::RpWidget>(group));
 				row->setFixedHeight(st::adminListRowHeight);
 				const auto photo = row->lifetime().make_state<Ui::PeerUserpicView>(
 					peer->createUserpicView());
@@ -137,8 +140,8 @@ void ShowAdministratedChats(not_null<SessionController*> controller) {
 						row->width(), st::adminListPhoto);
 					const auto rtl = style::RightToLeft();
 					const auto left = st::adminListPhoto + st::adminListGap;
-					const auto width = std::max(0, row->width() - left);
-					const auto x = rtl ? 0 : left;
+					const auto width = std::max(0, row->width() - left - 24);
+					const auto x = rtl ? 24 : left;
 					const auto align = rtl ? Qt::AlignRight : Qt::AlignLeft;
 					const auto title = st::semiboldFont->elided(peer->name(), width);
 					const auto type = peer->isBroadcast()
@@ -162,9 +165,76 @@ void ShowAdministratedChats(not_null<SessionController*> controller) {
 				}, row->lifetime());
 				controller->session().downloaderTaskFinished()
 				| rpl::on_next([=] { row->update(); }, row->lifetime());
-				button->setClickedCallback([=] {
+				const auto details = group->add(
+					object_ptr<Ui::SlideWrap<Ui::VerticalLayout>>(
+						group,
+						object_ptr<Ui::VerticalLayout>(group),
+						style::margins(st::adminListPhoto + st::adminListGap, 0, 0, 12)));
+				details->toggle(false, anim::type::instant);
+				const auto content = details->entity();
+				const auto summary = content->add(
+					object_ptr<Ui::FlatLabel>(content, QString()),
+					style::margins(0, 0, 0, 8));
+				const auto open = content->add(object_ptr<Ui::RoundButton>(
+					content,
+					peer->isBroadcast()
+						? tr::lng_context_open_channel()
+						: tr::lng_context_open_group(),
+					st::defaultActiveButton), style::al_left);
+				open->setClickedCallback([=] {
 					box->closeBox();
 					controller->showPeerHistory(peer);
+				});
+				const auto updateSummary = [=] {
+					auto lines = QStringList();
+					if (const auto channel = peer->asChannel()) {
+						if (channel->membersCountKnown()) {
+							lines.push_back(peer->isBroadcast()
+								? tr::lng_chat_status_subscribers(tr::now, lt_count_decimal, channel->membersCount())
+								: tr::lng_chat_status_members(tr::now, lt_count_decimal, channel->membersCount()));
+						}
+					} else if (const auto chat = peer->asChat()) {
+						if (chat->count > 0) {
+							lines.push_back(tr::lng_chat_status_members(tr::now, lt_count_decimal, chat->count));
+						}
+					}
+					const auto about = peer->about().simplified();
+					if (!about.isEmpty()) {
+						lines.push_back(about.size() > 240
+							? about.left(240) + u"\u2026"_q
+							: about);
+					}
+					summary->setText(lines.join(u'\n'));
+					summary->setVisible(!lines.isEmpty());
+				};
+				updateSummary();
+				controller->session().changes().peerUpdates(
+					peer,
+					Data::PeerUpdate::Flag::About
+						| Data::PeerUpdate::Flag::Members
+						| Data::PeerUpdate::Flag::FullInfo
+				) | rpl::on_next([=] { updateSummary(); }, group->lifetime());
+				row->paintRequest() | rpl::on_next([=] {
+					auto p = QPainter(row);
+					p.setRenderHint(QPainter::Antialiasing);
+					auto pen = QPen(st::windowSubTextFg->c);
+					pen.setWidthF(1.5);
+					pen.setCapStyle(Qt::RoundCap);
+					p.setPen(pen);
+					const auto x = style::RightToLeft() ? 10 : row->width() - 10;
+					const auto y = row->height() / 2;
+					p.drawLine(x - 4, y, x + 4, y);
+					if (!details->toggled()) {
+						p.drawLine(x, y - 4, x, y + 4);
+					}
+				}, row->lifetime());
+				button->setClickedCallback([=] {
+					const auto expanded = !details->toggled();
+					details->toggle(expanded, anim::type::normal);
+					row->update();
+					if (expanded) {
+						controller->session().api().requestFullPeer(peer);
+					}
 				});
 			}
 		};
