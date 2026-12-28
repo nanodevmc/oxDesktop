@@ -522,28 +522,30 @@ void AddAppearanceGroup(
 		.st = &st::settingsButtonNoIcon,
 		.onClick = [expanded] { *expanded = !expanded->current(); },
 	});
-	const auto indicator = Ui::CreateChild<Ui::RpWidget>(button);
-	indicator->setAttribute(Qt::WA_TransparentForMouseEvents);
-	indicator->resize(16, 16);
-	button->widthValue() | rpl::on_next([=](int) {
-		indicator->moveToRight(st::settingsButtonNoIcon.padding.right(),
-			(button->height() - indicator->height()) / 2);
-	}, indicator->lifetime());
-	expanded->value() | rpl::on_next([=](bool) {
-		indicator->update();
-	}, indicator->lifetime());
-	indicator->paintRequest() | rpl::on_next([=] {
-		auto p = QPainter(indicator);
-		auto hq = PainterHighQualityEnabler(p);
-		auto pen = QPen(st::windowSubTextFg->c, 1.5);
-		pen.setCapStyle(Qt::RoundCap);
-		p.setPen(pen);
-		p.drawLine(QPointF(3, 8), QPointF(13, 8));
-		if (!expanded->current()) {
-			p.drawLine(QPointF(8, 3), QPointF(8, 13));
-		}
-	}, indicator->lifetime());
-	indicator->show();
+	if (button) {
+		const auto indicator = Ui::CreateChild<Ui::RpWidget>(button);
+		indicator->setAttribute(Qt::WA_TransparentForMouseEvents);
+		indicator->resize(16, 16);
+		button->widthValue() | rpl::on_next([=](int) {
+			indicator->moveToRight(st::settingsButtonNoIcon.padding.right(),
+				(button->height() - indicator->height()) / 2);
+		}, indicator->lifetime());
+		expanded->value() | rpl::on_next([=](bool) {
+			indicator->update();
+		}, indicator->lifetime());
+		indicator->paintRequest() | rpl::on_next([=] {
+			auto p = QPainter(indicator);
+			auto hq = PainterHighQualityEnabler(p);
+			auto pen = QPen(st::windowSubTextFg->c, 1.5);
+			pen.setCapStyle(Qt::RoundCap);
+			p.setPen(pen);
+			p.drawLine(QPointF(3, 8), QPointF(13, 8));
+			if (!expanded->current()) {
+				p.drawLine(QPointF(8, 3), QPointF(8, 13));
+			}
+		}, indicator->lifetime());
+		indicator->show();
+	}
 	builder.scope(std::move(contents), expanded->value());
 }
 
