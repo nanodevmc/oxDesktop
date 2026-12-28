@@ -271,14 +271,23 @@ class WorkerProcess:
             finally:
                 if self._windows_reader_stop is not None:
                     self._windows_reader_stop.set()
-                for stream in (self.process.stdin, self.process.stdout):
-                    try:
-                        stream.close()
-                    except OSError:
-                        pass
                 close_resources = getattr(self.process, "close", None)
-                if close_resources is not None:
-                    close_resources()
+                if os.name == "nt" and close_resources is not None:
+                    try:
+                        # Native cleanup terminates the worker before closing
+                        # pipes, including when termination above failed.
+                        close_resources()
+                    except Exception:
+                        self._closed = False
+                        raise
+                else:
+                    for stream in (self.process.stdin, self.process.stdout):
+                        try:
+                            stream.close()
+                        except OSError:
+                            pass
+                    if close_resources is not None:
+                        close_resources()
                 for descriptor in (self._wake_read, self._wake_write):
                     if descriptor is not None:
                         try:
