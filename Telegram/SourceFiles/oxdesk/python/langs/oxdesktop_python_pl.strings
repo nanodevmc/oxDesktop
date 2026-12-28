@@ -29,3 +29,9 @@
 "ox_py_worker_timeout" = "Izolowany proces wtyczki nie był gotowy na czas.";
 "ox_py_worker_failed" = "Izolowany proces wtyczki zakończył się błędem. Szczegóły w dzienniku.";
 "ox_py_worker_cleanup_failed" = "Nie udało się zamknąć izolowanego procesu wtyczki. Szczegóły w dzienniku.";
+"ox_py_sandbox_inproc_title" = "Wtyczka bez izolacji";
+"ox_py_sandbox_inproc_text" = "Wtyczka „{name}” nie pochodzi z zaufanego źródła i nie może działać w izolacji. W kliencie będzie miała dostęp do danych Twojego konta i plików. Uruchomić mimo to?";
+"ox_py_sandbox_deps_title" = "Instalacja zależności wtyczki";
+"ox_py_sandbox_deps_text" = "Wtyczka „{name}” chce pobrać i zainstalować te pakiety z PyPI: {target}. Zainstalować?";
+"ox_py_sandbox_consent_allow" = "Zezwól";
+"ox_py_consent_waiting" = "Czeka na Twoją zgodę (zobacz okno)";

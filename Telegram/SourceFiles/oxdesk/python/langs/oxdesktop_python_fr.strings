@@ -29,3 +29,9 @@
 "ox_py_worker_timeout" = "Le processus isolé du plugin n’a pas démarré à temps.";
 "ox_py_worker_failed" = "Le processus isolé du plugin a échoué. Consultez le journal.";
 "ox_py_worker_cleanup_failed" = "Impossible de fermer le processus isolé du plugin. Consultez le journal.";
+"ox_py_sandbox_inproc_title" = "Plugin sans isolation";
+"ox_py_sandbox_inproc_text" = "Le plugin « {name} » ne provient pas d’une source de confiance et ne peut pas s’exécuter isolé. Dans le client, il pourra accéder aux données de votre compte et à vos fichiers. L’exécuter quand même ?";
+"ox_py_sandbox_deps_title" = "Installer les dépendances du plugin";
+"ox_py_sandbox_deps_text" = "Le plugin « {name} » veut télécharger et installer ces paquets depuis PyPI : {target}. Les installer ?";
+"ox_py_sandbox_consent_allow" = "Autoriser";
+"ox_py_consent_waiting" = "En attente de votre autorisation (voir la boîte de dialogue)";

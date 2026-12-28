@@ -124,9 +124,76 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "window/window_lock_widgets.h"
 #include "window/window_session_controller.h"
 
+#include <QtCore/QRegularExpression>
 #include <cstring>
 
 namespace {
+
+// "@123456789" in an outgoing message becomes a mention of that user when the
+// client knows them (so people without a username can be mentioned, for
+// example in groups with hidden members). Unknown ids stay plain text.
+void ResolveMentionIds(
+		not_null<Main::Session*> session,
+		TextWithTags &text) {
+	if (!text.text.contains('@')) {
+		return;
+	}
+	static const auto kMention = QRegularExpression(
+		u"(?<![\\w@/.])@(\\d{5,15})(?!\\w)"_q);
+	struct Found {
+		int start = 0;
+		int length = 0;
+		UserData *user = nullptr;
+	};
+	auto found = std::vector<Found>();
+	auto from = 0;
+	while (true) {
+		const auto match = kMention.match(text.text, from);
+		if (!match.hasMatch()) {
+			break;
+		}
+		from = match.capturedEnd();
+		const auto start = int(match.capturedStart());
+		const auto length = int(match.capturedLength());
+		const auto overlaps = ranges::any_of(text.tags, [&](const auto &tag) {
+			return tag.offset < start + length
+				&& tag.offset + tag.length > start;
+		});
+		if (overlaps) {
+			continue;
+		}
+		const auto id = match.captured(1).toULongLong();
+		const auto user = session->data().userLoaded(UserId(id));
+		if (user && !user->isInaccessible()
+			&& (user->accessHash() || user->isSelf())) {
+			found.push_back({ start, length, user });
+		}
+	}
+	for (const auto &item : ranges::views::reverse(found)) {
+		const auto name = item.user->name();
+		if (name.isEmpty()) {
+			continue;
+		}
+		const auto delta = int(name.size()) - item.length;
+		text.text.replace(item.start, item.length, name);
+		for (auto &tag : text.tags) {
+			if (tag.offset >= item.start + item.length) {
+				tag.offset += delta;
+			}
+		}
+		text.tags.push_back({
+			item.start,
+			int(name.size()),
+			PrepareMentionTag(item.user),
+		});
+	}
+	if (!found.empty()) {
+		std::sort(
+			text.tags.begin(),
+			text.tags.end(),
+			[](const auto &a, const auto &b) { return a.offset < b.offset; });
+	}
+}
 
 [[nodiscard]] MTPusers_UserFull PluginUserFull(
 		not_null<UserData*> user,
@@ -5257,6 +5324,9 @@ void ApiWrap::sendMessage(
 		std::optional<MsgId> localMessageId,
 		Fn<void(bool)> finished,
 		bool commandOnly) {
+	if (!commandOnly) {
+		ResolveMentionIds(&session(), message.textWithTags);
+	}
 	if (!Extera::Plugins::Bypassing()
 		&& !message.textWithTags.text.isEmpty()) {
 		const auto hook = Extera::Plugins::OnSendMessage(
