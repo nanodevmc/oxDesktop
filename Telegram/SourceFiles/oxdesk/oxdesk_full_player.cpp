@@ -1149,14 +1149,19 @@ void View::paintEvent(QPaintEvent *e) {
 					scaled.height()),
 				_cover);
 			p.restore();
-			const auto center = buttonCenter(Button::SaveCover);
-			p.setPen(Qt::NoPen);
-			p.setBrush(QColor(0, 0, 0, (_over == Button::SaveCover) ? 190 : 130));
-			p.drawEllipse(center, S(16), S(16));
-			st::menuIconSaveImage.paintInCenter(
-				p,
-				QRect(center.x() - S(16), center.y() - S(16), S(32), S(32)),
-				Qt::white);
+			// Only while the cover is hovered: a permanent dark dot on
+			// every album art looked heavy.
+			if (_over == Button::Cover || _over == Button::SaveCover) {
+				const auto center = buttonCenter(Button::SaveCover);
+				p.setRenderHint(QPainter::Antialiasing);
+				p.setPen(Qt::NoPen);
+				p.setBrush(QColor(0, 0, 0, (_over == Button::SaveCover) ? 200 : 150));
+				p.drawEllipse(center, S(16), S(16));
+				st::menuIconSaveImage.paintInCenter(
+					p,
+					QRect(center.x() - S(16), center.y() - S(16), S(32), S(32)),
+					Qt::white);
+			}
 		} else {
 			p.fillPath(path, QColor(255, 255, 255, 28));
 			p.setPen(QColor(255, 255, 255, 150));

@@ -8,6 +8,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "window/window_main_menu_helpers.h"
 
 #include "apiwrap.h"
+#include "boxes/peer_list_box.h"
 #include "base/platform/base_platform_info.h"
 #include "base/flat_set.h"
 #include "data/data_channel.h"
@@ -44,83 +45,131 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 
 namespace Window {
 
-void ShowAdministratedChats(not_null<SessionController*> controller) {
-	controller->show(Box([=](not_null<Ui::GenericBox*> box) {
-		box->setTitle(tr::lng_manage_peer_administrators());
-		box->addButton(tr::lng_close(), [=] { box->closeBox(); });
-		const auto seen = box->lifetime().make_state<base::flat_set<PeerId>>();
-		const auto &data = controller->session().data();
-		const auto empty = box->addRow(object_ptr<Ui::RpWidget>(box));
-		empty->resize(0, st::defaultPeerListItem.height);
-		empty->hide();
-		empty->paintRequest() | rpl::on_next([=] {
-			auto p = QPainter(empty);
-			p.setPen(st::windowSubTextFg);
-			p.drawText(empty->rect(), Qt::AlignCenter,
-				tr::lng_oxd_no_administered_chats(tr::now));
-		}, empty->lifetime());
-		const auto refresh = [=, &data] {
-			auto peers = std::vector<not_null<PeerData*>>();
-			const auto add = [&](not_null<PeerData*> peer) {
-				peer = peer->migrateToOrMe();
-				const auto chat = peer->asChat();
-				const auto channel = peer->asChannel();
-				const auto admin = chat
-					? (chat->amIn() && (chat->amCreator() || chat->hasAdminRights()))
-					: (channel && channel->amIn()
-						&& (channel->amCreator() || channel->hasAdminRights()));
-				if (admin && seen->emplace(peer->id).second) {
-					peers.push_back(peer);
-				}
-			};
-			data.enumerateGroups(add);
-			data.enumerateBroadcasts([&](not_null<ChannelData*> channel) {
-				add(channel);
-			});
-			ranges::sort(peers, [](auto a, auto b) {
-				return QString::localeAwareCompare(a->name(), b->name()) < 0;
-			});
-			for (const auto peer : peers) {
-				const auto row = box->addRow(object_ptr<Ui::RpWidget>(box));
-				row->resize(0, st::defaultPeerListItem.height);
-				row->paintRequest() | rpl::on_next([=] {
-					auto p = QPainter(row);
-					p.setFont(st::semiboldFont);
-					p.setPen(st::windowFg);
-					const auto text = QFontMetrics(p.font()).elidedText(
-						peer->name(), Qt::ElideRight, row->width());
-					p.drawText(row->rect(), Qt::AlignVCenter | Qt::AlignLeft, text);
-				}, row->lifetime());
-				const auto button = Ui::CreateChild<Ui::AbstractButton>(row);
-				row->sizeValue() | rpl::on_next([=](QSize size) {
-					button->setGeometry(QRect(QPoint(), size));
-				}, button->lifetime());
-				button->setClickedCallback([=] {
-					box->closeBox();
-					controller->showPeerHistory(peer);
-				});
-			}
-			const auto archive = data.folderLoaded(Data::Folder::kId);
-			empty->setVisible(seen->empty() && data.chatsList()->loaded()
-				&& (!archive || data.chatsList(archive)->loaded()));
-		};
-		const auto requestArchive = [=, &data] {
-			if (const auto archive = data.folderLoaded(Data::Folder::kId)) {
-				if (!data.chatsList(archive)->loaded()) {
-					controller->session().api().requestDialogs(archive);
-				}
-			}
-		};
-		data.chatsListChanges() | rpl::on_next([=](Data::Folder*) {
+namespace {
+
+class AdministeredController final : public PeerListController {
+public:
+	explicit AdministeredController(not_null<SessionController*> controller)
+	: _controller(controller) {
+	}
+
+	void setCloseBox(Fn<void()> closeBox) {
+		_closeBox = std::move(closeBox);
+	}
+
+	Main::Session &session() const override {
+		return _controller->session();
+	}
+
+	void prepare() override {
+		const auto &data = _controller->session().data();
+		data.chatsListChanges(
+		) | rpl::on_next([=](Data::Folder*) {
 			refresh();
 			requestArchive();
-		}, box->lifetime());
-		data.chatsListLoadedEvents() | rpl::on_next([=](Data::Folder*) {
+		}, lifetime());
+		data.chatsListLoadedEvents(
+		) | rpl::on_next([=](Data::Folder*) {
 			refresh();
-		}, box->lifetime());
+		}, lifetime());
 		refresh();
 		requestArchive();
-	}));
+	}
+
+	void rowClicked(not_null<PeerListRow*> row) override {
+		const auto peer = row->peer();
+		const auto controller = _controller;
+		if (_closeBox) {
+			_closeBox();
+		}
+		controller->showPeerHistory(peer);
+	}
+
+private:
+	[[nodiscard]] static bool IsAdministrator(not_null<PeerData*> peer) {
+		if (const auto chat = peer->asChat()) {
+			return chat->amIn()
+				&& (chat->amCreator() || chat->hasAdminRights());
+		} else if (const auto channel = peer->asChannel()) {
+			return channel->amIn()
+				&& (channel->amCreator() || channel->hasAdminRights());
+		}
+		return false;
+	}
+
+	void add(not_null<PeerData*> peer) {
+		peer = peer->migrateToOrMe();
+		if (!IsAdministrator(peer)
+			|| delegate()->peerListFindRow(peer->id.value)) {
+			return;
+		}
+		auto row = std::make_unique<PeerListRow>(peer);
+		const auto owner = peer->isChat()
+			? peer->asChat()->amCreator()
+			: (peer->isChannel() && peer->asChannel()->amCreator());
+		const auto kind = peer->isBroadcast()
+			? tr::lng_channel_status(tr::now)
+			: tr::lng_group_status(tr::now);
+		row->setCustomStatus(u"%1 \u00B7 %2"_q.arg(
+			owner
+				? tr::lng_owner_badge(tr::now)
+				: tr::lng_admin_badge(tr::now),
+			kind));
+		delegate()->peerListAppendRow(std::move(row));
+	}
+
+	void refresh() {
+		const auto &data = _controller->session().data();
+		data.enumerateGroups([&](not_null<PeerData*> peer) {
+			add(peer);
+		});
+		data.enumerateBroadcasts([&](not_null<ChannelData*> channel) {
+			add(channel);
+		});
+		delegate()->peerListSortRows([](
+				const PeerListRow &a,
+				const PeerListRow &b) {
+			return QString::localeAwareCompare(
+				a.peer()->name(),
+				b.peer()->name()) < 0;
+		});
+		delegate()->peerListRefreshRows();
+		const auto archive = data.folderLoaded(Data::Folder::kId);
+		const auto loaded = data.chatsList()->loaded()
+			&& (!archive || data.chatsList(archive)->loaded());
+		if (loaded && !delegate()->peerListFullRowsCount()) {
+			setDescriptionText(tr::lng_oxd_no_administered_chats(tr::now));
+		} else {
+			setDescriptionText(QString());
+		}
+	}
+
+	void requestArchive() {
+		const auto &data = _controller->session().data();
+		if (const auto archive = data.folderLoaded(Data::Folder::kId)) {
+			if (!data.chatsList(archive)->loaded()) {
+				_controller->session().api().requestDialogs(archive);
+			}
+		}
+	}
+
+	const not_null<SessionController*> _controller;
+	Fn<void()> _closeBox;
+
+};
+
+} // namespace
+
+void ShowAdministratedChats(not_null<SessionController*> controller) {
+	auto owned = std::make_unique<AdministeredController>(controller);
+	const auto raw = owned.get();
+	auto initBox = [=](not_null<PeerListBox*> box) {
+		raw->setCloseBox(crl::guard(box, [=] { box->closeBox(); }));
+		box->setTitle(tr::lng_manage_peer_administrators());
+		box->addButton(tr::lng_close(), [=] { box->closeBox(); });
+	};
+	controller->show(
+		Box<PeerListBox>(std::move(owned), std::move(initBox)));
 }
 
 [[nodiscard]] not_null<Ui::FlatLabel*> AddVersionLabel(
