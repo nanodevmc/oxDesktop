@@ -713,6 +713,13 @@ def _install_one(spec: str, depth: int = 0, transaction=None):
             _failed[name] = f"no compatible wheel for {name}"
             raise RuntimeError(_failed[name])
         wheel = files[0]
+        print(
+            "[requirements] installing %s %s (%s) sha256=%s" % (
+                name,
+                info.get("info", {}).get("version", "?"),
+                wheel.get("filename", "?"),
+                (wheel.get("digests") or {}).get("sha256", "?")),
+            file=sys.stderr)
         wheel_file = _download_wheel(
             wheel["url"], (wheel.get("digests") or {}).get("sha256"))
         try:
