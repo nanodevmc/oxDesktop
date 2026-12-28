@@ -1350,7 +1350,7 @@ def _deactivate(record):
     return worker_still_stopping
 
 
-def load_all():
+def load_all(defer=False):
     import oxd_elyx
     for name in sorted(os.listdir(PLUGINS_DIR)) if os.path.isdir(PLUGINS_DIR) else []:
         if (not name.lower().endswith((".plugin", ".py"))
@@ -1365,19 +1365,37 @@ def load_all():
         record = Record(path, meta)
         _records[record.id] = record
     _install_plugin_importer()
-    for record in list(_records.values()):
-        if not is_enabled(record.id):
+    _pending_activation[:] = [r.id for r in _records.values()]
+    if not defer:
+        while _activate_next():
+            pass
+
+
+# Plugins still waiting for activation when the client starts them one by one
+# (the UI thread gets to repaint between two plugins).
+_pending_activation = []
+
+
+def _activate_next():
+    """Activate one pending plugin. Returns how many are still waiting."""
+    while _pending_activation:
+        record = _records.get(_pending_activation.pop(0))
+        if record is None or not is_enabled(record.id):
+            continue
+        if record.instance is not None or record.worker is not None or record.library:
             continue
         if _safe_mode:
             record.error = "OXD_PLUGIN_SAFE_MODE"
-        else:
-            started = time.monotonic()
-            _activate(record)
-            took = time.monotonic() - started
-            if took >= 1.0:
-                # Plugins load on the UI thread: name the slow ones so a
-                # "blocked the interface" report points at the culprit.
-                log("plugin %s took %.1f s to load" % (record.id, took))
+            continue
+        started = time.monotonic()
+        _activate(record)
+        took = time.monotonic() - started
+        if took >= 1.0:
+            # Name the slow ones so a "blocked the interface" report points
+            # at the culprit.
+            log("plugin %s took %.1f s to load" % (record.id, took))
+        break
+    return len(_pending_activation)
 
 
 # Dispatch
@@ -2493,7 +2511,7 @@ def _init(args):
             interactive=bool(args.get("sandbox_prompts", True)),
             language=args.get("lang"))
         sys.modules.pop("oxd_sandbox", None)
-    load_all()
+    load_all(defer=bool(args.get("deferred")))
     return [r.info() for r in _records.values()]
 
 
@@ -2610,6 +2628,7 @@ _METHODS = {
     "sdk_update_check": lambda args: __import__("sdk_bootstrap").request_check(),
     "sdk_update_install": lambda args: __import__("sdk_bootstrap").request_install(),
     "init": _init,
+    "activate_next": lambda args: {"remaining": _activate_next()},
     "shutdown": _shutdown,
     "reload": _reload,
     "refresh": _refresh,
