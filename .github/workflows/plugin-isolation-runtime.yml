@@ -157,4 +157,5 @@ jobs:
         shell: pwsh
         run: |
           whoami /groups | Select-String -Pattern 'Mandatory Label|Administrators'
-          python tools/plugin_isolation_tests/harness.py app Telegram/SourceFiles/oxdesk/python
+          python tools/plugin_isolation_tests/run_windows_unprivileged.py tools/plugin_isolation_tests/harness.py app Telegram/SourceFiles/oxdesk/python
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
