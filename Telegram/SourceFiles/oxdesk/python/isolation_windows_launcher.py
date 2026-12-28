@@ -297,6 +297,7 @@ def _reject_reparse(kernel32, path):
 def _scan_tree(kernel32, root):
     """List a tree without descending into links/junctions or special files."""
     entries = []
+    total_bytes = 0
     pending = [root]
     while pending:
         directory = pending.pop()
@@ -315,6 +316,11 @@ def _scan_tree(kernel32, root):
                 elif not child.is_file(follow_symlinks=False):
                     raise WindowsIsolationUnavailable(
                         "worker runtime contains a non-regular file")
+                else:
+                    total_bytes += child.stat(follow_symlinks=False).st_size
+                    if total_bytes > _MAX_STAGED_BYTES:
+                        raise WindowsIsolationUnavailable(
+                            "private worker runtime exceeds staging limits")
                 if len(entries) > _MAX_STAGED_FILES:
                     raise WindowsIsolationUnavailable("private worker runtime has too many entries")
     return entries
@@ -462,6 +468,62 @@ def _current_user_sid_string(kernel32, advapi32):
         kernel32.CloseHandle(token)
 
 
+
+def _copy_bounded_runtime_file(kernel32, source, root, target, budget):
+    """Copy one opened regular file, accounting for every byte before writing."""
+    root_handle = kernel32.CreateFileW(
+        root, _FILE_READ_ATTRIBUTES, 1, None, _OPEN_EXISTING,
+        _FILE_FLAG_OPEN_REPARSE_POINT | _FILE_FLAG_BACKUP_SEMANTICS, None)
+    if root_handle == wintypes.HANDLE(-1).value:
+        raise _win_error("CreateFileW(runtime root)")
+    handle = None
+    try:
+        info = _ByHandleFileInformation()
+        if not kernel32.GetFileInformationByHandle(root_handle, ctypes.byref(info)):
+            raise _win_error("GetFileInformationByHandle(runtime root)")
+        if not info.dwFileAttributes & _FILE_ATTRIBUTE_DIRECTORY or info.dwFileAttributes & _FILE_ATTRIBUTE_REPARSE_POINT:
+            raise WindowsIsolationUnavailable("runtime root is not a real directory")
+        canonical_root = _final_path(kernel32, root_handle)
+        handle = kernel32.CreateFileW(
+            source, 0x80000000, 1, None, _OPEN_EXISTING,
+            _FILE_FLAG_OPEN_REPARSE_POINT | _FILE_FLAG_SEQUENTIAL_SCAN, None)
+        if handle == wintypes.HANDLE(-1).value:
+            handle = None
+            raise _win_error("CreateFileW(runtime source)")
+        info = _ByHandleFileInformation()
+        if not kernel32.GetFileInformationByHandle(handle, ctypes.byref(info)):
+            raise _win_error("GetFileInformationByHandle(runtime source)")
+        if info.dwFileAttributes & (_FILE_ATTRIBUTE_DIRECTORY | _FILE_ATTRIBUTE_REPARSE_POINT):
+            raise WindowsIsolationUnavailable("runtime source is not a regular file")
+        if not _final_path(kernel32, handle).startswith(canonical_root.rstrip("\\") + "\\"):
+            raise WindowsIsolationUnavailable("runtime source resolves outside the client directory")
+        size = (info.nFileSizeHigh << 32) | info.nFileSizeLow
+        if size > budget[0] or budget[1] < 1:
+            raise WindowsIsolationUnavailable("private worker runtime exceeds staging limits")
+        import msvcrt
+        fd = msvcrt.open_osfhandle(int(handle), os.O_RDONLY | os.O_BINARY)
+        handle = None
+        try:
+            with open(target, "xb") as output:
+                remaining = size
+                while remaining:
+                    chunk = os.read(fd, min(1024 * 1024, remaining))
+                    if not chunk:
+                        raise WindowsIsolationUnavailable("runtime file changed while copying")
+                    output.write(chunk)
+                    budget[0] -= len(chunk)
+                    remaining -= len(chunk)
+                if os.read(fd, 1):
+                    raise WindowsIsolationUnavailable("runtime file changed while copying")
+            budget[1] -= 1
+        finally:
+            os.close(fd)
+    finally:
+        if handle:
+            kernel32.CloseHandle(handle)
+        kernel32.CloseHandle(root_handle)
+
+
 def _stage_runtime(app_exe, plugin_source, appcontainer_sid, kernel32, advapi32):
     app_exe = os.path.realpath(app_exe)
     app_dir = os.path.dirname(app_exe)
@@ -504,14 +566,23 @@ def _stage_runtime(app_exe, plugin_source, appcontainer_sid, kernel32, advapi32)
         _reject_reparse_ancestors(kernel32, long_stage)
         stage = long_stage
         staged_exe = os.path.join(stage, os.path.basename(app_exe))
-        shutil.copy2(app_exe, staged_exe, follow_symlinks=False)
+        budget = [_MAX_STAGED_BYTES, _MAX_STAGED_FILES]
+        _copy_bounded_runtime_file(kernel32, app_exe, app_dir, staged_exe, budget)
         for name in os.listdir(app_dir):
             path = os.path.join(app_dir, name)
             if name.lower().endswith(".dll"):
-                _reject_reparse(kernel32, path)
-                if os.path.isfile(path):
-                    shutil.copy2(path, os.path.join(stage, name), follow_symlinks=False)
-        shutil.copytree(source_python, os.path.join(stage, "python"), symlinks=True)
+                _copy_bounded_runtime_file(
+                    kernel32, path, app_dir, os.path.join(stage, name), budget)
+        python_stage = os.path.join(stage, "python")
+        os.mkdir(python_stage)
+        for source in source_entries[1:]:
+            relative = os.path.relpath(source, source_python)
+            target = os.path.join(python_stage, relative)
+            if _file_attributes(kernel32, source) & _FILE_ATTRIBUTE_DIRECTORY:
+                os.makedirs(target, exist_ok=True)
+            else:
+                os.makedirs(os.path.dirname(target), exist_ok=True)
+                _copy_bounded_runtime_file(kernel32, source, app_dir, target, budget)
         worker_dir = os.path.join(stage, "python", "extera")
         if not os.path.isfile(os.path.join(worker_dir, "isolated_plugin_worker.py")):
             raise WindowsIsolationUnavailable("staged Python worker module is missing")
