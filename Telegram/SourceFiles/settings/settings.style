@@ -1194,14 +1194,14 @@ exteraPlayerBox: Box(defaultBox) {
 	buttonPadding: margins(0px, 0px, 0px, 0px);
 	buttonHeight: 0px;
 }
-exteraCategoryGridPadding: margins(14px, 10px, 14px, 6px);
-exteraCategoryCardHeight: 72px;
-exteraCategoryCardSkip: 8px;
+exteraCategoryGridPadding: margins(10px, 8px, 10px, 4px);
+exteraCategoryCardHeight: 56px;
+exteraCategoryCardSkip: 6px;
 exteraCategoryCardRadius: 12px;
-exteraCategoryCardPadding: 14px;
-exteraCategoryTileSize: 38px;
+exteraCategoryCardPadding: 10px;
+exteraCategoryTileSize: 32px;
 exteraCategoryTileRadius: 10px;
-exteraCategoryTitleSkip: 12px;
+exteraCategoryTitleSkip: 8px;
 exteraCategoryAboutSkip: 2px;
 exteraCategoryAboutFont: font(12px);
 
