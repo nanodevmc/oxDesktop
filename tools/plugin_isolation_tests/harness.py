@@ -545,7 +545,8 @@ def check_compat(plugin_root):
             if "] ALLOWED " in line or line.startswith("ALLOWED"):
                 failures.append("compat: forbidden action succeeded: " + line)
         expect("hooks", worker.hooks, {"send": True, "updates": True, "settings": True, "tags": True,
-                                       "tag_names": False,
+                                       "tag_names": False, "update_batches": False,
+                                       "pre_request": False, "post_request": False, "requests": [],
                                        "input": [["ChatActivityEnterView", "setFieldText"]]})
         expect("saved-tag-rename", worker.call_event("saved_tag_rename", {
             "kind": "emoji", "value": "⭐", "title": "Star"}, 5),
