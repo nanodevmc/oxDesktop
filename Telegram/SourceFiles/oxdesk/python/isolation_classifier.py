@@ -1,20 +1,14 @@
-"""Decide whether an ordinary plugin can run in the isolated worker.
+"""Check whether a plugin fits the restricted worker API.
 
-The worker serves only the API subset in isolated_compat.py. A plugin is
-isolated automatically when static analysis finds nothing outside that
-subset; otherwise it keeps running in-process and the UI marks it as not
-isolated, listing why. The check is conservative: anything unknown (an
-import, an attribute of a client module, a request hook) keeps the plugin
-in-process rather than isolating a plugin that would then break.
-
-This is a compatibility check, not a security decision: code in the worker
-is contained by the OS policy whatever it does.
+Unknown APIs are rejected. Compatibility analysis is not the security
+boundary; the worker's operating-system restrictions provide containment.
 """
 
 import ast
 import io
 import importlib.util
 import os
+import re
 import zipfile
 
 
@@ -79,7 +73,9 @@ _MODULE_ATTRS = {
     "client_utils": frozenset((
         "send_message", "send_text", "run_on_queue", "get_selected_account", "get_user_config",
         "get_last_fragment", "get_current_fragment",
-        "show_info_bulletin", "show_error_bulletin",
+        "show_info_bulletin", "show_error_bulletin", "list_dialogs",
+        "get_public_user", "get_public_chat",
+        "get_message", "edit_message", "delete_message",
     )),
 }
 
@@ -92,26 +88,35 @@ _FORBIDDEN_NAMES = frozenset((
     "get_send_messages_helper", "get_notification_center",
 ))
 
-_FORBIDDEN_METHODS = frozenset((
-    "pre_request_hook", "post_request_hook", "on_updates_hook",
-))
-
-_UPDATE_HOOKS = frozenset(("updateNewMessage", "TL_updateNewMessage", "on_send_message_hook"))
+_FORBIDDEN_METHODS = frozenset()
+_HOOK_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_.]{0,127}\Z")
 
 MAX_SOURCE = 2 * 1024 * 1024
 MAX_ARCHIVE = 16 * 1024 * 1024
 
 
-def _module_allowed(name):
-    return name in _STDLIB or name in _SDK or name in _MODULE_ATTRS
+def _module_allowed(name, extra=()):
+    return (name in _STDLIB or name in _SDK or name in _MODULE_ATTRS
+            or name.partition(".")[0] in extra)
 
 
-def check(source, meta=None):
+def _dependency_modules(requirements):
+    from package_names import imports_for_distribution
+    from requirements_installer import _requirements_sequence, _requirement_details
+    modules = set()
+    for spec in _requirements_sequence(requirements):
+        name, _, _, _ = _requirement_details(spec)
+        if name:
+            modules.update(module for module in imports_for_distribution(name)
+                           if module.isidentifier())
+    return modules
+
+
+def check(source, meta=None, *, local_modules=(), require_plugin=True):
     """Return (compatible, reasons) for a plugin's source text."""
     meta = meta or {}
     reasons = []
-    if meta.get("requirements"):
-        reasons.append("external requirements")
+    extra = set(local_modules) | _dependency_modules(meta.get("requirements"))
     if isinstance(source, bytes):
         try:
             source = importlib.util.decode_source(source)
@@ -134,14 +139,18 @@ def check(source, meta=None):
     for node in ast.walk(tree):
         if isinstance(node, ast.Import):
             for alias in node.names:
-                if not _module_allowed(alias.name):
+                if not _module_allowed(alias.name, extra):
                     reasons.append("import " + alias.name)
                 elif alias.name in _MODULE_ATTRS:
                     imported[alias.asname or alias.name] = alias.name
         elif isinstance(node, ast.ImportFrom):
             module = node.module or ""
-            if node.level or not _module_allowed(module):
-                reasons.append("import from " + ("." * node.level) + module)
+            if node.level:
+                if not local_modules:
+                    reasons.append("import from " + ("." * node.level) + module)
+                continue
+            if not _module_allowed(module, extra):
+                reasons.append("import from " + module)
                 continue
             allowed = _MODULE_ATTRS.get(module)
             for alias in node.names:
@@ -178,14 +187,14 @@ def check(source, meta=None):
             if name == "add_hook":
                 literal = (node.args and isinstance(node.args[0], ast.Constant)
                            and isinstance(node.args[0].value, str))
-                if not literal or node.args[0].value not in _UPDATE_HOOKS:
+                if not literal or not _HOOK_NAME.fullmatch(node.args[0].value):
                     reasons.append("request hook")
             elif isinstance(func, ast.Name) and name in ("eval", "exec", "compile"):
-                # Dynamic code may use any API; keep it in-process.
+                # Dynamic code may use APIs outside the worker subset.
                 reasons.append(name)
         elif isinstance(node, (ast.AsyncFunctionDef, ast.Await)):
             reasons.append("async code")
-    if not has_plugin_class:
+    if require_plugin and not has_plugin_class:
         reasons.append("no BasePlugin subclass")
     seen = []
     for reason in reasons:
@@ -269,34 +278,28 @@ def describe(reasons, tr):
 
 
 def archive_source(snapshot, layout):
-    """Read a self-contained archive entry without extracting files."""
-    if not isinstance(layout, dict) or not layout.get("main") or not layout.get("metainfo"):
-        raise ValueError("archive layout is unavailable")
-    if len(snapshot) > MAX_ARCHIVE:
-        raise ValueError("archive is too large")
-    try:
-        with zipfile.ZipFile(io.BytesIO(snapshot)) as archive:
-            entries = archive.infolist()
-            if len(entries) > 4096 or any(entry.flag_bits & 1 for entry in entries):
-                raise ValueError("archive entries are unsupported")
-            names = [entry.filename for entry in entries if not entry.is_dir()]
-            if len(names) != len(set(names)):
-                raise ValueError("archive contains duplicate entries")
-            allowed = {layout["main"], layout["metainfo"]}
-            refmaps = {"refmap.yaml", "refmap.yml", "refmap.json"}
-            if any(name not in allowed and os.path.basename(name).lower() not in refmaps
-                   for name in names):
-                raise ValueError("archive contains additional files")
-            entry = archive.getinfo(layout["main"])
-            if entry.file_size > MAX_SOURCE:
-                raise ValueError("source is too large")
-            with archive.open(entry) as source:
-                result = source.read(MAX_SOURCE + 1)
-            if len(result) > MAX_SOURCE:
-                raise ValueError("source is too large")
-            return result
-    except (OSError, KeyError, zipfile.BadZipFile, RuntimeError) as error:
-        raise ValueError("archive cannot be read") from error
+    """Return the entry source after validating the complete archive."""
+    from isolated_plugin_bundle import archive_files
+    entry, files = archive_files(snapshot, layout)
+    return files[entry]
+
+
+def check_archive(snapshot, layout, meta):
+    from isolated_plugin_bundle import archive_files
+    entry, files = archive_files(snapshot, layout)
+    modules = set()
+    for name in files:
+        if name.endswith(".py"):
+            parts = name.split("/")
+            modules.add(parts[0].removesuffix(".py"))
+            modules.add(parts[-1][:-3])
+    reasons = []
+    for name, source in files.items():
+        if name.lower().endswith(".py"):
+            _, issues = check(source, meta, local_modules=modules,
+                              require_plugin=(name == entry))
+            reasons.extend(issues)
+    return not reasons, list(dict.fromkeys(reasons))[:64]
 
 
 def check_file(path, meta=None):
@@ -306,7 +309,7 @@ def check_file(path, meta=None):
         with open(path, "rb") as handle:
             source = handle.read((MAX_ARCHIVE if archive else MAX_SOURCE) + 1)
         if archive:
-            source = archive_source(source, (meta.get("elyx") or {}).get("layout"))
+            return check_archive(source, (meta.get("elyx") or {}).get("layout"), meta)
     except OSError:
         return False, ["source cannot be read"]
     except ValueError as error:

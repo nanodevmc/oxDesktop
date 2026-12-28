@@ -22,11 +22,72 @@ import isolated_plugin_sdk
 MAX_CAPABILITIES = protocol.CAPABILITIES
 _IPC_STDOUT = sys.stdout
 _IPC_WRITE_LOCK = threading.Lock()
+PLUGIN_MODULE = "oxd_isolated_plugin"
 PLUGIN_ENTRY = (
     os.path.join(os.path.dirname(os.path.abspath(__file__)), "plugin.py")
     if sys.platform == "win32"
     else "/plugin/main.py"
 )
+
+
+def _prepare_plugin_entry():
+    """Resolve the broker-staged entry without allowing paths outside its tree."""
+    global PLUGIN_ENTRY, PLUGIN_MODULE
+    base = os.path.dirname(os.path.abspath(PLUGIN_ENTRY))
+    manifest = (os.path.join(base, "entry.json") if sys.platform == "win32"
+                else "/plugin/entry.json")
+    PLUGIN_MODULE = "oxd_isolated_plugin"
+    if not os.path.lexists(manifest):
+        return
+    if os.path.islink(manifest):
+        raise PermissionError("plugin entry manifest is a link")
+    import types
+    with open(manifest, "rb") as source:
+        raw = source.read(4097)
+    if len(raw) > 4096:
+        raise PermissionError("plugin entry manifest exceeds limit")
+    try:
+        data = protocol.decode_frame(raw + b"\n")
+    except protocol.ProtocolError as error:
+        raise PermissionError("invalid plugin entry manifest") from error
+    if (not isinstance(data, dict) or set(data) != {"entry", "packages"}
+            or not isinstance(data["entry"], str)
+            or not isinstance(data["packages"], bool)):
+        raise PermissionError("invalid plugin entry manifest")
+    entry = data["entry"]
+    parts = entry.split("/")
+    if (not entry or len(entry) > 512 or "\\" in entry or ":" in entry
+            or any(part in ("", ".", "..") for part in parts)
+            or not parts[-1].endswith(".py")):
+        raise PermissionError("invalid plugin entry path")
+    names = parts[:-1] + [parts[-1][:-3]]
+    if any(not name.isidentifier() for name in names):
+        raise PermissionError("plugin entry must be an importable Python module")
+    root = os.path.join(base, "plugin_tree") if sys.platform == "win32" else "/plugin/tree"
+    packages = os.path.join(base, "packages") if sys.platform == "win32" else "/plugin/packages"
+    def checked(path):
+        absolute = os.path.abspath(path)
+        if os.path.normcase(os.path.realpath(absolute)) != os.path.normcase(absolute):
+            raise PermissionError("plugin path contains a link")
+        return absolute
+    root = checked(root)
+    path = checked(os.path.join(root, *parts))
+    if os.path.commonpath((root, path)) != root or not os.path.isfile(path):
+        raise PermissionError("plugin entry is outside the staged tree")
+    if data["packages"]:
+        packages = checked(packages)
+        if not os.path.isdir(packages):
+            raise PermissionError("plugin packages directory is missing")
+        sys.path.append(packages)
+    # A private namespace permits relative imports without importing a host module.
+    namespace = types.ModuleType("oxd_isolated_tree")
+    namespace.__path__ = [root]
+    sys.modules[namespace.__name__] = namespace
+    sys.path.append(root)
+    PLUGIN_ENTRY = path
+    if names[-1] == "__init__":
+        names.pop()
+    PLUGIN_MODULE = ".".join(["oxd_isolated_tree", *names])
 
 
 def _read_frame():
@@ -329,6 +390,7 @@ def _verify_os_boundary():
             "/", "/proc", "/dev", "/tmp", "/usr", "/lib", "/lib64", "/bin",
             "/runtime", "/runtime/lib", "/runtime/python", "/runtime/python311",
             "/runtime/oxd-plugin-worker", "/plugin/main.py",
+            "/plugin", "/plugin/entry.json", "/plugin/tree", "/plugin/packages",
         }
         unapproved = set(mounts) - allowed_mounts
         if unapproved:
@@ -337,11 +399,20 @@ def _verify_os_boundary():
                 % ", ".join(sorted(unapproved)[:16]))
         required_mounts = {
             "/", "/proc", "/dev", "/tmp", "/runtime/oxd-plugin-worker",
-            "/runtime/python", "/plugin/main.py", "/runtime/python311",
+            "/runtime/python", "/runtime/python311",
         }
+        if "/plugin" in mounts:
+            required_mounts.add("/plugin")
+        elif "/plugin/entry.json" in mounts:
+            required_mounts.update(("/plugin/entry.json", "/plugin/tree"))
+        else:
+            required_mounts.add("/plugin/main.py")
         if not required_mounts.issubset(mounts):
             raise PermissionError("worker is missing a required isolated mount")
-        if mounts.get("/plugin/main.py", ([], "", []))[0].count("ro") != 1:
+        entry_mount = ("/plugin" if "/plugin" in mounts else
+                       "/plugin/entry.json" if "/plugin/entry.json" in mounts else
+                       "/plugin/main.py")
+        if "ro" not in mounts[entry_mount][0]:
             raise PermissionError("plugin entry point is not mounted read-only")
         if mounts.get("/runtime/oxd-plugin-worker", ([], "", []))[0].count("ro") != 1:
             raise PermissionError("worker executable is not mounted read-only")
@@ -413,7 +484,10 @@ def _validate_control(message):
 def _load_plugin(api):
     if not os.path.isfile(PLUGIN_ENTRY) or not PLUGIN_ENTRY.lower().endswith(".py"):
         raise ValueError("isolated API v1 supports a single .py entry point")
-    spec = importlib.util.spec_from_file_location("oxd_isolated_plugin", PLUGIN_ENTRY)
+    parent, _, _ = PLUGIN_MODULE.rpartition(".")
+    if parent:
+        importlib.import_module(parent)
+    spec = importlib.util.spec_from_file_location(PLUGIN_MODULE, PLUGIN_ENTRY)
     if spec is None or spec.loader is None:
         raise ImportError("cannot load isolated plugin entry point")
     module = importlib.util.module_from_spec(spec)
@@ -442,7 +516,7 @@ def _run_compat(plugin_id):
     sys.stdout = _PluginLogStream(isolated_plugin_sdk.api)
     sys.stderr = sys.stdout
     try:
-        isolated_compat.load(PLUGIN_ENTRY, plugin_id, transport)
+        isolated_compat.load(PLUGIN_ENTRY, plugin_id, transport, PLUGIN_MODULE)
     finally:
         sys.stdout.flush()
     hooks = isolated_compat.hooks()
@@ -497,6 +571,7 @@ def main(argv=None):
         if mode == "compat":
             import isolated_input_hooks
             isolated_input_hooks.set_language(init.get("language"))
+        _prepare_plugin_entry()
         transport = _Transport(plugin_id, capabilities)
         isolated_plugin_sdk._install_transport(transport)
         _write_frame({

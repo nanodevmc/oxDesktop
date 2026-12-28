@@ -417,7 +417,15 @@ class InputHooks:
     def advertised(self):
         return [list(key) for key in dict.fromkeys(entry[1] for entry in self._entries)]
 
+    def clear(self):
+        """Discard callbacks and unmatched before events when a worker stops."""
+        self._entries.clear()
+        self._pending.clear()
+
     def handle(self, data):
+        call_id = data.get("call_id")
+        if type(call_id) is not int or call_id < 1:
+            return {}
         event = data.get("method")
         targets = TARGETS.get(event, ())
         phase = data.get("phase")
@@ -425,6 +433,9 @@ class InputHooks:
         if not targets or phase not in ("before", "after"):
             return {}
         if phase == "before":
+            # Never replace the state belonging to an outstanding call.
+            if key in self._pending:
+                return {}
             entries = sorted(
                 (entry for entry in self._entries if entry[1] in targets),
                 key=lambda entry: -entry[3],

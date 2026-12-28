@@ -38,14 +38,12 @@ _unknown_allowed = False
 _trusted_cache = None
 _observers = {}
 _plugin_context_state = threading.local()
+_plugin_import_state = threading.local()
 _MAX_PLUGIN_CONTEXT_DEPTH = 32
 _PLUGIN_RECURSION_LIMIT = min(sys.getrecursionlimit(), 1000)
 _original_setrecursionlimit = sys.setrecursionlimit
 
-# Full isolation of every plugin remains unavailable. Verified Linux/Windows
-# worker policies provide containment only for plugins admitted to the narrow
-# worker APIs below. The in-process Python guards remain best-effort and are
-# not a security boundary.
+# Global acceptance is pending. Every activation still requires a worker.
 OS_LEVEL_PLUGIN_ISOLATION_SUPPORTED = False
 OS_LEVEL_PLUGIN_ISOLATION_ENABLED = False
 
@@ -606,42 +604,14 @@ class _PluginSourceLoader(importlib.machinery.SourceFileLoader):
 
 class _PluginModuleFinder(importlib.abc.MetaPathFinder):
     def find_spec(self, fullname, path=None, target=None):
-        if path is not None or fullname in sys.modules:
-            return None
-        record = _records.get(fullname)
-        if record is None or getattr(record, "elyx", False):
-            return None
-        if _auto_isolation_compatible(record):
-            raise ImportError("Plugin imports into the client are disabled during isolation")
-        target_path = record.path
-        import zipfile
-        import tempfile
-        if record.meta.get("is_archive") or (os.path.isfile(record.path) and zipfile.is_zipfile(record.path)):
-            base_dir = PLUGINS_DIR or tempfile.gettempdir()
-            extract_dir = os.path.join(base_dir, ".extracted", record.id, record.digest or "unknown")
-            record.extract_dir = extract_dir
-            if not os.path.isdir(extract_dir):
-                with zipfile.ZipFile(record.path, "r") as zf:
-                    zf.extractall(extract_dir)
-            if extract_dir not in sys.path:
-                sys.path.insert(0, extract_dir)
-            for cand in ("plugin.py", "main.py", "__init__.py"):
-                main_file = os.path.join(extract_dir, cand)
-                if os.path.isfile(main_file):
-                    target_path = main_file
-                    break
-        import oxd_runtime
-        loader = oxd_runtime.PluginLoader(
-            _PluginSourceLoader(fullname, target_path), record.id)
-        return importlib.util.spec_from_file_location(
-            fullname, target_path, loader=loader)
+        if path is None and fullname in _records:
+            raise ImportError("Plugins must run in an isolated worker")
+        return None
 
 
 def _install_plugin_importer():
     if not any(isinstance(f, _PluginModuleFinder) for f in sys.meta_path):
         sys.meta_path.insert(0, _PluginModuleFinder())
-    if PLUGINS_DIR and PLUGINS_DIR not in sys.path:
-        sys.path.append(PLUGINS_DIR)
 
 
 # Trust
@@ -758,14 +728,16 @@ def _is_obfuscated(record):
             import capability_scan
             caps = record.capabilities = capability_scan.scan(record.path)
         except Exception:
-            caps = record.capabilities = {}
+            raise RuntimeError("Plugin security scan failed")
     return bool(caps.get("obfuscation"))
 
 
 def _blocked_reason(record):
-    if not _safe_mode and is_forced_file(record.path):
-        return None
-    if _is_obfuscated(record):
+    try:
+        obfuscated = _is_obfuscated(record)
+    except Exception:
+        return "SECURITY_SCAN_FAILED"
+    if obfuscated:
         if not (record.elyx and _unknown_allowed):
             return "OBFUSCATED"
     try:
@@ -774,55 +746,36 @@ def _blocked_reason(record):
         if threat:
             return f"CRITICAL_SECURITY_THREAT ({threat})"
     except Exception:
-        pass
+        return "SECURITY_SCAN_FAILED"
     if not _unknown_allowed and not is_trusted_file(record.path):
         return "UNKNOWN_SOURCE"
     return None
 
 
 def _instantiate(record):
-    base = _base()
-    if record.elyx:
-        import oxd_elyx
-        module = oxd_elyx.load(record, sys.modules[__name__])
-    else:
-        module = importlib.import_module(record.id)
-    record.module = module
-    plugin_class = None
-    for value in list(module.__dict__.values()):
-        if (isinstance(value, type)
-                and issubclass(value, base.BasePlugin)
-                and value is not base.BasePlugin
-                and value.__module__ == module.__name__):
-            plugin_class = value
-    if plugin_class is None:
-        record.library = True
-        return
-    instance = plugin_class()
-    instance._extera_attach(record.id)
-    instance.name = record.meta.get("name", record.id)
-    for key in ("version", "author", "description", "icon"):
-        if key not in instance.__dict__ and not hasattr(type(instance), key):
-            setattr(instance, key, record.meta.get(key) or "")
-    record.instance = instance
+    raise ImportError("In-process plugins are disabled for security.")
 
 
 def _file_token(record):
     try:
         return file_sha256(record.path)
     except Exception:
-        return record.id
+        return ""
 
 
 def _consent(record, kind, token, detail, proceed):
     """True when the user already approved `token` for this plugin. Otherwise
     asks (without blocking), marks the plugin as waiting and returns False;
     `proceed` runs on the main thread after "Allow"."""
+    if kind == "inproc":
+        record.error = "In-process plugins are disabled for security."
+        return False
     module = sys.modules[__name__]
     given = getattr(module, "_oxd_consent_given", None)
     request = getattr(module, "_oxd_request_consent", None)
-    if given is None or request is None:
-        return True  # the in-process guards are off: nothing to ask with
+    if not token or given is None or request is None:
+        record.error = "Plugin permission confirmation is unavailable."
+        return False
     if given(record.id, kind, token):
         return True
 
@@ -846,6 +799,7 @@ def _consent(record, kind, token, detail, proceed):
 
 
 def _activate(record):
+    """Run plugins only in an OS worker. No trust or consent bypass."""
     record.error = None
     record.diagnostic = None
     record.isolation_blocked = False
@@ -859,66 +813,15 @@ def _activate(record):
     if _auto_isolation_compatible(record):
         _activate_isolated_worker(record, mode="compat")
         return
-    if not is_trusted_file(record.path) and not is_forced_file(record.path):
-        log(f"[Plugin security] {record.id} is not from a trusted source and "
-            "cannot run isolated: it runs inside the client with full "
-            "access to your account and files")
-        if not _consent(record, "inproc", _file_token(record),
-                        str(record.meta.get("name") or record.id),
-                        lambda: _activate(record)):
-            return
+    record.isolation_blocked = True
+    record.isolation_reasons = record.isolation_reasons or [
+        "Plugin cannot run in an isolated worker."]
+    record.error = "In-process plugins are disabled for security."
+    log(f"plugin {record.id} blocked: isolation is required")
     try:
-        if record.instance is None and not record.library:
-            import requirements_installer
-            if record.elyx:
-                import oxd_elyx
-                oxd_elyx.prepare_wheels(record)
-            requirements = record.meta.get("requirements") or []
-            if not record.requirements_done and requirements_installer.missing(requirements):
-                _install_requirements(record, requirements)
-                return
-            # Plugin module top-level code is plugin code too: apply its
-            # permissions/context and capture unsupported shim APIs while it
-            # is imported, not only during on_plugin_load().
-            with _plugin_context(record.id):
-                _instantiate(record)
-        if record.library:
-            log(f"plugin library {record.id} loaded")
-            return
-        if record.instance is None:
-            raise RuntimeError("No BasePlugin subclass found")
-        with _plugin_context(record.id):
-            record.instance.on_plugin_load()
-        log(f"plugin {record.id} loaded")
-        if record.instance.__dict__.get("_oxd_virtual_app_create"):
-            _fire_app_create(record)
-    except Exception as e:
-        dependency_conflict = False
-        if record.elyx:
-            try:
-                import oxd_elyx
-                dependency_conflict = isinstance(
-                    e, oxd_elyx.ElyxDependencyConflict)
-                oxd_elyx.unload(record.id)
-            except Exception:
-                pass
-        if dependency_conflict:
-            record.error = "OXD_PLUGIN_REQUIREMENTS_FAILED:" + str(e)
-        else:
-            record.error = "OXD_PLUGIN_CRASHED:loading\n" + traceback.format_exc(limit=6)
-        library = getattr(e, "name", None) if isinstance(e, ModuleNotFoundError) else None
-        if not dependency_conflict and library and library.split(".")[0] in _LIBRARIES:
-            record.error += "\n" + _library_text(library.split(".")[0])
-        elif not dependency_conflict and library:
-            record.error += "\n" + _missing_module_text(library)
-        record.instance = None
-        _clear_plugin(record.id)
-        _set_enabled_state(record.id, False)
-        log(f"plugin {record.id} failed:\n{record.error}")
-        try:
-            _extera.plugins_changed()
-        except Exception:
-            pass
+        _extera.plugins_changed()
+    except Exception:
+        pass
 
 
 # Messages an isolated plugin may send, per minute.
@@ -1021,7 +924,27 @@ def _worker_send(plugin_id, peer, text):
 def _compat_workers(hook):
     return [record for record in list(_records.values())
             if record.worker_mode == "compat" and record.worker is not None
+            and record.worker_stop is not None and not record.worker_stop.is_set()
             and record.worker.hooks.get(hook)]
+
+
+def _observe_request(stage, name, account, args):
+    """Queue observations only; a worker cannot alter or block a request."""
+    import isolation_events
+    hook = "pre_request" if stage == "pre" else "post_request"
+    for record in _compat_workers(hook):
+        requests = record.worker.hooks.get("requests", [])
+        if not any(pattern == name or (substring and pattern in name)
+                   for pattern, substring, _priority in requests):
+            continue
+        data = {"name": str(name)[:128], "account": int(account or 0)}
+        if stage == "pre":
+            data["request"] = isolation_events.snapshot(args.get("payload"))
+        else:
+            data["response"] = isolation_events.snapshot(args.get("response"))
+            # Do not expose host paths, tokens or exception messages.
+            data["error"] = "request failed" if args.get("error") else None
+        record.worker.post_event(hook, data)
 
 
 def _activate_isolated_worker(record, mode="v1"):
@@ -1061,13 +984,21 @@ def _activate_isolated_worker(record, mode="v1"):
             or not record.path.lower().endswith((".plugin", ".py") if mode == "compat" else expected)):
         reject("The isolated worker supports only standalone " + expected + " plugins.")
         return
-    if record.meta.get("requirements"):
-        reject("External requirements are not supported in isolated workers.")
-        return
+    requirements = record.meta.get("requirements") or []
+    if requirements:
+        token = _isolated_requirements_token(record, requirements)
+        if not token:
+            reject("Plugin source cannot be verified.")
+            return
+        if getattr(record, "isolated_dependency_token", None) != token:
+            _install_isolated_requirements(record, requirements, token)
+            return
     if record.worker_starting or record.worker_thread is not None:
         return
 
     stop = threading.Event()
+    record.worker_peers.clear()
+    record.worker_messages = {}
     record.worker_stop = stop
     record.worker_starting = True
     record.worker_mode = mode if mode == "compat" else None
@@ -1102,6 +1033,72 @@ def _activate_isolated_worker(record, mode="v1"):
         worker = None
         failure = None
         clean_exit = False
+        dialog_requests = []
+        visible_peers = set()
+
+        def guarded(callback):
+            def invoke(*args, **kwargs):
+                if (stop.is_set() or record.worker_stop is not stop
+                        or _records.get(record.id) is not record):
+                    raise PermissionError("Plugin worker has stopped")
+                return callback(*args, **kwargs)
+            return invoke
+
+        def count_dialog_request():
+            now = time.monotonic()
+            dialog_requests[:] = [t for t in dialog_requests if now - t < 60]
+            if len(dialog_requests) >= 30:
+                raise PermissionError("Dialog query limit exceeded")
+            dialog_requests.append(now)
+
+        def dialogs(plugin_id, args):
+            import isolated_tgnet
+            count_dialog_request()
+            page = isolated_tgnet.dialogs_request(plugin_id, args)
+            visible_peers.update(item["id"] for item in page["items"])
+            return page
+
+        def peers(plugin_id, capability, args):
+            import isolated_tgnet
+            peer_id = args["id"]
+            if peer_id not in visible_peers and peer_id not in record.worker_peers:
+                raise PermissionError("Peer was not shown to this plugin")
+            count_dialog_request()
+            return isolated_tgnet.peers_request(capability, peer_id)
+
+        def messages(plugin_id, capability, args):
+            key = (args["peer"], args["id"])
+            with _lock:
+                message = getattr(record, "worker_messages", {}).get(key)
+                if message is None:
+                    raise PermissionError("Message was not shown to this plugin")
+                if capability == "messages.get":
+                    return dict(message)
+                if not message.get("out"):
+                    raise PermissionError("Only outgoing messages can be changed")
+                now = time.monotonic()
+                record.worker_sent = [t for t in record.worker_sent if now - t < 60]
+                if len(record.worker_sent) >= WORKER_SEND_LIMIT_PER_MINUTE:
+                    raise PermissionError("Message operation limit exceeded")
+                record.worker_sent.append(now)
+
+            def apply():
+                if stop.is_set() or record.worker_stop is not stop or _records.get(record.id) is not record:
+                    return
+                try:
+                    if capability == "messages.edit":
+                        _extera.edit_message(key[0], key[1], args["text"], "[]")
+                    else:
+                        import client_utils
+                        client_utils.delete_messages(key[0], [key[1]], revoke=True, account=0)
+                    with _lock:
+                        record.worker_messages.pop(key, None)
+                except Exception:
+                    log("Isolated message operation failed")
+
+            _extera.run_on_main(apply, 0)
+            return True  # Queued; the client may still reject the operation.
+
         try:
             import isolation_launcher
             import isolated_file_host
@@ -1113,6 +1110,7 @@ def _activate_isolated_worker(record, mode="v1"):
                 cancel_event=stop,
                 mode=mode,
                 archive_layout=archive_layout,
+                dependency_dir=getattr(record, "isolated_dependency_dir", None),
             )
             import isolated_http_host
             import isolated_http_server_host
@@ -1131,15 +1129,18 @@ def _activate_isolated_worker(record, mode="v1"):
                     log_callback=worker_log,
                     setting_get_callback=lambda plugin_id, key: get_setting(
                         plugin_id, key),
-                    setting_set_callback=_set_worker_setting,
-                    toast_callback=_worker_toast,
-                    send_callback=_worker_send,
-                    ui_callback=ui_session.request,
-                    tags_callback=_worker_tags,
-                    files_callback=isolated_file_host.request,
-                    http_callback=isolated_http_host.request,
-                    server_callback=isolated_http_server_host.request,
-                    client_callback=lambda plugin_id: {"account": 0, "user_id": account_user_id},
+                    setting_set_callback=guarded(_set_worker_setting),
+                    toast_callback=guarded(_worker_toast),
+                    send_callback=guarded(_worker_send),
+                    ui_callback=guarded(ui_session.request),
+                    tags_callback=guarded(_worker_tags),
+                    files_callback=guarded(isolated_file_host.request),
+                    http_callback=guarded(isolated_http_host.request),
+                    server_callback=guarded(isolated_http_server_host.request),
+                    dialogs_callback=guarded(dialogs),
+                    peers_callback=guarded(peers),
+                    messages_callback=guarded(messages),
+                    client_callback=guarded(lambda plugin_id: {"account": 0, "user_id": account_user_id}),
                 )
                 if frame is None:
                     continue
@@ -1308,6 +1309,71 @@ def _set_language(args):
             record.worker.post_event("app_event", {
                 "event": "oxdesktop_language_changed", "language": oxd_java.language()})
     return True
+
+
+def _isolated_requirements_token(record, requirements):
+    file_token = _file_token(record)
+    if not file_token:
+        return ""
+    payload = json.dumps([file_token, sorted(map(str, requirements))],
+                         ensure_ascii=True).encode("utf-8")
+    return hashlib.sha256(payload).hexdigest()
+
+
+def _install_isolated_requirements(record, requirements, token):
+    if record.installing:
+        return
+    packages = ", ".join(sorted(map(str, requirements)))
+    if not _consent(record, "deps", token, packages,
+                    lambda: _install_isolated_requirements(record, requirements, token)):
+        return
+    record.installing = True
+
+    def work():
+        import tempfile
+        import isolated_plugin_bundle
+        import requirements_installer
+        problems = []
+        target = None
+        try:
+            root = os.path.join(os.path.dirname(PLUGINS_DIR), "plugin_deps", "isolated")
+            os.makedirs(root, exist_ok=True)
+            target = os.path.join(root, token)
+            if not os.path.isdir(target):
+                with tempfile.TemporaryDirectory(dir=root) as temporary:
+                    staging = os.path.join(temporary, "packages")
+                    problems = requirements_installer.ensure_isolated(requirements, staging)
+                    if not problems:
+                        isolated_plugin_bundle.package_files(staging)
+                        try:
+                            os.rename(staging, target)
+                        except FileExistsError:
+                            pass
+            if not problems:
+                isolated_plugin_bundle.package_files(target)
+        except Exception as error:
+            problems = [type(error).__name__]
+
+        def finish():
+            record.installing = False
+            if (_records.get(record.id) is not record or not is_enabled(record.id)
+                    or _safe_mode or _isolated_requirements_token(record, requirements) != token):
+                return
+            if problems:
+                record.error = _text("ox_py_requirements_failed", problems="; ".join(problems))
+            else:
+                record.isolated_dependency_dir = target
+                record.isolated_dependency_token = token
+                record.error = None
+                _activate(record)
+            try:
+                _extera.plugins_changed()
+            except Exception:
+                pass
+
+        _extera.run_on_main(finish, 0)
+
+    threading.Thread(target=work, name="oxd-isolated-requirements", daemon=True).start()
 
 
 def _install_requirements(record, requirements):
@@ -2043,6 +2109,20 @@ def _event(args):
                     dialog = 0
                 if dialog:
                     record.worker_peers.add(dialog)
+                    message_id = raw_update.get("id")
+                    if type(message_id) is int and 0 < message_id < 2**31:
+                        with _lock:
+                            cache = getattr(record, "worker_messages", None)
+                            if cache is not None:
+                                key = (dialog, message_id)
+                                cache.pop(key, None)
+                                cache[key] = {
+                                    "id": message_id, "dialog_id": dialog,
+                                    "out": raw_update.get("out") in (True, 1),
+                                    "text": str(raw_update.get("text") or "")[:4096],
+                                }
+                                while len(cache) > 128:
+                                    cache.pop(next(iter(cache)))
                 record.worker.post_event("update", {
                     "name": name,
                     "account": int(account or 0),
@@ -2074,6 +2154,12 @@ def _event(args):
     if kind == "updates":
         name = args.get("name", "")
         updates = args.get("updates") or {}
+        import isolation_events
+        for record in _compat_workers("update_batches"):
+            record.worker.post_event("updates", {
+                "name": str(name)[:128], "account": int(account or 0),
+                "updates": isolation_events.snapshot(updates),
+            })
         for record in _records.values():
             if not record.instance:
                 continue
@@ -2151,6 +2237,8 @@ def _request_hook_dispatch(args):
     account = args.get("account", 0)
     payload = args.get("payload") or {}
     ordered = _matching_request_plugins(name)
+    if stage in ("pre", "post"):
+        _observe_request(stage, name, account, args)
     if stage == "pre":
         for plugin_id in ordered:
             record = _records.get(plugin_id)
@@ -2280,7 +2368,7 @@ def _install(args):
     try:
         record.capabilities = capability_scan.scan(target)
     except Exception:
-        record.capabilities = {}
+        record.capabilities = None
     _records[record.id] = record
     _set_enabled_state(record.id, True)
     if _safe_mode:
@@ -2519,19 +2607,11 @@ def _init(args):
     _safe_mode = bool(args.get("safe_mode"))
     _enable_fault_log()
     if _worker_platform_verified():
-        log(
-            "[Plugin security] OS worker isolation is enabled for compatible "
-            "plugins only. Other plugins may run inside the client process; "
-            "Python guards are best-effort and are not a security boundary."
-        )
+        log("[Plugin security] Plugins require a restricted worker. "
+            "Incompatible plugins are blocked.")
     else:
-        log(
-            "[Plugin security] OS worker isolation has not passed runtime "
-            "checks on this platform. Plugins not explicitly rejected "
-            "by the manager may run "
-            "inside the client process; Python guards are best-effort and are "
-            "not a security boundary."
-        )
+        log("[Plugin security] Worker isolation is unavailable. "
+            "Plugins cannot start on this platform.")
     global _unknown_allowed
     _unknown_allowed = bool(args.get("unknown_sources"))
     _compat.install()

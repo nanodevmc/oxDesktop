@@ -27,7 +27,9 @@ import types
 _transport = None
 _plugin_id = None
 _instance = None
-_hooks = {"send": False, "updates": False, "settings": False}
+_hooks = {"send": False, "updates": False, "settings": False,
+          "update_batches": False, "pre_request": False, "post_request": False}
+_request_hooks = {}
 from isolated_input_hooks import InputClass, InputHooks, InputTokenList, modules as input_modules
 import isolated_input_hooks
 import isolated_ui
@@ -288,14 +290,25 @@ class BasePlugin:
             _update_names.add(name)
             _hooks["updates"] = True
         else:
-            _unsupported("request hook %r" % name)
+            import re
+            if (not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_.]{0,127}", name)
+                    or not isinstance(match_substring, bool)
+                    or isinstance(priority, bool) or not isinstance(priority, int)
+                    or not -1000 <= priority <= 1000):
+                raise ValueError("Invalid isolated request hook")
+            if name not in _request_hooks and len(_request_hooks) >= 32:
+                raise ValueError("Too many isolated request hooks")
+            _request_hooks[name] = (match_substring, priority)
 
     def remove_hook(self, name):
         name = str(name)
         if name == "on_send_message_hook":
             _hooks["send"] = False
+        _request_hooks.pop(name, None)
         _update_names.discard(name)
-        _hooks["updates"] = bool(_update_names)
+        _hooks["updates"] = bool(_update_names) or (
+            _instance is not None
+            and type(_instance).on_update_hook is not BasePlugin.on_update_hook)
 
     def add_menu_item(self, menu_item_data, text=None, *, on_click=None,
                       condition=None, priority=0, icon=None, subtext=None, item_id=None):
@@ -460,6 +473,27 @@ def _make_modules():
     android.__getattr__ = lambda name: _Unsupported("android_utils").__getattr__(name)
 
     client = types.ModuleType("client_utils")
+    def list_dialogs(*args, **kwargs):
+        import isolated_tgnet
+        return isolated_tgnet.list_dialogs(*args, **kwargs)
+    client.list_dialogs = list_dialogs
+    def get_public_user(peer_id):
+        import isolated_tgnet
+        return isolated_tgnet.get_public_user(peer_id)
+    def get_public_chat(peer_id):
+        import isolated_tgnet
+        return isolated_tgnet.get_public_chat(peer_id)
+    client.get_public_user = get_public_user
+    client.get_public_chat = get_public_chat
+    def message_request(operation, peer_id, message_id, text=None):
+        import isolated_tgnet
+        return isolated_tgnet.message_request(operation, peer_id, message_id, text)
+    client.get_message = lambda peer_id, message_id: message_request(
+        "messages.get", peer_id, message_id)
+    client.edit_message = lambda peer_id, message_id, text: message_request(
+        "messages.edit", peer_id, message_id, text)
+    client.delete_message = lambda peer_id, message_id: message_request(
+        "messages.delete", peer_id, message_id)
     client.send_message = _send_message
     client.send_text = _send_text
     client.run_on_queue = lambda fn, *a, **k: fn()
@@ -570,7 +604,7 @@ def _message(data):
 
 # Loading and dispatch -----------------------------------------------------------
 
-def load(path, plugin_id, transport):
+def load(path, plugin_id, transport, module_name="oxd_isolated_plugin"):
     """Import the plugin with the shim modules and start it."""
     global _transport, _plugin_id, _instance
     _transport = transport
@@ -592,9 +626,11 @@ def load(path, plugin_id, transport):
     import ui  # real package: settings descriptors are pure data
     ui.bulletin = sys.modules["ui.bulletin"]
     ui.alert = sys.modules["ui.alert"]
+    parent, _, _ = module_name.rpartition(".")
+    if parent:
+        importlib.import_module(parent)
     spec = importlib.util.spec_from_file_location(
-        "oxd_isolated_plugin", path,
-        loader=importlib.machinery.SourceFileLoader("oxd_isolated_plugin", path))
+        module_name, path, loader=importlib.machinery.SourceFileLoader(module_name, path))
     if spec is None or spec.loader is None:
         raise ImportError("cannot load isolated plugin")
     module = importlib.util.module_from_spec(spec)
@@ -613,13 +649,21 @@ def load(path, plugin_id, transport):
     _hooks["settings"] = type(instance).create_settings is not BasePlugin.create_settings
     if type(instance).on_update_hook is not BasePlugin.on_update_hook:
         _hooks["updates"] = True
+    _hooks["update_batches"] = type(instance).on_updates_hook is not BasePlugin.on_updates_hook
+    _hooks["pre_request"] = type(instance).pre_request_hook is not BasePlugin.pre_request_hook
+    _hooks["post_request"] = type(instance).post_request_hook is not BasePlugin.post_request_hook
     instance.on_plugin_load()
     return instance
 
 
 def unload():
-    if _instance is not None:
-        _instance.on_plugin_unload()
+    try:
+        if _instance is not None:
+            _instance.on_plugin_unload()
+    finally:
+        _input_hooks.clear()
+        _message_hooks.clear()
+        _request_hooks.clear()
 
 
 def hooks():
@@ -629,7 +673,9 @@ def hooks():
             "updates": _hooks["updates"] or ["MessagesController", "processNewMessages"] in message_targets,
             "tags": ["MessagesController", "renameSavedReactionTag"] in message_targets,
             "tag_names": ["MessagesController", "getSavedTagName"] in message_targets,
-            "input": _input_hooks.advertised()}
+            "input": _input_hooks.advertised(),
+            "requests": [[name, match, priority]
+                         for name, (match, priority) in _request_hooks.items()]}
 
 
 def _saved_tag_name(data):
@@ -702,7 +748,7 @@ def _on_update(data):
     _message_hooks.incoming(value, account)
     if _hooks["updates"]:
         update = _Obj(message=value, pts=0, pts_count=0)
-        _instance.on_update_hook(name, account, update)
+        _invoke_legacy(_instance.on_update_hook, (name, account, update))
     return None
 
 
@@ -780,6 +826,26 @@ def _on_setting_click(data):
     return True
 
 
+def _invoke_legacy(callback, args):
+    import inspect
+    # Select a legacy signature before invoking the callback, so an exception
+    # raised by the callback never causes it to run twice.
+    signature = inspect.signature(callback)
+    for candidate in (args, args[1:], args[2:]):
+        try:
+            signature.bind(*candidate)
+        except TypeError:
+            continue
+        callback(*candidate)
+        return
+    raise TypeError("Unsupported hook signature")
+
+
+def _observe_updates(data):
+    _invoke_legacy(_instance.on_updates_hook, (
+        str(data.get("name") or ""), int(data.get("account") or 0), data.get("updates")))
+
+
 def handle(name, data):
     data = data if isinstance(data, dict) else {}
     if name == "saved_tag_name":
@@ -796,6 +862,22 @@ def handle(name, data):
         return _on_send(data)
     if name == "update":
         return _on_update(data)
+    if name == "updates":
+        if _hooks["update_batches"]:
+            _observe_updates(data)
+        return None
+    if name == "pre_request":
+        if _hooks["pre_request"]:
+            _instance.pre_request_hook(str(data.get("name") or ""),
+                                       int(data.get("account") or 0),
+                                       data.get("request"))
+        return None
+    if name == "post_request":
+        if _hooks["post_request"]:
+            _instance.post_request_hook(str(data.get("name") or ""),
+                                        int(data.get("account") or 0),
+                                        data.get("response"), data.get("error"))
+        return None
     if name == "app_event" and data.get("event") == "oxdesktop_language_changed":
         isolated_input_hooks.set_language(data.get("language"))
         return None

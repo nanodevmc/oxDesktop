@@ -17,6 +17,7 @@ import signal
 import shutil
 import stat
 import subprocess
+import tempfile
 import threading
 import time
 
@@ -36,7 +37,8 @@ _MAX_WORKER_STARTUP = 15.0
 _COMPAT_MAX_REQUESTS_PER_SECOND = 100
 _COMPAT_MAX_REQUESTS_PER_MINUTE = 3000
 _COMPAT_EVENT_QUEUE = 64
-_COMPAT_EVENT_TIMEOUT = {"send_message": 2.0, "input_hook": 0.25}
+_COMPAT_EVENT_TIMEOUT = {"send_message": 2.0, "input_hook": 0.25,
+                         "pre_request": 0.25, "post_request": 1.0, "updates": 5.0}
 _COMPAT_DEFAULT_EVENT_TIMEOUT = 5.0
 _WAKE = object()
 
@@ -73,6 +75,16 @@ def _signal_worker_group(process, sig):
                 process.kill()
 
 
+def _valid_request_hooks(value):
+    return (isinstance(value, list) and len(value) <= 32
+            and all(isinstance(item, list) and len(item) == 3
+                    and isinstance(item[0], str)
+                    and re.fullmatch(r"[A-Za-z_][A-Za-z0-9_.]{0,127}", item[0])
+                    and isinstance(item[1], bool)
+                    and type(item[2]) is int and -1000 <= item[2] <= 1000
+                    for item in value))
+
+
 class WorkerProcess:
     """Owns the worker process and bounded IPC stream."""
 
@@ -86,6 +98,7 @@ class WorkerProcess:
         self._next_event_id = 1
         self._ready_for_events = False
         self.hooks = {"send": False, "updates": False, "settings": False, "tags": False, "input": []}
+        self._stage_dir = None
         self.hooks_changed = None
         self._wake_read = None
         self._wake_write = None
@@ -274,6 +287,9 @@ class WorkerProcess:
                             pass
                 self._wake_read = self._wake_write = None
                 self._fail_pending_events()
+                if self._stage_dir is not None:
+                    self._stage_dir.cleanup()
+                    self._stage_dir = None
 
     # Events (compat workers only). Any thread may post; the supervisor
     # thread that runs handle_next_frame() delivers them in order.
@@ -365,14 +381,19 @@ class WorkerProcess:
                 or message.get("kind") != "idle"
                 or not isinstance(hooks, dict)
                 or not {"send", "updates", "settings", "input"} <= set(hooks)
-                or not set(hooks) <= {"send", "updates", "settings", "input", "tags", "tag_names"}
+                or not set(hooks) <= {"send", "updates", "settings", "input", "tags", "tag_names",
+                                     "update_batches", "pre_request", "post_request", "requests"}
                 or any(not isinstance(hooks[key], bool) for key in ("send", "updates", "settings"))
+                or any(not isinstance(hooks.get(key, False), bool)
+                       for key in ("update_batches", "pre_request", "post_request"))
+                or not _valid_request_hooks(hooks.get("requests", []))
                 or not isinstance(hooks.get("tags", False), bool)
                 or not isinstance(hooks.get("tag_names", False), bool)
                 or not isolated_input_hooks.valid_hooks(hooks["input"])):
             return False
         changed = self.hooks != hooks
-        self.hooks = {"tags": False, "tag_names": False, **hooks}
+        self.hooks = {"tags": False, "tag_names": False, "update_batches": False,
+                      "pre_request": False, "post_request": False, "requests": [], **hooks}
         if changed and self.hooks_changed is not None:
             self.hooks_changed()
         return True
@@ -443,7 +464,7 @@ class WorkerProcess:
         log_callback, setting_get_callback, setting_set_callback,
         return_on_timeout=False, toast_callback=None, send_callback=None, ui_callback=None,
         tags_callback=None, files_callback=None, http_callback=None, server_callback=None,
-        client_callback=None,
+        client_callback=None, dialogs_callback=None, peers_callback=None, messages_callback=None,
     ):
         with self._io_lock:
             if self._closed:
@@ -464,6 +485,9 @@ class WorkerProcess:
                 http_callback=http_callback,
                 server_callback=server_callback,
                 client_callback=client_callback,
+                dialogs_callback=dialogs_callback,
+                peers_callback=peers_callback,
+                messages_callback=messages_callback,
             )
 
     def _handle_next_frame_locked(
@@ -471,7 +495,7 @@ class WorkerProcess:
         log_callback, setting_get_callback, setting_set_callback,
         return_on_timeout, toast_callback=None, send_callback=None, ui_callback=None,
         tags_callback=None, files_callback=None, http_callback=None, server_callback=None,
-        client_callback=None,
+        client_callback=None, dialogs_callback=None, peers_callback=None, messages_callback=None,
     ):
         """Handle one bounded worker request or return its exit frame."""
         callbacks = {
@@ -488,6 +512,9 @@ class WorkerProcess:
             "http_callback": http_callback,
             "server_callback": server_callback,
             "client_callback": client_callback,
+            "dialogs_callback": dialogs_callback,
+            "peers_callback": peers_callback,
+            "messages_callback": messages_callback,
         }
         self._deliver_events(callbacks)
         remaining = self._deadline - time.monotonic()
@@ -655,7 +682,7 @@ def _app_runtime_path(app_dir, relative, *, required=False):
 
 
 def _linux_command(plugin_fd, app_executable, app_dir, runtime_dir,
-                   python_home, app_lib, bwrap, host_ns_ids):
+                   python_home, app_lib, bwrap, host_ns_ids, plugin_stage=None):
     args = [
         bwrap,
         "--die-with-parent",
@@ -683,7 +710,10 @@ def _linux_command(plugin_fd, app_executable, app_dir, runtime_dir,
     _append_directory_bind(args, python_home, "/runtime/python311")
     for path in _SYSTEM_MOUNTS:
         _append_directory_bind(args, path, path)
-    args.extend(("--dir", "/plugin", "--ro-bind-data", str(plugin_fd), "/plugin/main.py"))
+    if plugin_stage is None:
+        args.extend(("--dir", "/plugin", "--ro-bind-data", str(plugin_fd), "/plugin/main.py"))
+    else:
+        args.extend(("--ro-bind", plugin_stage, "/plugin"))
     args.extend((
         "--clearenv",
         # The worker compares its own namespaces against these identities.
@@ -718,21 +748,26 @@ def _init_frame(plugin_id, capabilities, mode):
     return protocol.encode_frame(init)
 
 
-def _plugin_snapshot(plugin_path, plugin_root, archive_layout):
+def _plugin_snapshot(plugin_path, plugin_root, archive_layout, dependency_dir=None):
     snapshot = _read_plugin_snapshot(plugin_path, plugin_root, archive=archive_layout is not None)
-    if archive_layout is not None:
-        import isolation_classifier
-        try:
-            snapshot = isolation_classifier.archive_source(snapshot, archive_layout)
-        except ValueError as error:
-            raise IsolationUnavailable(str(error)) from error
-    return snapshot
+    if archive_layout is None and dependency_dir is None:
+        return snapshot
+    import isolated_plugin_bundle as bundle
+    try:
+        if archive_layout is None:
+            entry, files = "main.py", {"main.py": snapshot}
+        else:
+            entry, files = bundle.archive_files(snapshot, archive_layout)
+        packages = bundle.package_files(dependency_dir) if dependency_dir is not None else {}
+        return bundle.Bundle(entry, files, packages)
+    except (OSError, ValueError) as error:
+        raise IsolationUnavailable("invalid isolated plugin bundle") from error
 
 
-def _start_windows_worker(plugin_path, plugin_root, plugin_id, capabilities, cancel_event, mode, archive_layout):
+def _start_windows_worker(plugin_path, plugin_root, plugin_id, capabilities, cancel_event, mode, archive_layout, dependency_dir=None):
     import isolation_windows_launcher
 
-    snapshot = _plugin_snapshot(plugin_path, plugin_root, archive_layout)
+    snapshot = _plugin_snapshot(plugin_path, plugin_root, archive_layout, dependency_dir)
     process = isolation_windows_launcher.launch(os.sys.executable, snapshot)
     try:
         worker = WorkerProcess(
@@ -795,7 +830,7 @@ def _start_windows_worker(plugin_path, plugin_root, plugin_id, capabilities, can
 
 
 def start_worker(plugin_path, plugin_root, plugin_id, capabilities=(), cancel_event=None,
-                 mode="v1", archive_layout=None):
+                 mode="v1", archive_layout=None, dependency_dir=None):
     """Start one Python entry point inside an OS-restricted worker.
 
     The returned process speaks bounded JSON-lines over its private IPC pipes.
@@ -818,7 +853,7 @@ def start_worker(plugin_path, plugin_root, plugin_id, capabilities=(), cancel_ev
         raise IsolationUnavailable("unsupported or duplicate capability grant")
     if os.name == "nt":
         return _start_windows_worker(
-            plugin_path, plugin_root, plugin_id, capabilities, cancel_event, mode, archive_layout)
+            plugin_path, plugin_root, plugin_id, capabilities, cancel_event, mode, archive_layout, dependency_dir)
     if os.geteuid() == 0:
         raise IsolationUnavailable("isolated plugin workers must not run as root")
 
@@ -861,10 +896,16 @@ def start_worker(plugin_path, plugin_root, plugin_id, capabilities=(), cancel_ev
         host_ns_ids.append("%s:%d:%d" % (namespace, info.st_dev, info.st_ino))
     host_ns_ids = ",".join(host_ns_ids)
 
-    snapshot = _plugin_snapshot(plugin_path, plugin_root, archive_layout)
+    snapshot = _plugin_snapshot(plugin_path, plugin_root, archive_layout, dependency_dir)
     process = None
+    stage_dir = None
     plugin_fd = None
     try:
+        import isolated_plugin_bundle as bundle
+        if isinstance(snapshot, bundle.Bundle):
+            stage_dir = tempfile.TemporaryDirectory(prefix="oxd-plugin-")
+            bundle.stage(snapshot, stage_dir.name)
+            snapshot = snapshot.files[snapshot.entry]
         if not hasattr(os, "memfd_create"):
             raise IsolationUnavailable("anonymous plugin source staging is unavailable")
         required_memfd_flags = (
@@ -896,7 +937,7 @@ def start_worker(plugin_path, plugin_root, plugin_id, capabilities=(), cancel_ev
         os.lseek(plugin_fd, 0, os.SEEK_SET)
         command = _linux_command(
             plugin_fd, executable, app_dir, runtime_dir, python_home,
-            app_lib, bwrap, host_ns_ids)
+            app_lib, bwrap, host_ns_ids, stage_dir.name if stage_dir else None)
         process = subprocess.Popen(
             command,
             # Do not let host/plugin-mutated environment variables such as
@@ -953,6 +994,8 @@ def start_worker(plugin_path, plugin_root, plugin_id, capabilities=(), cancel_ev
             "kind": "control",
             "action": "start",
         }))
+        worker._stage_dir = stage_dir
+        stage_dir = None
         return worker
     except Exception:
         if plugin_fd is not None:
@@ -967,6 +1010,9 @@ def start_worker(plugin_path, plugin_root, plugin_id, capabilities=(), cancel_ev
                 except OSError:
                     pass
         raise
+    finally:
+        if stage_dir is not None:
+            stage_dir.cleanup()
 
 
 def sys_platform_linux():

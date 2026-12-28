@@ -32,7 +32,8 @@ COMPAT_CAPABILITIES = BASE_CAPABILITIES + (
     "files.path", "files.read", "files.write", "files.delete", "files.list", "files.mkdir",
     "http.open", "http.read", "http.close",
     "server.open", "server.poll", "server.reply", "server.close",
-    "files.exists", "files.replace", "client.account",
+    "files.exists", "files.replace", "client.account", "dialogs.list", "users.get", "chats.get",
+    "messages.get", "messages.edit", "messages.delete",
 )
 CAPABILITIES = frozenset(COMPAT_CAPABILITIES)
 
@@ -45,7 +46,7 @@ WORKER_MODES = ("v1", "compat")
 EVENTS = frozenset((
     "send_message", "update", "app_event",
     "settings", "setting_changed", "setting_click", "input_hook", "ui_event", "menu_click",
-    "saved_tag_rename", "saved_tag_name",
+    "saved_tag_rename", "saved_tag_name", "updates", "pre_request", "post_request",
 ))
 
 
@@ -112,7 +113,26 @@ def decode_frame(data: bytes) -> Dict[str, Any]:
 def _validate_request_args(capability: str, args: Any) -> None:
     if not isinstance(args, dict):
         raise ProtocolError("capability args must be an object")
-    if capability == "client.account":
+    if capability in ("messages.get", "messages.edit", "messages.delete"):
+        expected = {"peer", "id"} | ({"text"} if capability == "messages.edit" else set())
+        if (set(args) != expected or type(args["peer"]) is not int
+                or not -(2**63) <= args["peer"] < 2**63 or args["peer"] == 0
+                or type(args["id"]) is not int or not 0 < args["id"] < 2**31):
+            raise ProtocolError("Invalid message reference")
+        if capability == "messages.edit" and (
+                not isinstance(args["text"], str) or not args["text"].strip()
+                or len(args["text"]) > MAX_MESSAGE_CHARS):
+            raise ProtocolError("Invalid message text")
+    elif capability in ("users.get", "chats.get"):
+        if (set(args) != {"id"} or type(args["id"]) is not int
+                or not -(2**63) <= args["id"] < 2**63 or args["id"] == 0):
+            raise ProtocolError("Invalid peer id")
+    elif capability == "dialogs.list":
+        if (set(args) != {"offset", "limit"}
+                or type(args["offset"]) is not int or not 0 <= args["offset"] <= 1000000
+                or type(args["limit"]) is not int or not 1 <= args["limit"] <= 50):
+            raise ProtocolError("Invalid dialog page")
+    elif capability == "client.account":
         if args:
             raise ProtocolError("client.account expects no arguments")
     elif capability == "host.log":
@@ -323,6 +343,21 @@ def validate_event(message: Any) -> Dict[str, Any]:
             or message["id"] <= 0
             or message["name"] not in EVENTS):
         raise ProtocolError("invalid event frame")
+    if message["name"] in ("updates", "pre_request", "post_request"):
+        data = message["data"]
+        fields = {
+            "updates": {"name", "account", "updates"},
+            "pre_request": {"name", "account", "request"},
+            "post_request": {"name", "account", "response", "error"},
+        }[message["name"]]
+        if (not isinstance(data, dict) or set(data) != fields
+                or not isinstance(data["name"], str) or len(data["name"]) > 128
+                or type(data["account"]) is not int
+                or not 0 <= data["account"] < 2**31
+                or len(_json_bytes(data)) > 12288
+                or (message["name"] == "post_request"
+                    and data["error"] not in (None, "request failed"))):
+            raise ProtocolError("invalid observation event")
     return message
 
 
@@ -368,6 +403,7 @@ def dispatch_capability(
     ui_callback=None,
     tags_callback=None,
     files_callback=None, http_callback=None, server_callback=None, client_callback=None,
+    dialogs_callback=None, peers_callback=None, messages_callback=None,
 ) -> bytes:
     """Validate and dispatch one request through explicit broker callbacks.
 
@@ -424,6 +460,18 @@ def dispatch_capability(
             if files_callback is None:
                 raise ProtocolError("capability is not brokered")
             result = files_callback(plugin_id, capability, args)
+        elif capability in ("messages.get", "messages.edit", "messages.delete"):
+            if messages_callback is None:
+                raise ProtocolError("capability is not brokered")
+            result = messages_callback(plugin_id, capability, args)
+        elif capability in ("users.get", "chats.get"):
+            if peers_callback is None:
+                raise ProtocolError("capability is not brokered")
+            result = peers_callback(plugin_id, capability, args)
+        elif capability == "dialogs.list":
+            if dialogs_callback is None:
+                raise ProtocolError("capability is not brokered")
+            result = dialogs_callback(plugin_id, args)
         elif capability == "client.account":
             if client_callback is None:
                 raise ProtocolError("capability is not brokered")

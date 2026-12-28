@@ -41,22 +41,29 @@ class ConsentTests(unittest.TestCase):
 
     def test_unapproved_asks_and_waits(self):
         ran = []
-        self.assertFalse(self.h._consent(self.rec, "inproc", "t1", "P", lambda: ran.append(1)))
-        self.assertEqual(self.asked, [("p", "inproc", "t1", "P")])
+        self.assertFalse(self.h._consent(self.rec, "deps", "t1", "P", lambda: ran.append(1)))
+        self.assertEqual(self.asked, [("p", "deps", "t1", "P")])
         self.assertIsNotNone(self.rec.error)
         self.assertEqual(ran, [])
         self.on_allow()
         self.assertEqual(ran, [1])
         self.assertIsNone(self.rec.error)
 
+    def test_inprocess_consent_is_never_accepted(self):
+        self.granted.add(("p", "inproc", "t"))
+        ran = []
+        self.assertFalse(self.h._consent(self.rec, "inproc", "t", "x", lambda: ran.append(1)))
+        self.assertEqual(self.asked, [])
+        self.assertEqual(ran, [])
+
     def test_approved_token_passes_and_changed_token_asks_again(self):
         self.granted.add(("p", "deps", "a"))
         self.assertTrue(self.h._consent(self.rec, "deps", "a", "x", lambda: None))
         self.assertFalse(self.h._consent(self.rec, "deps", "b", "x", lambda: None))
 
-    def test_guards_off_means_no_prompt(self):
+    def test_missing_consent_cannot_approve_execution(self):
         self.h.__dict__.pop("_oxd_consent_given", None)
-        self.assertTrue(self.h._consent(self.rec, "inproc", "t", "x", lambda: None))
+        self.assertFalse(self.h._consent(self.rec, "deps", "t", "x", lambda: None))
 
 
 if __name__ == "__main__":

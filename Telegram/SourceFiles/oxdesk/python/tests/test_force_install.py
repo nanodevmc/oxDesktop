@@ -13,6 +13,7 @@ import threading
 import time
 import types
 import unittest
+from unittest.mock import patch
 
 PARENT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if PARENT not in sys.path:
@@ -95,11 +96,11 @@ class ForcedInstallTests(unittest.TestCase):
         record = self.record(obfuscation=["exec"])
         self.assertEqual(extera_host._blocked_reason(record), "OBFUSCATED")
 
-    def test_forced_hash_bypasses_obfuscation(self):
+    def test_forced_hash_cannot_bypass_obfuscation(self):
         record = self.record(obfuscation=["exec"])
         digest = extera_host.file_sha256(self.source)
         extera_host._add_forced(digest)
-        self.assertIsNone(extera_host._blocked_reason(record))
+        self.assertEqual(extera_host._blocked_reason(record), "OBFUSCATED")
 
     def test_safe_mode_ignores_forced_hash(self):
         record = self.record(obfuscation=["exec"])
@@ -134,7 +135,8 @@ class ForcedInstallTests(unittest.TestCase):
         requirements_installer.ensure = ensure
         requirements_installer.forget_failures = lambda: None
         extera_host._records[record.id] = record
-        extera_host._install_requirements(record, requirements)
+        with patch.object(extera_host, "_consent", return_value=True):
+            extera_host._install_requirements(record, requirements)
         deadline = time.time() + 5
         while time.time() < deadline:
             alive = any(

@@ -86,6 +86,7 @@ class SandboxBypassTests(unittest.TestCase):
                 raise PermissionError('thread copy blocked')
         """)
 
+    @unittest.skipIf(os.name == "nt", "POSIX-only process primitive")
     def test_fork_exec_direct_call_is_blocked(self):
         # PermissionError specifically: a wrong-signature TypeError would
         # also look "blocked" without the guard.
