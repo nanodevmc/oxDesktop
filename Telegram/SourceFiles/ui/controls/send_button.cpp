@@ -405,7 +405,23 @@ void SendButton::paintRecord(QPainter &p, bool over) {
 		}
 		return;
 	}
-	paintLottieIcon(p, kVoiceToRoundIndex, over);
+	// Keep the microphone visible even when the theme lacks a Lottie tint.
+	{
+		auto hq = PainterHighQualityEnabler(p);
+		p.save();
+		p.translate(rect().center());
+		auto pen = QPen((over && !isDisabled())
+			? st::historyRecordVoiceFgOver->c
+			: st::historyRecordVoiceFg->c, 1.8);
+		pen.setCapStyle(Qt::RoundCap);
+		p.setPen(pen);
+		p.setBrush(Qt::NoBrush);
+		p.drawRoundedRect(QRectF(-3., -9., 6., 11.), 3., 3.);
+		p.drawArc(QRectF(-6., -4., 12., 10.), 180 * 16, 180 * 16);
+		p.drawLine(QPointF(0., 6.), QPointF(0., 9.));
+		p.drawLine(QPointF(-3., 9.), QPointF(3., 9.));
+		p.restore();
+	}
 	if (_state.forbidden) {
 		p.setOpacity(1.);
 	}

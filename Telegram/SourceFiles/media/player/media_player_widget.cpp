@@ -464,6 +464,9 @@ void Widget::paintEvent(QPaintEvent *e) {
 		QRect(0, 0, width(), st::mediaPlayerHeight + st::lineWidth));
 	auto p = QPainter(this);
 	if (!fill.isEmpty()) {
+		// Paint the backing surface as well as the rounded overlay.
+		// Otherwise the unpainted corners can retain stale pixels.
+		p.fillRect(fill, st::mediaPlayerBg);
 		if (Ui::MaterialDesign() && Ui::MaterialMenus()) {
 			const auto inset = st::mediaPlayerPadding / 2;
 			const auto surface = QRectF(0, 0, width(), st::mediaPlayerHeight)
@@ -482,8 +485,6 @@ void Widget::paintEvent(QPaintEvent *e) {
 			p.setBrush(color);
 			p.drawRoundedRect(surface, radius, radius);
 			p.restore();
-		} else {
-			p.fillRect(fill, st::mediaPlayerBg);
 		}
 	}
 }
