@@ -97,6 +97,15 @@ class Plugin(BasePlugin):
             "from org.telegram.messenger import UserConfig\n"
             "from base_plugin import BasePlugin\nclass P(BasePlugin): pass")[0])
 
+    def test_safe_call_matches_sdk_failure_handling(self):
+        import isolated_compat
+        safe_call = isolated_compat._make_modules()["android_utils"].safe_call
+        self.assertEqual(safe_call(lambda a, b=0: a + b, 2, b=3), 5)
+        self.assertIsNone(safe_call(None))
+        with patch.object(isolated_compat, "_log") as log:
+            self.assertIsNone(safe_call(lambda: 1 / 0))
+            log.assert_called_once()
+
     def test_android_click_listener_invokes_callback(self):
         import isolated_compat
         import isolated_ui
@@ -214,6 +223,34 @@ def on_start(result):
         self.assertIsNone(values.remove("unknown"))
         self.assertTrue(isolation_classifier.check(
             "from java.util import HashMap\nfrom base_plugin import BasePlugin\nclass P(BasePlugin): pass")[0])
+
+    def test_memory_archives_and_queue_work_in_worker(self):
+        import isolated_plugin_worker as worker
+        source = """
+import queue, gzip, zipfile, io
+def on_start(result):
+    q = queue.Queue()
+    q.put(gzip.decompress(gzip.compress(b"worker")))
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w") as archive:
+        archive.writestr("test.txt", q.get())
+    with zipfile.ZipFile(io.BytesIO(buffer.getvalue())) as archive:
+        result.append(archive.read("test.txt"))
+"""
+        with tempfile.TemporaryDirectory() as directory:
+            entry = Path(directory) / "plugin.py"
+            entry.write_text(source, encoding="utf-8")
+            result = []
+            with patch.object(worker, "PLUGIN_ENTRY", str(entry)), patch.object(
+                    worker, "PLUGIN_MODULE", "test_isolated_archive_plugin"):
+                try:
+                    worker._load_plugin(result)
+                finally:
+                    sys.modules.pop("test_isolated_archive_plugin", None)
+        self.assertEqual(result, [b"worker"])
+        self.assertTrue(isolation_classifier.check(
+            "import queue, gzip, zipfile\n"
+            "from base_plugin import BasePlugin\nclass P(BasePlugin): pass")[0])
 
     def test_worker_loads_and_executes_standard_library_imports(self):
         import isolated_plugin_worker as worker
