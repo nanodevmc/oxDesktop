@@ -169,6 +169,8 @@ class DexModule:
             register_network(registry, self)
             import dex_isolated_graphics
             dex_isolated_graphics.register(registry, self, resolver)
+            from isolated_dex import initialize_standard_fields
+            initialize_standard_fields(self._vm, resolver)
         else:
             registry.update(_registry(self, resolver))
             from dex_framework import initialize_fields

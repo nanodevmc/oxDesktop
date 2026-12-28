@@ -98,6 +98,42 @@ class DexBridgeTests(unittest.TestCase):
         child = InMemoryDexClassLoader([ByteBuffer.wrap(fixture())], parent)
         self.assertIs(child.loadClass("Test").module, parent.module)
 
+    def test_isolated_jclass_loader_pattern_from_public_plugins(self):
+        import isolated_ui
+
+        modules = isolated_ui.modules({
+            "java": types.SimpleNamespace(jclass=lambda name: None),
+            "hook_utils": types.SimpleNamespace(),
+        })
+        jclass = modules["java"].jclass
+        context = jclass("org.telegram.messenger.ApplicationLoader").applicationContext
+        loader = jclass("dalvik.system.InMemoryDexClassLoader")(
+            jclass("java.nio.ByteBuffer").wrap(fixture()), context.getClassLoader())
+        self.assertTrue(loader.module.isolated)
+        methods = {}
+        for method in loader.loadClass("Test").getDeclaredMethods():
+            method.setAccessible(True)
+            methods[str(method.getName())] = method
+        self.assertEqual(methods["answer"].invoke(None), 42)
+
+    def test_isolated_java_constants_are_limited_to_known_fields(self):
+        from isolated_dex import initialize_standard_fields
+
+        signatures = ["Ljava/util/Locale;->US:Ljava/util/Locale;",
+                      "Ljava/nio/charset/StandardCharsets;->UTF_8:Ljava/nio/charset/Charset;",
+                      "Ljava/util/Locale;->US:Ljava/lang/Object;",
+                      "Landroid/content/Context;->SECRET:Ljava/lang/String;"]
+        heap = types.SimpleNamespace(allocate=lambda owner, value: (owner, value))
+        vm = types.SimpleNamespace(_heap=heap, _static_fields={})
+        resolver = types.SimpleNamespace(
+            _hdr=types.SimpleNamespace(field_ids_size=len(signatures)),
+            get_field_sig=signatures.__getitem__)
+        initialize_standard_fields(vm, resolver)
+        self.assertEqual(vm._static_fields, {
+            signatures[0]: ("Ljava/util/Locale;", "en_US"),
+            signatures[1]: ("Ljava/nio/charset/Charset;", "UTF-8"),
+        })
+
     def test_isolated_dex_archive_runs_and_rejects_duplicate_entries(self):
         import io
         import warnings
