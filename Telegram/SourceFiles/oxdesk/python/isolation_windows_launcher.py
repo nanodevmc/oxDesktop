@@ -495,8 +495,9 @@ def _copy_bounded_runtime_file(kernel32, source, root, target, budget):
         info = _ByHandleFileInformation()
         if not kernel32.GetFileInformationByHandle(handle, ctypes.byref(info)):
             raise _win_error("GetFileInformationByHandle(runtime source)")
-        if info.dwFileAttributes & (_FILE_ATTRIBUTE_DIRECTORY | _FILE_ATTRIBUTE_REPARSE_POINT):
-            raise WindowsIsolationUnavailable("runtime source is not a regular file")
+        if (info.dwFileAttributes & (_FILE_ATTRIBUTE_DIRECTORY | _FILE_ATTRIBUTE_REPARSE_POINT)
+                or info.nNumberOfLinks != 1):
+            raise WindowsIsolationUnavailable("runtime source is not a singly-linked regular file")
         if not _final_path(kernel32, handle).startswith(canonical_root.rstrip("\\") + "\\"):
             raise WindowsIsolationUnavailable("runtime source resolves outside the client directory")
         size = (info.nFileSizeHigh << 32) | info.nFileSizeLow

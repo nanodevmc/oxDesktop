@@ -108,6 +108,17 @@ class WindowsBoundedCopyTests(unittest.TestCase):
         with open(self.target, "rb") as source:
             self.assertEqual(source.read(), b"12345678")
 
+    def test_rejects_runtime_hardlink_to_file_outside_root(self):
+        outside = os.path.join(self.temp.name, "outside.py")
+        with open(outside, "wb") as target:
+            target.write(b"secret")
+        linked = os.path.join(self.root, "linked.py")
+        os.link(outside, linked)
+        with self.assertRaises(launcher.WindowsIsolationUnavailable):
+            launcher._copy_bounded_runtime_file(
+                self.kernel, linked, self.root, self.target, [100, 1])
+        self.assertFalse(os.path.exists(self.target))
+
     def test_rejects_source_outside_root(self):
         outside = os.path.join(self.temp.name, "outside.py")
         with open(outside, "wb") as target:

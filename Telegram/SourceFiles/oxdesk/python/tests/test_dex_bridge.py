@@ -98,6 +98,17 @@ class DexBridgeTests(unittest.TestCase):
         child = InMemoryDexClassLoader([ByteBuffer.wrap(fixture())], parent)
         self.assertIs(child.loadClass("Test").module, parent.module)
 
+    def test_isolated_dex_looper_is_inert_and_local(self):
+        module = dex_bridge.DexModule(fixture(), isolated=True)
+        heap, registry = module._vm._heap, module._vm._stub_registry
+        main = registry["Landroid/os/Looper;->getMainLooper()Landroid/os/Looper;"]([], heap, [])
+        handler = heap.allocate("Landroid/os/Handler;")
+        registry["Landroid/os/Handler;-><init>(Landroid/os/Looper;)V"](
+            [handler, main.handle], heap, [])
+        self.assertEqual(heap.get_value(handler), main.handle)
+        self.assertNotIn("Landroid/os/Handler;->post(Ljava/lang/Runnable;)Z", registry)
+        self.assertNotIn("Landroid/os/Handler;->postDelayed(Ljava/lang/Runnable;J)Z", registry)
+
     def test_isolated_bytebuffer_bulk_operations_and_bounds(self):
         from isolated_dex import ByteBuffer
 
