@@ -34,12 +34,13 @@ func writeAll(w io.Writer, data []byte) error {
 }
 
 type relaySession struct {
-	client     net.Conn
-	backend    *Backend
-	clientKeys *ClientHandshake
-	serverKeys *RelayHandshake
-	uploaded   atomic.Uint64
-	downloaded atomic.Uint64
+	client          net.Conn
+	backend         *Backend
+	clientKeys      *ClientHandshake
+	serverKeys      *RelayHandshake
+	uploaded        atomic.Uint64
+	downloaded      atomic.Uint64
+	onFirstDownload func()
 }
 
 func (s *relaySession) send(data []byte) error {
@@ -95,6 +96,10 @@ func (s *relaySession) upload() error {
 }
 
 func (s *relaySession) deliver(data []byte) error {
+	if len(data) > 0 && s.onFirstDownload != nil {
+		s.onFirstDownload()
+		s.onFirstDownload = nil
+	}
 	s.serverKeys.DecryptFromServer.XORKeyStream(data, data)
 	s.clientKeys.EncryptToClient.XORKeyStream(data, data)
 	if err := writeAll(s.client, data); err != nil {
@@ -158,6 +163,9 @@ func relay(client net.Conn, handshake *ClientHandshake, backend *Backend, router
 		return
 	}
 	session := &relaySession{client: client, backend: backend, clientKeys: handshake, serverKeys: keys}
+	if backend.TCP != nil {
+		session.onFirstDownload = func() { router.remember(backend.key, backend.attempt) }
+	}
 	if err := session.send(keys.Bytes[:]); err != nil {
 		logger.Warn("relay handshake write: %v", err)
 		return
@@ -189,6 +197,10 @@ func relay(client net.Conn, handshake *ClientHandshake, backend *Backend, router
 		case <-results:
 			remaining--
 		case <-timer.C:
+			if backend.TCPAddress != "" && session.uploaded.Load() > 0 && session.downloaded.Load() == 0 {
+				router.markUnresponsive(backend.TCPAddress)
+				logger.Warn("%s did not reply before half-close timeout; temporarily paused", backend.TCPAddress)
+			}
 		}
 		timer.Stop()
 	} else if !first.upload && backend.TCPAddress != "" && session.uploaded.Load() > 0 && session.downloaded.Load() == 0 {
