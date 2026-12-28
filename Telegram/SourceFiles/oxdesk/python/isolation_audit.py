@@ -50,7 +50,7 @@ def audit(paths):
     seen = set()
     reasons = Counter()
     groups = Counter()
-    total = compatible = 0
+    total = compatible = without_class_definitions = 0
     for path in paths:
         for source in _sources(Path(path)):
             if b"BasePlugin" not in source:
@@ -60,6 +60,12 @@ def audit(paths):
                 continue
             seen.add(digest)
             total += 1
+            try:
+                tree = ast.parse(source)
+                without_class_definitions += not any(
+                    isinstance(node, ast.ClassDef) for node in ast.walk(tree))
+            except (ValueError, SyntaxError, UnicodeError, RecursionError):
+                pass
             ok, failures = isolation_classifier.check(
                 source, {"requirements": _requirements(source)})
             compatible += bool(ok)
@@ -71,6 +77,7 @@ def audit(paths):
             groups.update(categories)
     return {"unique_plugins": total, "compatible": compatible,
             "incompatible": total - compatible,
+            "candidates_without_class_definitions": without_class_definitions,
             "groups": [{"category": group, "plugins": count}
                        for group, count in groups.most_common()],
             "reasons": [{"reason": reason, "plugins": count}
