@@ -180,8 +180,10 @@ void AddToggle(
 		}
 	}
 	if (button) {
-		button->toggledValue(
-		) | rpl::on_next([=](bool value) {
+		button->toggledChanges(
+		) | rpl::filter([=](bool value) {
+			return value != Config().boolValue(key);
+		}) | rpl::on_next([=](bool value) {
 			Config().setBool(key, value);
 		}, button->lifetime());
 	}
@@ -1055,8 +1057,12 @@ void ShowBadgeInfoBox(
 					self->name(),
 					std::max(0, preview->width() - skip * 4 - st::emojiSize));
 				const auto width = st::semiboldFont->width(name);
+				const auto lineHeight = std::max(st::semiboldFont->height, st::emojiSize);
 				const auto nameRect = QRect(
-					skip, 0, preview->width() - skip * 2, preview->height());
+					skip,
+					(preview->height() - lineHeight) / 2,
+					preview->width() - skip * 2,
+					lineHeight);
 				p.setFont(st::semiboldFont);
 				p.setPen(st::windowFg->c);
 				p.drawText(nameRect, Qt::AlignLeft | Qt::AlignVCenter, name);
@@ -2965,6 +2971,11 @@ void PartPlugins0(SectionBuilder &builder) {
 			.title = tr::lng_extera_plugins_engine_title(),
 			.targetSection = ExteraPluginsEngineId(),
 			.icon = { &st::menuIconSettings },
+		});
+		builder.addSectionButton({
+			.title = tr::lng_extera_ai_chat(),
+			.targetSection = ExteraAiChatId(),
+			.icon = { &st::menuIconBotCommands },
 		});
 		builder.addButton({
 			.id = u"extera/plugins_install"_q,
