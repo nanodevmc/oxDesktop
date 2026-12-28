@@ -193,6 +193,10 @@ def on_start(result):
         with patch.object(isolated_compat, "_call", side_effect=call):
             modules = isolated_compat._make_modules()
             controller = modules["client_utils"].get_messages_controller()
+            self.assertIsInstance(controller, isolated_compat.SavedTagsController)
+            cls = modules["org.telegram.messenger"].MessagesController
+            self.assertEqual(cls.getClass().getName(), "org.telegram.messenger.MessagesController")
+            self.assertEqual(cls.getDeclaredMethod("getSavedTagName").getName(), "getSavedTagName")
             self.assertEqual(controller.getUser(12).name, "Alice")
             chat = controller.getChat(34)
             self.assertEqual(chat.id, 34)
