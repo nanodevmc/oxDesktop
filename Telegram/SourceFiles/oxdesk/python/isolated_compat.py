@@ -571,7 +571,24 @@ def _make_modules():
     client.get_user_config = lambda account=None: (
         UserConfig() if account is None else UserConfig.getInstance(account))
     client.get_selected_account = lambda: UserConfig.selectedAccount
-    class MessagesController:
+    class MessagesController(SavedTagsController):
+        @classmethod
+        def getClass(cls):
+            from isolated_input_hooks import InputClass
+            return InputClass("MessagesController")
+
+        @classmethod
+        def getDeclaredMethod(cls, name, *types):
+            return cls.getClass().getDeclaredMethod(name, *types)
+
+        getMethod = getDeclaredMethod
+
+        @classmethod
+        def getDeclaredMethods(cls):
+            return cls.getClass().getDeclaredMethods()
+
+        getMethods = getDeclaredMethods
+
         @classmethod
         def getInstance(cls, account):
             UserConfig.getInstance(account)

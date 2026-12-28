@@ -193,15 +193,21 @@ def check(source, meta=None, *, local_modules=(), require_plugin=True):
                     and node.value.func.attr == "getInstance"
                     and isinstance(node.value.func.value, ast.Name)
                     and node.value.func.value.id in controller_classes
-                    and node.attr not in ("getUser", "getChat")):
+                    and node.attr not in ("getUser", "getChat", "getSavedTagName", "renameSavedReactionTag",
+                                          "getClass", "getDeclaredMethod", "getMethod",
+                                          "getDeclaredMethods", "getMethods")):
                 reasons.append("MessagesController." + node.attr)
             if (isinstance(node.value, ast.Call)
                     and isinstance(node.value.func, ast.Name)
                     and node.value.func.id in controller_factories
-                    and node.attr not in ("getUser", "getChat")):
+                    and node.attr not in ("getUser", "getChat", "getSavedTagName", "renameSavedReactionTag",
+                                          "getClass", "getDeclaredMethod", "getMethod",
+                                          "getDeclaredMethods", "getMethods")):
                 reasons.append("MessagesController." + node.attr)
             if (isinstance(node.value, ast.Name) and node.value.id in controllers
-                    and node.attr not in ("getUser", "getChat")):
+                    and node.attr not in ("getUser", "getChat", "getSavedTagName", "renameSavedReactionTag",
+                                          "getClass", "getDeclaredMethod", "getMethod",
+                                          "getDeclaredMethods", "getMethods")):
                 reasons.append("MessagesController." + node.attr)
             if (isinstance(node.value, ast.Name)
                     and node.value.id in android_utilities
