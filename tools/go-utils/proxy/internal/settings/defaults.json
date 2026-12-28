@@ -153,6 +153,7 @@
   "route_stagger_ms": 40,
   "preferred_route_delay_ms": 750,
   "blocked_duration_ms": 600000,
+  "unresponsive_route_ms": 30000,
   "relay_buffer_bytes": 65536,
   "ping_interval_ms": 25000,
   "ping_timeout_ms": 5000,

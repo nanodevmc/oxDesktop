@@ -32,6 +32,7 @@ type Config struct {
 	PreferredRouteDelayMS int              `json:"preferred_route_delay_ms"`
 	RouteStaggerMS        int              `json:"route_stagger_ms"`
 	BlockedDurationMS     int              `json:"blocked_duration_ms"`
+	UnresponsiveRouteMS   int              `json:"unresponsive_route_ms"`
 	RelayBufferBytes      int              `json:"relay_buffer_bytes"`
 	PingIntervalMS        int              `json:"ping_interval_ms"`
 	PingTimeoutMS         int              `json:"ping_timeout_ms"`

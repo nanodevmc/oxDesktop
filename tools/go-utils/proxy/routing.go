@@ -23,6 +23,8 @@ type Backend struct {
 	WS          *websocket.Conn
 	Description string
 	TCPAddress  string
+	attempt     routeAttempt
+	key         routeKey
 }
 
 func (b *Backend) Close() {
@@ -88,6 +90,21 @@ func (f *routeFailures) summary() string {
 
 func NewRouter(logger *Logger) *Router {
 	return &Router{blocked: make(map[string]time.Time), preferred: make(map[routeKey]routeAttempt), logger: logger}
+}
+
+func (r *Router) remember(key routeKey, attempt routeAttempt) {
+	if attempt.description == "" {
+		return
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.preferred[key] = attempt
+}
+
+func (r *Router) markUnresponsive(address string) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.blocked[address] = time.Now().Add(settings.Milliseconds(defaults.UnresponsiveRouteMS))
 }
 
 func (r *Router) markDead(address string) {
@@ -280,9 +297,13 @@ func (r *Router) Connect(parent context.Context, dc uint16, media bool) *Backend
 	go func() { workers.Wait(); close(done) }()
 	select {
 	case result := <-results:
-		r.mu.Lock()
-		r.preferred[key] = result.attempt
-		r.mu.Unlock()
+		result.backend.attempt = result.attempt
+		result.backend.key = key
+		// A TCP connect alone does not establish that Telegram can reply.
+		// Remember TCP routes only after the first response in relay.
+		if result.backend.WS != nil {
+			r.remember(key, result.attempt)
+		}
 		r.logger.Info("connected via %s to DC%d", result.backend.Description, dc)
 		return result.backend
 	case <-done:
