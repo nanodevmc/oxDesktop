@@ -98,6 +98,34 @@ class DexBridgeTests(unittest.TestCase):
         child = InMemoryDexClassLoader([ByteBuffer.wrap(fixture())], parent)
         self.assertIs(child.loadClass("Test").module, parent.module)
 
+    def test_isolated_dex_archive_runs_and_rejects_duplicate_entries(self):
+        import io
+        import warnings
+        import zipfile
+        from unittest.mock import patch
+        from isolated_dex import DexClassLoader
+
+        def archive(duplicate=False):
+            output = io.BytesIO()
+            with zipfile.ZipFile(output, "w") as package:
+                package.writestr("classes.dex", fixture())
+                if duplicate:
+                    with warnings.catch_warnings():
+                        warnings.simplefilter("ignore", UserWarning)
+                        package.writestr("classes.dex", fixture())
+            return output.getvalue()
+
+        with patch("file_utils.read_file_bytes", return_value=archive()):
+            loader = DexClassLoader("plugin/test.apk")
+        self.assertTrue(loader.module.isolated)
+        self.assertEqual(loader.loadClass("Test").getMethod("answer").invoke(None), 42)
+        with patch("file_utils.read_file_bytes", return_value=archive(True)):
+            with self.assertRaises(ValueError):
+                DexClassLoader("plugin/test.apk")
+        with patch("file_utils.read_file_bytes", return_value=None):
+            with self.assertRaises(PermissionError):
+                DexClassLoader("outside/test.apk")
+
     def test_isolated_network_uses_broker(self):
         from unittest.mock import patch
         import isolated_requests

@@ -5,6 +5,22 @@ import re
 import zipfile
 
 
+def initialize_standard_fields(vm, resolver):
+    """Populate the small set of immutable Java constants used in DEX."""
+    locales = {"US": "en_US", "ROOT": "", "ENGLISH": "en"}
+    charsets = {"UTF_8": "UTF-8", "UTF_16": "UTF-16", "US_ASCII": "US-ASCII",
+                "ISO_8859_1": "ISO-8859-1"}
+    for index in range(resolver._hdr.field_ids_size):
+        signature = resolver.get_field_sig(index)
+        owner, field = signature.split("->", 1)
+        name, descriptor = field.split(":", 1)
+        if owner == "Ljava/util/Locale;" and name in locales and descriptor == owner:
+            vm._static_fields[signature] = vm._heap.allocate(owner, locales[name])
+        elif (owner == "Ljava/nio/charset/StandardCharsets;" and name in charsets
+              and descriptor == "Ljava/nio/charset/Charset;"):
+            vm._static_fields[signature] = vm._heap.allocate(descriptor, charsets[name])
+
+
 class ByteBuffer:
     def __init__(self, data):
         self._data = bytearray(data if isinstance(data, (bytes, bytearray, memoryview))
@@ -148,9 +164,13 @@ class DexClassLoader(InMemoryDexClassLoader):
                                  key=lambda entry: (len(entry.filename), entry.filename))
                 if (not entries or entries[0].filename != "classes.dex" or len(entries) > 32
                         or len({entry.filename for entry in entries}) != len(entries)
-                        or sum(e.file_size for e in entries) > _MAX_DEX):
-                    raise ValueError("Oversized DEX file")
-                data = [archive.read(entry) for entry in entries]
+                        or sum(e.file_size for e in entries) > _MAX_DEX
+                        or any(e.flag_bits & 1 for e in entries)):
+                    raise ValueError("Invalid or oversized DEX archive")
+                try:
+                    data = [archive.read(entry) for entry in entries]
+                except (RuntimeError, zipfile.BadZipFile, NotImplementedError) as error:
+                    raise ValueError("Invalid DEX archive") from error
         super().__init__(data, parent)
 
 
