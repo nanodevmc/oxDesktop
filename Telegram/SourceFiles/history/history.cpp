@@ -1730,7 +1730,9 @@ void History::newItemAdded(not_null<HistoryItem*> item, NewAddType type) {
 			peer->updateFullForced();
 		}
 		if (!item->isFromScheduled() || !unreadCountRefreshNeeded(item->id)) {
-			owner().histories().readInbox(this, true);
+			owner().histories().readInbox(
+				this,
+				Data::Histories::ReadMode::Immediate);
 		}
 	} else {
 		if (item->unread(this)) {

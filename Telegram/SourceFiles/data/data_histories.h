@@ -58,7 +58,10 @@ public:
 	void unloadAll();
 	void clearAll();
 
-	void readInbox(not_null<History*> history, bool force = false);
+	enum class ReadMode { Normal, Immediate, Manual };
+	void readInbox(
+		not_null<History*> history,
+		ReadMode mode = ReadMode::Normal);
 	void readInboxTill(not_null<HistoryItem*> item);
 	void readInboxTill(not_null<History*> history, MsgId tillId);
 	void readInboxOnNewMessage(not_null<HistoryItem*> item);
@@ -166,6 +169,7 @@ private:
 		MsgId willReadTill = 0;
 		MsgId sentReadTill = 0;
 		crl::time willReadWhen = 0;
+		bool willReadManual = false;
 		bool sentReadDone = false;
 		bool postponedRequestEntry = false;
 	};
@@ -202,11 +206,14 @@ private:
 		}
 	}
 
-	void readInboxTill(not_null<History*> history, MsgId tillId, bool force);
+	void readInboxTill(
+		not_null<History*> history,
+		MsgId tillId,
+		ReadMode mode);
 	void readShownTill(
 		not_null<HistoryItem*> shown,
 		MsgId tillId,
-		bool force);
+		ReadMode mode);
 	void sendReadRequests();
 	void sendReadRequest(not_null<History*> history, State &state);
 	[[nodiscard]] State *lookup(not_null<History*> history);

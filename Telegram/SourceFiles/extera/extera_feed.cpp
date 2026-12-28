@@ -75,9 +75,31 @@ std::vector<FullMsgId> &Fetched() {
 	return result;
 }
 
-[[nodiscard]] base::flat_set<uint64> HiddenChannels() {
+void ClaimLegacyFeed(not_null<Data::Session*> owner) {
+	auto &config = Config::Instance();
+	if (config.stringValue(u"feed_legacy_owner"_q).isEmpty()
+		&& (!String(u"feed_categories"_q).isEmpty()
+			|| !String(u"feed_hidden"_q).isEmpty())) {
+		config.setString(
+			u"feed_legacy_owner"_q,
+			QString::number(owner->session().uniqueId()));
+	}
+}
+
+[[nodiscard]] QString FeedKey(
+		not_null<Data::Session*> owner,
+		const QString &key) {
+	const auto id = QString::number(owner->session().uniqueId());
+	if (String(u"feed_legacy_owner"_q) == id) {
+		return key;
+	}
+	return key + '_' + id;
+}
+
+[[nodiscard]] base::flat_set<uint64> HiddenChannels(
+		not_null<Data::Session*> owner) {
 	auto result = base::flat_set<uint64>();
-	for (const auto &part : String(u"feed_hidden"_q).split(',')) {
+	for (const auto &part : String(FeedKey(owner, u"feed_hidden"_q)).split(',')) {
 		if (const auto value = part.trimmed().toULongLong()) {
 			result.emplace(value);
 		}
@@ -86,7 +108,8 @@ std::vector<FullMsgId> &Fetched() {
 }
 
 void SetChannelHidden(not_null<PeerData*> peer, bool hidden) {
-	auto list = HiddenChannels();
+	const auto owner = &peer->session().data();
+	auto list = HiddenChannels(owner);
 	if (hidden) {
 		list.emplace(peer->id.value);
 	} else {
@@ -96,7 +119,7 @@ void SetChannelHidden(not_null<PeerData*> peer, bool hidden) {
 	for (const auto value : list) {
 		parts.push_back(QString::number(value));
 	}
-	Config::Instance().setString(u"feed_hidden"_q, parts.join(','));
+	Config::Instance().setString(FeedKey(owner, u"feed_hidden"_q), parts.join(','));
 }
 
 struct Category {
@@ -106,10 +129,10 @@ struct Category {
 	bool hidden = false;
 };
 
-[[nodiscard]] std::vector<Category> Categories() {
+[[nodiscard]] std::vector<Category> Categories(not_null<Data::Session*> owner) {
 	auto result = std::vector<Category>();
 	const auto list = QJsonDocument::fromJson(
-		String(u"feed_categories"_q).toUtf8()).array();
+		String(FeedKey(owner, u"feed_categories"_q)).toUtf8()).array();
 	for (const auto &value : list) {
 		const auto object = value.toObject();
 		auto category = Category{
@@ -130,7 +153,9 @@ struct Category {
 	return result;
 }
 
-void SaveCategories(const std::vector<Category> &list) {
+void SaveCategories(
+		not_null<Data::Session*> owner,
+		const std::vector<Category> &list) {
 	auto array = QJsonArray();
 	for (const auto &category : list) {
 		auto channels = QJsonArray();
@@ -145,7 +170,7 @@ void SaveCategories(const std::vector<Category> &list) {
 		array.push_back(object);
 	}
 	Config::Instance().setString(
-		u"feed_categories"_q,
+		FeedKey(owner, u"feed_categories"_q),
 		QString::fromUtf8(
 			QJsonDocument(array).toJson(QJsonDocument::Compact)));
 }
@@ -178,8 +203,9 @@ void SaveCategories(const std::vector<Category> &list) {
 }
 
 [[nodiscard]] const Category *CurrentCategory(
+		not_null<Data::Session*> owner,
 		const std::vector<Category> &list) {
-	const auto index = Int(u"feed_category"_q) - 1;
+	const auto index = Int(FeedKey(owner, u"feed_category"_q)) - 1;
 	return (index >= 0 && index < int(list.size())) ? &list[index] : nullptr;
 }
 
@@ -213,9 +239,9 @@ void CollectChannels(
 
 [[nodiscard]] std::vector<not_null<History*>> FeedChannels(
 		not_null<Data::Session*> owner) {
-	const auto hidden = HiddenChannels();
-	const auto categories = Categories();
-	const auto category = CurrentCategory(categories);
+	const auto hidden = HiddenChannels(owner);
+	const auto categories = Categories(owner);
+	const auto category = CurrentCategory(owner, categories);
 	auto result = AllChannels(owner);
 	result.erase(ranges::remove_if(result, [&](not_null<History*> history) {
 		const auto id = history->peer->id.value;
@@ -629,6 +655,7 @@ FeedWidget::FeedWidget(
 , _scroll(std::make_unique<Ui::ElasticScroll>(
 	this,
 	controller->chatStyle()->value(lifetime(), st::historyScroll))) {
+	ClaimLegacyFeed(_owner);
 	controller->setChatStyleTheme(_theme);
 	setupTopBar();
 	setupTabs();
@@ -679,8 +706,8 @@ void FeedWidget::setupTopBar() {
 		p.setPen(st::dialogsNameFg);
 		p.setFont(st::semiboldFont);
 		const auto left = st::historyTopBarBack.width;
-		const auto categories = Categories();
-		const auto category = CurrentCategory(categories);
+		const auto categories = Categories(_owner);
+		const auto category = CurrentCategory(_owner, categories);
 		if (category && !_titleText.isEmpty()) {
 			_titleText.draw(p, {
 				.position = QPoint(
@@ -720,7 +747,7 @@ void FeedWidget::rebuildTexts() {
 			.repaint = std::move(repaint),
 		});
 	};
-	const auto categories = Categories();
+	const auto categories = Categories(_owner);
 	_tabTexts.clear();
 	_tabCategoryIndices.clear();
 	_tabCategoryIndices.push_back(0);
@@ -742,7 +769,7 @@ void FeedWidget::rebuildTexts() {
 		_tabTexts.push_back(std::move(text));
 	}
 	_titleText = Ui::Text::String();
-	if (const auto category = CurrentCategory(categories)) {
+	if (const auto category = CurrentCategory(_owner, categories)) {
 		_titleText.setMarkedText(
 			st::semiboldTextStyle,
 			CategoryMarked(*category),
@@ -752,7 +779,7 @@ void FeedWidget::rebuildTexts() {
 }
 
 int FeedWidget::tabsHeight() const {
-	for (const auto &cat : Categories()) {
+	for (const auto &cat : Categories(_owner)) {
 		if (!cat.hidden) {
 			return st::topBarHeight;
 		}
@@ -765,7 +792,7 @@ void FeedWidget::setupTabs() {
 		auto p = QPainter(_tabs.data());
 		auto hq = PainterHighQualityEnabler(p);
 		p.fillRect(clip, st::topBarBg);
-		const auto current = Int(u"feed_category"_q);
+		const auto current = Int(FeedKey(_owner, u"feed_category"_q));
 		const auto &font = st::semiboldFont;
 		const auto height = font->height + st::normalFont->height / 2 * 2;
 		const auto padding = font->height;
@@ -819,8 +846,9 @@ void FeedWidget::setupTabs() {
 			const auto targetCategory = (index < int(_tabCategoryIndices.size()))
 				? _tabCategoryIndices[index]
 				: index;
-			if (targetCategory != Int(u"feed_category"_q)) {
-				Config::Instance().setInt(u"feed_category"_q, targetCategory);
+			const auto key = FeedKey(_owner, u"feed_category"_q);
+			if (targetCategory != Int(key)) {
+				Config::Instance().setInt(key, targetCategory);
 				refresh();
 				_topBar->update();
 				_tabs->update();
@@ -828,10 +856,10 @@ void FeedWidget::setupTabs() {
 		}
 	}, _tabs->lifetime());
 	Config::Instance().changes(
-	) | rpl::filter([](const QString &key) {
-		return key == u"feed_categories"_q
-			|| key == u"feed_category"_q
-			|| key == u"feed_hidden"_q
+	) | rpl::filter([=](const QString &key) {
+		return key == FeedKey(_owner, u"feed_categories"_q)
+			|| key == FeedKey(_owner, u"feed_category"_q)
+			|| key == FeedKey(_owner, u"feed_hidden"_q)
 			|| key == u"feed_include_archived"_q;
 	}) | rpl::on_next([=] {
 		rebuildTexts();
@@ -849,10 +877,10 @@ void FeedWidget::showMenu() {
 		st::popupMenuExpandedSeparator);
 	const auto window = controller();
 	const auto owner = _owner;
-	const auto categories = Categories();
-	const auto current = Int(u"feed_category"_q);
+	const auto categories = Categories(owner);
+	const auto current = Int(FeedKey(owner, u"feed_category"_q));
 	const auto select = [=](int value) {
-		Config::Instance().setInt(u"feed_category"_q, value);
+		Config::Instance().setInt(FeedKey(owner, u"feed_category"_q), value);
 		refresh();
 		_topBar->update();
 	};
@@ -1100,15 +1128,20 @@ void ShowChannelsPicker(
 		base::flat_set<uint64> selected,
 		const Fn<void(base::flat_set<uint64>)>& done) {
 	const auto owner = &controller->session().data();
+	auto channels = AllChannels(owner);
+	auto unavailable = selected;
+	for (const auto &history : channels) {
+		unavailable.remove(history->peer->id.value);
+	}
 	auto picker = std::make_unique<ChannelsPicker>(
 		&controller->session(),
-		AllChannels(owner),
+		std::move(channels),
 		std::move(selected));
 	auto init = [=, title = std::move(title)](
 			not_null<PeerListBox*> box) mutable {
 		box->setTitle(std::move(title));
 		box->addButton(tr::lng_settings_save(), [=] {
-			auto result = base::flat_set<uint64>();
+			auto result = unavailable;
 			for (const auto &peer : box->collectSelectedRows()) {
 				result.emplace(peer->id.value);
 			}
@@ -1125,7 +1158,8 @@ void ShowCategoryBox(
 		int index,
 		const Fn<void()>& done) {
 	controller->show(Box([=](not_null<Ui::GenericBox*> box) {
-		const auto list = Categories();
+		const auto owner = &controller->session().data();
+		const auto list = Categories(owner);
 		const auto exists = (index >= 0 && index < int(list.size()));
 		const auto existing = exists ? list[index] : Category();
 		box->setTitle(exists
@@ -1234,7 +1268,7 @@ void ShowCategoryBox(
 				name->showError();
 				return;
 			}
-			auto updated = Categories();
+			auto updated = Categories(owner);
 			const auto &list = selected->current();
 			auto category = Category{
 				.name = title,
@@ -1247,7 +1281,7 @@ void ShowCategoryBox(
 			} else {
 				updated.push_back(std::move(category));
 			}
-			SaveCategories(updated);
+			SaveCategories(owner, updated);
 			box->closeBox();
 			if (done) {
 				done();
@@ -1256,14 +1290,18 @@ void ShowCategoryBox(
 		box->addButton(tr::lng_cancel(), [=] { box->closeBox(); });
 		if (exists) {
 			box->addLeftButton(tr::lng_box_delete(), [=] {
-				auto updated = Categories();
+				auto updated = Categories(owner);
 				if (index < int(updated.size())) {
 					updated.erase(begin(updated) + index);
 				}
-				if (Int(u"feed_category"_q) - 1 >= index) {
-					Config::Instance().setInt(u"feed_category"_q, 0);
+				const auto key = FeedKey(owner, u"feed_category"_q);
+				const auto current = Int(key);
+				if (current > index) {
+					Config::Instance().setInt(
+						key,
+						(current == index + 1) ? 0 : current - 1);
 				}
-				SaveCategories(updated);
+				SaveCategories(owner, updated);
 				box->closeBox();
 				if (done) {
 					done();
@@ -1305,6 +1343,7 @@ int FeedUnreadCount(not_null<Main::Session*> session) {
 
 void ShowFeedSettings(not_null<Window::SessionController*> controller) {
 	const auto owner = &controller->session().data();
+	ClaimLegacyFeed(owner);
 	controller->show(Box([=](not_null<Ui::GenericBox*> box) {
 		box->setTitle(tr::lng_extera_feed_settings());
 		box->setWidth(st::boxWideWidth);
@@ -1331,7 +1370,7 @@ void ShowFeedSettings(not_null<Window::SessionController*> controller) {
 			box->closeBox();
 			ShowFeedSettings(controller);
 		};
-		const auto categories = Categories();
+		const auto categories = Categories(owner);
 		for (auto i = 0; i != int(categories.size()); ++i) {
 			const auto catIndex = i;
 			const auto isHidden = categories[i].hidden;
@@ -1360,7 +1399,7 @@ void ShowFeedSettings(not_null<Window::SessionController*> controller) {
 			rpl::single(QString::fromUtf8(
 				"Категории отображаются в виде вкладок вверху ленты. Нажмите на категорию для редактирования или скрытия вкладки.")));
 		const auto shownCount = [=] {
-			const auto hidden = HiddenChannels();
+			const auto hidden = HiddenChannels(owner);
 			const auto all = AllChannels(owner);
 			const auto shown = ranges::count_if(all, [&](auto history) {
 				return !hidden.contains(history->peer->id.value);
@@ -1380,7 +1419,7 @@ void ShowFeedSettings(not_null<Window::SessionController*> controller) {
 			shownLabel->value(),
 			st::settingsButtonNoIcon);
 		shownButton->setClickedCallback([=] {
-			const auto hidden = HiddenChannels();
+			const auto hidden = HiddenChannels(owner);
 			auto selected = base::flat_set<uint64>();
 			for (const auto &history : AllChannels(owner)) {
 				const auto id = history->peer->id.value;

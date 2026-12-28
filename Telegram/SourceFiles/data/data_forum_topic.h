@@ -121,7 +121,7 @@ public:
 	void discard();
 
 	void setRealRootId(MsgId realId);
-	void readTillEnd();
+	void readTillEnd(bool manual = false);
 	void requestChatListMessage();
 
 	void applyTopic(const MTPDforumTopic &data);
