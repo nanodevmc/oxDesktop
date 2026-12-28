@@ -1,0 +1,207 @@
+"""Worker-compatible standard-library imports are accepted by the classifier."""
+import os
+import sys
+import unittest
+import tempfile
+from pathlib import Path
+from unittest.mock import patch
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+import isolation_classifier
+
+
+class StandardLibraryCompatibilityTests(unittest.TestCase):
+    def test_existing_standard_library_modules_are_supported(self):
+        source = """
+import sys, io, ast, platform, errno, stat, shutil, argparse
+from xml.sax.saxutils import escape
+from base_plugin import BasePlugin
+class Plugin(BasePlugin):
+    pass
+"""
+        self.assertEqual(isolation_classifier.check(source), (True, []))
+
+    def test_classified_shims_are_available_in_worker_modules(self):
+        import isolated_compat
+        source = """
+from org.telegram.messenger import ApplicationLoader
+from org.telegram.ui import LaunchActivity
+from android.util import Log
+from java.lang import String
+from base_plugin import BasePlugin
+class Plugin(BasePlugin):
+    pass
+"""
+        self.assertEqual(isolation_classifier.check(source), (True, []))
+        modules = isolated_compat._make_modules()
+        for module, name in (("org.telegram.messenger", "ApplicationLoader"),
+                             ("org.telegram.ui", "LaunchActivity"),
+                             ("android.util", "Log"), ("java.lang", "String")):
+            self.assertTrue(hasattr(modules[module], name), (module, name))
+
+    def test_array_list_worker_shim(self):
+        import isolated_compat
+        modules = isolated_compat._make_modules()
+        ArrayList = modules["java.util"].ArrayList
+        self.assertIs(modules["java"].jclass("java.util.ArrayList"), ArrayList)
+        values = ArrayList(4)
+        self.assertTrue(values.isEmpty())
+        self.assertTrue(values.add("first"))
+        values.add(0, "zero")
+        self.assertEqual(values.set(1, "one"), "first")
+        self.assertEqual(values.toArray(), ["zero", "one"])
+        self.assertEqual(values.remove(0), "zero")
+        self.assertTrue(values.remove("one"))
+        self.assertFalse(values.remove("missing"))
+        with self.assertRaises(IndexError):
+            values.get(-1)
+        self.assertTrue(isolation_classifier.check(
+            "from java.util import ArrayList\nfrom base_plugin import BasePlugin\nclass P(BasePlugin): pass")[0])
+
+    def test_private_field_helpers_use_worker_local_objects(self):
+        import isolated_compat
+        hooks = isolated_compat._make_modules()["hook_utils"]
+        class Sample:
+            field = 1
+        obj = Sample()
+        self.assertEqual(hooks.get_private_field(obj, "field"), 1)
+        self.assertTrue(hooks.set_private_field(obj, "field", 2))
+        self.assertEqual(hooks.get_private_field(obj, "field"), 2)
+        self.assertEqual(Sample.field, 1)
+        self.assertTrue(hooks.set_static_private_field(Sample, "field", 3))
+        self.assertEqual(hooks.get_static_private_field(Sample, "field"), 3)
+        self.assertFalse(hooks.set_private_field(None, "field", 1))
+        self.assertIsNone(hooks.get_private_field(None, "field"))
+        self.assertTrue(isolation_classifier.check(
+            "from hook_utils import get_private_field, set_private_field\n"
+            "from base_plugin import BasePlugin\nclass P(BasePlugin): pass")[0])
+
+    def test_user_config_exposes_only_active_account(self):
+        import isolated_compat
+        calls = []
+        def account_call(capability, args):
+            calls.append((capability, args))
+            return {"account": 0, "user_id": 17}
+        with patch.object(isolated_compat, "_call", side_effect=account_call):
+            modules = isolated_compat._make_modules()
+            config_class = modules["org.telegram.messenger"].UserConfig
+            self.assertEqual(config_class.selectedAccount, 0)
+            self.assertEqual(config_class.getInstance(0).getClientUserId(), 17)
+            self.assertEqual(modules["client_utils"].get_selected_account(), 0)
+            with self.assertRaises(PermissionError):
+                config_class.getInstance(1)
+            with self.assertRaises(PermissionError):
+                config_class.getInstance(True)
+        self.assertTrue(all(call == ("client.account", {}) for call in calls))
+        self.assertTrue(isolation_classifier.check(
+            "from org.telegram.messenger import UserConfig\n"
+            "from base_plugin import BasePlugin\nclass P(BasePlugin): pass")[0])
+
+    def test_android_click_listener_invokes_callback(self):
+        import isolated_compat
+        import isolated_ui
+        listener = isolated_compat._make_modules()["android_utils"].OnClickListener
+        seen = []
+        view = isolated_ui.View()
+        view.setOnClickListener(listener(lambda clicked: seen.append(clicked)))
+        isolated_ui._invoke(view._click, "onClick", view)
+        self.assertEqual(seen, [view])
+        with patch.object(isolated_compat, "_log") as log:
+            self.assertIsNone(listener(lambda _: 1 / 0).onClick(view))
+            log.assert_called_once()
+        self.assertTrue(isolation_classifier.check(
+            "from android_utils import OnClickListener\n"
+            "from base_plugin import BasePlugin\nclass P(BasePlugin): pass")[0])
+
+    def test_markdown_parser_is_available_to_worker(self):
+        import isolated_plugin_worker as worker
+        source = """
+from markdown_utils import parse_markdown
+def on_start(result):
+    parsed = parse_markdown("**hello**")
+    result.append((parsed.text, len(parsed.entities)))
+"""
+        with tempfile.TemporaryDirectory() as directory:
+            entry = Path(directory) / "plugin.py"
+            entry.write_text(source, encoding="utf-8")
+            result = []
+            with patch.object(worker, "PLUGIN_ENTRY", str(entry)), patch.object(
+                    worker, "PLUGIN_MODULE", "test_isolated_markdown_plugin"):
+                try:
+                    worker._load_plugin(result)
+                finally:
+                    sys.modules.pop("test_isolated_markdown_plugin", None)
+            self.assertEqual(result, [("hello", 1)])
+        self.assertTrue(isolation_classifier.check(
+            "from markdown_utils import parse_markdown\n"
+            "from base_plugin import BasePlugin\nclass P(BasePlugin): pass")[0])
+
+    def test_android_utilities_dp_and_unsupported_methods(self):
+        import isolated_compat
+        import isolated_ui
+        cls = isolated_compat._make_modules()["org.telegram.messenger"].AndroidUtilities
+        with patch.object(isolated_ui, "_metrics", {"dp": 1.5}):
+            self.assertEqual(cls.dp(12), 18)
+        prefix = ("from org.telegram.messenger import AndroidUtilities as AU\n"
+                  "from base_plugin import BasePlugin\nclass P(BasePlugin): pass\n")
+        self.assertTrue(isolation_classifier.check(prefix + "AU.dp(12)")[0])
+        valid, reasons = isolation_classifier.check(prefix + "AU.addToClipboard('x')")
+        self.assertFalse(valid)
+        self.assertIn("AndroidUtilities.addToClipboard", reasons)
+
+    def test_messages_controller_uses_limited_peer_capabilities(self):
+        import isolated_compat
+        calls = []
+        def call(capability, args):
+            calls.append((capability, args))
+            if capability == "client.account":
+                return {"account": 0, "user_id": 17}
+            if capability == "users.get":
+                return {"id": args["id"], "name": "Alice", "type": "user"}
+            if capability == "chats.get":
+                return {"id": args["id"], "name": "Group", "type": "chat"}
+            raise AssertionError(capability)
+        with patch.object(isolated_compat, "_call", side_effect=call):
+            modules = isolated_compat._make_modules()
+            controller = modules["client_utils"].get_messages_controller()
+            self.assertEqual(controller.getUser(12).name, "Alice")
+            self.assertEqual(controller.getChat(34).id, 34)
+            with self.assertRaises(PermissionError):
+                modules["org.telegram.messenger"].MessagesController.getInstance(1)
+            with self.assertRaises(AttributeError):
+                controller.openByUserName("x")
+        self.assertIn(("users.get", {"id": 12}), calls)
+        self.assertIn(("chats.get", {"id": 34}), calls)
+        self.assertTrue(isolation_classifier.check(
+            "from client_utils import get_messages_controller\n"
+            "from base_plugin import BasePlugin\nclass P(BasePlugin): pass")[0])
+        accepted, reasons = isolation_classifier.check(
+            "from client_utils import get_messages_controller as factory\n"
+            "from base_plugin import BasePlugin\nclass P(BasePlugin): pass\n"
+            "mc = factory()\nmc.openByUserName('x')")
+        self.assertFalse(accepted)
+        self.assertIn("MessagesController.openByUserName", reasons)
+
+    def test_worker_loads_and_executes_standard_library_imports(self):
+        import isolated_plugin_worker as worker
+        source = """
+import sys, io, ast, platform, errno, stat, shutil, argparse
+from xml.sax.saxutils import escape
+def on_start(result):
+    result.append((ast.literal_eval("[1, 2]"), escape("a&b"), io.StringIO("ok").read()))
+"""
+        with tempfile.TemporaryDirectory() as directory:
+            entry = Path(directory) / "plugin.py"
+            entry.write_text(source, encoding="utf-8")
+            result = []
+            with patch.object(worker, "PLUGIN_ENTRY", str(entry)), patch.object(
+                    worker, "PLUGIN_MODULE", "test_isolated_stdlib_plugin"):
+                try:
+                    worker._load_plugin(result)
+                finally:
+                    sys.modules.pop("test_isolated_stdlib_plugin", None)
+            self.assertEqual(result, [([1, 2], "a&amp;b", "ok")])
+
+
+if __name__ == "__main__":
+    unittest.main()

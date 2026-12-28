@@ -312,6 +312,85 @@ class _JavaLocale:
         return "_".join(part for part in (self.language, self.country) if part)
 
 
+class _JavaArrayList(list):
+    """In-worker representation of the common Java ArrayList operations."""
+
+    def __init__(self, values=()):
+        if isinstance(values, int):
+            if values < 0:
+                raise ValueError("negative capacity")
+            values = ()
+        super().__init__(values)
+
+    def add(self, *args):
+        if len(args) == 1:
+            self.append(args[0])
+            return True
+        if len(args) == 2:
+            index, value = args
+            if not isinstance(index, int) or index < 0 or index > len(self):
+                raise IndexError("index out of range")
+            self.insert(index, value)
+            return None
+        raise TypeError("add expects a value or an index and value")
+
+    def get(self, index):
+        if index < 0:
+            raise IndexError("index out of range")
+        return self[index]
+
+    def set(self, index, value):
+        old = self.get(index)
+        self[index] = value
+        return old
+
+    def size(self):
+        return len(self)
+
+    def isEmpty(self):
+        return not self
+
+    def contains(self, value):
+        return value in self
+
+    def toArray(self):
+        return list(self)
+
+    def addAll(self, values):
+        values = list(values)
+        self.extend(values)
+        return bool(values)
+
+    def remove(self, value):
+        if isinstance(value, int) and not isinstance(value, bool):
+            self.get(value)
+            return self.pop(value)
+        try:
+            super().remove(value)
+            return True
+        except ValueError:
+            return False
+
+
+def _get_field(obj, name):
+    if obj is None:
+        return None
+    try:
+        return getattr(obj, name, None)
+    except Exception:
+        return None
+
+
+def _set_field(obj, name, value):
+    if obj is None:
+        return False
+    try:
+        setattr(obj, name, value)
+        return True
+    except Exception:
+        return False
+
+
 def _java_array(_kind):
     def create(values):
         return [0] * values if isinstance(values, int) else list(values)
@@ -332,6 +411,8 @@ def modules():
     from saved_tags import ReactionsLayoutInBubble
 
     def find_class(name):
+        if name == "java.util.ArrayList":
+            return _JavaArrayList
         if name == "org.telegram.ui.Components.Reactions.ReactionsLayoutInBubble$VisibleReaction":
             return ReactionsLayoutInBubble.VisibleReaction
         if name == "org.telegram.ui.Components.Reactions.ReactionsLayoutInBubble":
@@ -354,7 +435,12 @@ def modules():
     result["java.lang"].Boolean = _JavaBoolean
     result["java.lang"].Class = _JavaClass
     result["java.util"].Locale = _JavaLocale
+    result["java.util"].ArrayList = _JavaArrayList
     result["hook_utils"].find_class = find_class
+    for name in ("get_private_field", "get_static_private_field"):
+        setattr(result["hook_utils"], name, _get_field)
+    for name in ("set_private_field", "set_static_private_field", "set_field"):
+        setattr(result["hook_utils"], name, _set_field)
     for name in METHODS:
         module = CLASS_MODULES[name]
         setattr(result[module], name, InputClass(name))
