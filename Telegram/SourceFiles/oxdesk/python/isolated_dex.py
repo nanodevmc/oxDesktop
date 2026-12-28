@@ -54,7 +54,24 @@ class ByteBuffer:
     def hasRemaining(self):
         return self.remaining() > 0
 
-    def get(self, index=None):
+    def get(self, index=None, offset=0, length=None):
+        if isinstance(index, (bytearray, list, memoryview)):
+            target = index
+            length = len(target) - offset if length is None else length
+            if offset < 0 or length < 0 or offset + length > len(target):
+                raise IndexError("Invalid target range")
+            if length > self.remaining():
+                raise IndexError("Buffer underflow")
+            data = self._data[self._position:self._position + length]
+            if isinstance(target, list):
+                target[offset:offset + length] = [value if value < 128 else value - 256
+                                                for value in data]
+            else:
+                target[offset:offset + length] = data
+            self._position += length
+            return self
+        if offset != 0 or length is not None:
+            raise TypeError("Bulk buffer access requires a mutable target")
         position = self._position if index is None else int(index)
         if not 0 <= position < self._limit:
             raise IndexError("Buffer underflow")
@@ -63,8 +80,16 @@ class ByteBuffer:
             self._position += 1
         return value if value < 128 else value - 256
 
-    def put(self, value):
-        data = bytes((value & 255,)) if isinstance(value, int) else bytes(x & 255 for x in value)
+    def put(self, value, offset=0, length=None):
+        if isinstance(value, int):
+            if offset != 0 or length is not None:
+                raise TypeError("A byte value has no range")
+            data = bytes((value & 255,))
+        else:
+            length = len(value) - offset if length is None else length
+            if offset < 0 or length < 0 or offset + length > len(value):
+                raise IndexError("Invalid source range")
+            data = bytes(x & 255 for x in value[offset:offset + length])
         if len(data) > self.remaining():
             raise IndexError("Buffer overflow")
         self._data[self._position:self._position + len(data)] = data
