@@ -546,6 +546,11 @@ void ChatFilters::reload() {
 }
 
 void ChatFilters::load(bool force) {
+	if (Extera::BotAccount::Is(&_owner->session())) {
+		_reloading = false;
+		received({});
+		return;
+	}
 	if (_loadRequestId && !force) {
 		return;
 	}

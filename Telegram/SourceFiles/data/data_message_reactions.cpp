@@ -8,6 +8,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "data/data_message_reactions.h"
 
 #include "oxdesk/oxdesk_config.h"
+#include "oxdesk/oxdesk_bot_account.h"
 
 #include "api/api_global_privacy.h"
 #include "apiwrap.h"
@@ -1014,6 +1015,9 @@ void Reactions::downloadTaskFinished() {
 }
 
 void Reactions::requestTop() {
+	if (Extera::BotAccount::Is(&_owner->session())) {
+		return;
+	}
 	if (_topRequestId) {
 		return;
 	}
@@ -1035,6 +1039,9 @@ void Reactions::requestTop() {
 }
 
 void Reactions::requestRecent() {
+	if (Extera::BotAccount::Is(&_owner->session())) {
+		return;
+	}
 	if (_recentRequestId) {
 		return;
 	}
@@ -1056,6 +1063,9 @@ void Reactions::requestRecent() {
 }
 
 void Reactions::requestDefault() {
+	if (Extera::BotAccount::Is(&_owner->session())) {
+		return;
+	}
 	if (_defaultRequestId) {
 		return;
 	}
