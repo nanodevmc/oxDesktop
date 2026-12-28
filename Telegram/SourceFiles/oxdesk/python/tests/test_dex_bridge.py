@@ -98,6 +98,25 @@ class DexBridgeTests(unittest.TestCase):
         child = InMemoryDexClassLoader([ByteBuffer.wrap(fixture())], parent)
         self.assertIs(child.loadClass("Test").module, parent.module)
 
+    def test_isolated_bytebuffer_bulk_operations_and_bounds(self):
+        from isolated_dex import ByteBuffer
+
+        buffer = ByteBuffer.allocate(4).put([7, -1, 3, 5], 1, 2).flip()
+        target = [0, 0, 0, 0]
+        self.assertIs(buffer.get(target, 1, 2), buffer)
+        self.assertEqual(target, [0, -1, 3, 0])
+        buffer.rewind()
+        out = bytearray(2)
+        buffer.get(out)
+        self.assertEqual(out, bytes([255, 3]))
+        buffer.rewind()
+        with self.assertRaises(IndexError):
+            buffer.get(bytearray(3))
+        self.assertEqual(buffer.position(), 0)
+        with self.assertRaises(IndexError):
+            buffer.put([1, 2], 1, 2)
+        self.assertEqual(buffer.position(), 0)
+
     def test_isolated_jclass_loader_pattern_from_public_plugins(self):
         import isolated_ui
 
