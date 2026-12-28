@@ -9,6 +9,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 
 #include "core/application.h"
 #include "info/info_content_widget.h"
+#include "info/info_controller.h"
 #include "info/info_memento.h"
 #include "main/main_session.h"
 #include "ui/widgets/buttons.h"
