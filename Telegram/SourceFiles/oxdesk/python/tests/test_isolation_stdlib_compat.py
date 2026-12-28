@@ -181,6 +181,37 @@ def on_start(result):
             "mc = factory()\nmc.openByUserName('x')")
         self.assertFalse(accepted)
         self.assertIn("MessagesController.openByUserName", reasons)
+        accepted, reasons = isolation_classifier.check(
+            "from org.telegram.messenger import MessagesController as MC\n"
+            "from base_plugin import BasePlugin\nclass P(BasePlugin): pass\n"
+            "MC.getInstance(0).openByUserName('x')")
+        self.assertFalse(accepted)
+        self.assertIn("MessagesController.openByUserName", reasons)
+        accepted, reasons = isolation_classifier.check(
+            "from client_utils import get_messages_controller\n"
+            "from base_plugin import BasePlugin\nclass P(BasePlugin): pass\n"
+            "get_messages_controller().openByUserName('x')")
+        self.assertFalse(accepted)
+        self.assertIn("MessagesController.openByUserName", reasons)
+
+    def test_hash_map_worker_shim(self):
+        import isolated_compat
+        modules = isolated_compat._make_modules()
+        HashMap = modules["java.util"].HashMap
+        self.assertIs(modules["java"].jclass("java.util.HashMap"), HashMap)
+        values = HashMap(4)
+        self.assertTrue(values.isEmpty())
+        self.assertIsNone(values.put("a", 1))
+        self.assertEqual(values.put("a", 2), 1)
+        values.putAll({"b": 3})
+        self.assertTrue(values.containsKey("a"))
+        self.assertTrue(values.containsValue(3))
+        self.assertEqual(values.size(), 2)
+        self.assertEqual(set(values.keySet()), {"a", "b"})
+        self.assertEqual(values.remove("b"), 3)
+        self.assertIsNone(values.remove("unknown"))
+        self.assertTrue(isolation_classifier.check(
+            "from java.util import HashMap\nfrom base_plugin import BasePlugin\nclass P(BasePlugin): pass")[0])
 
     def test_worker_loads_and_executes_standard_library_imports(self):
         import isolated_plugin_worker as worker

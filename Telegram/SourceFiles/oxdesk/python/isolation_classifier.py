@@ -44,7 +44,7 @@ _MODULE_ATTRS = {
     "java": frozenset(("jclass", "dynamic_proxy", "jarray", "cast", "jint", "jlong",
                        "jbyte", "jfloat", "jdouble", "jboolean")),
     "java.lang": frozenset(("Class", "String", "Boolean", "Integer", "Long", "Float")),
-    "java.util": frozenset(("Locale", "ArrayList")),
+    "java.util": frozenset(("Locale", "ArrayList", "HashMap")),
     "gc": frozenset(("collect",)),
     "android.view": frozenset(("View", "ViewGroup", "Gravity")),
     "android.widget": frozenset(("TextView", "EditText", "LinearLayout", "FrameLayout", "ScrollView")),
@@ -136,6 +136,7 @@ def check(source, meta=None, *, local_modules=(), require_plugin=True):
     imported = {}  # local alias -> module for client modules
     class_loaders = set()
     android_utilities = set()
+    controller_classes = {"MessagesController"}
     controllers = set()
     controller_factories = {"get_messages_controller"}
     for node in ast.walk(tree):
@@ -143,6 +144,8 @@ def check(source, meta=None, *, local_modules=(), require_plugin=True):
             controller_factories.update(alias.asname or alias.name for alias in node.names
                                         if alias.name == "get_messages_controller")
         if isinstance(node, ast.ImportFrom) and node.module == "org.telegram.messenger":
+            controller_classes.update(alias.asname or alias.name for alias in node.names
+                                      if alias.name == "MessagesController")
             android_utilities.update(alias.asname or alias.name for alias in node.names
                                      if alias.name == "AndroidUtilities")
         if isinstance(node, ast.ImportFrom) and node.module == "java":
@@ -156,7 +159,7 @@ def check(source, meta=None, *, local_modules=(), require_plugin=True):
                 direct = isinstance(func, ast.Name) and func.id in controller_factories
                 class_factory = (isinstance(func, ast.Attribute) and func.attr == "getInstance"
                                  and isinstance(func.value, ast.Name)
-                                 and func.value.id == "MessagesController")
+                                 and func.value.id in controller_classes)
                 if direct or class_factory:
                     targets = node.targets if isinstance(node, ast.Assign) else [node.target]
                     controllers.update(target.id for target in targets if isinstance(target, ast.Name))
@@ -185,6 +188,18 @@ def check(source, meta=None, *, local_modules=(), require_plugin=True):
                 elif allowed is not None and alias.name not in allowed:
                     reasons.append("%s.%s" % (module, alias.name))
         elif isinstance(node, ast.Attribute):
+            if (isinstance(node.value, ast.Call)
+                    and isinstance(node.value.func, ast.Attribute)
+                    and node.value.func.attr == "getInstance"
+                    and isinstance(node.value.func.value, ast.Name)
+                    and node.value.func.value.id in controller_classes
+                    and node.attr not in ("getUser", "getChat")):
+                reasons.append("MessagesController." + node.attr)
+            if (isinstance(node.value, ast.Call)
+                    and isinstance(node.value.func, ast.Name)
+                    and node.value.func.id in controller_factories
+                    and node.attr not in ("getUser", "getChat")):
+                reasons.append("MessagesController." + node.attr)
             if (isinstance(node.value, ast.Name) and node.value.id in controllers
                     and node.attr not in ("getUser", "getChat")):
                 reasons.append("MessagesController." + node.attr)
