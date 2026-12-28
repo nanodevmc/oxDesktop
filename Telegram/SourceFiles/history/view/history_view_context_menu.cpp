@@ -478,7 +478,7 @@ void AddDocumentActions(
 	const auto contextId = item ? item->fullId() : FullMsgId();
 	const auto session = &document->session();
 	if (!document->sticker()
-		&& (document->loaded() || !document->filepath().isEmpty())) {
+		&& (document->loadedInMediaCache() || !document->filepath(true).isEmpty())) {
 		menu->addAction(tr::lng_logout_clear_cache(tr::now), [=] {
 			document->clearLocalCache();
 			controller->showToast(tr::lng_oxd_cache_cleared(tr::now));
