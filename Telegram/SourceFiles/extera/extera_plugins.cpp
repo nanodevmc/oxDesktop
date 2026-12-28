@@ -2300,6 +2300,7 @@ void VerifyInstalledPlugins() {
 }
 
 void StartNow();
+void ActivatePendingPlugins();
 
 void Start() {
 	auto &state = Instance();
@@ -2462,16 +2463,14 @@ void StartNow() {
 		{ u"safe_mode"_q, Extera::Bool(u"plugins_safe_mode"_q) },
 		{ u"unknown_sources"_q, Extera::Bool(u"plugins_unknown_sources"_q) },
 		{ u"auto_isolation"_q, Extera::Bool(u"plugins_auto_isolation_v2"_q, false) },
+		{ u"deferred"_q, true },
 	});
 	Lang::GetInstance().idChanges() | rpl::on_next([=](const QString&) {
 		Call(u"language_changed"_q, QJsonObject{
 			{ u"lang"_q, PythonLanguageCode() },
 		});
 	}, state.lifetime);
-	Call(u"event"_q, QJsonObject{
-		{ u"type"_q, u"app"_q },
-		{ u"name"_q, u"app_start"_q },
-	});
+	ActivatePendingPlugins();
 	Extera::Config::Instance().boolChanges(
 		u"plugins_safe_mode"_q
 	) | rpl::on_next([](bool enabled) {
@@ -2494,6 +2493,26 @@ void StartNow() {
 		VerifyInstalledPlugins();
 	});
 	state.listChanges.fire({});
+}
+
+// Plugins start one per event-loop turn on the UI thread (plugin code may
+// touch Qt, so not a worker thread), which lets the window repaint between two
+// slow plugins instead of freezing for the whole sequence.
+void ActivatePendingPlugins() {
+	if (!Instance().started) {
+		return;
+	}
+	const auto result = Call(u"activate_next"_q, QJsonObject());
+	const auto remaining = result.toObject().value(u"remaining"_q).toInt(0);
+	Instance().listChanges.fire({});
+	if (remaining > 0) {
+		base::call_delayed(1, [] { ActivatePendingPlugins(); });
+		return;
+	}
+	Call(u"event"_q, QJsonObject{
+		{ u"type"_q, u"app"_q },
+		{ u"name"_q, u"app_start"_q },
+	});
 }
 
 void Shutdown() {
