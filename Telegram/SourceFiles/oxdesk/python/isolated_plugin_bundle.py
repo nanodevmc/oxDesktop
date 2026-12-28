@@ -76,6 +76,43 @@ def archive_files(snapshot, layout):
     return entry, files
 
 
+
+def _read_package_file(path, root, expected_info, remaining):
+    """Read from a verified descriptor, never through a replaced path."""
+    if os.name == "nt":
+        import isolation_windows_launcher
+        data = isolation_windows_launcher.read_plugin_snapshot(
+            path, root, remaining, dependency=True, expected_inode=expected_info.st_ino)
+    else:
+        flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
+        if not getattr(os, "O_NOFOLLOW", 0):
+            raise ValueError("safe dependency opening is unavailable")
+        fd = os.open(path, flags)
+        try:
+            info = os.fstat(fd)
+            if (not stat.S_ISREG(info.st_mode) or info.st_nlink != 1
+                    or info.st_size > remaining
+                    or (info.st_dev, info.st_ino) != (expected_info.st_dev, expected_info.st_ino)):
+                raise ValueError("dependency must be a bounded regular unlinked file")
+            resolved = os.path.realpath("/proc/self/fd/%d" % fd)
+            if os.path.commonpath((root, resolved)) != root:
+                raise ValueError("dependency resolves outside its directory")
+            chunks = []
+            left = remaining + 1
+            while left:
+                chunk = os.read(fd, min(left, 1024 * 1024))
+                if not chunk:
+                    break
+                chunks.append(chunk)
+                left -= len(chunk)
+            data = b"".join(chunks)
+        finally:
+            os.close(fd)
+    if len(data) != expected_info.st_size:
+        raise ValueError("dependency changed during staging")
+    return data
+
+
 def package_files(root):
     root = os.path.abspath(root)
     if os.path.realpath(root) != root or not os.path.isdir(root):
@@ -99,13 +136,10 @@ def package_files(root):
             info = os.lstat(path)
             if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
                 raise ValueError("dependency must be a regular unlinked file")
-            total += info.st_size
-            if total > MAX_PACKAGES or len(result) >= 20000:
+            if info.st_size > MAX_PACKAGES - total or len(result) >= 20000:
                 raise ValueError("isolated dependencies exceed limit")
-            with open(path, "rb") as source:
-                data = source.read(info.st_size + 1)
-            if len(data) != info.st_size:
-                raise ValueError("dependency changed during staging")
+            data = _read_package_file(path, root, info, MAX_PACKAGES - total)
+            total += len(data)
             result[relative] = data
     return result
 

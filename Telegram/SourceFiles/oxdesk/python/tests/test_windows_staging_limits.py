@@ -63,6 +63,37 @@ class WindowsBoundedCopyTests(unittest.TestCase):
                 launcher._stage_runtime(executable, b"plugin", None, self.kernel, advapi)
         self.assertFalse(os.path.exists(stage))
 
+    def test_dependency_replacement_with_external_hardlink_is_rejected(self):
+        import isolated_plugin_bundle as bundle
+        outside = os.path.join(self.temp.name, "outside.py")
+        with open(outside, "wb") as target:
+            target.write(b"abcdefgh")
+        original = bundle._read_package_file
+        def replace_before_open(path, root, info, remaining):
+            os.remove(path)
+            os.link(outside, path)
+            return original(path, root, info, remaining)
+        with patch.object(bundle, "_read_package_file", side_effect=replace_before_open):
+            with self.assertRaises((ValueError, launcher.WindowsIsolationUnavailable)):
+                bundle.package_files(self.root)
+
+    def test_dependency_replacement_with_same_size_file_is_rejected(self):
+        import isolated_plugin_bundle as bundle
+        replacement = os.path.join(self.temp.name, "replacement.py")
+        with open(replacement, "wb") as target:
+            target.write(b"abcdefgh")
+        original = bundle._read_package_file
+        def replace_before_open(path, root, info, remaining):
+            os.replace(replacement, path)
+            return original(path, root, info, remaining)
+        with patch.object(bundle, "_read_package_file", side_effect=replace_before_open):
+            with self.assertRaises((ValueError, launcher.WindowsIsolationUnavailable)):
+                bundle.package_files(self.root)
+
+    def test_dependency_snapshot_allows_regular_file(self):
+        import isolated_plugin_bundle as bundle
+        self.assertEqual(bundle.package_files(self.root), {"module.py": b"12345678"})
+
     def test_bounded_copy_rejects_before_writing(self):
         with self.assertRaises(launcher.WindowsIsolationUnavailable):
             launcher._copy_bounded_runtime_file(
