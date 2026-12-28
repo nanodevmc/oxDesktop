@@ -48,6 +48,16 @@ class SdkUpdateTests(unittest.TestCase):
         key.start()
         self.addCleanup(key.stop)
 
+    def test_status_notification_carries_snapshot(self):
+        import types
+        native = types.SimpleNamespace(sdk_update_ui=True, sdk_update_changed=lambda payload: received.append(payload))
+        received = []
+        with patch.dict(sys.modules, {"_extera": native}), patch.object(
+                sdk, "status", return_value={"current": "0.2.2", "state": "available", "version": "0.2.3"}):
+            sdk._notify()
+        self.assertEqual(json.loads(received[0]), {
+            "current": "0.2.2", "state": "available", "version": "0.2.3"})
+
     def test_release_archive_name_is_stable(self):
         for version in ("0.1.0", "0.2.2", "1.0.0"):
             self.assertEqual(sdk._archive_name({"version": version}), "oxdesktop-sdk.zip")
