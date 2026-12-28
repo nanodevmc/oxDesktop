@@ -708,11 +708,8 @@ class _NativeProcess:
             return
         self._closed = True
         failures = []
-        for stream in (self.stdin, self.stdout):
-            try:
-                stream.close()
-            except Exception:
-                failures.append("pipe close")
+        # Stop the worker before closing its pipes. A reader or writer may
+        # otherwise be blocked while a hostile worker keeps the pipe open.
         if self._job:
             job = self._job
             if not self._kernel32.CloseHandle(job):
@@ -739,6 +736,11 @@ class _NativeProcess:
                 failures.append("worker exit could not be confirmed; staging retained")
                 raise WindowsIsolationUnavailable(
                     "worker cleanup incomplete: " + ", ".join(failures))
+        for stream in (self.stdin, self.stdout):
+            try:
+                stream.close()
+            except Exception:
+                failures.append("pipe close")
         for handle_name in ("_thread", "_process"):
             handle = getattr(self, handle_name)
             if handle:
