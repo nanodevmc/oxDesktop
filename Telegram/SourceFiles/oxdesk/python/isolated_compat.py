@@ -377,10 +377,16 @@ class BulletinHelper:
 
 
 def _run_now(func, delay=0):
+    if func is None:
+        return
     if delay:
         time.sleep(min(float(delay) / 1000.0, 2.0))
     run = getattr(func, "run", None)
-    (run if callable(run) else func)()
+    try:
+        (run if callable(run) else func)()
+    except Exception:
+        import traceback
+        _log("callback failed:\n" + traceback.format_exc())
 
 
 class _AlertBuilder(isolated_ui.AlertDialog.Builder):
@@ -464,6 +470,7 @@ def _make_modules():
     modules["org.telegram.messenger"].UserObject = _UserObject
     class AndroidUtilities:
         dp = staticmethod(isolated_ui.dp)
+        runOnUIThread = staticmethod(_run_now)
 
     modules["org.telegram.messenger"].AndroidUtilities = AndroidUtilities
 
@@ -481,7 +488,14 @@ def _make_modules():
             return None
 
     android.safe_call = safe_call
-    android.R = lambda fn: fn
+    class Runnable:
+        def __init__(self, callback):
+            self.callback = callback
+
+        def run(self):
+            safe_call(self.callback)
+
+    android.R = Runnable
     android.dp = isolated_ui.dp
     android.get_context = isolated_ui.Activity
     class OnClickListener:
