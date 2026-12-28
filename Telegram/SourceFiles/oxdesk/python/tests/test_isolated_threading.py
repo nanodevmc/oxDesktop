@@ -32,8 +32,7 @@ class IsolatedThreadingTests(unittest.TestCase):
             self.assertEqual(classifier.check_file(path, meta), (True, []))
             with zipfile.ZipFile(path, "a") as archive:
                 archive.writestr("helper.py", "pass")
-            self.assertEqual(classifier.check_file(path, meta),
-                             (False, ["archive contains additional files"]))
+            self.assertEqual(classifier.check_file(path, meta), (True, []))
 
     def test_invalid_archive_source_is_reported_as_source(self):
         self.assertEqual(classifier.check(b"\xff", {"format": "elyx"}),

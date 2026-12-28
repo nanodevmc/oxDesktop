@@ -515,10 +515,14 @@ def _stage_runtime(app_exe, plugin_source, appcontainer_sid, kernel32, advapi32)
         worker_dir = os.path.join(stage, "python", "extera")
         if not os.path.isfile(os.path.join(worker_dir, "isolated_plugin_worker.py")):
             raise WindowsIsolationUnavailable("staged Python worker module is missing")
-        if not isinstance(plugin_source, bytes) or len(plugin_source) > 16 * 1024 * 1024:
-            raise WindowsIsolationUnavailable("worker source snapshot is invalid or too large")
-        with open(os.path.join(worker_dir, "plugin.py"), "xb") as target:
-            target.write(plugin_source)
+        import isolated_plugin_bundle as bundle
+        if isinstance(plugin_source, bundle.Bundle):
+            bundle.stage(plugin_source, worker_dir, windows=True)
+        else:
+            if not isinstance(plugin_source, bytes) or len(plugin_source) > 16 * 1024 * 1024:
+                raise WindowsIsolationUnavailable("worker source snapshot is invalid or too large")
+            with open(os.path.join(worker_dir, "plugin.py"), "xb") as target:
+                target.write(plugin_source)
 
         # Include the plugin snapshot itself in the explicit AppContainer ACL.
         # Scanning before writing it left this file with only the temporary

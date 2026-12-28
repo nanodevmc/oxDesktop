@@ -1,78 +1,70 @@
-# Plugin process isolation status
+# Plugin process isolation
 
-## Current state
+## Status
 
-oxDesktop supports OS-restricted workers for a limited set of plugins on Linux
-and Windows. Runtime verification is required on each platform. macOS is
-unsupported. Compatible plugins are routed automatically. The plugin manager
-shows the effective mode and reasons when isolation is unavailable.
+Compatible plugins run in an OS-restricted worker on Linux and Windows.
+Worker startup failure never falls back to in-process execution. Platform
+verification must be repeated with the packaged client after launcher changes.
+The source-level tests do not establish OS containment.
 
-The global all-plugin isolation flags remain false. Python audit hooks and
-permission prompts provide best-effort guardrails for in-process plugins.
-They do not form an OS security boundary.
+All plugins must run in a restricted worker. Incompatible plugins are
+blocked, including trusted and previously forced files. Consent cannot enable
+in-process execution. No policy file or setting can opt out of isolation.
+Trust and dependency consent do not grant the plugin access to the client
+process. Global isolation flags remain disabled pending acceptance checks.
 
-## Worker modes
+## Bundles and dependencies
 
-The host checks ordinary plugins automatically and routes compatible plugins
-through the worker. The compatibility classifier rejects unsupported APIs,
-external requirements and package formats. Incompatible plugins can run in
-the client process under the existing trust and security checks. A failed
-worker is never retried in the client process.
-Self-contained EAF and Elyx archives can use the compat worker when they contain
-only the entry point, manifest and optional refmap. Archives with additional
-files require the in-process loader.
+The host validates archive paths, entry types, duplicate names and size
+limits before staging a read-only tree. Workers can import modules within
+that tree. Dependencies are installed by the host after consent into a
+per-plugin directory. Only pure-Python wheels are accepted for isolated
+dependencies. The worker receives a separate read-only snapshot; the host
+does not add the dependency directory to its import path.
 
-The compat worker supports `threading` and `pathlib`. Filesystem access remains
-limited by the operating-system policy. On Linux, `/tmp` is private to the
-worker and the plugin entry point is read-only. Files on the host are not
-automatically available through `pathlib`.
+## Broker
 
-## Supported hooks
+The protocol accepts only named capabilities and frames up to 64 KiB.
+Dialog pages expose IDs, names and types. Public peer queries expose only
+IDs, names, usernames and types, and are limited to peers shown to the
+plugin. Message reads use a bounded cache of messages delivered to the
+worker. Edits and deletions are limited to outgoing cached messages and
+are rate-limited. Operations are queued and can still be rejected by the
+client or server.
 
-The compat worker supports bounded message snapshots and send hooks. Send
-hooks can modify plain text or cancel a send. Incoming hooks observe messages
-after the client receives them.
+Update batches and pre/post request hooks are observation-only. Snapshots
+drop unknown fields and sensitive values. Request observations are filtered
+by the plugin's registered hooks and never block, cancel or modify requests.
+The bounded event queue drops events under pressure.
 
-Supported UI includes bounded layouts, text and edit fields, dialogs, bottom
-sheets and menu callbacks. The host owns the native views. Input and caption
-hooks expose only the mapped methods and validated values. Caption controls
-are read-only. Arbitrary Java reflection and native client objects remain
-unavailable in the worker.
+Arbitrary TL calls, native Java objects, full DexTrace execution and
+mutation of pre/post requests are not supported. The existing restricted
+TL send bridge remains available.
 
-## Broker limits
+## Local compatibility audit
 
-The broker validates versioned JSON frames and accepts only known
-capabilities. Frames are limited to 64 KiB and setting values to 16 KiB.
-Worker v1 has a 15-second startup deadline, a 180-second lifetime and a
-4,096-request limit. Compat workers remain active while their plugins are
-enabled. Their events and callbacks have separate bounds.
+Run `python isolation_audit.py <directory-or-zip> ... --output isolation_report.json`
+from this directory. The tool reads source without importing plugins,
+deduplicates source by SHA-256 and reports reason counts and groups locally.
+It counts source candidates containing `BasePlugin`, not active users or
+verified runtime compatibility. It does not evaluate archive layouts or
+inferred requirements in this source-only mode.
 
-The host snapshots the plugin source before launch. The worker receives a
-read-only copy. The broker owns shutdown and prevents a failed worker from
-being restarted inside the client process.
+The December 2026 audit used public source from
+`makarworld/awesome-telegram-plugins`, `corerudo/for-vibecoders`,
+`mr-Vestr/plugins`, `Yuyaniel/exteraless-plugins`, and other public
+repositories. The measured source corpus contained 109 unique candidates.
+The initial classifier accepted 13 and the revised classifier accepted 15.
+The largest remaining groups were client internals (70), modules (57),
+Android APIs (35) and Telegram APIs (14). Groups overlap. This is well
+below the roadmap's 95% acceptance target. No claim is made about the
+distribution of plugins actually used by clients.
 
-## Platform checks
+## Verification
 
-The Linux launcher uses OS namespaces and requires the configured sandbox
-launcher. It permits shared-process threads while blocking new processes and
-namespace changes. The Windows launcher uses an AppContainer and a Job Object.
-Both require successful policy setup and runtime checks. Failure leaves the
-worker unavailable.
-
-The `plugin-isolation-runtime.yml` workflow runs the packaged-client probes
-from `tools/plugin_isolation_tests`. Run these probes in a disposable,
-unprivileged environment. Host unit tests cover protocol validation, routing,
-UI ownership and input hooks.
-
-## Regression checks
-
-When changing the launcher or broker, run the packaged-client isolation
-probes on each supported platform. Check denied filesystem and network access,
-process creation, malformed frames, startup failure, and rapid disable and
-re-enable. Verify that a stopped worker cannot change the state of its
-replacement.
-
-Linux checks require an unprivileged user with bubblewrap and user namespaces.
-Windows checks must verify the AppContainer token, restricted staging access
-and Job cleanup. The Job limits processes and memory. Neither platform imposes
-a separate thread-count limit.
+Run `python -I -m unittest discover -s tests` from this directory.
+Run `tools/plugin_isolation_tests/harness.py` via the packaged-client
+workflow on both Windows and Linux in disposable unprivileged environments.
+Check denied filesystem/network/process access, malformed frames,
+rapid restarts and process cleanup. These runtime checks are still required
+for this revision.

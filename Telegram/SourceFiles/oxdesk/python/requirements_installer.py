@@ -1,4 +1,5 @@
 import ast
+import contextvars
 import hashlib
 import json
 import math
@@ -14,6 +15,7 @@ from package_names import canonicalize_requirement, imports_for_distribution
 
 _lock = threading.RLock()
 _target = None
+_isolated_target = contextvars.ContextVar('isolated_target', default=None)
 _failed = {}
 _MAX_WHEEL_BYTES = 256 * 1024 * 1024
 _MAX_WHEEL_ENTRIES = 20_000
@@ -37,6 +39,10 @@ def configure(target: str):
     os.makedirs(target, exist_ok=True)
     if target not in sys.path:
         sys.path.append(target)
+
+
+def _active_target():
+    return _isolated_target.get() or _target
 
 
 def _normalize(name: str) -> str:
@@ -231,27 +237,34 @@ def _distribution_importable(name: str, distribution=None) -> bool:
 
 
 def _installed_version(name: str):
-    try:
-        from importlib import metadata
-        distribution = metadata.distribution(name)
-        if _distribution_importable(name, distribution):
-            return distribution.version
-    except Exception:
-        pass
-    norm = _normalize(name).replace("-", "_")
-    if _target and os.path.isdir(_target):
+    if not _isolated_target.get():
         try:
             from importlib import metadata
-            for distribution in metadata.distributions(path=[_target]):
+            distribution = metadata.distribution(name)
+            if _distribution_importable(name, distribution):
+                return distribution.version
+        except Exception:
+            pass
+    elif _active_target() and os.path.isdir(_active_target()):
+        from importlib import metadata
+        for distribution in metadata.distributions(path=[_active_target()]):
+            if _normalize(distribution.metadata.get("Name", "")) == _normalize(name):
+                return distribution.version
+        return None
+    norm = _normalize(name).replace("-", "_")
+    if _active_target() and os.path.isdir(_active_target()):
+        try:
+            from importlib import metadata
+            for distribution in metadata.distributions(path=[_active_target()]):
                 if _normalize(distribution.metadata.get("Name", "")) == _normalize(name):
                     if _distribution_importable(name, distribution):
                         return distribution.version
         except Exception:
             pass
-        for entry in os.listdir(_target):
+        for entry in os.listdir(_active_target()):
             if not entry.lower().endswith(".dist-info"):
                 continue
-            metadata_file = os.path.join(_target, entry, "METADATA")
+            metadata_file = os.path.join(_active_target(), entry, "METADATA")
             try:
                 with open(metadata_file, encoding="utf-8", errors="replace") as handle:
                     headers = {}
@@ -271,16 +284,18 @@ def _installed_version(name: str):
 
 def _installed_requirements(name: str, version: str):
     try:
+        if _isolated_target.get():
+            raise LookupError('use isolated metadata')
         from importlib import metadata
         distribution = metadata.distribution(name)
         if distribution.version == version:
             return list(distribution.requires or [])
     except Exception:
         pass
-    if _target and os.path.isdir(_target):
+    if _active_target() and os.path.isdir(_active_target()):
         try:
             from importlib import metadata
-            for distribution in metadata.distributions(path=[_target]):
+            for distribution in metadata.distributions(path=[_active_target()]):
                 if (_normalize(distribution.metadata.get("Name", ""))
                         == _normalize(name)
                         and distribution.version == version):
@@ -332,7 +347,8 @@ _wheel_score = wheel_score
 
 def _compatible_wheels(info):
     files = [item for item in (info.get("urls") or [])
-             if _wheel_score(
+             if (not _isolated_target.get() or item.get("filename", "").lower().endswith("-none-any.whl"))
+             and _wheel_score(
                  item.get("filename", ""),
                  item.get("requires_python", "")) >= 0]
     return sorted(files, key=lambda item: _wheel_score(
@@ -486,7 +502,7 @@ def forget_failures():
 
 def _discard(paths):
     """Remove files created by a failed wheel extraction (best effort)."""
-    root = os.path.realpath(_target) if _target else ""
+    root = os.path.realpath(_active_target()) if _active_target() else ""
     directories = set()
     for path in reversed(paths):
         try:
@@ -538,7 +554,7 @@ def _wheel_destination(root: str, member: str) -> str:
 
 
 def _extract_wheel(archive: zipfile.ZipFile, transaction):
-    configured_root = os.path.abspath(_target)
+    configured_root = os.path.abspath(_active_target())
     if os.path.islink(configured_root):
         raise RuntimeError("dependency directory is a symbolic link")
     root = os.path.realpath(configured_root)
@@ -565,6 +581,11 @@ def _extract_wheel(archive: zipfile.ZipFile, transaction):
             else:
                 os.mkdir(current)
                 transaction.append(current)
+
+    if _isolated_target.get():
+        forbidden = (".so", ".pyd", ".dll", ".dylib", ".exe", ".pth", ".pyc", ".pyo")
+        if any(entry.filename.lower().endswith(forbidden) for entry in entries):
+            raise RuntimeError("isolated workers require pure Python wheels")
 
     for entry in entries:
         path = _wheel_destination(root, entry.filename)
@@ -635,10 +656,10 @@ def _download_wheel(url: str, expected_sha256: str):
 
 
 def _pins_path():
-    if not _target:
+    if not _active_target():
         return None
-    root = os.path.dirname(os.path.abspath(_target))
-    return os.path.join(root, os.path.basename(os.path.abspath(_target)) + ".pins.json")
+    root = os.path.dirname(os.path.abspath(_active_target()))
+    return os.path.join(root, os.path.basename(os.path.abspath(_active_target())) + ".pins.json")
 
 
 def _load_pins():
@@ -786,7 +807,7 @@ def _install_one(spec: str, depth: int = 0, transaction=None):
 
 
 def missing(requirements) -> list:
-    if not _target or not requirements:
+    if not _active_target() or not requirements:
         return []
     result = []
     for spec in _requirements_sequence(requirements):
@@ -799,7 +820,7 @@ def missing(requirements) -> list:
 
 
 def ensure(requirements) -> list:
-    if not _target or not requirements:
+    if not _active_target() or not requirements:
         return []
     errors = []
     with _lock:
@@ -816,3 +837,20 @@ def ensure(requirements) -> list:
     return errors
 
 
+
+
+def ensure_isolated(requirements, target):
+    """Install verified pure-Python wheels into a private, per-plugin directory.
+
+    Does not add the directory to the host import path. The caller must obtain
+    user consent before invoking this function and own the target directory.
+    """
+    target = os.path.abspath(os.fspath(target))
+    if os.path.realpath(target) != target:
+        return ["isolated dependency directory contains a link"]
+    os.makedirs(target, exist_ok=True)
+    token = _isolated_target.set(target)
+    try:
+        return ensure(requirements)
+    finally:
+        _isolated_target.reset(token)

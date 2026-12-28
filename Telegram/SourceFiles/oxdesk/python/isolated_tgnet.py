@@ -65,3 +65,124 @@ class ConnectionsManager:
         result = self._next
         self._next += 1
         return result
+
+
+def list_dialogs(offset=0, limit=50):
+    """Return one page of public dialog summaries and the next offset, if any."""
+    from isolated_compat import _call
+    _validate_dialog_page(offset, limit)
+    return _call("dialogs.list", {"offset": offset, "limit": limit})
+
+
+def _validate_dialog_page(offset, limit):
+    if (type(offset) is not int or not 0 <= offset <= 1000000
+            or type(limit) is not int or not 1 <= limit <= 50):
+        raise ValueError("Invalid dialog page")
+
+
+def _dialog_page(native, offset, limit):
+    """Run on the client main thread. Never return hashes, phones or other fields."""
+    import json
+    rows = json.loads(native.dialog_ids() or "[]")
+    ids = []
+    seen = set()
+    for row in rows:
+        try:
+            dialog = int(row["id"])
+        except (KeyError, TypeError, ValueError):
+            continue
+        if not dialog or dialog in seen:
+            continue
+        seen.add(dialog)
+        ids.append(dialog)
+    items = []
+    for dialog in ids[offset:offset + limit]:
+        try:
+            info = json.loads(native.peer_info(dialog) or "{}")
+        except (TypeError, ValueError):
+            continue
+        kind = info.get("type")
+        if kind not in ("user", "chat", "channel"):
+            continue
+        name = info.get("name")
+        items.append({"id": dialog, "type": kind,
+                      "name": name[:128] if isinstance(name, str) else ""})
+    end = offset + limit
+    return {"items": items, "next_offset": end if end < len(ids) else None}
+
+
+def dialogs_request(plugin_id, args):
+    """Host callback. All native peer reads are performed on the main thread."""
+    if not plugin_id or not isinstance(args, dict) or set(args) != {"offset", "limit"}:
+        raise ValueError("Invalid dialog request")
+    offset, limit = args["offset"], args["limit"]
+    _validate_dialog_page(offset, limit)
+    import threading
+    import _extera
+    done = threading.Event()
+    result = []
+
+    def read():
+        try:
+            result.append(_dialog_page(_extera, offset, limit))
+        except Exception:
+            pass
+        finally:
+            done.set()
+
+    _extera.run_on_main(read, 0)
+    if not done.wait(2.0) or not result:
+        raise RuntimeError("Dialog list is unavailable")
+    return result[0]
+
+
+def get_public_user(peer_id):
+    from isolated_compat import _call
+    return _call("users.get", {"id": peer_id})
+
+
+def get_public_chat(peer_id):
+    from isolated_compat import _call
+    return _call("chats.get", {"id": peer_id})
+
+
+def message_request(operation, peer_id, message_id, text=None):
+    from isolated_compat import _call
+    args = {"peer": peer_id, "id": message_id}
+    if operation == "messages.edit":
+        args["text"] = text
+    return _call(operation, args)
+
+
+def _public_peer(native, capability, peer_id):
+    import json
+    info = json.loads(native.peer_info(peer_id) or "{}")
+    kind = info.get("type")
+    if kind not in (("user",) if capability == "users.get" else ("chat", "channel")):
+        raise ValueError("Peer type does not match")
+    result = {"id": peer_id, "type": kind}
+    for key in ("name", "username"):
+        value = info.get(key)
+        if isinstance(value, str):
+            result[key] = value[:128]
+    return result
+
+
+def peers_request(capability, peer_id):
+    import threading
+    import _extera
+    done = threading.Event()
+    result = []
+
+    def read():
+        try:
+            result.append(_public_peer(_extera, capability, peer_id))
+        except Exception:
+            pass
+        finally:
+            done.set()
+
+    _extera.run_on_main(read, 0)
+    if not done.wait(2.0) or not result:
+        raise RuntimeError("Peer is unavailable")
+    return result[0]

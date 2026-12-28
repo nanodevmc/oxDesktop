@@ -333,6 +333,22 @@ def extract(path, plugin_id):
                 return root
     except OSError:
         pass
+    # Validate every member before replacing a previous extracted copy.
+    from isolated_plugin_bundle import safe_name
+    import stat
+    with _open_archive(path) as archive:
+        _check_archive_limits(archive.infolist())
+        seen = set()
+        for info in archive.infolist():
+            try:
+                name = safe_name(info.filename[:-1] if info.is_dir() else info.filename)
+            except ValueError as error:
+                raise ElyxError("archive contains an unsafe path") from error
+            key = name.casefold()
+            kind = stat.S_IFMT(info.external_attr >> 16)
+            if key in seen or kind not in (0, stat.S_IFREG, stat.S_IFDIR):
+                raise ElyxError("archive contains duplicate or linked entries")
+            seen.add(key)
     if os.path.isdir(root):
         shutil.rmtree(root, ignore_errors=True)
     os.makedirs(root, exist_ok=True)

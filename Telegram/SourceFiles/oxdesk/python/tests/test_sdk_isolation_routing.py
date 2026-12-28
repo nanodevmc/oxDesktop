@@ -171,6 +171,12 @@ class JavaSdkTests(unittest.TestCase):
 
 
 class IsolationRoutingTests(unittest.TestCase):
+    def test_scan_failure_blocks_even_trusted_plugin(self):
+        record = extera_host.Record("test.plugin", {"id": "test"})
+        with patch("capability_scan.scan", side_effect=OSError("unreadable")), \
+                patch.object(extera_host, "is_trusted_file", return_value=True):
+            self.assertEqual(extera_host._blocked_reason(record), "SECURITY_SCAN_FAILED")
+
     def test_compatible_plugin_always_uses_worker(self):
         record = extera_host.Record("test.plugin", {"id": "test"})
         with patch.object(extera_host, "_blocked_reason", return_value=None),                 patch.object(extera_host, "_auto_isolation_compatible", return_value=True),                 patch.object(extera_host, "_activate_isolated_worker") as worker,                 patch.object(extera_host, "_instantiate") as instantiate:
@@ -185,17 +191,23 @@ class IsolationRoutingTests(unittest.TestCase):
             extera_host._activate(record)
         worker.assert_called_once_with(record, mode="compat")
 
-    def test_incompatible_plugin_retains_reasons_and_uses_client(self):
+    def test_incompatible_plugin_cannot_run_even_with_trust_or_consent(self):
         record = extera_host.Record("test.plugin", {"id": "test"})
         def incompatible(item):
             item.isolation_reasons = ["import android"]
             return False
-        def load_library(item):
-            item.library = True
-        with patch.object(extera_host, "_blocked_reason", return_value=None),                 patch.object(extera_host, "_auto_isolation_compatible", side_effect=incompatible),                 patch.object(extera_host, "_activate_isolated_worker") as worker,                 patch.object(extera_host, "_instantiate", side_effect=load_library) as instantiate:
+        with patch.object(extera_host, "_blocked_reason", return_value=None), \
+                patch.object(extera_host, "_auto_isolation_compatible", side_effect=incompatible), \
+                patch.object(extera_host, "is_trusted_file", return_value=True), \
+                patch.object(extera_host, "is_forced_file", return_value=True), \
+                patch.object(extera_host, "_consent", return_value=True) as consent, \
+                patch.object(extera_host, "_activate_isolated_worker") as worker, \
+                patch.object(extera_host, "_instantiate") as instantiate:
             extera_host._activate(record)
         worker.assert_not_called()
-        instantiate.assert_called_once_with(record)
+        consent.assert_not_called()
+        instantiate.assert_not_called()
+        self.assertTrue(record.isolation_blocked)
         self.assertEqual(record.isolation_reasons, ["import android"])
 
     def test_plugin_import_is_blocked_when_compatible(self):
