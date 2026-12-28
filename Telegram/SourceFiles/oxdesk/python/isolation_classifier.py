@@ -204,7 +204,8 @@ def check(source, meta=None, *, local_modules=(), require_plugin=True):
                     and node.attr not in ("getUser", "getChat")):
                 reasons.append("MessagesController." + node.attr)
             if (isinstance(node.value, ast.Name)
-                    and node.value.id in android_utilities and node.attr != "dp"):
+                    and node.value.id in android_utilities
+                    and node.attr not in ("dp", "runOnUIThread")):
                 reasons.append("AndroidUtilities." + node.attr)
             if node.attr in _FORBIDDEN_NAMES:
                 reasons.append(node.attr)

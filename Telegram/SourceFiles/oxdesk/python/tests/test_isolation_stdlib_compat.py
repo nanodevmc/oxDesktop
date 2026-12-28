@@ -106,6 +106,22 @@ class Plugin(BasePlugin):
             self.assertIsNone(safe_call(lambda: 1 / 0))
             log.assert_called_once()
 
+    def test_runnable_matches_android_utils_interface(self):
+        import isolated_compat
+        android = isolated_compat._make_modules()["android_utils"]
+        seen = []
+        task = android.R(lambda: seen.append(1))
+        task.run()
+        android.run_on_ui_thread(task)
+        self.assertEqual(seen, [1, 1])
+        self.assertIsNone(android.run_on_ui_thread(None))
+        with patch.object(isolated_compat, "_log") as log:
+            self.assertIsNone(android.run_on_ui_thread(lambda: 1 / 0))
+            log.assert_called_once()
+        with patch.object(isolated_compat, "_log") as log:
+            android.R(lambda: 1 / 0).run()
+            log.assert_called_once()
+
     def test_android_click_listener_invokes_callback(self):
         import isolated_compat
         import isolated_ui
@@ -154,6 +170,10 @@ def on_start(result):
         prefix = ("from org.telegram.messenger import AndroidUtilities as AU\n"
                   "from base_plugin import BasePlugin\nclass P(BasePlugin): pass\n")
         self.assertTrue(isolation_classifier.check(prefix + "AU.dp(12)")[0])
+        ran = []
+        cls.runOnUIThread(lambda: ran.append(1))
+        self.assertEqual(ran, [1])
+        self.assertTrue(isolation_classifier.check(prefix + "AU.runOnUIThread(lambda: None)")[0])
         valid, reasons = isolation_classifier.check(prefix + "AU.addToClipboard('x')")
         self.assertFalse(valid)
         self.assertIn("AndroidUtilities.addToClipboard", reasons)
