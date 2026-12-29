@@ -24,6 +24,10 @@ def status(head: str, state: str, description: str) -> None:
 
 def main() -> int:
     repository = os.environ['GITHUB_REPOSITORY']
+    # A pull request's base.sha may still refer to the branch tip from when
+    # it was opened. Always validate against the current target branch.
+    command('git', 'fetch', '--no-tags', 'origin', 'refs/heads/main')
+    target = command('git', 'rev-parse', 'FETCH_HEAD')
     validator = hashlib.sha256(pathlib.Path(
         'tools/check_crowdin_pr.py').read_bytes()).hexdigest()[:8]
     pages = json.loads(command(
@@ -33,7 +37,7 @@ def main() -> int:
     failed = False
     for pull in (pull for page in pages for pull in page):
         number = pull['number']
-        base = pull['base']['sha']
+        base = target
         head = pull['head']['sha']
         description = f'Compared with {base} ({validator})'
         statuses = json.loads(command(
@@ -46,7 +50,6 @@ def main() -> int:
             continue
         status(head, 'pending', 'Checking translations')
         try:
-            command('git', 'fetch', '--no-tags', 'origin', base)
             command('git', 'fetch', '--no-tags', 'origin',
                 f'refs/pull/{number}/head')
             if command('git', 'rev-parse', 'FETCH_HEAD') != head:

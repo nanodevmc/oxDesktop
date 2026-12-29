@@ -52,6 +52,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "mainwindow.h"
 #include "mtproto/mtproto_config.h"
 #include "storage/storage_media_prepare.h"
+#include "spellcheck/spellcheck_types.h"
 #include "storage/storage_shared_media.h"
 #include "support/support_helper.h"
 #include "ui/boxes/report_box_graphics.h" // Ui::ReportReason
