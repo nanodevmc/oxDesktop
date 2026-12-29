@@ -41,6 +41,11 @@ _COMPAT_EVENT_TIMEOUT = {"send_message": 2.0, "input_hook": 0.25,
                          "pre_request": 0.25, "post_request": 1.0, "updates": 5.0}
 _COMPAT_DEFAULT_EVENT_TIMEOUT = 5.0
 _WAKE = object()
+# Retain ownership if the operating system cannot confirm process exit. This
+# also prevents TemporaryDirectory from deleting a live worker's files.
+_FAILED_STARTS = []
+_FAILED_STARTS_LOCK = threading.Lock()
+_FAILED_START_WAIT = 2.0
 
 
 class _PendingEvent:
@@ -73,6 +78,55 @@ def _signal_worker_group(process, sig):
                 process.terminate()
             else:
                 process.kill()
+
+
+def _close_failed_start_resources(process, stage_dir):
+    for stream in (process.stdin, process.stdout):
+        try:
+            stream.close()
+        except (OSError, ValueError):
+            pass
+    if stage_dir is not None:
+        stage_dir.cleanup()
+
+
+def _defer_failed_start_cleanup(process, stage_dir):
+    """Keep a failed startup owned until its process has actually exited."""
+    owned = (process, stage_dir)
+    with _FAILED_STARTS_LOCK:
+        _FAILED_STARTS.append(owned)
+
+    def reap():
+        while True:
+            try:
+                if process.poll() is None:
+                    _signal_worker_group(process, signal.SIGKILL)
+                    process.wait(timeout=_FAILED_START_WAIT)
+                _close_failed_start_resources(process, stage_dir)
+                break
+            except Exception:
+                time.sleep(_FAILED_START_WAIT)
+        with _FAILED_STARTS_LOCK:
+            _FAILED_STARTS.remove(owned)
+
+    try:
+        threading.Thread(target=reap, name="oxd-failed-worker-reaper", daemon=True).start()
+    except Exception:
+        # Retaining ownership is safer than deleting a live worker's files.
+        pass
+
+
+def _cleanup_failed_start(process, stage_dir):
+    """Return True when cleanup ownership has moved to the reaper."""
+    try:
+        if process.poll() is None:
+            _signal_worker_group(process, signal.SIGKILL)
+            process.wait(timeout=_FAILED_START_WAIT)
+    except Exception:
+        _defer_failed_start_cleanup(process, stage_dir)
+        return True
+    _close_failed_start_resources(process, None)
+    return False
 
 
 def _valid_request_hooks(value):
@@ -239,7 +293,13 @@ class WorkerProcess:
             if self._closed:
                 return
             self._closed = True
-            if self.process.poll() is None and self._idle:
+            try:
+                running = self.process.poll() is None
+            except Exception as error:
+                self._closed = False
+                raise IsolationUnavailable(
+                    "worker status unavailable; staging retained") from error
+            if running and self._idle:
                 try:
                     self._write_frame(protocol.encode_frame({
                         "version": protocol.PROTOCOL_VERSION,
@@ -267,7 +327,7 @@ class WorkerProcess:
                             self.process.terminate()
                         else:
                             _signal_worker_group(self.process, signal.SIGKILL)
-                        self.process.wait()
+                        self.process.wait(timeout=timeout)
             finally:
                 if self._windows_reader_stop is not None:
                     self._windows_reader_stop.set()
@@ -281,6 +341,17 @@ class WorkerProcess:
                         self._closed = False
                         raise
                 else:
+                    # Preserve the resources if termination failed. A live
+                    # worker may still be using its staged files and pipes,
+                    # and the owner must be able to retry cleanup.
+                    try:
+                        worker_exited = self.process.poll() is not None
+                    except Exception:
+                        worker_exited = False
+                    if not worker_exited:
+                        self._closed = False
+                        raise IsolationUnavailable(
+                            "worker exit could not be confirmed; staging retained")
                     for stream in (self.process.stdin, self.process.stdout):
                         try:
                             stream.close()
@@ -1009,15 +1080,10 @@ def start_worker(plugin_path, plugin_root, plugin_id, capabilities=(), cancel_ev
     except Exception:
         if plugin_fd is not None:
             os.close(plugin_fd)
-        if process is not None and process.poll() is None:
-            _signal_worker_group(process, signal.SIGKILL)
-            process.wait()
         if process is not None:
-            for stream in (process.stdin, process.stdout):
-                try:
-                    stream.close()
-                except OSError:
-                    pass
+            if _cleanup_failed_start(process, stage_dir):
+                # The reaper owns the directory until worker exit.
+                stage_dir = None
         raise
     finally:
         if stage_dir is not None:
