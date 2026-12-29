@@ -59,6 +59,35 @@ class Plugin(BasePlugin):
             "from android.os import Environment\n"
             "from base_plugin import BasePlugin\nclass P(BasePlugin): pass")[0])
 
+    def test_locale_controller_uses_worker_language(self):
+        import isolated_compat
+        import isolated_input_hooks
+        modules = isolated_compat._make_modules()
+        controller = modules["org.telegram.messenger"].LocaleController
+        self.assertIs(modules["java"].jclass("org.telegram.messenger.LocaleController"), controller)
+        self.assertIs(modules["hook_utils"].find_class("org.telegram.messenger.LocaleController"), controller)
+        try:
+            isolated_input_hooks.set_language("pt-BR")
+            value = controller.getInstance().getCurrentLocale()
+            self.assertEqual(value.getLanguage(), "pt")
+            self.assertEqual(value.getCountry(), "BR")
+            self.assertEqual(controller.getLanguageOverride(), "pt")
+            self.assertEqual(modules["client_utils"].get_locale_controller().getCurrentLocale().getLanguage(), "pt")
+        finally:
+            isolated_input_hooks.set_language(None)
+        supported = ("from org.telegram.messenger import LocaleController as LC\n"
+                     "from base_plugin import BasePlugin\n"
+                     "class P(BasePlugin): pass\n"
+                     "LC.getInstance().getCurrentLocale().getLanguage()\n")
+        self.assertTrue(isolation_classifier.check(supported)[0])
+        self.assertFalse(isolation_classifier.check(supported + "LC.getString(1)\n")[0])
+        self.assertFalse(isolation_classifier.check(supported + "LC.getInstance().unsupported()\n")[0])
+        self.assertFalse(isolation_classifier.check(supported + "c = LC.getInstance()\nc.unsupported()\n")[0])
+        self.assertFalse(isolation_classifier.check(
+            "from client_utils import get_locale_controller as gl\n"
+            "from base_plugin import BasePlugin\nclass P(BasePlugin): pass\n"
+            "gl().unsupported()\n")[0])
+
     def test_array_list_worker_shim(self):
         import isolated_compat
         modules = isolated_compat._make_modules()

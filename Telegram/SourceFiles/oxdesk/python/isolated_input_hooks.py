@@ -293,7 +293,7 @@ class _JavaLocale:
     @classmethod
     def getDefault(cls):
         if _language:
-            return cls(_language)
+            return cls(*_language.replace("-", "_").split("_", 1))
         import locale
         parts = (locale.getlocale()[0] or "").split("_", 1)
         return cls(*parts)
