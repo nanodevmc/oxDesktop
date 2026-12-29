@@ -1,4 +1,5 @@
 import http.client
+import io
 import os
 import sys
 import threading
@@ -25,6 +26,21 @@ class Handler(BaseHTTPRequestHandler):
 
 
 class IsolatedHttpServerTests(unittest.TestCase):
+    def test_header_parser_stops_reading_at_limit(self):
+        source = io.BytesIO(b"X-Data: " + b"a" * 100000 + b"\r\n\r\n")
+        reader = host._BoundedHeaderReader(source, 128)
+        with self.assertRaises(ValueError):
+            http.client.parse_headers(reader)
+        self.assertLessEqual(source.tell(), 129)
+
+    def test_header_limit_applies_across_multiple_lines(self):
+        source = io.BytesIO(b"A: 123456\r\nB: 123456\r\n\r\n")
+        with self.assertRaises(ValueError):
+            http.client.parse_headers(host._BoundedHeaderReader(source, 18))
+        headers = http.client.parse_headers(
+            host._BoundedHeaderReader(io.BytesIO(b"A: 1\r\n\r\n"), 8))
+        self.assertEqual(headers["A"], "1")
+
     def test_listener_is_released_when_thread_cannot_start(self):
         scope = threading.Event()
         server = unittest.mock.Mock()
