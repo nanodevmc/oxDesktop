@@ -1,13 +1,40 @@
 from pathlib import Path
 import sys
 import unittest
+import base64
+from unittest.mock import patch
+import types
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import isolation_classifier
+import isolated_dex
 
 
 class DexIsolationTests(unittest.TestCase):
+    def test_file_loader_reads_only_through_plugin_broker(self):
+        data = b"dex\n" + b"x" * 40000
+        calls = []
+
+        def broker(capability, args):
+            calls.append((capability, args))
+            if args["path"] != "plugin.dex":
+                raise PermissionError()
+            offset = args["offset"]
+            return base64.b64encode(data[offset:offset + 30000]).decode("ascii")
+
+        bridge = types.SimpleNamespace(_MAX_DEX=8 * 1024 * 1024,
+                                       DexModule=lambda data, isolated: data)
+        isolated_dex.configure(broker)
+        self.addCleanup(isolated_dex.configure, None)
+        with patch.dict(sys.modules, {"dex_bridge": bridge}):
+            loader = isolated_dex.DexClassLoader("plugin.dex")
+            self.assertEqual(loader.module, data)
+            self.assertEqual([args["offset"] for _, args in calls], [0, 30000])
+            self.assertTrue(all(cap == "files.read" for cap, _ in calls))
+            with self.assertRaises(PermissionError):
+                isolated_dex.DexClassLoader("outside.dex")
+
     def test_dex_loader_uses_worker_runtime(self):
         source = '''
 from base_plugin import BasePlugin

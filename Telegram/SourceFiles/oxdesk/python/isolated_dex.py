@@ -4,6 +4,13 @@ import io
 import re
 import zipfile
 
+_file_call = None
+
+
+def configure(file_call):
+    global _file_call
+    _file_call = file_call
+
 
 def initialize_standard_fields(vm, resolver):
     """Populate the small set of immutable Java constants used in DEX."""
@@ -173,10 +180,15 @@ class InMemoryDexClassLoader(ClassLoader):
 
 class DexClassLoader(InMemoryDexClassLoader):
     def __init__(self, dexPath, optimizedDirectory=None, librarySearchPath=None, parent=None):
-        import file_utils
         from dex_bridge import _MAX_DEX
+        from isolated_files import _read_bytes
 
-        data = file_utils.read_file_bytes(dexPath)
+        if _file_call is None:
+            raise PermissionError("Plugin file access is unavailable")
+        try:
+            data = _read_bytes(_file_call, dexPath)
+        except Exception as error:
+            raise PermissionError("DEX file is outside the plugin's permitted files") from error
         if data is None:
             raise PermissionError("DEX file is outside the plugin's permitted files")
         if len(data) > _MAX_DEX:
