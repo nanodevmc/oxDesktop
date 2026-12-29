@@ -177,6 +177,24 @@ class DexModule:
             from dextrace.vm.android_stubs import Wide
             registry["Ljava/lang/System;->currentTimeMillis()J"] = (
                 lambda args, heap, trace: Wide(int(time.time() * 1000)))
+            from dextrace.vm.android_stubs import Value
+
+            def float_max(args, heap, trace):
+                import math
+                left, right = (struct.unpack("<f", struct.pack("<I", word & 0xFFFFFFFF))[0]
+                               for word in args[:2])
+                # Java Math.max propagates NaN and prefers positive zero.
+                if math.isnan(left):
+                    result = args[0]
+                elif math.isnan(right):
+                    result = args[1]
+                elif left == right == 0.0:
+                    result = args[0] & args[1]
+                else:
+                    result = args[0] if left >= right else args[1]
+                return Value(result & 0xFFFFFFFF)
+
+            registry["Ljava/lang/Math;->max(FF)F"] = float_max
             register_network(registry, self)
             import dex_isolated_graphics
             dex_isolated_graphics.register(registry, self, resolver)

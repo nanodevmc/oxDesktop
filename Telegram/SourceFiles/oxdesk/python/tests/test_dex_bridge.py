@@ -123,6 +123,17 @@ class DexBridgeTests(unittest.TestCase):
         start = uptime([], heap, []).value
         self.assertGreaterEqual(uptime([], heap, []).value, start)
 
+    def test_isolated_java_math_max_preserves_float_semantics(self):
+        module = dex_bridge.DexModule(fixture(), isolated=True)
+        heap, registry = module._vm._heap, module._vm._stub_registry
+        maximum = registry["Ljava/lang/Math;->max(FF)F"]
+        def bits(value):
+            return struct.unpack("<I", struct.pack("<f", value))[0]
+        self.assertEqual(maximum([bits(-2.0), bits(3.0)], heap, []).value, bits(3.0))
+        self.assertEqual(maximum([bits(-0.0), bits(0.0)], heap, []).value, bits(0.0))
+        self.assertEqual(maximum([bits(0.0), bits(-0.0)], heap, []).value, bits(0.0))
+        self.assertEqual(maximum([0x7FC00001, bits(2.0)], heap, []).value, 0x7FC00001)
+
     def test_isolated_bytebuffer_bulk_operations_and_bounds(self):
         from isolated_dex import ByteBuffer
 
