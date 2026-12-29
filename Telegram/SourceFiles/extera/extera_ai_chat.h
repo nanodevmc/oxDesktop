@@ -13,6 +13,7 @@ namespace Extera {
 void SetAiProvider(int provider);
 
 void ShowAiChat(not_null<Window::SessionController*> controller);
+void ShowModelBox(not_null<Window::SessionController*> controller);
 void ShowKeyBox(not_null<Window::SessionController*> controller);
 void TestAiConnection(
 	not_null<Window::SessionController*> controller,

@@ -493,8 +493,8 @@
 "lng_extera_streamer_always_hide" = "Siempre ocultar";
 "lng_extera_wide_feed" = "Feed";
 "lng_extera_wide_channels" = "Canales";
-"lng_extera_ai_settings_about" = "Chatea con Google Gemini usando tu propia clave, elige el modelo, rol y generación.";
-"lng_extera_ai_header_about" = "Generar texto con Google Gemini directamente en la app.";
+"lng_extera_ai_settings_about" = "Chat con IA mediante el servicio, modelo y ajustes elegidos.";
+"lng_extera_ai_header_about" = "Genera texto con el servicio de IA elegido.";
 "lng_extera_ai_general" = "General";
 "lng_extera_ai_open" = "Abrir chat de IA";
 "lng_extera_ai_service" = "Servicio";
@@ -981,3 +981,5 @@
 "lng_oxd_plugin_state_starting" = "Iniciando";
 "lng_oxd_plugin_state_stopped" = "Detenido";
 "lng_oxd_plugin_state_start_failed" = "Error de inicio";
+
+"lng_oxd_ai_list_models" = "Listar modelos";
