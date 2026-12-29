@@ -977,3 +977,7 @@
 "lng_oxd_gifts_total" = "Calculate gift value";
 "lng_oxd_gifts_unpriced" = "Gifts without a star price";
 "lng_oxd_gifts_total_failed" = "Could not calculate gift value";
+"lng_oxd_plugin_state_running" = "Running";
+"lng_oxd_plugin_state_starting" = "Starting";
+"lng_oxd_plugin_state_stopped" = "Stopped";
+"lng_oxd_plugin_state_start_failed" = "Startup failed";

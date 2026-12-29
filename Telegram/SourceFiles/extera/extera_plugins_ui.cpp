@@ -1791,6 +1791,16 @@ void FillPluginsList(
 					});
 				}
 			}, button->lifetime());
+			const auto running = info.value(u"loaded"_q).toBool();
+			const auto starting = info.value(u"starting"_q).toBool();
+			const auto failed = !info.value(u"error"_q).toString().isEmpty();
+			const auto stateText = running ? tr::lng_oxd_plugin_state_running(tr::now)
+				: starting ? tr::lng_oxd_plugin_state_starting(tr::now)
+				: failed ? tr::lng_oxd_plugin_state_start_failed(tr::now)
+				: tr::lng_oxd_plugin_state_stopped(tr::now);
+			card->add(object_ptr<Ui::FlatLabel>(
+				card, rpl::single(stateText), st::exteraSubtitle),
+				st::exteraPluginMetaPadding + style::margins(shift, 0, 0, 0));
 			const auto meta = card->add(
 				object_ptr<Ui::FlatLabel>(
 					card,
@@ -1905,21 +1915,20 @@ void FillPluginsList(
 						reasons.push_back(reason);
 					}
 				}
-				const auto enabled = info.value(u"enabled"_q).toBool();
-				if (isolated || enabled) {
+				if (isolated || !reasons.isEmpty()) {
 					const auto status = card->add(
 						object_ptr<Ui::LinkButton>(
 							card,
 							(isolated
 								? tr::lng_oxd_plugin_isolated(tr::now)
-								: tr::lng_oxd_plugin_not_isolated(tr::now))),
+								: tr::lng_oxd_plugin_state_start_failed(tr::now))),
 						st::exteraPluginDescriptionPadding);
 					const auto about = isolated
 						? tr::lng_oxd_plugin_isolated_about(tr::now)
 						: (reasons.isEmpty()
-							? tr::lng_oxd_plugin_not_isolated_about(tr::now)
+							? tr::lng_oxd_plugin_state_start_failed(tr::now)
 								.section(u"\n\n"_q, 0, 0)
-							: tr::lng_oxd_plugin_not_isolated_about(tr::now)
+							: tr::lng_oxd_plugin_state_start_failed(tr::now)
 								+ u"\n\n\u2022 "_q
 								+ reasons.join(u"\n\u2022 "_q));
 					status->setClickedCallback([=] {

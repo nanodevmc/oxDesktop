@@ -54,3 +54,5 @@
 "ox_py_sandbox_deps_text" = "Plugin \"{name}\" wants to download and install these packages from PyPI: {target}. Install them?";
 "ox_py_sandbox_consent_allow" = "Allow";
 "ox_py_consent_waiting" = "Waiting for your permission (see the dialog)";
+
+"ox_py_capability_denied" = "The plugin requested an unavailable or denied capability." ;

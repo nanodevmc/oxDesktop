@@ -42,3 +42,5 @@
 "ox_py_sandbox_deps_text" = "El complemento «{name}» quiere descargar e instalar estos paquetes de PyPI: {target}. ¿Instalarlos?";
 "ox_py_sandbox_consent_allow" = "Permitir";
 "ox_py_consent_waiting" = "Esperando tu permiso (consulta el cuadro de diálogo)";
+
+"ox_py_capability_denied" = "El complemento solicitó una función no disponible o bloqueada.";

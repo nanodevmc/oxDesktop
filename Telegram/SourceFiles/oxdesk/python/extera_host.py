@@ -524,7 +524,7 @@ class Record:
                 and (self.instance is not None or self.library)),
             "obfuscated": bool((self.capabilities or {}).get("obfuscation")),
             "loaded": self.instance is not None or (self.library and self.module is not None)
-                or worker_running,
+                or (worker_running and not self.worker_starting),
             "starting": bool(self.worker_starting or (self.worker is not None and not worker_running)),
             "library": self.library,
             "error": _localized_worker_error(self.error or self.diagnostic),
@@ -768,7 +768,7 @@ def _consent(record, kind, token, detail, proceed):
     asks (without blocking), marks the plugin as waiting and returns False;
     `proceed` runs on the main thread after "Allow"."""
     if kind == "inproc":
-        record.error = "In-process plugins are disabled for security."
+        record.error = _text("ox_py_isolation_incompatible")
         return False
     module = sys.modules[__name__]
     given = getattr(module, "_oxd_consent_given", None)
@@ -816,7 +816,7 @@ def _activate(record):
     record.isolation_blocked = True
     record.isolation_reasons = record.isolation_reasons or [
         "Plugin cannot run in an isolated worker."]
-    record.error = "In-process plugins are disabled for security."
+    record.error = _text("ox_py_isolation_incompatible")
     log(f"plugin {record.id} blocked: isolation is required")
     try:
         _extera.plugins_changed()
@@ -841,6 +841,10 @@ def _localized_worker_error(error):
         return oxd_i18n.tr(error.key, **error.arguments)
     if not isinstance(error, str):
         return error
+    if error == "In-process plugins are disabled for security.":
+        return oxd_i18n.tr("ox_py_isolation_incompatible")
+    if "capability denied or failed" in error:
+        return oxd_i18n.tr("ox_py_capability_denied")
     if error.startswith("Isolated plugin worker failed: "):
         if error.endswith("plugin worker did not become ready"):
             return oxd_i18n.tr("ox_py_worker_timeout")
