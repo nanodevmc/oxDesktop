@@ -266,6 +266,7 @@ private:
 	object_ptr<Extera::IconPackButton> _call;
 	object_ptr<Extera::IconPackButton> _groupCall;
 	object_ptr<Extera::IconPackButton> _search;
+	object_ptr<Ui::IconButton> _translate;
 	object_ptr<Extera::IconPackButton> _infoToggle;
 	object_ptr<Extera::IconPackButton> _menuToggle;
 	base::unique_qptr<Ui::PopupMenu> _menu;

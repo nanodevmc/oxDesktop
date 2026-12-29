@@ -626,6 +626,23 @@ void Application::run() {
 
 	startLocalStorage();
 
+	// Register additional scripts before any text layouts are created.
+	const auto addFallback = [](const QString &path, QChar::Script script) {
+		const auto id = QFontDatabase::addApplicationFont(path);
+#if QT_VERSION >= QT_VERSION_CHECK(6, 8, 0)
+		if (id >= 0) {
+			for (const auto &family : QFontDatabase::applicationFontFamilies(id)) {
+				QFontDatabase::addApplicationFallbackFontFamily(script, family);
+			}
+		}
+#else
+		Q_UNUSED(id);
+		Q_UNUSED(script);
+#endif
+	};
+	addFallback(u":/gui/fallback/linear-a.ttf"_q, QChar::Script_LinearA);
+	addFallback(u":/gui/fallback/tai-tham.ttf"_q, QChar::Script_TaiTham);
+
 	auto customFontFamily = QString();
 	if (Extera::Bool(u"custom_font_enabled"_q)) {
 		const auto fontPath = Extera::String(u"custom_font_path"_q);

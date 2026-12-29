@@ -13,6 +13,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "extera/extera_plugins.h"
 
 #include "history/history.h"
+#include "boxes/translate_box.h"
 #include "history/view/history_view_send_action.h"
 #include "api/api_chat_participants.h"
 #include "apiwrap.h"
@@ -179,6 +180,7 @@ TopBarWidget::TopBarWidget(
 , _call(this, st::topBarCall)
 , _groupCall(this, st::topBarGroupCall)
 , _search(this, st::topBarSearch)
+, _translate(this, st::topBarTranslate)
 , _infoToggle(this, st::topBarInfo)
 , _menuToggle(this, st::topBarMenuToggle)
 , _titlePeerText(st::windowMinWidth / 3)
@@ -342,6 +344,21 @@ TopBarWidget::TopBarWidget(
 	_call->setAccessibleName(tr::lng_profile_action_short_call(tr::now));
 	_groupCall->setAccessibleName(tr::lng_group_call_title(tr::now));
 	_search->setAccessibleName(tr::lng_shortcuts_search(tr::now));
+	_translate->setAccessibleName(tr::lng_context_translate(tr::now));
+	_translate->setClickedCallback([=] {
+		const auto peer = _activeChat.key.peer();
+		if (!peer || _activeChat.section != Section::History) {
+			return;
+		}
+		const auto history = peer->owner().history(peer);
+		const auto to = history->translatedTo()
+			? LanguageId()
+			: Ui::ChooseTranslateTo(history);
+		history->translateTo(to);
+		if (const auto migrated = history->migrateFrom()) {
+			migrated->translateTo(to);
+		}
+	});
 	_infoToggle->setAccessibleName(tr::lng_settings_section_info(tr::now));
 	_menuToggle->setAccessibleName(tr::lng_chat_menu(tr::now));
 	_back->setAccessibleName(tr::lng_go_back(tr::now));
@@ -1469,6 +1486,10 @@ void TopBarWidget::updateControlsGeometry() {
 	if (!_search->isHidden()) {
 		_rightTaken += _search->width() + st::topBarCallSkip;
 	}
+	_translate->moveToRight(_rightTaken, otherButtonsTop);
+	if (!_translate->isHidden()) {
+		_rightTaken += _translate->width() + st::topBarCallSkip;
+	}
 
 	updateMembersShowArea();
 }
@@ -1521,6 +1542,11 @@ void TopBarWidget::updateControlsVisibility() {
 	const auto topic = _activeChat.key.topic();
 	const auto section = _activeChat.section;
 	const auto historyMode = (section == Section::History);
+	const auto peer = _activeChat.key.peer();
+	_translate->setVisible(historyMode && peer
+		&& Core::App().settings().translateChatEnabled()
+		&& (session().premium() || peer->autoTranslation())
+		&& !_chooseForReportReason);
 	const auto hasPollsMenu = (_activeChat.key.peer()
 		&& _activeChat.key.peer()->canCreatePolls())
 		|| (topic && Data::CanSend(topic, ChatRestriction::SendPolls));

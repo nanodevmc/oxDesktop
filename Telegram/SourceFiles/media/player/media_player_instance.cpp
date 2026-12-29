@@ -136,7 +136,8 @@ void SaveLastPlaybackPosition(
 		return;
 	}
 	if (state.frequency <= 0 || state.position == kTimeUnknown
-		|| state.length == kTimeUnknown || state.length <= 0) {
+		|| state.length == kTimeUnknown || state.length <= 0
+		|| state.waitingForData || state.state == State::Starting) {
 		return;
 	}
 	const auto finished = (state.state == State::PausedAtEnd)
@@ -153,6 +154,10 @@ void SaveLastPlaybackPosition(
 		: std::clamp<crl::time>(position, 0, duration);
 	const auto &session = document->session();
 	const auto saved = session.local().mediaLastPlaybackPosition(document->id);
+	// Restoring a stream can briefly report zero before the seek completes.
+	if (saved > 0 && time == 0 && !finished) {
+		return;
+	}
 	if (saved != time
 		&& (!checkpoint || !time
 			|| std::abs(saved - time) >= kPlaybackCheckpointInterval)) {
