@@ -4,6 +4,7 @@ import base64
 import http.client
 import queue
 import secrets
+import socket
 import socketserver
 import threading
 import weakref
@@ -13,6 +14,7 @@ _lock = threading.Lock()
 _servers = {}
 _closed_scopes = weakref.WeakKeyDictionary()
 _LIMIT = 24000
+_REQUEST_DEADLINE = 30
 
 
 _LOOPBACK_NAMES = frozenset(("localhost", "127.0.0.1", "::1"))
@@ -54,6 +56,14 @@ def _loopback_host(value):
 class _Handler(socketserver.StreamRequestHandler):
     def handle(self):
         self.connection.settimeout(10)
+        def expire():
+            try:
+                self.connection.shutdown(socket.SHUT_RDWR)
+            except OSError:
+                pass
+        timer = threading.Timer(_REQUEST_DEADLINE, expire)
+        timer.daemon = True
+        timer.start()
         try:
             line = self.rfile.readline(_LIMIT + 1)
             if not line or len(line) > _LIMIT:
@@ -88,6 +98,8 @@ class _Handler(socketserver.StreamRequestHandler):
                 self.server.finish_request_id(pending[2])
         except (OSError, ValueError, http.client.HTTPException):
             return
+        finally:
+            timer.cancel()
 
 
 class _Server(socketserver.ThreadingTCPServer):
