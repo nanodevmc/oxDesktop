@@ -1,6 +1,7 @@
 import http.client
 import io
 import os
+import socket
 import sys
 import threading
 import unittest
@@ -26,6 +27,18 @@ class Handler(BaseHTTPRequestHandler):
 
 
 class IsolatedHttpServerTests(unittest.TestCase):
+    def test_incomplete_request_has_absolute_deadline(self):
+        scope = threading.Event()
+        with patch.object(host, "_REQUEST_DEADLINE", 0.1):
+            server = host.request("slow-request", "server.open", {
+                "host": "127.0.0.1", "port": 0}, scope=scope)
+            try:
+                with socket.create_connection(tuple(server["address"]), timeout=3) as connection:
+                    connection.sendall(b"GET / HTTP/1.1\r\nHost: localhost")
+                    self.assertEqual(connection.recv(1), b"")
+            finally:
+                host.close_plugin("slow-request", scope=scope)
+
     def test_header_parser_stops_reading_at_limit(self):
         source = io.BytesIO(b"X-Data: " + b"a" * 100000 + b"\r\n\r\n")
         reader = host._BoundedHeaderReader(source, 128)
