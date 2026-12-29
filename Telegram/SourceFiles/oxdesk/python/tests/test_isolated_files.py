@@ -69,7 +69,108 @@ class IsolatedFileTests(unittest.TestCase):
         source = "from file_utils import get_plugin_dir\nclass Plugin(BasePlugin):\n pass\n"
         self.assertTrue(isolation_classifier.check(source)[0])
 
-    def test_windows_storage_rejects_all_operations_without_side_effects(self):
+    @unittest.skipUnless(sys.platform == "win32", "requires Windows handle-relative storage")
+    def test_windows_storage_uses_bounded_handle_relative_operations(self):
+        root = self.path(self.files.get_plugin_dir())
+        target = root / "tags.json"
+        temporary = root / "tags.tmp"
+        self.assertFalse(target.exists())
+        temporary.write_bytes(b"first")
+        self.assertEqual(temporary.read_bytes(), b"first")
+        temporary.replace(target)
+        self.assertEqual(target.read_bytes(), b"first")
+        self.assertEqual(self.files.list_dir(root), [str(target)])
+        target.unlink()
+        self.assertFalse(target.exists())
+
+    @unittest.skipUnless(sys.platform == "win32", "requires Windows handle-relative storage")
+    def test_windows_storage_rejects_external_paths_and_links(self):
+        root = Path(self.files.get_plugin_dir())
+        outside = Path(self.temp.name) / "outside.txt"
+        outside.write_bytes(b"secret")
+        with self.assertRaises(ValueError):
+            isolated_file_host.request("test", "files.write", {
+                "path": str(outside), "content": ""})
+        with self.assertRaises(ValueError):
+            isolated_file_host.request("test", "files.write", {
+                "path": str(root / "stream:private"), "content": ""})
+        link = root / "linked.txt"
+        os.link(outside, link)
+        self.assertIsNone(self.files.read_file_bytes(link))
+        self.assertFalse(self.files.write_file_bytes(link, b"attack"))
+        self.assertEqual(outside.read_bytes(), b"secret")
+
+    @unittest.skipUnless(sys.platform == "win32", "requires Windows handle-relative storage")
+    def test_windows_replace_over_existing_short_name(self):
+        root = self.path(self.files.get_plugin_dir())
+        first, second = root / "a", root / "b"
+        first.write_bytes(b"new")
+        second.write_bytes(b"old")
+        first.replace(second)
+        self.assertEqual(second.read_bytes(), b"new")
+        self.assertFalse(first.exists())
+
+    @unittest.skipUnless(sys.platform == "win32", "requires Windows handle-relative storage")
+    def test_windows_replace_does_not_modify_external_hardlink_target(self):
+        root = self.path(self.files.get_plugin_dir())
+        outside = Path(self.temp.name) / "outside"
+        outside.write_bytes(b"outside")
+        destination = Path(str(root / "destination"))
+        os.link(outside, destination)
+        source = root / "source"
+        source.write_bytes(b"inside")
+        source.replace(destination)
+        self.assertEqual(outside.read_bytes(), b"outside")
+        self.assertEqual(destination.read_bytes(), b"inside")
+
+    @unittest.skipUnless(sys.platform == "win32", "requires Windows handle-relative storage")
+    def test_windows_directory_link_cannot_redirect_write(self):
+        root = Path(self.files.get_plugin_dir())
+        outside = Path(self.temp.name) / "outside"
+        outside.mkdir()
+        try:
+            (root / "link").symlink_to(outside, target_is_directory=True)
+        except OSError as error:
+            self.skipTest(f"directory links unavailable: {error}")
+        with self.assertRaises(PermissionError):
+            isolated_file_host.request("test", "files.write", {
+                "path": str(root / "link" / "victim"), "content": ""})
+        self.assertFalse((outside / "victim").exists())
+
+    @unittest.skipUnless(sys.platform == "win32", "requires Windows handle-relative storage")
+    def test_windows_directory_replacement_cannot_redirect_write(self):
+        import isolated_file_host_windows as storage
+
+        root = Path(self.files.get_plugin_dir())
+        directory = root / "subdir"
+        directory.mkdir()
+        outside = Path(self.temp.name) / "outside"
+        outside.mkdir()
+        victim = outside / "victim"
+        victim.write_bytes(b"outside")
+        original = storage._open_relative
+        changed = False
+
+        def replace_after_open(parent, name, access, *, directory, create=False):
+            nonlocal changed
+            handle = original(parent, name, access, directory=directory, create=create)
+            if name == "subdir" and directory and not create and not changed:
+                changed = True
+                (root / "subdir").rename(root / "moved")
+                try:
+                    (root / "subdir").symlink_to(outside, target_is_directory=True)
+                except OSError:
+                    # The anchored handle remains valid when the source moves.
+                    pass
+            return handle
+
+        with patch.object(storage, "_open_relative", side_effect=replace_after_open):
+            self.assertTrue(self.files.write_file_bytes(directory / "victim", b"owned"))
+        self.assertTrue(changed)
+        self.assertEqual(victim.read_bytes(), b"outside")
+        self.assertEqual((root / "moved" / "victim").read_bytes(), b"owned")
+
+    def test_other_platforms_reject_storage_without_side_effects(self):
         path = os.path.join(self.temp.name, ".data", "test", "file")
         requests = [
             ("files.path", {"kind": "data"}),
@@ -83,7 +184,7 @@ class IsolatedFileTests(unittest.TestCase):
             ("files.list", {"path": path, "recursive": True, "files": True,
                             "dirs": True, "extensions": []}),
         ]
-        with patch.object(isolated_file_host.sys, "platform", "win32"):
+        with patch.object(isolated_file_host.sys, "platform", "darwin"):
             for capability, args in requests:
                 with self.subTest(capability=capability), self.assertRaises(PermissionError):
                     isolated_file_host.request("test", capability, args)
