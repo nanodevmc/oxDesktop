@@ -51,6 +51,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 
 #include "styles/style_chat.h"
 #include "styles/style_chat_helpers.h"
+#include "styles/style_menu_icons.h"
 #include "styles/style_settings.h"
 
 #include <QtGui/QPainter>
@@ -1061,6 +1062,14 @@ ChatPreview MakeChatPreview(
 	auto action = base::make_unique_q<Item>(menu->menu(), thread);
 	result.actions = action->actions();
 	menu->addAction(std::move(action));
+	if (thread->peer()->isBroadcast()) {
+		const auto open = menu->lifetime().make_state<
+			rpl::event_stream<ChatPreviewAction>>();
+		menu->addAction(tr::lng_context_open_channel(tr::now), [=] {
+			open->fire(ChatPreviewAction{});
+		}, &st::menuIconViewReplies);
+		result.actions = rpl::merge(std::move(result.actions), open->events());
+	}
 	if (const auto topic = thread->asTopic()) {
 		const auto weak = base::make_weak(menu);
 		topic->destroyed() | rpl::on_next([weak] {

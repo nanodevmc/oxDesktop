@@ -2000,6 +2000,15 @@ void Filler::fillContextMenuActions(Fn<void()> selectChat) {
 		addNewWindow(false);
 		return;
 	}
+	if (channel && channel->isBroadcast()) {
+		const auto controller = base::make_weak(_controller);
+		const auto target = base::make_weak(history);
+		_addAction(tr::lng_shortcuts_show_chat_preview(tr::now), [=] {
+			if (controller && target) {
+				controller->showChatPreview({ target.get(), FullMsgId() });
+			}
+		}, &st::menuIconViewReplies);
+	}
 	addNewWindow();
 	addUngroup();
 	addHidePromotion();

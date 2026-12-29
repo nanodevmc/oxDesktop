@@ -61,6 +61,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/widgets/color_editor.h"
 #include "ui/widgets/labels.h"
 #include "ui/wrap/slide_wrap.h"
+#include "ui/wrap/padding_wrap.h"
 #include "ui/wrap/vertical_layout.h"
 #include "ui/painter.h"
 #include "ui/rect.h"
@@ -386,6 +387,29 @@ void ColorsPalette::selectCustom(not_null<const Scheme*> scheme) {
 			box,
 			ColorEditor::Mode::HSL,
 			(*selected)->color()));
+		const auto preview = box->addRow(object_ptr<Ui::FixedHeightWidget>(
+			box, st::defaultVerticalListSkip * 12));
+		const auto accent = preview->lifetime().make_state<QColor>(editor->color());
+		editor->colorValue() | rpl::on_next([=](QColor color) {
+			*accent = color;
+			preview->update();
+		}, preview->lifetime());
+		preview->paintRequest() | rpl::on_next([=] {
+			auto p = QPainter(preview);
+			p.setRenderHint(QPainter::Antialiasing);
+			const auto bubble = preview->rect().adjusted(
+				st::defaultVerticalListSkip * 4, 3, -3, -3);
+			p.setPen(Qt::NoPen);
+			p.setBrush(*accent);
+			p.drawRoundedRect(bubble, 12, 12);
+			const auto light = (accent->red() * 299
+				+ accent->green() * 587 + accent->blue() * 114) >= 150000;
+			p.setPen(light ? Qt::black : Qt::white);
+			p.setFont(st::normalFont);
+			p.drawText(bubble.adjusted(12, 0, -12, 0),
+				Qt::AlignVCenter | Qt::AlignLeft,
+				tr::lng_notification_preview_text(tr::now));
+		}, preview->lifetime());
 
 		const auto save = crl::guard(_outer, [=] {
 			_selected.fire_copy(editor->color());

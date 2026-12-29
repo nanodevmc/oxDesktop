@@ -654,6 +654,22 @@ bool Config::CanImportJson(const QByteArray &data) {
 	return !ReadPortableSettings(data).isEmpty();
 }
 
+QJsonObject Config::importChanges(const QByteArray &data) {
+	load();
+	const auto imported = ReadPortableSettings(data);
+	auto result = QJsonObject();
+	for (auto i = imported.constBegin(); i != imported.constEnd(); ++i) {
+		const auto current = value(i.key());
+		if (current != i.value()) {
+			result.insert(i.key(), QJsonObject{
+				{ u"before"_q, current },
+				{ u"after"_q, i.value() },
+			});
+		}
+	}
+	return result;
+}
+
 bool Config::importJson(const QByteArray &data) {
 	const auto imported = ReadPortableSettings(data);
 	if (imported.isEmpty()) {

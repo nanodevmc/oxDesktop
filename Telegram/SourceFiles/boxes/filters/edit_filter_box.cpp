@@ -815,6 +815,26 @@ void EditFilterBox(
 	Ui::AddDividerText(content, tr::lng_filters_include_about());
 	Ui::AddSkip(content);
 
+	Ui::InputField *keywords = nullptr;
+	if (filter.id() && !filter.chatlist()) {
+		Ui::AddSubsectionTitle(content, tr::lng_oxd_folder_keywords());
+		keywords = content->add(
+			object_ptr<Ui::InputField>(
+				content,
+				st::windowFilterNameInput,
+				Ui::InputField::Mode::SingleLine,
+				tr::lng_oxd_folder_keywords_placeholder()),
+			st::windowFilterNameInputPadding);
+		keywords->setMaxLength(2048);
+		keywords->setTextWithTags({
+			owner->chatsFilters().localKeywords(filter.id()),
+			{},
+		}, Ui::InputField::HistoryAction::Clear);
+		Ui::AddSkip(content);
+		Ui::AddDividerText(content, tr::lng_oxd_folder_keywords_about());
+		Ui::AddSkip(content);
+	}
+
 	auto excludeWrap = content->add(
 		object_ptr<Ui::SlideWrap<Ui::VerticalLayout>>(
 			content,
@@ -1178,6 +1198,15 @@ void EditFilterBox(
 
 	const auto save = [=] {
 		if (const auto result = collect()) {
+			if (keywords) {
+				auto &filters = owner->chatsFilters();
+				const auto text = keywords->getLastText();
+				if (text != filters.localKeywords(filter.id())
+					&& !filters.setLocalKeywords(filter.id(), text)) {
+					keywords->showError();
+					return;
+				}
+			}
 			box->closeBox();
 			doneCallback(*result);
 		}

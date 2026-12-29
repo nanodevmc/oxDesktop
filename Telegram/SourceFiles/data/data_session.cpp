@@ -1998,10 +1998,22 @@ void Session::setupPeerNameViewer() {
 		const auto peer = update.peer;
 		if (const auto history = historyLoaded(peer)) {
 			history->refreshChatListNameSortKey();
+			if (chatsFilters().hasLocalKeywords()) {
+				chatsFilters().refreshHistory(history);
+			}
 		}
 		const auto &oldLetters = update.oldFirstLetters;
 		_contactsNoChatsList.peerNameChanged(peer, oldLetters);
 		_contactsList.peerNameChanged(peer, oldLetters);
+	}, _lifetime);
+	session().changes().peerUpdates(
+		PeerUpdate::Flag::Username | PeerUpdate::Flag::Usernames
+	) | rpl::on_next([=](const PeerUpdate &update) {
+		if (chatsFilters().hasLocalKeywords()) {
+			if (const auto history = historyLoaded(update.peer)) {
+				chatsFilters().refreshHistory(history);
+			}
+		}
 	}, _lifetime);
 }
 

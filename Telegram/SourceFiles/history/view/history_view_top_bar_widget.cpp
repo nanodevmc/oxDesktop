@@ -67,6 +67,12 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/widgets/menu/menu_add_action_callback_factory.h"
 #include "ui/widgets/buttons.h"
 #include "ui/widgets/popup_menu.h"
+#include "ui/layers/generic_box.h"
+#include "ui/widgets/labels.h"
+#include "ui/wrap/vertical_layout.h"
+#include "styles/style_menu_icons.h"
+#include "styles/style_boxes.h"
+#include "styles/style_settings.h"
 #include "ui/widgets/shadow.h"
 #include "ui/wrap/fade_wrap.h"
 #include "ui/painter.h"
@@ -180,6 +186,7 @@ TopBarWidget::TopBarWidget(
 , _call(this, st::topBarCall)
 , _groupCall(this, st::topBarGroupCall)
 , _search(this, st::topBarSearch)
+, _topics(this, st::topBarSearch)
 , _translate(this, st::topBarTranslate)
 , _infoToggle(this, st::topBarInfo)
 , _menuToggle(this, st::topBarMenuToggle)
@@ -197,6 +204,52 @@ TopBarWidget::TopBarWidget(
 	setPackPainter(_call, u"profile_phone"_q);
 	setPackPainter(_groupCall, u"chat_calls_voice"_q);
 	setPackPainter(_search, u"outline_header_search"_q);
+	_topics->setIconPainter([](QPainter &p, QRect rect, QColor) {
+		st::menuIconViewReplies.paintInCenter(p, rect);
+		return true;
+	});
+	_topics->setClickedCallback([=] {
+		const auto topic = _activeChat.key.topic();
+		if (!topic) return;
+		const auto forum = base::make_weak(topic->forum().get());
+		const auto controller = base::make_weak(_controller);
+		_controller->show(Box([=](not_null<Ui::GenericBox*> box) {
+			box->setTitle(tr::lng_oxd_topics_switch());
+			box->setWidth(st::boxWideWidth);
+			const auto search = box->addRow(object_ptr<Ui::InputField>(
+				box, st::windowFilterNameInput, Ui::InputField::Mode::SingleLine,
+				tr::lng_oxd_topics_search()));
+			const auto list = box->addRow(object_ptr<Ui::VerticalLayout>(box));
+			const auto rebuild = [=] {
+				list->clear();
+				if (!forum) return;
+				const auto query = search->getLastText().trimmed();
+				forum->enumerateTopics([&](not_null<Data::ForumTopic*> item) {
+					const auto title = item->title();
+					if (!title.contains(query, Qt::CaseInsensitive)) return;
+					const auto id = item->rootId();
+					const auto button = list->add(object_ptr<Ui::SettingsButton>(
+						list, rpl::single(title), st::defaultSettingsButton));
+					button->setClickedCallback([=] {
+						const auto target = forum ? forum->topicFor(id) : nullptr;
+						box->closeBox();
+						if (controller && target) controller->showTopic(target);
+					});
+				});
+				if (!list->count()) {
+					list->add(object_ptr<Ui::FlatLabel>(list,
+						tr::lng_topics_not_found(), st::defaultFlatLabel));
+				}
+			};
+			rebuild();
+			search->changes() | rpl::on_next(rebuild, box->lifetime());
+			if (forum) {
+				forum->chatsListChanges() | rpl::on_next(rebuild, box->lifetime());
+				forum->requestTopics();
+			}
+			box->addButton(tr::lng_close(), [=] { box->closeBox(); });
+		}));
+	});
 	setPackPainter(_infoToggle, u"left_status_profile"_q);
 	setPackPainter(_menuToggle, u"ic_ab_other"_q);
 	Extera::IconPacks::Changes() | rpl::on_next([=] {
@@ -344,6 +397,7 @@ TopBarWidget::TopBarWidget(
 	_call->setAccessibleName(tr::lng_profile_action_short_call(tr::now));
 	_groupCall->setAccessibleName(tr::lng_group_call_title(tr::now));
 	_search->setAccessibleName(tr::lng_shortcuts_search(tr::now));
+	_topics->setAccessibleName(tr::lng_oxd_topics_switch(tr::now));
 	_translate->setAccessibleName(tr::lng_context_translate(tr::now));
 	_translate->setClickedCallback([=] {
 		const auto peer = _activeChat.key.peer();
@@ -1486,6 +1540,10 @@ void TopBarWidget::updateControlsGeometry() {
 	if (!_search->isHidden()) {
 		_rightTaken += _search->width() + st::topBarCallSkip;
 	}
+	_topics->moveToRight(_rightTaken, otherButtonsTop);
+	if (!_topics->isHidden()) {
+		_rightTaken += _topics->width() + st::topBarCallSkip;
+	}
 	_translate->moveToRight(_rightTaken, otherButtonsTop);
 	if (!_translate->isHidden()) {
 		_rightTaken += _translate->width() + st::topBarCallSkip;
@@ -1541,6 +1599,8 @@ void TopBarWidget::updateControlsVisibility() {
 	}
 	const auto topic = _activeChat.key.topic();
 	const auto section = _activeChat.section;
+	_topics->setVisible(topic && section == Section::Replies
+		&& !_chooseForReportReason && !_searchMode);
 	const auto historyMode = (section == Section::History);
 	const auto peer = _activeChat.key.peer();
 	_translate->setVisible(historyMode && peer
