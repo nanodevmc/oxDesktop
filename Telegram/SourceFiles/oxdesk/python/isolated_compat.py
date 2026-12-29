@@ -467,6 +467,26 @@ def _make_modules():
     alert = types.ModuleType("ui.alert")
     alert.AlertDialogBuilder = _AlertBuilder
     modules = isolated_ui.modules(input_modules())
+    # The clock is local to the worker and exposes no host objects.
+    class SystemClock:
+        @staticmethod
+        def elapsedRealtime():
+            import time
+            return int(time.monotonic() * 1000)
+
+        @staticmethod
+        def uptimeMillis():
+            return SystemClock.elapsedRealtime()
+
+    android_os = types.ModuleType("android.os")
+    android_os.SystemClock = SystemClock
+    modules["android.os"] = android_os
+    modules["android"].os = android_os
+    lookup = modules["java"].jclass
+    def find_class(name):
+        return SystemClock if name == "android.os.SystemClock" else lookup(name)
+    modules["java"].jclass = find_class
+    modules["hook_utils"].find_class = find_class
     modules["org.telegram.messenger"].UserObject = _UserObject
     class AndroidUtilities:
         dp = staticmethod(isolated_ui.dp)

@@ -53,6 +53,7 @@ _MODULE_ATTRS = {
                                    "PorterDuff", "PorterDuffColorFilter", "Shader",
                                    "LinearGradient", "RadialGradient")),
     "android.util": frozenset(("TypedValue", "Log")),
+    "android.os": frozenset(("SystemClock",)),
     "android.text": frozenset(("TextWatcher", "InputFilter", "TextUtils")),
     "android.content.pm": frozenset(("ActivityInfo",)),
     "android.view.inputmethod": frozenset(("EditorInfo",)),
@@ -136,10 +137,14 @@ def check(source, meta=None, *, local_modules=(), require_plugin=True):
     imported = {}  # local alias -> module for client modules
     class_loaders = set()
     android_utilities = set()
+    system_clocks = set()
     controller_classes = {"MessagesController"}
     controllers = set()
     controller_factories = {"get_messages_controller"}
     for node in ast.walk(tree):
+        if isinstance(node, ast.ImportFrom) and node.module == "android.os":
+            system_clocks.update(alias.asname or alias.name for alias in node.names
+                                 if alias.name == "SystemClock")
         if isinstance(node, ast.ImportFrom) and node.module == "client_utils":
             controller_factories.update(alias.asname or alias.name for alias in node.names
                                         if alias.name == "get_messages_controller")
@@ -209,6 +214,10 @@ def check(source, meta=None, *, local_modules=(), require_plugin=True):
                                           "getClass", "getDeclaredMethod", "getMethod",
                                           "getDeclaredMethods", "getMethods")):
                 reasons.append("MessagesController." + node.attr)
+            if (isinstance(node.value, ast.Name)
+                    and node.value.id in system_clocks
+                    and node.attr not in ("elapsedRealtime", "uptimeMillis")):
+                reasons.append("SystemClock." + node.attr)
             if (isinstance(node.value, ast.Name)
                     and node.value.id in android_utilities
                     and node.attr not in ("dp", "runOnUIThread")):

@@ -39,6 +39,26 @@ class Plugin(BasePlugin):
                              ("android.util", "Log"), ("java.lang", "String")):
             self.assertTrue(hasattr(modules[module], name), (module, name))
 
+    def test_worker_system_clock_and_classifier(self):
+        import isolated_compat
+        modules = isolated_compat._make_modules()
+        clock = modules["android.os"].SystemClock
+        self.assertIs(modules["android"].os.SystemClock, clock)
+        self.assertIs(modules["java"].jclass("android.os.SystemClock"), clock)
+        self.assertIs(modules["hook_utils"].find_class("android.os.SystemClock"), clock)
+        with patch("time.monotonic", side_effect=[42.0, 42.125]):
+            self.assertEqual(clock.elapsedRealtime(), 42000)
+            self.assertEqual(clock.uptimeMillis(), 42125)
+        self.assertTrue(isolation_classifier.check(
+            "from android.os import SystemClock\n"
+            "from base_plugin import BasePlugin\nclass P(BasePlugin): pass")[0])
+        self.assertFalse(isolation_classifier.check(
+            "from android.os import SystemClock as Clock\nClock.sleep(1)\n"
+            "from base_plugin import BasePlugin\nclass P(BasePlugin): pass")[0])
+        self.assertFalse(isolation_classifier.check(
+            "from android.os import Environment\n"
+            "from base_plugin import BasePlugin\nclass P(BasePlugin): pass")[0])
+
     def test_array_list_worker_shim(self):
         import isolated_compat
         modules = isolated_compat._make_modules()

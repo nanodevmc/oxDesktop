@@ -152,7 +152,7 @@ class Plugin(BasePlugin):
     pass
 """
         self.assertEqual(classifier.check(source), (True, []))
-        self.assertFalse(classifier.check(source + "\nimport android.os")[0])
+        self.assertFalse(classifier.check(source + "\nimport android.security")[0])
         with self.assertRaises(TypeError):
             ui.dynamic_proxy(str)
 
