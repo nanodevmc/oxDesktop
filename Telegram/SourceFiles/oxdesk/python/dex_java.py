@@ -378,22 +378,33 @@ def register_java(registry, module):
 
         name = heap.get_value(args[0]).lower().replace("-", "")
         try:
-            hashlib.new(name)
+            state = hashlib.new(name)
+            if not state.digest_size:
+                raise ValueError("variable-length digest is not supported")
         except ValueError as error:
             raise _ThrowSignal("Ljava/security/NoSuchAlgorithmException;") from error
-        return ObjectRef(heap.allocate("Ljava/security/MessageDigest;", name))
+        return ObjectRef(heap.allocate("Ljava/security/MessageDigest;", state))
+
+    def digest_update(args, heap, trace):
+        state = heap.get_value(args[0])
+        state.update(bytes(value & 255 for value in heap.get_array(args[1])))
+        return VOID
 
     def digest_bytes(args, heap, trace):
         import hashlib
 
-        name = heap.get_value(args[0])
-        data = bytes(value & 255 for value in heap.get_array(args[1]))
-        digest = hashlib.new(name, data).digest()
+        state = heap.get_value(args[0])
+        if len(args) > 1:
+            state.update(bytes(value & 255 for value in heap.get_array(args[1])))
+        digest = state.digest()
+        heap.set_value(args[0], hashlib.new(state.name))
         handle = heap.allocate_array("[B", len(digest))
         heap.get_array(handle)[:] = [value if value < 128 else value - 256 for value in digest]
         return ObjectRef(handle)
 
     registry["Ljava/security/MessageDigest;->getInstance(Ljava/lang/String;)Ljava/security/MessageDigest;"] = digest_instance
+    registry["Ljava/security/MessageDigest;->update([B)V"] = digest_update
+    registry["Ljava/security/MessageDigest;->digest()[B"] = digest_bytes
     registry["Ljava/security/MessageDigest;->digest([B)[B"] = digest_bytes
 
     def length(args, heap, trace):
