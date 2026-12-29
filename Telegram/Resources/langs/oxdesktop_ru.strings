@@ -496,8 +496,8 @@
 "lng_extera_streamer_always_hide" = "Всегда скрывать";
 "lng_extera_wide_feed" = "Лента";
 "lng_extera_wide_channels" = "Каналы";
-"lng_extera_ai_settings_about" = "Чат с Google Gemini по вашему ключу: модель, роль и параметры генерации.";
-"lng_extera_ai_header_about" = "Генерация текста с Google Gemini прямо в приложении.";
+"lng_extera_ai_settings_about" = "Чат с ИИ через выбранный сервис с настройкой модели и генерации.";
+"lng_extera_ai_header_about" = "Генерация текста через выбранный ИИ-сервис.";
 "lng_extera_ai_general" = "Основное";
 "lng_extera_ai_open" = "Открыть ИИ-чат";
 "lng_extera_ai_service" = "Сервис";
@@ -996,3 +996,5 @@
 "lng_oxd_plugin_state_starting" = "Запускается";
 "lng_oxd_plugin_state_stopped" = "Остановлен";
 "lng_oxd_plugin_state_start_failed" = "Ошибка запуска";
+
+"lng_oxd_ai_list_models" = "Список моделей";

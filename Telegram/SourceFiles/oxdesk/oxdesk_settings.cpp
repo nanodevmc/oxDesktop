@@ -4119,13 +4119,6 @@ void BuildAiChat(SectionBuilder &builder) {
 				st::exteraInstallName),
 			st::exteraAiHeaderTitlePadding,
 			style::al_top);
-		raw->add(
-			object_ptr<Ui::FlatLabel>(
-				raw,
-				Config().intChanges(u"ai_chat_provider"_q) | rpl::map(providerName),
-				st::exteraAppIconAuthor),
-			st::exteraAiHeaderAboutPadding,
-			style::al_top);
 		return SectionBuilder::WidgetToAdd{ .widget = std::move(header) };
 	});
 	builder.addDivider();
@@ -4193,17 +4186,16 @@ void BuildAiChat(SectionBuilder &builder) {
 				}
 			},
 		});
-		builder.scope([&] {
-			AddChoice(
-				builder,
-				u"ai_chat_model"_q,
-				tr::lng_extera_ai_model,
-				{
-					&tr::lng_extera_ai_model_flash,
-					&tr::lng_extera_ai_model_pro,
-					&tr::lng_extera_ai_model_lite,
-				});
-		}, gemini());
+		builder.addButton({
+			.id = u"extera/ai_model"_q,
+			.title = tr::lng_extera_ai_model(),
+			.icon = { &st::menuIconBotCommands },
+			.onClick = [=] {
+				if (controller) {
+					Extera::ShowModelBox(controller);
+				}
+			},
+		});
 		AddChoice(
 			builder,
 			u"ai_chat_role"_q,

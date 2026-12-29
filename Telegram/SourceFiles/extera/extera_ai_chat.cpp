@@ -54,7 +54,7 @@ struct State {
 
 [[nodiscard]] QString ModelName() {
 	auto configured = String(u"ai_chat_custom_model"_q).trimmed();
-	if (Int(u"ai_chat_provider"_q) != 0 && !configured.isEmpty()) {
+	if (!configured.isEmpty()) {
 		return configured;
 	}
 	const auto provider = Int(u"ai_chat_provider"_q);
@@ -74,6 +74,14 @@ struct State {
 		0,
 		int(Models().size()) - 1);
 	return Models()[index];
+}
+
+[[nodiscard]] QString GeminiModelId(QString model) {
+	model = model.trimmed();
+	if (model.startsWith(u"models/"_q)) {
+		model = model.mid(7);
+	}
+	return QString::fromLatin1(QUrl::toPercentEncoding(model));
 }
 
 [[nodiscard]] QString RolePrompt() {
@@ -293,7 +301,7 @@ void Request(
 	const auto streaming = Bool(u"ai_chat_streaming"_q);
 	const auto request = MakeJsonPostRequest(
 		u"https://generativelanguage.googleapis.com/v1beta/models/"_q
-			+ ModelName()
+			+ GeminiModelId(ModelName())
 			+ (streaming
 				? u":streamGenerateContent?alt=sse"_q
 				: u":generateContent"_q),
@@ -356,7 +364,7 @@ void Request(
 			buffer->append('\n');
 			parse();
 			if (reply->error() != QNetworkReply::NoError) {
-				done(reply->errorString(), false);
+				done(error->isEmpty() ? reply->errorString() : *error, false);
 			} else if (!text->isEmpty()) {
 				done(text->trimmed(), true);
 			} else if (!error->isEmpty()) {
@@ -479,7 +487,7 @@ void TestAiConnectionValues(
 			if (!choices.isEmpty()) {
 				text = choices[0].toObject().value(u"message"_q).toObject().value(u"content"_q).toString().trimmed();
 			}
-			if (text == u"OK"_q) {
+			if (!text.isEmpty() && reply->error() == QNetworkReply::NoError) {
 				toast(tr::lng_oxd_ai_test_success(tr::now));
 			} else {
 				const auto err = doc.object().value(u"error"_q).toObject().value(u"message"_q).toString();
@@ -492,7 +500,7 @@ void TestAiConnectionValues(
 	// Provider 0: Gemini
 	auto request = QNetworkRequest(QUrl(
 		u"https://generativelanguage.googleapis.com/v1beta/models/"_q
-		+ (modelValue.isEmpty() ? ModelName() : modelValue)
+		+ GeminiModelId(modelValue.isEmpty() ? ModelName() : modelValue)
 		+ u":generateContent"_q));
 	request.setHeader(QNetworkRequest::ContentTypeHeader, u"application/json"_q);
 	request.setRawHeader("x-goog-api-key", key.toUtf8());
@@ -518,7 +526,7 @@ void TestAiConnectionValues(
 			}
 		}
 		text = text.trimmed();
-		if (text == u"OK"_q) {
+		if (!text.isEmpty() && reply->error() == QNetworkReply::NoError) {
 			toast(tr::lng_oxd_ai_test_success(tr::now));
 		} else {
 			const auto err = doc.object().value(u"error"_q).toObject().value(u"message"_q).toString();
@@ -571,6 +579,66 @@ void SetAiProvider(int provider) {
 	}
 }
 
+void ShowModelBox(not_null<Window::SessionController*> controller) {
+	controller->show(Box([=](not_null<Ui::GenericBox*> box) {
+		box->setTitle(tr::lng_extera_ai_model());
+		box->setWidth(st::boxWideWidth);
+		const auto field = box->addRow(object_ptr<Ui::InputField>(
+			box, st::defaultInputField, tr::lng_oxd_ai_custom_model(), ModelName()));
+		box->setFocusCallback([=] { field->setFocusFast(); });
+		if (Int(u"ai_chat_provider"_q) == 0) {
+			box->addButton(tr::lng_oxd_ai_list_models(), [=] {
+				const auto key = String(u"ai_chat_key"_q).trimmed();
+				if (key.isEmpty()) {
+					controller->showToast(tr::lng_extera_ai_key_missing(tr::now));
+					return;
+				}
+				auto request = QNetworkRequest(QUrl(
+					u"https://generativelanguage.googleapis.com/v1beta/models?pageSize=1000"_q));
+				request.setRawHeader("x-goog-api-key", key.toUtf8());
+				request.setTransferTimeout(30000);
+				Extera::WsProxy::PrepareFrontedRequest(request);
+				const auto weak = base::make_weak(controller);
+				const auto reply = EnsureManager()->get(request);
+				QObject::connect(reply, &QNetworkReply::finished, [=] {
+					reply->deleteLater();
+					const auto strong = weak.get();
+					if (!strong) return;
+					const auto doc = QJsonDocument::fromJson(reply->readAll()).object();
+					auto names = QStringList();
+					for (const auto &entry : doc.value(u"models"_q).toArray()) {
+						const auto model = entry.toObject();
+						if (model.value(u"supportedGenerationMethods"_q).toArray()
+							.contains(QJsonValue(u"generateContent"_q))) {
+							auto name = model.value(u"name"_q).toString();
+							if (name.startsWith(u"models/"_q)) name = name.mid(7);
+							if (!name.isEmpty()) names.push_back(name);
+						}
+					}
+					if (names.isEmpty()) {
+						strong->showToast(tr::lng_oxd_ai_test_error(tr::now)
+							+ u"\n"_q + ParseApiError(doc, reply));
+						return;
+					}
+					strong->show(Box([=](not_null<Ui::GenericBox*> list) {
+						list->setTitle(tr::lng_oxd_ai_list_models());
+						list->setWidth(st::boxWideWidth);
+						list->addRow(object_ptr<Ui::FlatLabel>(
+							list, rpl::single(names.join(u"\n"_q)), st::boxLabel));
+						list->addButton(tr::lng_close(), [=] { list->closeBox(); });
+					}));
+				});
+			});
+		}
+		box->addButton(tr::lng_settings_save(), [=] {
+			Config::Instance().setString(
+				u"ai_chat_custom_model"_q, field->getLastText().trimmed());
+			box->closeBox();
+		});
+		box->addButton(tr::lng_cancel(), [=] { box->closeBox(); });
+	}));
+}
+
 void ShowKeyBox(not_null<Window::SessionController*> controller) {
 	controller->show(Box([=](not_null<Ui::GenericBox*> box) {
 		box->setWidth(st::boxWideWidth);
@@ -613,7 +681,7 @@ void ShowKeyBox(not_null<Window::SessionController*> controller) {
 			st::defaultInputField,
 			tr::lng_oxd_ai_custom_model(),
 			ModelName()));
-		customModelField->setVisible(provider != 0);
+		customModelField->setVisible(true);
 
 		const auto saveFields = [=] {
 			Config::Instance().setString(
@@ -624,7 +692,7 @@ void ShowKeyBox(not_null<Window::SessionController*> controller) {
 				customUrlField->getLastText().trimmed());
 			Config::Instance().setString(
 				u"ai_chat_custom_model"_q,
-				provider == 0 ? QString() : customModelField->getLastText().trimmed());
+				customModelField->getLastText().trimmed());
 		};
 		box->setFocusCallback([=] { field->setFocusFast(); });
 		box->addButton(tr::lng_settings_save(), [=] {
@@ -793,7 +861,7 @@ void SendPrompt(
 	}
 	const auto request = MakeJsonPostRequest(
 		u"https://generativelanguage.googleapis.com/v1beta/models/"_q
-			+ GeminiModelName(hasImage)
+			+ GeminiModelId(GeminiModelName(hasImage))
 			+ u":generateContent"_q,
 		"x-goog-api-key",
 		key.toUtf8());

@@ -609,8 +609,8 @@
 "lng_extera_streamer_always_hide" = "Заўсёды хаваць";
 "lng_extera_wide_feed" = "Стужка";
 "lng_extera_wide_channels" = "Каналы";
-"lng_extera_ai_settings_about" = "Размаўляйце з Google Gemini з уласным ключом, выбірайце мадэль, ролю і параметры генерацыі.";
-"lng_extera_ai_header_about" = "Стварайце тэкст з дапамогай Google Gemini проста ў праграме.";
+"lng_extera_ai_settings_about" = "Чат з ШІ праз выбраны сэрвіс з наладай мадэлі і генерацыі.";
+"lng_extera_ai_header_about" = "Генерацыя тэксту праз выбраны сэрвіс ШІ.";
 "lng_extera_ai_general" = "Агульныя";
 "lng_extera_ai_open" = "Адкрыць чат з ШІ";
 "lng_extera_ai_service" = "Сэрвіс";
@@ -975,3 +975,5 @@
 "lng_oxd_plugin_state_starting" = "Запускаецца";
 "lng_oxd_plugin_state_stopped" = "Спынены";
 "lng_oxd_plugin_state_start_failed" = "Памылка запуску";
+
+"lng_oxd_ai_list_models" = "Спіс мадэляў";
