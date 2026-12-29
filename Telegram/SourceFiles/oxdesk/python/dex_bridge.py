@@ -170,7 +170,9 @@ class DexModule:
             def class_name(args, heap, trace):
                 if not args[0]:
                     raise _ThrowSignal("Ljava/lang/NullPointerException;")
-                value = _name(heap.get_value(args[0]))
+                descriptor = heap.get_value(args[0])
+                value = (descriptor.replace("/", ".") if descriptor.startswith("[")
+                         else _name(descriptor))
                 return ObjectRef(heap.allocate("Ljava/lang/String;", value))
 
             registry["Ljava/lang/Object;->getClass()Ljava/lang/Class;"] = object_class
