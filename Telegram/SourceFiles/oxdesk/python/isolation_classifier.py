@@ -32,6 +32,7 @@ _SDK = frozenset(("base_plugin", "ui", "ui.settings", "ui.bulletin", "ui.alert",
                   "saved_tags", "file_utils", "sdk_capabilities", "markdown_utils"))
 
 _MODULE_ATTRS = {
+    "urllib.request": frozenset(("urlopen", "Request", "quote")),
     "http": frozenset(("server",)),
     "http.server": frozenset(("HTTPServer", "ThreadingHTTPServer", "BaseHTTPRequestHandler",
                                "SimpleHTTPRequestHandler", "CGIHTTPRequestHandler", "HTTPStatus")),
@@ -207,6 +208,12 @@ def check(source, meta=None, *, local_modules=(), require_plugin=True):
                 elif allowed is not None and alias.name not in allowed:
                     reasons.append("%s.%s" % (module, alias.name))
         elif isinstance(node, ast.Attribute):
+            if (isinstance(node.value, ast.Attribute)
+                    and isinstance(node.value.value, ast.Name)
+                    and node.value.value.id == "urllib"
+                    and node.value.attr == "request"
+                    and node.attr not in _MODULE_ATTRS["urllib.request"]):
+                reasons.append("urllib.request." + node.attr)
             locale_methods = ("getInstance", "getCurrentLocale", "getLanguageOverride")
             if (isinstance(node.value, ast.Name)
                     and node.value.id in locale_classes | locale_instances

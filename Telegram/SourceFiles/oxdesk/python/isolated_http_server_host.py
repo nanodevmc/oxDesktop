@@ -6,10 +6,12 @@ import queue
 import secrets
 import socketserver
 import threading
+import weakref
 
 
 _lock = threading.Lock()
 _servers = {}
+_closed_scopes = weakref.WeakKeyDictionary()
 _LIMIT = 24000
 
 
@@ -120,19 +122,26 @@ class _Server(socketserver.ThreadingTCPServer):
             self.pending.clear()
 
 
-def request(plugin_id, capability, args):
+def request(plugin_id, capability, args, scope=None):
     if capability == "server.open":
         if args["host"] not in ("", "localhost", "127.0.0.1"):
             raise PermissionError("Only loopback listeners are supported")
         with _lock:
-            if sum(key[0] == plugin_id for key in _servers) >= 4:
+            if scope is not None and plugin_id in _closed_scopes.get(scope, ()):
+                raise PermissionError("Plugin worker has stopped")
+            if sum(key[:2] == (plugin_id, scope) for key in _servers) >= 4:
                 raise PermissionError("Too many plugin HTTP servers")
             server = _Server(("127.0.0.1", args["port"]))
             ident = secrets.token_hex(16)
-            _servers[(plugin_id, ident)] = server
-            threading.Thread(target=server.serve_forever, daemon=True).start()
+            _servers[(plugin_id, scope, ident)] = server
+            try:
+                threading.Thread(target=server.serve_forever, daemon=True).start()
+            except BaseException:
+                _servers.pop((plugin_id, scope, ident), None)
+                server.server_close()
+                raise
         return {"id": ident, "address": list(server.server_address)}
-    key = (plugin_id, args["id"])
+    key = (plugin_id, scope, args["id"])
     with _lock:
         server = _servers.get(key)
         if capability == "server.close":
@@ -168,8 +177,13 @@ def request(plugin_id, capability, args):
     raise PermissionError("Unknown plugin HTTP server operation")
 
 
-def close_plugin(plugin_id):
+def close_plugin(plugin_id, scope=None):
     with _lock:
-        ids = [ident for owner, ident in _servers if owner == plugin_id]
-    for ident in ids:
-        request(plugin_id, "server.close", {"id": ident})
+        if scope is not None:
+            _closed_scopes.setdefault(scope, set()).add(plugin_id)
+        servers = [_servers.pop(key) for key in list(_servers)
+                   if key[:2] == (plugin_id, scope)]
+    for server in servers:
+        server.close_pending()
+        server.shutdown()
+        server.server_close()

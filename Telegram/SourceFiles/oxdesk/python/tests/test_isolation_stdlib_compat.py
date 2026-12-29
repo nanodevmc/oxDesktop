@@ -3,6 +3,7 @@ import os
 import sys
 import unittest
 import tempfile
+import subprocess
 from pathlib import Path
 from unittest.mock import patch
 
@@ -87,6 +88,169 @@ class Plugin(BasePlugin):
             "from client_utils import get_locale_controller as gl\n"
             "from base_plugin import BasePlugin\nclass P(BasePlugin): pass\n"
             "gl().unsupported()\n")[0])
+
+    def test_urllib_requests_use_broker_and_respect_network_denial(self):
+        import base64
+        import isolated_compat
+        import isolated_requests
+        shim = isolated_compat._make_modules()["urllib.request"]
+        seen = []
+        payloads = [base64.b64encode(b"hello").decode(), ""]
+        def broker(capability, args):
+            seen.append((capability, args))
+            if capability == "http.open":
+                return {"status": 200, "id": 17, "headers": [["Content-Type", "text/plain"]]}
+            if capability == "http.read":
+                return payloads.pop(0)
+            if capability == "http.close":
+                return None
+            raise AssertionError(capability)
+        with patch.object(isolated_requests, "_call", side_effect=broker):
+            req = shim.Request("https://example.test/a", headers={"X-Test": "v"})
+            with shim.urlopen(req, timeout=1) as response:
+                self.assertEqual(response.status, 200)
+                self.assertEqual(response.read(), b"hello")
+                self.assertEqual(response.getheader("content-type"), "text/plain")
+            self.assertEqual(seen[0][0], "http.open")
+            self.assertEqual(seen[0][1]["url"], "https://example.test/a")
+            self.assertEqual(seen[0][1]["headers"]["x-test"], "v")
+            self.assertEqual(seen[0][1]["timeout"], 1.0)
+        for bad in (True, 0, 0.09, 15.1, float("nan"), float("inf"), "1", (1, 2)):
+            with self.assertRaises(ValueError):
+                shim.urlopen("https://example.test/a", timeout=bad)
+        with patch.object(isolated_requests, "_call", side_effect=PermissionError("denied")):
+            with self.assertRaises(isolated_requests.ConnectionError):
+                shim.urlopen("https://example.test/a")
+        with self.assertRaises(isolated_requests.InvalidSchema):
+            shim.urlopen("file:///etc/passwd")
+        with self.assertRaises(ValueError):
+            shim.urlopen("https://example.test/a", data=b"payload")
+        self.assertTrue(isolation_classifier.check(
+            "import urllib.request\nfrom base_plugin import BasePlugin\n"
+            "class P(BasePlugin): pass\nurllib.request.urlopen('https://example.test')")[0])
+        self.assertFalse(isolation_classifier.check(
+            "import urllib.request\nfrom base_plugin import BasePlugin\n"
+            "class P(BasePlugin): pass\nurllib.request.urlretrieve('x')")[0])
+        self.assertFalse(isolation_classifier.check(
+            "from urllib.request import urlretrieve\nfrom base_plugin import BasePlugin\n"
+            "class P(BasePlugin): pass")[0])
+
+    def test_urllib_rejects_oversized_response_and_closes_it(self):
+        import base64
+        import isolated_compat
+        import isolated_requests
+        shim = isolated_compat._make_modules()["urllib.request"]
+        closed = []
+        # Each read fits the broker's frame limit while the full body exceeds it.
+        chunk = base64.b64encode(b"x" * 24000).decode()
+        reads = iter([chunk] * 701)
+        def broker(capability, args):
+            if capability == "http.open":
+                return {"status": 200, "id": "oversized", "headers": []}
+            if capability == "http.read":
+                return next(reads)
+            if capability == "http.close":
+                closed.append(args["id"])
+                return None
+            raise AssertionError(capability)
+        with patch.object(isolated_requests, "_call", side_effect=broker):
+            with self.assertRaises(isolated_requests.RequestException):
+                shim.urlopen("https://example.test/a")
+        self.assertEqual(closed, ["oversized"])
+
+    def test_urllib_redirects_strip_credentials_and_close_old_response(self):
+        import base64
+        import isolated_compat
+        import isolated_requests
+        shim = isolated_compat._make_modules()["urllib.request"]
+        opened, closed = [], []
+        reads = iter((base64.b64encode(b"ok").decode(), ""))
+        def broker(capability, args):
+            if capability == "http.open":
+                opened.append(dict(args))
+                if len(opened) == 1:
+                    return {"status": 302, "id": "first", "headers": [["Location", "https://other.test/x"]]}
+                return {"status": 200, "id": "second", "headers": []}
+            if capability == "http.read":
+                return next(reads)
+            if capability == "http.close":
+                closed.append(args["id"])
+                return None
+            raise AssertionError(capability)
+        request = shim.Request("https://example.test/a", headers={"Authorization": "secret", "X-Test": "v"})
+        with patch.object(isolated_requests, "_call", side_effect=broker):
+            with shim.urlopen(request, timeout=2) as response:
+                self.assertEqual(response.geturl(), "https://other.test/x")
+                self.assertEqual(response.read(), b"ok")
+            self.assertTrue(response.closed)
+        self.assertIn("first", closed)
+        self.assertEqual(opened[0]["headers"]["authorization"], "secret")
+        self.assertNotIn("authorization", opened[1]["headers"])
+        self.assertEqual(opened[1]["headers"]["x-test"], "v")
+        self.assertEqual([item["timeout"] for item in opened], [2.0, 2.0])
+
+    def test_urllib_closes_response_when_read_fails(self):
+        import isolated_compat
+        import isolated_requests
+        shim = isolated_compat._make_modules()["urllib.request"]
+        closed = []
+        def broker(capability, args):
+            if capability == "http.open":
+                return {"status": 200, "id": "broken", "headers": []}
+            if capability == "http.read":
+                raise OSError("read failure")
+            if capability == "http.close":
+                closed.append(args["id"])
+                return None
+            raise AssertionError(capability)
+        with patch.object(isolated_requests, "_call", side_effect=broker):
+            with self.assertRaises(OSError):
+                shim.urlopen("https://example.test/a")
+        self.assertEqual(closed, ["broken"])
+
+    def test_urllib_import_works_after_worker_load(self):
+        plugin = """
+from base_plugin import BasePlugin
+import urllib.request
+class Plugin(BasePlugin):
+    def on_plugin_load(self):
+        with urllib.request.urlopen('https://example.test/a', timeout=2) as result:
+            assert result.read() == b'hello'
+            assert result.status == 200
+"""
+        script = """
+import base64, sys
+sys.path.insert(0, sys.argv[1])
+import isolated_compat
+class Transport:
+    def __init__(self): self.opened = []
+    def call(self, operation, data):
+        if operation == 'http.open':
+            self.opened.append(data)
+            return {'id': 42, 'status': 200, 'headers': []}
+        if operation == 'http.read':
+            return base64.b64encode(b'hello').decode() if not hasattr(self, 'read') else ''
+        if operation == 'http.close': return None
+        raise AssertionError(operation)
+transport = Transport()
+orig = transport.call
+def call(operation, data):
+    if operation == 'http.read':
+        if hasattr(transport, 'read'): return ''
+        transport.read = True
+        return base64.b64encode(b'hello').decode()
+    return orig(operation, data)
+transport.call = call
+isolated_compat.load(sys.argv[2], 'test', transport)
+assert transport.opened[0]['timeout'] == 2.0
+isolated_compat.unload()
+"""
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "test.py"
+            path.write_text(plugin, encoding="utf-8")
+            result = subprocess.run([sys.executable, "-I", "-c", script, str(Path(__file__).parent.parent), str(path)],
+                                    capture_output=True, text=True, timeout=15)
+        self.assertEqual(result.returncode, 0, result.stderr)
 
     def test_array_list_worker_shim(self):
         import isolated_compat

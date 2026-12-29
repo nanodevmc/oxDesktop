@@ -554,9 +554,9 @@ def install(host, plugins_dir, settings_dir, files_dir, deps_dir, interactive=Tr
         except Exception:
             return False
 
-    def check_net(plugin_id, host_name):
+    def check_net(plugin_id, host_name, *, require_consent=False):
         if is_local_host(host_name):
-            if loopback_free(plugin_id):
+            if not require_consent and loopback_free(plugin_id):
                 return
             host_name = "localhost"
         domain = domain_key(host_name)
