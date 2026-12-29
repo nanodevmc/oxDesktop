@@ -12,7 +12,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: cpp-quality-${{ github.event.pull_request.number || github.ref }}-${{ github.event_name }}
+  group: cpp-quality-${{ github.event.pull_request.number || github.ref }}-${{ github.event_name }}-${{ github.run_id }}
   cancel-in-progress: true
 
 jobs:
