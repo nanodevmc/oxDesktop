@@ -54,8 +54,9 @@ The December 2026 audit used public source from
 `makarworld/awesome-telegram-plugins`, `corerudo/for-vibecoders`,
 `mr-Vestr/plugins`, `Yuyaniel/exteraless-plugins`, and other public
 repositories. The measured source corpus contained 109 unique candidates.
-The initial classifier accepted 13 and the revised classifier accepted 15.
-The largest remaining groups were client internals (70), modules (57),
+The initial classifier accepted 13 and the current classifier accepts 22.
+Four candidates contain no class definitions and may not be plugins.
+The largest remaining groups are client internals (57), modules (43),
 Android APIs (35) and Telegram APIs (14). Groups overlap. This is well
 below the roadmap's 95% acceptance target. No claim is made about the
 distribution of plugins actually used by clients.

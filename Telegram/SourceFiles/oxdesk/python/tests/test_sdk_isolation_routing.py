@@ -171,6 +171,25 @@ class JavaSdkTests(unittest.TestCase):
 
 
 class IsolationRoutingTests(unittest.TestCase):
+    def test_worker_callbacks_stop_when_worker_is_replaced(self):
+        import threading
+
+        stop = threading.Event()
+        record = extera_host.Record("test.plugin", {"id": "test"})
+        record.worker_stop = stop
+        calls = []
+        callback = extera_host._guard_worker_callback(record, stop, calls.append)
+        with patch.dict(extera_host._records, {"test": record}, clear=True):
+            callback("active")
+            record.worker_stop = threading.Event()
+            with self.assertRaises(PermissionError):
+                callback("replaced")
+            record.worker_stop = stop
+            stop.set()
+            with self.assertRaises(PermissionError):
+                callback("stopped")
+        self.assertEqual(calls, ["active"])
+
     def test_scan_failure_blocks_even_trusted_plugin(self):
         record = extera_host.Record("test.plugin", {"id": "test"})
         with patch("capability_scan.scan", side_effect=OSError("unreadable")), \
