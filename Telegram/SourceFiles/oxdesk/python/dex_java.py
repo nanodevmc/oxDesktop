@@ -107,6 +107,13 @@ def register_collections(registry):
     def map_contains(args, heap, trace):
         return Value(int(key(heap, args[1]) in heap.get_value(args[0])))
 
+    def map_remove(args, heap, trace):
+        require_mutable(args[0])
+        data = dict(heap.get_value(args[0]))
+        old = data.pop(key(heap, args[1]), 0)
+        heap.set_value(args[0], data)
+        return ObjectRef(old)
+
     def add_all(args, heap, trace):
         require_mutable(args[0])
         data = list(heap.get_value(args[0]))
@@ -193,6 +200,7 @@ def register_collections(registry):
         owner = "Ljava/util/" + cls + ";->"
         registry[owner + "put(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;"] = put
         registry[owner + "get(Ljava/lang/Object;)Ljava/lang/Object;"] = map_get
+        registry[owner + "remove(Ljava/lang/Object;)Ljava/lang/Object;"] = map_remove
         registry[owner + "containsKey(Ljava/lang/Object;)Z"] = map_contains
         registry[owner + "size()I"] = size
         registry[owner + "isEmpty()Z"] = empty

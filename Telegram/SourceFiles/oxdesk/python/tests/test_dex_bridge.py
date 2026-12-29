@@ -109,6 +109,20 @@ class DexBridgeTests(unittest.TestCase):
         self.assertNotIn("Landroid/os/Handler;->post(Ljava/lang/Runnable;)Z", registry)
         self.assertNotIn("Landroid/os/Handler;->postDelayed(Ljava/lang/Runnable;J)Z", registry)
 
+    def test_isolated_dex_clocks_use_real_time(self):
+        import time
+        module = dex_bridge.DexModule(fixture(), isolated=True)
+        heap, registry = module._vm._heap, module._vm._stub_registry
+        clock = registry["Ljava/lang/System;->currentTimeMillis()J"]
+        before = int(time.time() * 1000)
+        actual = clock([], heap, []).value
+        after = int(time.time() * 1000)
+        self.assertLessEqual(before, actual)
+        self.assertLessEqual(actual, after)
+        uptime = registry["Landroid/os/SystemClock;->uptimeMillis()J"]
+        start = uptime([], heap, []).value
+        self.assertGreaterEqual(uptime([], heap, []).value, start)
+
     def test_isolated_bytebuffer_bulk_operations_and_bounds(self):
         from isolated_dex import ByteBuffer
 
@@ -404,6 +418,22 @@ class DexBridgeTests(unittest.TestCase):
         result = registry["Ljava/util/List;->get(I)Ljava/lang/Object;"]([handle, 0], heap, [])
         self.assertEqual(heap.get_value(result.handle), "hello")
         self.assertEqual(registry["Ljava/util/List;->size()I"]([handle], heap, []).value, 1)
+
+    def test_isolated_concurrent_hash_map_remove(self):
+        module = dex_bridge.DexModule(fixture(), isolated=True)
+        heap, registry = module._vm._heap, module._vm._stub_registry
+        owner = "Ljava/util/concurrent/ConcurrentHashMap;->"
+        mapping = heap.allocate("Ljava/util/concurrent/ConcurrentHashMap;")
+        first = heap.allocate("Ljava/lang/String;", "key")
+        equal_key = heap.allocate("Ljava/lang/String;", "key")
+        value = heap.allocate("Ljava/lang/String;", "value")
+        registry[owner + "<init>()V"]([mapping], heap, [])
+        registry[owner + "put(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;"](
+            [mapping, first, value], heap, [])
+        remove = registry[owner + "remove(Ljava/lang/Object;)Ljava/lang/Object;"]
+        self.assertEqual(remove([mapping, equal_key], heap, []).handle, value)
+        self.assertEqual(remove([mapping, equal_key], heap, []).handle, 0)
+        self.assertEqual(registry[owner + "size()I"]([mapping], heap, []).value, 0)
 
     def test_graphics_bindings_and_float_values(self):
         from types import SimpleNamespace
