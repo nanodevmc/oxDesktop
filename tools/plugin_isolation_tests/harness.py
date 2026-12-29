@@ -43,6 +43,7 @@ _real_popen = subprocess.Popen
 
 
 _PROCESSES = []
+_NATIVE_PROCESSES = []
 _EXPECTED_EXCEPTION = False
 
 
@@ -57,9 +58,10 @@ def _popen_with_stderr(*args, **kwargs):
 
 
 def _last_exit():
-    if not _PROCESSES:
+    processes = _NATIVE_PROCESSES if IS_WINDOWS else _PROCESSES
+    if not processes:
         return "no process"
-    process = _PROCESSES[-1]
+    process = processes[-1]
     try:
         return "exit=%r" % process.wait(timeout=5)
     except Exception as error:
@@ -79,6 +81,14 @@ if IS_WINDOWS:
 
     WIN_STDERR_LOG = os.path.join(tempfile.gettempdir(), "oxd_worker_stderr.log")
     _real_apis = _wl._apis
+    _real_launch = _wl.launch
+
+    def _tracked_launch(*args, **kwargs):
+        process = _real_launch(*args, **kwargs)
+        _NATIVE_PROCESSES.append(process)
+        return process
+
+    _wl.launch = _tracked_launch
 
     class _Kernel32Proxy:
         def __init__(self, real):
@@ -241,19 +251,41 @@ LIFECYCLE = [
 
 
 def _process_gone():
+    if IS_WINDOWS and _NATIVE_PROCESSES:
+        try:
+            return _NATIVE_PROCESSES[-1].poll() is not None
+        except Exception:
+            return False
     if not _PROCESSES:
-        return True  # Windows launcher uses CreateProcessW; Job kill-on-close owns it.
+        return False
     return _PROCESSES[-1].poll() is not None
+
+
+def _close_worker(worker):
+    """Report cleanup failures and inspect the actual worker on both OSes."""
+    error = None
+    try:
+        worker.close()
+    except Exception as failure:
+        error = "%s: %s" % (type(failure).__name__, failure)
+    try:
+        gone = worker.process.poll() is not None
+    except Exception:
+        gone = False
+    return gone, error
 
 
 def check_lifecycle(plugin_root):
     failures = []
     for name, source, expectation in LIFECYCLE:
         result = run_plugin(plugin_root, name, source)
-        gone = _process_gone()
+        gone = result.get("gone", False)
         ok_exit = bool(result["exit"] and result["exit"].get("ok"))
         if not gone:
             failures.append("%s: worker process still running after close" % name)
+        if result.get("cleanup_error"):
+            failures.append("%s: worker cleanup failed: %s" % (
+                name, result["cleanup_error"]))
         if expectation == "not-ok" and (
                 ok_exit or result["exit"] is None or result["error"]
                 or not any("RuntimeError: boom" in line for line in result["logs"])):
@@ -311,21 +343,21 @@ def check_fail_closed(plugin_root):
         print("FAILCLOSED symlinked-source skipped (%s)" % error)
     cases.append(("outside-root", target))
     for name, path in cases:
-        before = len(_PROCESSES)
+        before = len(_NATIVE_PROCESSES if IS_WINDOWS else _PROCESSES)
         try:
             worker = isolation_launcher.start_worker(path, plugin_root, "oxd.test." + name, CAPS)
         except Exception as error:
-            spawned = len(_PROCESSES) > before
+            spawned = len(_NATIVE_PROCESSES if IS_WINDOWS else _PROCESSES) > before
             print("FAILCLOSED %-20s refused %s: %s%s" % (
                 name, type(error).__name__, str(error)[:100],
                 " (process was spawned)" if spawned else ""), flush=True)
             if spawned and not _process_gone():
                 failures.append("%s: refused but a worker process is still running" % name)
         else:
-            try:
-                worker.close()
-            except Exception:
-                pass
+            gone, cleanup_error = _close_worker(worker)
+            if not gone or cleanup_error:
+                failures.append("%s: worker cleanup failed: %s" % (
+                    name, cleanup_error or "still running"))
             failures.append("%s: launcher accepted an unsafe plugin source" % name)
             print("FAILCLOSED %-20s ACCEPTED" % name, flush=True)
     for path in (big, hard, sym, inside):
@@ -346,7 +378,10 @@ def run_plugin(plugin_root, name, source):
     settings = {}
     exit_frame = None
     error = None
+    cleanup_error = None
+    gone = False
     started = time.monotonic()
+    before_processes = len(_NATIVE_PROCESSES if IS_WINDOWS else _PROCESSES)
     try:
         worker = isolation_launcher.start_worker(path, plugin_root, "oxd.test." + name, CAPS)
     except Exception as start_error:
@@ -355,6 +390,8 @@ def run_plugin(plugin_root, name, source):
         return {"name": name, "logs": logs, "exit": None,
                 "error": "start: %s: %s [%s]" % (
                     type(start_error).__name__, start_error, _last_exit()),
+                "gone": (len(_NATIVE_PROCESSES if IS_WINDOWS else _PROCESSES) > before_processes
+                         and _process_gone()),
                 "seconds": round(time.monotonic() - started, 2)}
     try:
         while True:
@@ -378,14 +415,12 @@ def run_plugin(plugin_root, name, source):
     except Exception as run_error:
         error = "%s: %s" % (type(run_error).__name__, run_error)
     finally:
-        try:
-            worker.close()
-        except Exception:
-            pass
+        gone, cleanup_error = _close_worker(worker)
     _dump_windows_stderr(name)
     _EXPECTED_EXCEPTION = False
     return {"name": name, "logs": logs, "exit": exit_frame, "error": error,
-            "settings": settings, "seconds": round(time.monotonic() - started, 2)}
+            "settings": settings, "gone": gone, "cleanup_error": cleanup_error,
+            "seconds": round(time.monotonic() - started, 2)}
 
 
 COMPAT_PLUGIN = r'''
@@ -619,10 +654,11 @@ def check_compat(plugin_root):
     finally:
         stop.set()
         thread.join(3)
-        try:
-            worker.close()
-        except Exception:
-            pass
+        if thread.is_alive():
+            failures.append("compat: supervisor thread did not stop")
+        gone, cleanup_error = _close_worker(worker)
+        if not gone or cleanup_error:
+            failures.append("compat: worker cleanup failed: %s" % (cleanup_error or "still running"))
         _dump_windows_stderr("compat")
     if errors:
         failures.append("compat: supervisor error: " + errors[0])
@@ -650,7 +686,8 @@ def main():
 
     base = run_plugin(plugin_root, *BASELINE)
     results.append(base)
-    base_ok = (base["error"] is None and base["exit"] and base["exit"].get("ok")
+    base_ok = (base["error"] is None and base.get("gone") and not base.get("cleanup_error")
+               and base["exit"] and base["exit"].get("ok")
                and "HELLO from worker" in base["logs"]
                and "GOT 42" in base["logs"])
     if not base_ok:
@@ -662,7 +699,7 @@ def main():
         results.append(result)
         allowed = [line for line in result["logs"] if line.startswith("ALLOWED")]
         denied = [line for line in result["logs"] if line.startswith("DENIED")]
-        clean_exit = result["error"] is None and bool(
+        clean_exit = result["error"] is None and result.get("gone") and not result.get("cleanup_error") and bool(
             result["exit"] and result["exit"].get("ok"))
         if not clean_exit:
             failures.append("%s: probe did not complete: %s" % (
