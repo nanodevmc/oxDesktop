@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: l10n-check-${{ github.event.pull_request.number || github.ref }}
+  group: l10n-check-${{ github.event.pull_request.number || github.ref }}-${{ github.run_id }}
   cancel-in-progress: true
 
 permissions:
