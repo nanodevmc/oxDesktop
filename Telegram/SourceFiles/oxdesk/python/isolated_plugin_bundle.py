@@ -9,7 +9,7 @@ from dataclasses import dataclass
 
 MAX_ARCHIVE = 16 * 1024 * 1024
 MAX_TREE = 64 * 1024 * 1024
-MAX_SOURCE = 2 * 1024 * 1024
+MAX_SOURCE = 4 * 1024 * 1024
 MAX_ENTRIES = 4096
 MAX_PACKAGES = 128 * 1024 * 1024
 _NATIVE = (".so", ".pyd", ".dll", ".dylib", ".exe", ".pth", ".pyc", ".pyo")
