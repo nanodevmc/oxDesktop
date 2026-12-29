@@ -928,6 +928,15 @@ def _compat_workers(hook):
             and record.worker.hooks.get(hook)]
 
 
+def _guard_worker_callback(record, stop, callback):
+    def invoke(*args, **kwargs):
+        if (stop.is_set() or record.worker_stop is not stop
+                or _records.get(record.id) is not record):
+            raise PermissionError("Plugin worker has stopped")
+        return callback(*args, **kwargs)
+    return invoke
+
+
 def _observe_request(stage, name, account, args):
     """Queue observations only; a worker cannot alter or block a request."""
     import isolation_events
@@ -1037,12 +1046,7 @@ def _activate_isolated_worker(record, mode="v1"):
         visible_peers = set()
 
         def guarded(callback):
-            def invoke(*args, **kwargs):
-                if (stop.is_set() or record.worker_stop is not stop
-                        or _records.get(record.id) is not record):
-                    raise PermissionError("Plugin worker has stopped")
-                return callback(*args, **kwargs)
-            return invoke
+            return _guard_worker_callback(record, stop, callback)
 
         def count_dialog_request():
             now = time.monotonic()
@@ -1127,8 +1131,8 @@ def _activate_isolated_worker(record, mode="v1"):
                     plugin_id=record.id,
                     allowed_capabilities=capabilities,
                     log_callback=worker_log,
-                    setting_get_callback=lambda plugin_id, key: get_setting(
-                        plugin_id, key),
+                    setting_get_callback=guarded(lambda plugin_id, key: get_setting(
+                        plugin_id, key)),
                     setting_set_callback=guarded(_set_worker_setting),
                     toast_callback=guarded(_worker_toast),
                     send_callback=guarded(_worker_send),
