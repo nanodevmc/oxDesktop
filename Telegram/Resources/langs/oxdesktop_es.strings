@@ -266,6 +266,8 @@
 "lng_oxd_player_cover_system_about" = "Abrir las portadas en el visor del sistema. Si está desactivado, abrirlas en oxDesktop.";
 "lng_oxd_player_cover_failed" = "No se pudo guardar la portada";
 "lng_oxd_no_administered_chats" = "No administras ningún grupo ni canal";
+"lng_oxd_forward_without_quote" = "Reenviar sin cita";
+"lng_oxd_forward_without_caption" = "Reenviar sin pie de foto";
 "lng_oxd_cache_cleared" = "Caché borrada";
 "lng_oxd_pdf_loading" = "Cargando documento";
 "lng_oxd_pdf_failed" = "Error al abrir el documento";
@@ -310,20 +312,20 @@
 "lng_oxd_wizard_settings" = "Ajustes principales";
 "lng_oxd_wizard_settings_about" = "Todas las opciones están disponibles en los ajustes de oxDesktop.";
 "lng_oxd_wizard_finish" = "Finalizar";
-"lng_oxd_cat_appearance_about" = "Icono, lista de chats, carpetas, navegación";
+"lng_oxd_cat_appearance_about" = "Icono, chats, carpetas, navegación";
 "lng_oxd_cat_messages" = "Mensajes";
-"lng_oxd_cat_messages_about" = "Visualización, gestos, entradas, multimedia, stickers";
+"lng_oxd_cat_messages_about" = "Vista, gestos, entrada, medios, stickers";
 "lng_oxd_cat_translate" = "Traducción";
-"lng_oxd_cat_translate_about" = "Servicio, idioma, chat entero";
+"lng_oxd_cat_translate_about" = "Servicio, idioma, chat";
 "lng_oxd_cat_privacy" = "Privacidad";
-"lng_oxd_cat_privacy_about" = "Teléfono, ID, modo streamer, archivo";
+"lng_oxd_cat_privacy_about" = "Teléfono, ID, streamer, archivo";
 "lng_oxd_cat_network" = "Red";
 "lng_oxd_cat_network_about" = "tg-ws-proxy, descargas, velocidad";
 "lng_oxd_cat_plugins" = "Plugins e IA";
-"lng_oxd_cat_plugins_about" = "Plugins, motor, chat de IA";
+"lng_oxd_cat_plugins_about" = "Plugins, motor, chat IA";
 "lng_oxd_cat_updates" = "Actualizaciones";
-"lng_oxd_cat_updates_about" = "Actualización automática, respaldo";
-"lng_oxd_cat_support" = "Apoyar el proyecto";
+"lng_oxd_cat_updates_about" = "Autoactualización, respaldo";
+"lng_oxd_cat_support" = "Apoyar";
 "lng_oxd_cat_support_about" = "Insignia, donación, enlaces";
 "lng_oxd_badge_support_about" = "La insignia de apoyo confirma su contribución al cliente de oxDesktop y a los servidores bypass.";
 "lng_oxd_badge_status_label" = "Estado";
@@ -502,8 +504,8 @@
 "lng_extera_streamer_always_hide" = "Siempre ocultar";
 "lng_extera_wide_feed" = "Feed";
 "lng_extera_wide_channels" = "Canales";
-"lng_extera_ai_settings_about" = "Chatea con Google Gemini usando tu propia clave, elige el modelo, rol y generación.";
-"lng_extera_ai_header_about" = "Generar texto con Google Gemini directamente en la app.";
+"lng_extera_ai_settings_about" = "Chat con IA mediante el servicio, modelo y ajustes elegidos.";
+"lng_extera_ai_header_about" = "Genera texto con el servicio de IA elegido.";
 "lng_extera_ai_general" = "General";
 "lng_extera_ai_open" = "Abrir chat de IA";
 "lng_extera_ai_service" = "Servicio";
@@ -855,6 +857,7 @@
 "lng_oxd_companion_settings" = "Compañeros de insignias";
 "lng_oxd_companion_model" = "Modelo";
 "lng_oxd_companion_outfit" = "Atuendo";
+"lng_oxd_companion_palette" = "Color";
 "lng_oxd_companion_size" = "Tamaño";
 "lng_oxd_companion_motion" = "Animación";
 "lng_oxd_companion_visible" = "Mostrar compañeros";
@@ -874,6 +877,7 @@
 "lng_oxd_companion_cat" = "Gato";
 "lng_oxd_companion_rabbit" = "Conejo";
 "lng_oxd_companion_bear" = "Oso";
+"lng_oxd_companion_panda" = "Panda";
 "lng_oxd_companion_wolf" = "Lobo";
 "lng_oxd_companion_dog" = "Perro";
 "lng_oxd_companion_raccoon" = "Mapache";
@@ -893,6 +897,7 @@
 "lng_oxd_companion_space" = "Traje espacial";
 "lng_oxd_companion_bow" = "Pajarita";
 "lng_oxd_companion_blue" = "Azul";
+"lng_oxd_companion_coral" = "Coral";
 "lng_oxd_companion_mint" = "Menta";
 "lng_oxd_companion_ocean" = "Océano";
 "lng_oxd_companion_lavender" = "Lavanda";
@@ -968,11 +973,6 @@
 "lng_oxd_badge_copy_info" = "Copiar datos de insignia";
 "lng_oxd_panel_radius" = "Radio de las esquinas de los paneles";
 
-"lng_oxd_forward_without_quote" = "Reenviar sin cita";
-"lng_oxd_forward_without_caption" = "Reenviar sin pie de foto";
-"lng_oxd_companion_palette" = "Color";
-"lng_oxd_companion_panda" = "Panda";
-"lng_oxd_companion_coral" = "Coral";
 "lng_oxd_message_animations" = "Animaciones de mensajes";
 "lng_oxd_gifts_total" = "Calcular valor de regalos";
 "lng_oxd_gifts_unpriced" = "Regalos sin precio en estrellas";
@@ -981,7 +981,9 @@
 "lng_oxd_plugin_state_starting" = "Iniciando";
 "lng_oxd_plugin_state_stopped" = "Detenido";
 "lng_oxd_plugin_state_start_failed" = "Error de inicio";
+
 "lng_oxd_ai_list_models" = "Listar modelos";
+
 "lng_oxd_msg_send" = "Envío";
 "lng_oxd_msg_replies" = "Respuestas";
 "lng_oxd_msg_view" = "Aspecto";
