@@ -1195,10 +1195,10 @@ exteraPlayerBox: Box(defaultBox) {
 	buttonHeight: 0px;
 }
 exteraCategoryGridPadding: margins(10px, 8px, 10px, 4px);
-exteraCategoryCardHeight: 56px;
+exteraCategoryCardHeight: 52px;
 exteraCategoryCardSkip: 6px;
 exteraCategoryCardRadius: 12px;
-exteraCategoryCardPadding: 10px;
+exteraCategoryCardPadding: 8px;
 exteraCategoryTileSize: 32px;
 exteraCategoryTileRadius: 10px;
 exteraCategoryTitleSkip: 8px;
