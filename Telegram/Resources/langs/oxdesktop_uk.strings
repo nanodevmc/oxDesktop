@@ -977,3 +977,9 @@
 "lng_oxd_plugin_state_start_failed" = "Помилка запуску";
 
 "lng_oxd_ai_list_models" = "Список моделей";
+
+"lng_oxd_msg_send" = "Надсилання";
+"lng_oxd_msg_replies" = "Відповіді";
+"lng_oxd_msg_view" = "Вигляд";
+"lng_oxd_msg_actions" = "Дії";
+"lng_oxd_msg_other" = "Інше";

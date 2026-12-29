@@ -10716,3 +10716,9 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 "lng_oxd_gifts_total" = "Calculate gift value";
 "lng_oxd_gifts_unpriced" = "Gifts without a star price";
 "lng_oxd_gifts_total_failed" = "Could not calculate gift value";
+
+"lng_oxd_msg_send" = "Sending";
+"lng_oxd_msg_replies" = "Replies";
+"lng_oxd_msg_view" = "Appearance";
+"lng_oxd_msg_actions" = "Actions";
+"lng_oxd_msg_other" = "Other";

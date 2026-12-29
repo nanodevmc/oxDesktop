@@ -537,9 +537,9 @@ bool SkipTranslate(TextWithEntities textWithEntities) {
 	if (!hasLetters) {
 		return true;
 	}
-	const auto result = Platform::Language::Recognize(text);
-	const auto skip = Core::App().settings().skipTranslationLanguages();
-	return result.known() && ranges::contains(skip, result);
+	// The language filter controls automatic translation offers. A manually
+	// requested translation should also be available for filtered languages.
+	return false;
 }
 
 object_ptr<BoxContent> EditSkipTranslationLanguages() {

@@ -109,6 +109,8 @@ using namespace Builder;
 
 using Phrase = tr::phrase<>;
 
+Type MessageSectionId(int index);
+
 [[nodiscard]] Extera::Config &Config() {
 	return Extera::Config::Instance();
 }
@@ -1631,11 +1633,19 @@ void AddStreamerRow(SectionBuilder &builder) {
 	if (!button) {
 		return;
 	}
+	button->setColorOverride(QColor(Qt::transparent));
+	const auto heading = Ui::CreateChild<Ui::FlatLabel>(
+		button,
+		tr::lng_extera_streamer_mode(),
+		st::exteraToggleTitle);
 	const auto label = Ui::CreateChild<Ui::FlatLabel>(
 		button,
 		tr::lng_extera_streamer_mode_about(),
-		st::exteraSubtitleOneLine);
+		st::exteraSubtitle);
+	heading->setAttribute(Qt::WA_TransparentForMouseEvents);
 	label->setAttribute(Qt::WA_TransparentForMouseEvents);
+	heading->show();
+	label->show();
 	const auto toggle = Ui::CreateChild<Ui::AbstractButton>(button);
 	const auto view = toggle->lifetime().make_state<Ui::ToggleView>(
 		st.toggle,
@@ -1665,16 +1675,26 @@ void AddStreamerRow(SectionBuilder &builder) {
 	) | rpl::on_next([=](bool value) {
 		view->setChecked(value, anim::type::normal);
 	}, toggle->lifetime());
-	button->sizeValue() | rpl::on_next([=](QSize outer) {
-		toggle->resize(toggle->width(), outer.height());
-		toggle->moveToRight(st.padding.right() - skip, 0, outer.width());
-		label->resizeToWidth(outer.width()
+	button->heightValue() | rpl::on_next([=](int height) {
+		toggle->resize(toggle->width(), height);
+	}, toggle->lifetime());
+	button->widthValue() | rpl::on_next([=](int width) {
+		toggle->moveToRight(st.padding.right() - skip, 0, width);
+		const auto available = std::max(1, width
 			- st.padding.left()
 			- st.padding.right()
 			- toggle->width());
+		heading->resizeToWidth(available);
+		label->resizeToWidth(available);
+		const auto titleHeight = std::max(st.height, heading->height());
+		heading->moveToLeft(st.padding.left(), st.padding.top());
 		label->moveToLeft(
 			st.padding.left(),
-			st.padding.top() + st.height + st::exteraSubtitleSkip);
+			st.padding.top() + titleHeight + st::exteraSubtitleSkip);
+		auto padding = st.padding;
+		padding.setBottom(padding.bottom() + titleHeight - st.height
+			+ st::exteraSubtitleSkip + label->height());
+		button->setPaddingOverride(padding);
 	}, toggle->lifetime());
 }
 
@@ -2509,6 +2529,14 @@ void PartChats0(SectionBuilder &builder) {
 	builder.addDivider();
 }
 
+void AddCompactMessageToggle(
+    SectionBuilder &builder,
+    const QString &key,
+    rpl::producer<QString> title,
+    QStringList keywords = {},
+    rpl::producer<QString> subtitle = nullptr,
+    bool longSubtitle = false);
+
 void PartChats2(SectionBuilder &builder) {
 	[[maybe_unused]] const auto actions = std::vector<const Phrase*>{
 		&tr::lng_extera_action_reply,
@@ -2537,11 +2565,11 @@ void PartChats2(SectionBuilder &builder) {
 			.onClick = [=] { ShowGifBotBox(gifController); },
 			.keywords = { u"gif"_q },
 		});
-		AddToggle(
+		AddCompactMessageToggle(
 			builder,
 			u"unlimited_recent_stickers"_q,
 			tr::lng_extera_unlimited_stickers());
-		AddToggle(
+		AddCompactMessageToggle(
 			builder,
 			u"local_premium_emoji"_q,
 			tr::lng_extera_local_premium(),
@@ -2598,256 +2626,6 @@ void PartChats3(SectionBuilder &builder) {
 	AddAbout(builder, tr::lng_extera_double_tap_about());
 }
 
-void PartChats4(SectionBuilder &builder) {
-	[[maybe_unused]] const auto actions = std::vector<const Phrase*>{
-		&tr::lng_extera_action_reply,
-		&tr::lng_extera_action_reaction,
-		&tr::lng_extera_action_edit,
-		&tr::lng_extera_action_copy,
-		&tr::lng_extera_action_forward,
-		&tr::lng_extera_action_none,
-	};
-
-	builder.addSkip();
-	builder.addSubsectionTitle(tr::lng_extera_chats_section());
-	builder.card([&] {
-		AddChoice(
-			builder,
-			u"bottom_button"_q,
-			tr::lng_extera_bottom_button,
-			{
-				&tr::lng_extera_bottom_mute,
-				&tr::lng_extera_bottom_discuss,
-				&tr::lng_extera_bottom_hidden,
-			});
-		AddSwitchGroup(
-			builder,
-			u"wide_posts_group"_q,
-			tr::lng_extera_wide_posts,
-			{
-				{ u"feed_wide_posts"_q, &tr::lng_extera_wide_feed },
-				{ u"wide_posts"_q, &tr::lng_extera_wide_channels },
-			});
-		AddToggle(
-			builder,
-			u"disable_telegram_ai"_q,
-			tr::lng_extera_disable_ai());
-		AddToggle(
-			builder,
-			u"telegram_ai_editor"_q,
-			tr::lng_extera_ai_editor());
-		AddToggle(
-			builder,
-			u"telegram_ai_summaries"_q,
-			tr::lng_extera_ai_summaries());
-	});
-	builder.addSkip();
-	builder.addSubsectionTitle(tr::lng_extera_messages());
-	builder.card([&] {
-		AddToggle(
-			builder,
-			u"disable_greeting_sticker"_q,
-			tr::lng_extera_disable_greeting());
-		AddToggle(
-			builder,
-			u"comma_after_mention"_q,
-			tr::lng_extera_comma_mention());
-		AddToggle(
-			builder,
-			u"queue_reply"_q,
-			tr::lng_oxd_queue_reply(),
-			{ u"queue"_q, u"reply"_q, u"sending"_q },
-			tr::lng_oxd_queue_reply_about(),
-			true);
-		AddToggle(
-			builder,
-			u"smart_bug_report_helper"_q,
-			tr::lng_oxd_bug_helper(),
-			{ u"bug"_q, u"report"_q, u"diagnostic"_q },
-			tr::lng_oxd_bug_helper_about(),
-			true);
-		AddToggle(
-			builder,
-			u"quote_reply"_q,
-			tr::lng_oxd_quote_reply(),
-			{ u"quote"_q, u"reply"_q },
-			tr::lng_oxd_quote_reply_about(),
-			true);
-		AddToggle(
-			builder,
-			u"quote_deleted_text"_q,
-			tr::lng_oxd_quote_deleted_text(),
-			{ u"quote"_q, u"deleted"_q, u"message"_q },
-			tr::lng_oxd_quote_deleted_text_about(),
-			true);
-		AddToggle(
-			builder,
-			u"quote_deleted_author"_q,
-			tr::lng_oxd_quote_deleted_author(),
-			{ u"quote"_q, u"reply"_q, u"author"_q },
-			tr::lng_oxd_quote_deleted_author_about(),
-			true);
-		AddToggle(
-			builder,
-			u"hide_copy_toast"_q,
-			tr::lng_oxd_hide_copy_toast());
-		AddToggle(
-			builder,
-			u"chars_counter"_q,
-			tr::lng_oxd_chars_counter());
-		AddToggle(
-			builder,
-			u"select_service"_q,
-			tr::lng_oxd_select_service(),
-			{ u"select"_q, u"service"_q },
-			tr::lng_oxd_select_service_about(),
-			true);
-		AddToggle(
-			builder,
-			u"full_members"_q,
-			tr::lng_oxd_full_members(),
-			{ u"members"_q, u"participants"_q },
-			tr::lng_oxd_full_members_about(),
-			true);
-		AddToggle(
-			builder,
-			u"name_accent"_q,
-			tr::lng_oxd_name_accent(),
-			{ u"color"_q, u"name"_q },
-			tr::lng_oxd_name_accent_about(),
-			true);
-	});
-	builder.addSkip();
-	builder.addSubsectionTitle(tr::lng_extera_appearance());
-	builder.card([&] {
-		AddToggle(
-			builder,
-			u"inline_math"_q,
-			tr::lng_extera_inline_math(),
-			{},
-			tr::lng_extera_inline_math_about(),
-			true);
-		AddToggle(
-			builder,
-			u"disable_markdown"_q,
-			tr::lng_extera_disable_markdown(),
-			{},
-			tr::lng_extera_disable_markdown_about(),
-			true);
-		AddToggle(
-			builder,
-			u"hide_send_as"_q,
-			tr::lng_extera_hide_send_as());
-	});
-	AddAbout(builder, tr::lng_extera_hide_send_as_about());
-}
-
-void PartChats5(SectionBuilder &builder) {
-	[[maybe_unused]] const auto actions = std::vector<const Phrase*>{
-		&tr::lng_extera_action_reply,
-		&tr::lng_extera_action_reaction,
-		&tr::lng_extera_action_edit,
-		&tr::lng_extera_action_copy,
-		&tr::lng_extera_action_forward,
-		&tr::lng_extera_action_none,
-	};
-
-	builder.addSkip();
-	builder.addSubsectionTitle(tr::lng_extera_messages());
-	builder.card([&] {
-		AddToggle(
-			builder,
-			u"remove_message_tail"_q,
-			tr::lng_extera_remove_tail());
-		AddToggle(
-			builder,
-			u"edited_icon"_q,
-			tr::lng_extera_edited_icon());
-		AddToggle(
-			builder,
-			u"online_indicator"_q,
-			tr::lng_extera_online_indicator());
-		AddToggle(
-			builder,
-			u"forward_count"_q,
-			tr::lng_extera_forward_count());
-		AddToggle(
-			builder,
-			u"hide_share_button"_q,
-			tr::lng_extera_hide_share());
-		AddToggle(
-			builder,
-			u"static_reactions_enabled"_q,
-			tr::lng_oxd_static_reactions(),
-			{ u"reactions"_q, u"static"_q },
-			tr::lng_oxd_static_reactions_about(),
-			true);
-		AddToggle(
-			builder,
-			u"shadow_drafts_enabled"_q,
-			tr::lng_oxd_shadow_drafts(),
-			{ u"draft"_q, u"history"_q, u"undo"_q },
-			tr::lng_oxd_shadow_drafts_about(),
-			true);
-		AddToggle(
-			builder,
-			u"hud_quick_switcher"_q,
-			tr::lng_oxd_hud_switcher(),
-			{ u"hud"_q, u"spotlight"_q, u"switcher"_q },
-			tr::lng_oxd_hud_switcher_about(),
-			true);
-		AddChoice(
-			builder,
-			u"default_forward_mode"_q,
-			tr::lng_oxd_default_forward,
-			{
-				&tr::lng_oxd_default_forward_standard,
-				&tr::lng_oxd_default_forward_no_author,
-				&tr::lng_oxd_default_forward_no_author_caption,
-			},
-			{ u"forward"_q });
-		AddToggle(
-			builder,
-			u"poll_results_before_voting"_q,
-			tr::lng_extera_poll_results(),
-			{ u"poll"_q },
-			tr::lng_extera_poll_results_about(),
-			true);
-	});
-	builder.addSkip();
-	builder.addSubsectionTitle(tr::lng_extera_message_menu());
-	builder.card([&] {
-		AddSwitchGroup(
-			builder,
-			u"message_menu"_q,
-			tr::lng_extera_message_menu,
-			{
-				{ u"menu_copy_photo"_q, &tr::lng_extera_menu_copy_photo },
-				{ u"menu_save"_q, &tr::lng_extera_menu_save },
-				{ u"menu_repeat"_q, &tr::lng_extera_menu_repeat },
-				{ u"menu_details"_q, &tr::lng_extera_menu_details },
-				{ u"menu_clean_link"_q, &tr::lng_extera_menu_clean_link },
-				{ u"show_report_button"_q, &tr::lng_extera_menu_report },
-			});
-		AddToggle(
-			builder,
-			u"menu_quick_row"_q,
-			tr::lng_extera_quick_actions(),
-			{ u"menu"_q },
-			tr::lng_extera_quick_actions_about_toggle(),
-			true);
-		const auto controller = builder.controller();
-		builder.addButton({
-			.id = u"extera/menu_quick_items"_q,
-			.title = tr::lng_extera_quick_actions_buttons(),
-			.st = &st::settingsButtonNoIcon,
-			.onClick = [=] { ShowQuickActionsBox(controller); },
-			.keywords = { u"menu"_q },
-		});
-	});
-	builder.addDivider();
-}
-
 void PartChats6(SectionBuilder &builder) {
 	[[maybe_unused]] const auto actions = std::vector<const Phrase*>{
 		&tr::lng_extera_action_reply,
@@ -2861,8 +2639,8 @@ void PartChats6(SectionBuilder &builder) {
 	builder.addSkip();
 	builder.addSubsectionTitle(tr::lng_extera_photos());
 	builder.card([&] {
-		AddToggle(builder, u"always_send_hd"_q, tr::lng_extera_send_hd());
-		AddToggle(
+		AddCompactMessageToggle(builder, u"always_send_hd"_q, tr::lng_extera_send_hd());
+		AddCompactMessageToggle(
 			builder,
 			u"media_deduplication"_q,
 			tr::lng_oxd_media_dedup(),
@@ -2886,7 +2664,7 @@ void PartChats7(SectionBuilder &builder) {
 	builder.addSkip();
 	builder.addSubsectionTitle(tr::lng_oxd_player_cover());
 	builder.card([&] {
-		AddToggle(
+		AddCompactMessageToggle(
 			builder,
 			u"player_cover_system_viewer"_q,
 			tr::lng_oxd_player_cover_system(),
@@ -2905,7 +2683,7 @@ void PartChats7(SectionBuilder &builder) {
 			[](int value) {
 				return tr::lng_extera_seconds(tr::now, lt_count, value);
 			});
-		AddToggle(
+		AddCompactMessageToggle(
 			builder,
 			u"prefer_original_quality"_q,
 			tr::lng_extera_original_quality());
@@ -2918,22 +2696,22 @@ void PartChats7(SectionBuilder &builder) {
 				{ u"pause_on_minimize_voice"_q, &tr::lng_extera_pause_voice },
 				{ u"pause_on_minimize_round"_q, &tr::lng_extera_pause_round },
 			});
-		AddToggle(
+		AddCompactMessageToggle(
 			builder,
 			u"mini_player_always_on_top"_q,
 			tr::lng_oxd_mini_player_pin());
-		AddToggle(
+		AddCompactMessageToggle(
 			builder,
 			u"mini_player_compact"_q,
 			tr::lng_oxd_mini_player_compact());
-		AddToggle(
+		AddCompactMessageToggle(
 			builder,
 			u"gapless_playback"_q,
 			tr::lng_oxd_gapless_playback(),
 			{ u"gapless"_q, u"audio"_q, u"music"_q },
 			tr::lng_oxd_gapless_playback_about(),
 			true);
-		AddToggle(
+		AddCompactMessageToggle(
 			builder,
 			u"audio_looper_enabled"_q,
 			tr::lng_oxd_audio_looper(),
@@ -3622,6 +3400,11 @@ void FillSearchResults(
 		ExteraNetworkId(),
 		ExteraUpdatesId(),
 		ExteraSupportId(),
+		MessageSectionId(13),
+		MessageSectionId(14),
+		MessageSectionId(15),
+		MessageSectionId(16),
+		MessageSectionId(17),
 	};
 }
 
@@ -4274,14 +4057,331 @@ void BuildNavigation(SectionBuilder &builder) {
 // Main
 
 
+// Keep the switch directly accessible. The title opens the explanation.
+void AddCompactMessageToggle(
+		SectionBuilder &builder,
+		const QString &key,
+		rpl::producer<QString> title,
+		QStringList keywords,
+		rpl::producer<QString> subtitle,
+		bool /*longSubtitle*/) {
+	if (!subtitle) {
+		AddToggle(builder, key, std::move(title), std::move(keywords));
+		return;
+	}
+	const auto controller = base::make_weak(builder.controller());
+	auto titleText = rpl::duplicate(title);
+	const auto button = builder.addButton({
+		.id = u"extera/"_q + key,
+		.title = std::move(title),
+		.st = &st::settingsButtonNoIcon,
+		.toggled = Config().boolChanges(key),
+		.keywords = std::move(keywords),
+	});
+	if (!button) {
+		return;
+	}
+	const auto text = button->lifetime().make_state<QString>();
+	const auto heading = button->lifetime().make_state<QString>();
+	std::move(titleText) | rpl::on_next([=](QString value) {
+		*heading = std::move(value);
+	}, button->lifetime());
+	std::move(subtitle) | rpl::on_next([=](QString value) {
+		*text = std::move(value);
+	}, button->lifetime());
+	const auto details = Ui::CreateChild<Ui::AbstractButton>(button);
+	details->setPointerCursor(true);
+	details->setAccessibleName(*heading);
+	details->setClickedCallback([=] {
+		if (const auto strong = controller.get()) {
+			strong->show(Ui::MakeInformBox({
+				.text = *text,
+				.title = *heading,
+			}));
+		}
+	});
+	button->sizeValue() | rpl::on_next([=](QSize size) {
+		const auto &style = st::settingsButtonNoIcon;
+		const auto switchSpace = style.padding.right() + style.toggleSkip
+			+ style.toggle.diameter + style.toggle.width + 2 * style.toggle.border;
+		details->setGeometry(0, 0, std::max(0, size.width() - switchSpace),
+			size.height());
+	}, details->lifetime());
+	button->toggledChanges() | rpl::filter([=](bool value) {
+		return value != Config().boolValue(key);
+	}) | rpl::on_next([=](bool value) {
+		Config().setBool(key, value);
+	}, button->lifetime());
+}
+
+void BuildMessageSend(SectionBuilder &builder) {
+	builder.addSkip();
+	builder.card([&] {
+		AddCompactMessageToggle(
+			builder,
+			u"disable_greeting_sticker"_q,
+			tr::lng_extera_disable_greeting());
+		AddCompactMessageToggle(
+			builder,
+			u"comma_after_mention"_q,
+			tr::lng_extera_comma_mention());
+		AddCompactMessageToggle(
+			builder,
+			u"queue_reply"_q,
+			tr::lng_oxd_queue_reply(),
+			{ u"queue"_q, u"reply"_q, u"sending"_q },
+			tr::lng_oxd_queue_reply_about(),
+			true);
+		AddChoice(
+			builder,
+			u"default_forward_mode"_q,
+			tr::lng_oxd_default_forward,
+			{
+				&tr::lng_oxd_default_forward_standard,
+				&tr::lng_oxd_default_forward_no_author,
+				&tr::lng_oxd_default_forward_no_author_caption,
+			},
+			{ u"forward"_q });
+	});
+}
+
+void BuildMessageReplies(SectionBuilder &builder) {
+	builder.addSkip();
+	builder.card([&] {
+		AddCompactMessageToggle(
+			builder,
+			u"quote_reply"_q,
+			tr::lng_oxd_quote_reply(),
+			{ u"quote"_q, u"reply"_q },
+			tr::lng_oxd_quote_reply_about(),
+			true);
+		AddCompactMessageToggle(
+			builder,
+			u"quote_deleted_text"_q,
+			tr::lng_oxd_quote_deleted_text(),
+			{ u"quote"_q, u"deleted"_q, u"message"_q },
+			tr::lng_oxd_quote_deleted_text_about(),
+			true);
+		AddCompactMessageToggle(
+			builder,
+			u"quote_deleted_author"_q,
+			tr::lng_oxd_quote_deleted_author(),
+			{ u"quote"_q, u"reply"_q, u"author"_q },
+			tr::lng_oxd_quote_deleted_author_about(),
+			true);
+	});
+}
+
+void BuildMessageView(SectionBuilder &builder) {
+	builder.addSkip();
+	builder.card([&] {
+		AddCompactMessageToggle(
+			builder,
+			u"chars_counter"_q,
+			tr::lng_oxd_chars_counter());
+		AddCompactMessageToggle(
+			builder,
+			u"remove_message_tail"_q,
+			tr::lng_extera_remove_tail());
+		AddCompactMessageToggle(
+			builder,
+			u"edited_icon"_q,
+			tr::lng_extera_edited_icon());
+		AddCompactMessageToggle(
+			builder,
+			u"online_indicator"_q,
+			tr::lng_extera_online_indicator());
+		AddCompactMessageToggle(
+			builder,
+			u"forward_count"_q,
+			tr::lng_extera_forward_count());
+		AddCompactMessageToggle(
+			builder,
+			u"hide_share_button"_q,
+			tr::lng_extera_hide_share());
+		AddCompactMessageToggle(
+			builder,
+			u"static_reactions_enabled"_q,
+			tr::lng_oxd_static_reactions(),
+			{ u"reactions"_q, u"static"_q },
+			tr::lng_oxd_static_reactions_about(),
+			true);
+		AddCompactMessageToggle(
+			builder,
+			u"inline_math"_q,
+			tr::lng_extera_inline_math(),
+			{},
+			tr::lng_extera_inline_math_about(),
+			true);
+		AddCompactMessageToggle(
+			builder,
+			u"disable_markdown"_q,
+			tr::lng_extera_disable_markdown(),
+			{},
+			tr::lng_extera_disable_markdown_about(),
+			true);
+		AddCompactMessageToggle(
+			builder,
+			u"hide_send_as"_q,
+			tr::lng_extera_hide_send_as());
+	});
+}
+
+void BuildMessageActions(SectionBuilder &builder) {
+	builder.addSkip();
+	builder.card([&] {
+		AddCompactMessageToggle(
+			builder,
+			u"hide_copy_toast"_q,
+			tr::lng_oxd_hide_copy_toast());
+		AddCompactMessageToggle(
+			builder,
+			u"select_service"_q,
+			tr::lng_oxd_select_service(),
+			{ u"select"_q, u"service"_q },
+			tr::lng_oxd_select_service_about(),
+			true);
+		AddCompactMessageToggle(
+			builder,
+			u"poll_results_before_voting"_q,
+			tr::lng_extera_poll_results(),
+			{ u"poll"_q },
+			tr::lng_extera_poll_results_about(),
+			true);
+		AddSwitchGroup(
+			builder,
+			u"message_menu"_q,
+			tr::lng_extera_message_menu,
+			{
+				{ u"menu_copy_photo"_q, &tr::lng_extera_menu_copy_photo },
+				{ u"menu_save"_q, &tr::lng_extera_menu_save },
+				{ u"menu_repeat"_q, &tr::lng_extera_menu_repeat },
+				{ u"menu_details"_q, &tr::lng_extera_menu_details },
+				{ u"menu_clean_link"_q, &tr::lng_extera_menu_clean_link },
+				{ u"show_report_button"_q, &tr::lng_extera_menu_report },
+			});
+		AddCompactMessageToggle(
+			builder,
+			u"menu_quick_row"_q,
+			tr::lng_extera_quick_actions(),
+			{ u"menu"_q },
+			tr::lng_extera_quick_actions_about_toggle(),
+			true);
+		const auto controller = builder.controller();
+		builder.addButton({
+			.id = u"extera/menu_quick_items"_q,
+			.title = tr::lng_extera_quick_actions_buttons(),
+			.st = &st::settingsButtonNoIcon,
+			.onClick = [=] { ShowQuickActionsBox(controller); },
+			.keywords = { u"menu"_q },
+		});
+	});
+	PartChats3(builder);
+}
+
+void BuildMessageOther(SectionBuilder &builder) {
+	builder.addSkip();
+	builder.card([&] {
+		AddCompactMessageToggle(
+			builder,
+			u"smart_bug_report_helper"_q,
+			tr::lng_oxd_bug_helper(),
+			{ u"bug"_q, u"report"_q, u"diagnostic"_q },
+			tr::lng_oxd_bug_helper_about(),
+			true);
+		AddCompactMessageToggle(
+			builder,
+			u"full_members"_q,
+			tr::lng_oxd_full_members(),
+			{ u"members"_q, u"participants"_q },
+			tr::lng_oxd_full_members_about(),
+			true);
+		AddCompactMessageToggle(
+			builder,
+			u"name_accent"_q,
+			tr::lng_oxd_name_accent(),
+			{ u"color"_q, u"name"_q },
+			tr::lng_oxd_name_accent_about(),
+			true);
+		AddCompactMessageToggle(
+			builder,
+			u"shadow_drafts_enabled"_q,
+			tr::lng_oxd_shadow_drafts(),
+			{ u"draft"_q, u"history"_q, u"undo"_q },
+			tr::lng_oxd_shadow_drafts_about(),
+			true);
+		AddCompactMessageToggle(
+			builder,
+			u"hud_quick_switcher"_q,
+			tr::lng_oxd_hud_switcher(),
+			{ u"hud"_q, u"spotlight"_q, u"switcher"_q },
+			tr::lng_oxd_hud_switcher_about(),
+			true);
+		AddChoice(
+			builder,
+			u"bottom_button"_q,
+			tr::lng_extera_bottom_button,
+			{
+				&tr::lng_extera_bottom_mute,
+				&tr::lng_extera_bottom_discuss,
+				&tr::lng_extera_bottom_hidden,
+			});
+		AddSwitchGroup(
+			builder,
+			u"wide_posts_group"_q,
+			tr::lng_extera_wide_posts,
+			{
+				{ u"feed_wide_posts"_q, &tr::lng_extera_wide_feed },
+				{ u"wide_posts"_q, &tr::lng_extera_wide_channels },
+			});
+		AddCompactMessageToggle(
+			builder,
+			u"disable_telegram_ai"_q,
+			tr::lng_extera_disable_ai());
+		AddCompactMessageToggle(
+			builder,
+			u"telegram_ai_editor"_q,
+			tr::lng_extera_ai_editor());
+		AddCompactMessageToggle(
+			builder,
+			u"telegram_ai_summaries"_q,
+			tr::lng_extera_ai_summaries());
+	});
+	PartChats2(builder);
+	PartChats6(builder);
+	PartChats7(builder);
+}
+
 void BuildMessages(SectionBuilder &builder) {
-	AddCategorySearch(builder, { ExteraGeneralId() }, [&] {
-		PartChats4(builder);
-		PartChats5(builder);
-		PartChats3(builder);
-		PartChats2(builder);
-		PartChats6(builder);
-		PartChats7(builder);
+	AddCategorySearch(builder, { ExteraGeneralId(), MessageSectionId(13), MessageSectionId(14), MessageSectionId(15), MessageSectionId(16), MessageSectionId(17) }, [&] {
+		builder.addSkip();
+		builder.card([&] {
+			builder.addSectionButton({
+				.title = tr::lng_oxd_msg_send(),
+				.targetSection = MessageSectionId(13),
+				.icon = { &st::menuIconForward },
+			});
+			builder.addSectionButton({
+				.title = tr::lng_oxd_msg_replies(),
+				.targetSection = MessageSectionId(14),
+				.icon = { &st::menuIconReply },
+			});
+			builder.addSectionButton({
+				.title = tr::lng_oxd_msg_view(),
+				.targetSection = MessageSectionId(15),
+				.icon = { &st::exteraIconAppearance },
+			});
+			builder.addSectionButton({
+				.title = tr::lng_oxd_msg_actions(),
+				.targetSection = MessageSectionId(16),
+				.icon = { &st::menuIconReorder },
+			});
+			builder.addSectionButton({
+				.title = tr::lng_oxd_msg_other(),
+				.targetSection = MessageSectionId(17),
+				.icon = { &st::exteraIconOther },
+			});
+		});
 	});
 }
 
@@ -4582,6 +4682,23 @@ using ExteraPrivacy = ExteraSection<9>;
 using ExteraNetwork = ExteraSection<10>;
 using ExteraUpdates = ExteraSection<11>;
 using ExteraSupport = ExteraSection<12>;
+using ExteraMessageSend = ExteraSection<13>;
+using ExteraMessageReplies = ExteraSection<14>;
+using ExteraMessageView = ExteraSection<15>;
+using ExteraMessageActions = ExteraSection<16>;
+using ExteraMessageOther = ExteraSection<17>;
+
+Type MessageSectionId(int index) {
+	switch (index) {
+	case 13: return ExteraMessageSend::Id();
+	case 14: return ExteraMessageReplies::Id();
+	case 15: return ExteraMessageView::Id();
+	case 16: return ExteraMessageActions::Id();
+	case 17: return ExteraMessageOther::Id();
+	}
+	Unexpected("Message settings section");
+}
+
 
 [[nodiscard]] const BuildHelper &Meta(int index) {
 	static const auto kMainMeta = BuildHelper({
@@ -4675,6 +4792,37 @@ using ExteraSupport = ExteraSection<12>;
 		.icon = &st::menuIconLike,
 	}, BuildSupport);
 
+	static const auto kMessageSendMeta = BuildHelper({
+		.id = ExteraMessageSend::Id(),
+		.parentId = ExteraGeneral::Id(),
+		.title = &tr::lng_oxd_msg_send,
+		.icon = &st::menuIconForward,
+	}, BuildMessageSend);
+	static const auto kMessageRepliesMeta = BuildHelper({
+		.id = ExteraMessageReplies::Id(),
+		.parentId = ExteraGeneral::Id(),
+		.title = &tr::lng_oxd_msg_replies,
+		.icon = &st::menuIconReply,
+	}, BuildMessageReplies);
+	static const auto kMessageViewMeta = BuildHelper({
+		.id = ExteraMessageView::Id(),
+		.parentId = ExteraGeneral::Id(),
+		.title = &tr::lng_oxd_msg_view,
+		.icon = &st::exteraIconAppearance,
+	}, BuildMessageView);
+	static const auto kMessageActionsMeta = BuildHelper({
+		.id = ExteraMessageActions::Id(),
+		.parentId = ExteraGeneral::Id(),
+		.title = &tr::lng_oxd_msg_actions,
+		.icon = &st::menuIconReorder,
+	}, BuildMessageActions);
+	static const auto kMessageOtherMeta = BuildHelper({
+		.id = ExteraMessageOther::Id(),
+		.parentId = ExteraGeneral::Id(),
+		.title = &tr::lng_oxd_msg_other,
+		.icon = &st::exteraIconOther,
+	}, BuildMessageOther);
+
 	switch (index) {
 	case 0: return kMainMeta;
 	case 1: return kGeneralMeta;
@@ -4689,6 +4837,11 @@ using ExteraSupport = ExteraSection<12>;
 	case 10: return kNetworkMeta;
 	case 11: return kUpdatesMeta;
 	case 12: return kSupportMeta;
+	case 13: return kMessageSendMeta;
+	case 14: return kMessageRepliesMeta;
+	case 15: return kMessageViewMeta;
+	case 16: return kMessageActionsMeta;
+	case 17: return kMessageOtherMeta;
 	default: Unexpected("Index in Extera Meta.");
 	}
 }
@@ -4708,6 +4861,11 @@ using ExteraSupport = ExteraSection<12>;
 	case 10: return tr::lng_oxd_cat_network();
 	case 11: return tr::lng_oxd_cat_updates();
 	case 12: return tr::lng_oxd_cat_support();
+	case 13: return tr::lng_oxd_msg_send();
+	case 14: return tr::lng_oxd_msg_replies();
+	case 15: return tr::lng_oxd_msg_view();
+	case 16: return tr::lng_oxd_msg_actions();
+	case 17: return tr::lng_oxd_msg_other();
 	default: Unexpected("Index in Extera Title.");
 	}
 }
