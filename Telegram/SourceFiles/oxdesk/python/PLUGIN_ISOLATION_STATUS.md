@@ -22,6 +22,11 @@ per-plugin directory. Only pure-Python wheels are accepted for isolated
 dependencies. The worker receives a separate read-only snapshot; the host
 does not add the dependency directory to its import path.
 
+Plugin storage uses directory handles on Windows and POSIX directory
+descriptors on Linux to keep file operations within each plugin's storage.
+The Windows path has local tests. The Linux path still needs a runtime
+check on Linux.
+
 ## Broker
 
 The protocol accepts only named capabilities and frames up to 64 KiB.
@@ -54,12 +59,15 @@ The December 2026 audit used public source from
 `makarworld/awesome-telegram-plugins`, `corerudo/for-vibecoders`,
 `mr-Vestr/plugins`, `Yuyaniel/exteraless-plugins`, and other public
 repositories. The measured source corpus contained 109 unique candidates.
-The initial classifier accepted 13 and the current classifier accepts 22.
+The initial classifier accepted 13 and the current classifier accepts 24.
 Four candidates contain no class definitions and may not be plugins.
 The largest remaining groups are client internals (57), modules (43),
 Android APIs (35) and Telegram APIs (14). Groups overlap. This is well
-below the roadmap's 95% acceptance target. No claim is made about the
-distribution of plugins actually used by clients.
+below the roadmap's 95% acceptance target. A local audit of 16 unique
+sources in the installed client and downloads accepted 5, while 2 of the
+6 currently installed plugin files passed static classification. These
+figures do not establish that the plugins run correctly in the worker or
+represent the distribution of plugins used by other clients.
 
 ## Verification
 
