@@ -14,6 +14,7 @@
 "lng_extera_crowdin" = "Перевод";
 "lng_extera_badge_developer" = "{name} — разработчик oxDesktop.";
 "lng_extera_badge_resource" = "{name} — официальный ресурс oxDesktop.";
+"lng_extera_port" = "oxDesktop";
 "lng_extera_port_developer" = "Разработчик";
 "lng_extera_translate_messages" = "Перевод сообщений";
 "lng_extera_translate_button" = "Кнопка «Перевести»";
@@ -40,6 +41,8 @@
 "lng_extera_hide_phone" = "Скрывать номер телефона";
 "lng_extera_show_id_dc" = "Показывать ID и DC";
 "lng_extera_id_hidden" = "Скрыто";
+"lng_extera_id_telegram" = "Telegram API";
+"lng_extera_id_bot" = "Bot API";
 "lng_extera_show_id_about" = "Telegram API показывает ID как есть, Bot API добавляет минус для групп и -100 для супергрупп и каналов.";
 "lng_extera_archive" = "Архив";
 "lng_extera_hide_archive" = "Скрыть папку архива";
@@ -91,7 +94,7 @@
 "lng_extera_ai_editor" = "ИИ-редактор текста";
 "lng_extera_ai_summaries" = "ИИ-краткие сводки чатов";
 "lng_extera_disable_markdown" = "Отключить Markdown-разметку";
-"lng_extera_disable_markdown_about" = "ОтключаеÑ автоматическое форматирование при наборе сообщений.";
+"lng_extera_disable_markdown_about" = "Отключает автоматическое форматирование при наборе сообщений.";
 "lng_extera_disable_greeting" = "Эмодзи 👋 вместо приветственного стикера";
 "lng_extera_comma_mention" = "Запятая после упоминания";
 "lng_extera_inline_math" = "Вычисления в поле ввода";
@@ -154,6 +157,9 @@
 "lng_extera_backup_write_failed" = "Не удалось сохранить настройки. Проверьте права на запись и свободное место.";
 "lng_extera_ai_chat" = "ИИ-чат";
 "lng_extera_ai_model" = "Модель ИИ-чата";
+"lng_extera_ai_model_flash" = "Gemini 2.5 Flash";
+"lng_extera_ai_model_pro" = "Gemini 2.5 Pro";
+"lng_extera_ai_model_lite" = "Gemini 2.5 Flash-Lite";
 "lng_extera_ai_about" = "ИИ-чат работает с вашим ключом Google AI Studio. Сообщения передаются Google.";
 "lng_extera_ai_empty" = "Задайте вопрос, чтобы начать разговор.";
 "lng_extera_ai_you" = "Вы";
@@ -202,6 +208,7 @@
 "lng_oxd_description_more" = "Показать полностью";
 "lng_oxd_badge_trusted" = "{name} - доверенный источник плагинов oxDesktop.";
 "lng_oxd_plugins_sdk" = "SDK плагинов";
+"lng_oxd_plugins_sdk_version" = "oxDesktop SDK";
 "lng_oxd_plugins_engine" = "Движок плагинов oxDesktop";
 "lng_oxd_changelog_title" = "Список изменений";
 "lng_oxd_changelog_loading" = "Загрузка...";
@@ -262,6 +269,8 @@
 "lng_oxd_player_cover_system_about" = "Открывать обложки в системном просмотрщике. Если выключено, обложки открываются в oxDesktop.";
 "lng_oxd_player_cover_failed" = "Не удалось сохранить обложку альбома";
 "lng_oxd_no_administered_chats" = "Нет групп или каналов, где вы администратор";
+"lng_oxd_forward_without_quote" = "Переслать без цитаты";
+"lng_oxd_forward_without_caption" = "Переслать без подписи";
 "lng_oxd_cache_cleared" = "Кеш очищен";
 "lng_oxd_pdf_loading" = "Загрузка документа";
 "lng_oxd_pdf_failed" = "Не удалось открыть документ";
@@ -306,20 +315,20 @@
 "lng_oxd_wizard_settings" = "Основные настройки";
 "lng_oxd_wizard_settings_about" = "Все параметры доступны в настройках oxDesktop.";
 "lng_oxd_wizard_finish" = "Завершить";
-"lng_oxd_cat_appearance_about" = "Иконка, список чатов, папки, навигация";
+"lng_oxd_cat_appearance_about" = "Иконка, чаты, папки, навигация";
 "lng_oxd_cat_messages" = "Сообщения";
 "lng_oxd_cat_messages_about" = "Вид, жесты, ввод, медиа, стикеры";
 "lng_oxd_cat_translate" = "Перевод";
-"lng_oxd_cat_translate_about" = "Сервис, язык, весь чат";
+"lng_oxd_cat_translate_about" = "Сервис, язык, чат";
 "lng_oxd_cat_privacy" = "Приватность";
-"lng_oxd_cat_privacy_about" = "Номер, ID, режим стримера, архив";
+"lng_oxd_cat_privacy_about" = "Номер, ID, стример, архив";
 "lng_oxd_cat_network" = "Сеть";
 "lng_oxd_cat_network_about" = "tg-ws-proxy, загрузки, скорость";
 "lng_oxd_cat_plugins" = "Плагины и ИИ";
 "lng_oxd_cat_plugins_about" = "Плагины, движок, ИИ-чат";
 "lng_oxd_cat_updates" = "Обновления";
-"lng_oxd_cat_updates_about" = "Автообновление, резервная копия";
-"lng_oxd_cat_support" = "Поддержать проект";
+"lng_oxd_cat_updates_about" = "Автообновление, бэкап";
+"lng_oxd_cat_support" = "Поддержка";
 "lng_oxd_cat_support_about" = "Бейдж, донат, ссылки";
 "lng_oxd_badge_support_about" = "Бейдж поддержки подтверждает ваш вклад в разработку клиента oxDesktop и серверов обхода блокировок.";
 "lng_oxd_badge_status_label" = "Статус";
@@ -361,6 +370,7 @@
 "lng_oxd_round_video_hint" = "Перемещение области: перетаскивание круга. Размер: колесо мыши.";
 "lng_oxd_round_video_preparing" = "Видео подготавливается к отправке.";
 "lng_oxd_round_video_failed" = "Не удалось обработать видео.";
+"lng_oxd_app_icon_telegram" = "Telegram";
 "lng_oxd_app_icon_accent" = "Акцент Windows";
 "lng_oxd_app_icon_dark" = "Тёмная";
 "lng_oxd_app_icon_light" = "Светлая";
@@ -424,6 +434,8 @@
 "lng_oxd_bot_login_token" = "Токен бота";
 "lng_oxd_bot_login_invalid" = "Неверный токен бота.";
 "lng_oxd_donate" = "Поддержать проект";
+"lng_oxd_donate_ton" = "TON";
+"lng_oxd_donate_usdt" = "USDT TRC20";
 "lng_oxd_donate_copied" = "Адрес скопирован.";
 "lng_oxd_donate_about" = "Пожертвования идут на разработку oxDesktop.";
 "lng_oxd_send_from" = "Отправить от {name}";
@@ -495,8 +507,8 @@
 "lng_extera_streamer_always_hide" = "Всегда скрывать";
 "lng_extera_wide_feed" = "Лента";
 "lng_extera_wide_channels" = "Каналы";
-"lng_extera_ai_settings_about" = "Чат с Google Gemini по вашему ключу: модель, роль и параметры генерации.";
-"lng_extera_ai_header_about" = "Генерация текста с Google Gemini прямо в приложении.";
+"lng_extera_ai_settings_about" = "Чат с ИИ через выбранный сервис с настройкой модели и генерации.";
+"lng_extera_ai_header_about" = "Генерация текста через выбранный ИИ-сервис.";
 "lng_extera_ai_general" = "Основное";
 "lng_extera_ai_open" = "Открыть ИИ-чат";
 "lng_extera_ai_service" = "Сервис";
@@ -517,6 +529,8 @@
 "lng_extera_ai_streaming" = "Потоковый ответ";
 "lng_extera_ai_streaming_about" = "Ответ показывается по мере генерации.";
 "lng_extera_ai_temperature" = "Температура";
+"lng_extera_ai_temperature_min" = "0.0";
+"lng_extera_ai_temperature_max" = "2.0";
 "lng_extera_ai_temperature_about" = "Температура задаёт случайность ответа: чем выше, тем креативнее, чем ниже, тем точнее.";
 "lng_extera_app_icon_default" = "Стандартная";
 "lng_extera_app_icon_keep" = "Оставить эту";
@@ -529,6 +543,7 @@
 "lng_extera_nav_divider" = "Разделитель";
 "lng_extera_nav_add_divider" = "Добавить разделитель";
 "lng_extera_plugins_engine_title" = "Движок плагинов";
+"lng_extera_plugins_runtime" = "Python";
 "lng_extera_plugins_runtime_python" = "Среда Python 3.11";
 "lng_extera_plugins_runtime_running" = "Работает";
 "lng_extera_plugins_runtime_stopped" = "Остановлен";
@@ -559,6 +574,7 @@
 "lng_extera_streamer_avatar" = "Скрывать аватар";
 "lng_extera_streamer_phone" = "Номер телефона";
 "lng_extera_streamer_username" = "Юзернейм";
+"lng_extera_streamer_id" = "ID";
 "lng_extera_streamer_profile" = "Скрывать данные профиля";
 "lng_extera_streamer_profile_about" = "Скрывает био, день рождения, часы работы, музыку, личный канал, эмодзи-статус и дополнительные юзернеймы в профиле.";
 "lng_extera_streamer_chats_title" = "Чаты";
@@ -609,6 +625,7 @@
 "lng_extera_welcome_help" = "Проекту нужны разработчики.";
 "lng_extera_welcome_continue" = "Продолжить";
 "lng_extera_welcome_site" = "Сайт";
+"lng_extera_welcome_github" = "GitHub";
 "lng_extera_welcome_dev" = "Разработчик";
 "lng_extera_welcome_channel" = "Канал";
 "lng_extera_badge_extera_developer" = "{name} — разработчик oxDesktop.";
@@ -645,7 +662,10 @@
 "lng_extera_details_file" = "Файл";
 "lng_extera_details_size" = "Размер";
 "lng_extera_translate_about" = "Кнопка «Перевести» появляется в меню сообщения.";
+"lng_extera_provider_telegram" = "Telegram";
+"lng_extera_provider_google" = "Google";
 "lng_extera_provider_yandex" = "Яндекс";
+"lng_extera_provider_deepl" = "DeepL";
 "lng_extera_storage" = "Хранилище";
 "lng_extera_save_folder" = "Папка для сохранения";
 "lng_extera_save_folder_about" = "Загруженные файлы сохраняются в выбранную папку.";
@@ -655,6 +675,7 @@
 "lng_extera_system_fonts" = "Системный шрифт";
 "lng_extera_restart_required" = "Изменение вступит в силу после перезапуска.";
 "lng_extera_restart" = "Перезапустить";
+"lng_extera_material" = "Material Design 3";
 "lng_extera_md3_containers" = "Контейнеры в настройках";
 "lng_extera_md3_surfaces" = "Поверхности MD3";
 "lng_extera_monet" = "Цвета Material You";
@@ -968,27 +989,6 @@
 "lng_oxd_badge_copy_info" = "Скопировать данные бейджа";
 "lng_oxd_panel_radius" = "Скругление панелей";
 
-"lng_oxd_forward_without_quote" = "Переслать без цитаты";
-"lng_oxd_forward_without_caption" = "Переслать без подписи";
-"lng_extera_material" = "Material Design 3";
-"lng_extera_port" = "oxDesktop";
-"lng_extera_id_telegram" = "Telegram API";
-"lng_extera_id_bot" = "Bot API";
-"lng_extera_ai_model_flash" = "Gemini 2.5 Flash";
-"lng_extera_ai_model_pro" = "Gemini 2.5 Pro";
-"lng_extera_ai_model_lite" = "Gemini 2.5 Flash-Lite";
-"lng_oxd_plugins_sdk_version" = "oxDesktop SDK";
-"lng_oxd_app_icon_telegram" = "Telegram";
-"lng_oxd_donate_ton" = "TON";
-"lng_oxd_donate_usdt" = "USDT TRC20";
-"lng_extera_ai_temperature_min" = "0.0";
-"lng_extera_ai_temperature_max" = "2.0";
-"lng_extera_plugins_runtime" = "Python";
-"lng_extera_streamer_id" = "ID";
-"lng_extera_welcome_github" = "GitHub";
-"lng_extera_provider_telegram" = "Telegram";
-"lng_extera_provider_google" = "Google";
-"lng_extera_provider_deepl" = "DeepL";
 "lng_oxd_message_animations" = "Анимация сообщений";
 "lng_oxd_gifts_total" = "Посчитать стоимость подарков";
 "lng_oxd_gifts_unpriced" = "Подарков без цены в звёздах";
@@ -997,7 +997,9 @@
 "lng_oxd_plugin_state_starting" = "Запускается";
 "lng_oxd_plugin_state_stopped" = "Остановлен";
 "lng_oxd_plugin_state_start_failed" = "Ошибка запуска";
+
 "lng_oxd_ai_list_models" = "Список моделей";
+
 "lng_oxd_msg_send" = "Отправка";
 "lng_oxd_msg_replies" = "Ответы";
 "lng_oxd_msg_view" = "Внешний вид";
