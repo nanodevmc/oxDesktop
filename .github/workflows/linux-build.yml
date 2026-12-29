@@ -288,9 +288,32 @@ jobs:
       - name: Wait for Linux preparation
         wait: [free_disk, docker_release, build_tree, restored_ccache_size]
 
+      - name: Restore backup CMake tree
+        id: backup_tree
+        if: steps.diff_check.outputs.skip_cpp_build != 'true' && steps.build_tree.outputs.cache-matched-key == ''
+        continue-on-error: true
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          name="linux-cmake-backup-${DOCKER_CACHE_ARCHIVE}"
+          run_id=$(gh api "repos/$GH_REPO/actions/artifacts?name=$name&per_page=100" \
+            --jq '.artifacts[] | select(.expired == false) | .workflow_run.id' | head -n 1 || true)
+          if [ -z "$run_id" ]; then
+            echo 'No backup build tree available.'
+            exit 0
+          fi
+          mkdir -p "$RUNNER_TEMP/ox-tree-backup"
+          gh run download "$run_id" -n "$name" -D "$RUNNER_TEMP/ox-tree-backup"
+          tar --zstd -xf "$RUNNER_TEMP/ox-tree-backup/tree.tar.zst"
+          test -f out/ox_src_manifest.json
+          echo 'restored=true' >> "$GITHUB_OUTPUT"
+
       - name: Keep unchanged sources older than the restored build tree
         id: source_mtimes
-        if: steps.diff_check.outputs.skip_cpp_build != 'true' && steps.build_tree.outputs.cache-matched-key != ''
+        if: steps.diff_check.outputs.skip_cpp_build != 'true' && (steps.build_tree.outputs.cache-matched-key != '' || steps.backup_tree.outputs.restored == 'true')
         run: python3 -B tools/ci_source_mtimes.py apply . out/ox_src_manifest.json
 
       - name: Mark libraries build start
@@ -364,9 +387,27 @@ jobs:
 
       - name: Record source hashes for the next incremental build
         id: record_tree
-        if: steps.build.outcome == 'success' && steps.build_tree.outputs.cache-hit != 'true'
+        if: steps.build.outcome == 'success'
         continue-on-error: true
         run: python3 -B tools/ci_source_mtimes.py save . out/ox_src_manifest.json
+
+      - name: Archive backup CMake tree
+        id: archive_tree
+        if: steps.record_tree.outcome == 'success'
+        continue-on-error: true
+        run: |
+          mkdir -p "$RUNNER_TEMP/ox-tree-backup"
+          tar -I 'zstd -1 -T2' -cf "$RUNNER_TEMP/ox-tree-backup/tree.tar.zst" out
+
+      - name: Upload backup CMake tree
+        if: steps.archive_tree.outcome == 'success'
+        continue-on-error: true
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: linux-cmake-backup-${{ env.DOCKER_CACHE_ARCHIVE }}
+          path: ${{ runner.temp }}/ox-tree-backup/tree.tar.zst
+          compression-level: 0
+          retention-days: 14
 
       - name: Save incremental CMake build tree
         id: save_tree

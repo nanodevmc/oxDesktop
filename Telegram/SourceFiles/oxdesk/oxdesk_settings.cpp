@@ -4735,6 +4735,7 @@ Type MessageSectionId(int index) {
 	case 15: return ExteraMessageView::Id();
 	case 16: return ExteraMessageActions::Id();
 	case 17: return ExteraMessageOther::Id();
+	default: break;
 	}
 	Unexpected("Message settings section");
 }
