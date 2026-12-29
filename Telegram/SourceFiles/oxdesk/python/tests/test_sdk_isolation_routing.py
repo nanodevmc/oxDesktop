@@ -171,6 +171,23 @@ class JavaSdkTests(unittest.TestCase):
 
 
 class IsolationRoutingTests(unittest.TestCase):
+    def test_worker_server_requires_loopback_permission(self):
+        import isolated_http_server_host
+
+        args = {"host": "127.0.0.1", "port": 0}
+        with patch.object(isolated_http_server_host, "request") as request:
+            with patch.object(extera_host, "_oxd_check_net", None, create=True):
+                with self.assertRaises(PermissionError):
+                    extera_host._worker_http_server("plugin", "server.open", args)
+            with patch.object(extera_host, "_oxd_check_net", side_effect=PermissionError, create=True):
+                with self.assertRaises(PermissionError):
+                    extera_host._worker_http_server("plugin", "server.open", args)
+            request.assert_not_called()
+            with patch.object(extera_host, "_oxd_check_net", create=True) as check:
+                extera_host._worker_http_server("plugin", "server.open", args)
+            check.assert_called_once_with("plugin", "localhost", require_consent=True)
+            request.assert_called_once_with("plugin", "server.open", args, scope=None)
+
     def test_worker_http_requires_domain_permission(self):
         import isolated_http_host
 
@@ -186,7 +203,7 @@ class IsolationRoutingTests(unittest.TestCase):
             with patch.object(extera_host, "_oxd_check_net", create=True) as check:
                 extera_host._worker_http("plugin", "http.open", args)
             check.assert_called_once_with("plugin", "example.org")
-            request.assert_called_once_with("plugin", "http.open", args)
+            request.assert_called_once_with("plugin", "http.open", args, scope=None)
 
     def test_worker_callbacks_stop_when_worker_is_replaced(self):
         import threading

@@ -3,6 +3,7 @@
 import base64
 import http.cookiejar
 import json
+import math
 import sys
 import types
 import urllib.request
@@ -144,6 +145,11 @@ class Session:
                 allow_redirects=True, params=None, **kwargs):
         if method.upper() not in ("GET", "HEAD") or kwargs or self.proxies:
             raise InvalidSchema("Only direct GET and HEAD requests are supported")
+        if timeout is not None:
+            if (isinstance(timeout, bool) or not isinstance(timeout, (int, float))
+                    or not math.isfinite(timeout) or not 0.1 <= timeout <= 15):
+                raise ValueError("timeout must be between 0.1 and 15 seconds")
+            timeout = float(timeout)
         if params:
             parts = urlsplit(url)
             query = params if isinstance(params, str) else urlencode(params, doseq=True)
@@ -163,9 +169,10 @@ class Session:
             if "cookie" not in merged and cookie_request.get_header("Cookie"):
                 merged["cookie"] = cookie_request.get_header("Cookie")
             try:
-                info = _call("http.open", {
-                    "url": url, "method": method.upper(), "headers": dict(merged),
-                })
+                request = {"url": url, "method": method.upper(), "headers": dict(merged)}
+                if timeout is not None:
+                    request["timeout"] = timeout
+                info = _call("http.open", request)
             except Exception as error:
                 raise ConnectionError("Network request failed") from error
             self.cookies.extract_cookies(_CookieResponse(info["headers"]), cookie_request)

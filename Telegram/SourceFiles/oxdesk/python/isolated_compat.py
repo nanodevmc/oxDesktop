@@ -451,6 +451,52 @@ def _isolated_sdk_capabilities():
     return module
 
 
+def _urllib_request_module():
+    """Expose bounded GET/HEAD requests through the worker's HTTP broker."""
+    import io
+    import urllib.error
+    import urllib.parse
+    import urllib.request
+    import isolated_requests
+
+    module = types.ModuleType("urllib.request")
+    request_class = urllib.request.Request
+    module.Request = request_class
+    module.quote = urllib.parse.quote
+
+    def urlopen(url, data=None, timeout=None, *, cafile=None, capath=None, cadefault=False, context=None):
+        if data is not None or any((cafile, capath, cadefault, context)):
+            raise ValueError("Only direct GET and HEAD requests are supported")
+        if isinstance(url, request_class):
+            method = url.get_method().upper()
+            if url.data is not None:
+                raise ValueError("Request bodies are not supported")
+            headers = dict(url.header_items())
+            target = url.full_url
+        else:
+            method, headers, target = "GET", {}, str(url)
+        if method not in ("GET", "HEAD"):
+            raise ValueError("Only direct GET and HEAD requests are supported")
+        response = isolated_requests.Session().request(method, target, headers=headers, timeout=timeout)
+        try:
+            body = response.content
+            if response.status_code >= 400:
+                raise urllib.error.HTTPError(response.url, response.status_code, "HTTP error", response.headers, io.BytesIO(body))
+            stream = io.BytesIO(body)
+            stream.status = stream.code = response.status_code
+            stream.headers = response.headers
+            stream.getcode = lambda: stream.status
+            stream.geturl = lambda: response.url
+            stream.info = lambda: stream.headers
+            stream.getheader = lambda name, default=None: stream.headers.get(name, default)
+            return stream
+        finally:
+            response.close()
+
+    module.urlopen = urlopen
+    return module
+
+
 def _make_modules():
     import isolated_files
     base = types.ModuleType("base_plugin")
@@ -467,6 +513,7 @@ def _make_modules():
     alert = types.ModuleType("ui.alert")
     alert.AlertDialogBuilder = _AlertBuilder
     modules = isolated_ui.modules(input_modules())
+    modules["urllib.request"] = _urllib_request_module()
     # The clock is local to the worker and exposes no host objects.
     class SystemClock:
         @staticmethod
@@ -759,6 +806,9 @@ def load(path, plugin_id, transport, module_name="oxd_isolated_plugin"):
     isolated_ui.configure(_call)
     for name, module in _make_modules().items():
         sys.modules[name] = module
+    # Keep dotted imports and the urllib package attribute consistent.
+    import urllib
+    urllib.request = sys.modules["urllib.request"]
     import ui  # real package: settings descriptors are pure data
     ui.bulletin = sys.modules["ui.bulletin"]
     ui.alert = sys.modules["ui.alert"]

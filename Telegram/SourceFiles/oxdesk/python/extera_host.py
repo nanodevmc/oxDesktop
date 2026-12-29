@@ -891,7 +891,7 @@ def _worker_toast(plugin_id, text):
     _extera.toast("%s: %s" % (name, text))
 
 
-def _worker_http(plugin_id, capability, args):
+def _worker_http(plugin_id, capability, args, scope=None):
     import isolated_http_host
     if capability == "http.open":
         from urllib.parse import urlsplit
@@ -900,7 +900,17 @@ def _worker_http(plugin_id, capability, args):
         if not hostname or check is None:
             raise PermissionError("Network permission confirmation is unavailable")
         check(plugin_id, hostname)
-    return isolated_http_host.request(plugin_id, capability, args)
+    return isolated_http_host.request(plugin_id, capability, args, scope=scope)
+
+
+def _worker_http_server(plugin_id, capability, args, scope=None):
+    import isolated_http_server_host
+    if capability == "server.open":
+        check = getattr(sys.modules[__name__], "_oxd_check_net", None)
+        if check is None:
+            raise PermissionError("Network permission confirmation is unavailable")
+        check(plugin_id, "localhost", require_consent=True)
+    return isolated_http_server_host.request(plugin_id, capability, args, scope=scope)
 
 
 def _worker_tags(plugin_id, capability, args):
@@ -1151,8 +1161,10 @@ def _activate_isolated_worker(record, mode="v1"):
                     ui_callback=guarded(ui_session.request),
                     tags_callback=guarded(_worker_tags),
                     files_callback=guarded(isolated_file_host.request),
-                    http_callback=guarded(_worker_http),
-                    server_callback=guarded(isolated_http_server_host.request),
+                    http_callback=guarded(lambda plugin_id, capability, args:
+                        _worker_http(plugin_id, capability, args, scope=stop)),
+                    server_callback=guarded(lambda plugin_id, capability, args:
+                        _worker_http_server(plugin_id, capability, args, scope=stop)),
                     dialogs_callback=guarded(dialogs),
                     peers_callback=guarded(peers),
                     messages_callback=guarded(messages),
@@ -1173,9 +1185,9 @@ def _activate_isolated_worker(record, mode="v1"):
             failure = "Isolated plugin worker failed: " + str(error)
         finally:
             if "isolated_http_host" in locals():
-                isolated_http_host.close_plugin(record.id)
+                isolated_http_host.close_plugin(record.id, scope=stop)
             if "isolated_http_server_host" in locals():
-                isolated_http_server_host.close_plugin(record.id)
+                isolated_http_server_host.close_plugin(record.id, scope=stop)
             if "ui_session" in locals():
                 ui_session.close()
             if worker is not None:

@@ -192,9 +192,12 @@ def _validate_request_args(capability: str, args: Any) -> None:
             raise ProtocolError("Invalid loopback server operation")
     elif capability.startswith("http."):
         if capability == "http.open":
-            if (set(args) != {"url", "method", "headers"}
+            if (set(args) not in ({"url", "method", "headers"},
+                                  {"url", "method", "headers", "timeout"})
                     or not isinstance(args["url"], str) or not 0 < len(args["url"]) <= 4096
                     or args["method"] not in ("GET", "HEAD")
+                    or ("timeout" in args and (type(args["timeout"]) not in (int, float)
+                        or not 0.1 <= args["timeout"] <= 15))
                     or not isinstance(args["headers"], dict)
                     or len(args["headers"]) > 32
                     or not all(isinstance(k, str) and isinstance(v, str)

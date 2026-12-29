@@ -25,6 +25,33 @@ class Handler(BaseHTTPRequestHandler):
 
 
 class IsolatedHttpServerTests(unittest.TestCase):
+    def test_listener_is_released_when_thread_cannot_start(self):
+        scope = threading.Event()
+        server = unittest.mock.Mock()
+        with patch.object(host, "_Server", return_value=server), patch.object(
+                host.threading.Thread, "start", side_effect=RuntimeError("no thread")):
+            with self.assertRaisesRegex(RuntimeError, "no thread"):
+                host.request("failed-start", "server.open", {
+                    "host": "127.0.0.1", "port": 0}, scope=scope)
+        server.server_close.assert_called_once()
+        self.assertFalse(any(key[0] == "failed-start" for key in host._servers))
+
+    def test_worker_scopes_cannot_close_each_others_servers(self):
+        old, new = threading.Event(), threading.Event()
+        args = {"host": "127.0.0.1", "port": 0}
+        server = host.request("restart-test", "server.open", args, scope=new)
+        try:
+            host.close_plugin("restart-test", scope=old)
+            self.assertIn(("restart-test", new, server["id"]), host._servers)
+            with self.assertRaises(PermissionError):
+                host.request("restart-test", "server.open", args, scope=old)
+            with self.assertRaises(PermissionError):
+                host.request("restart-test", "server.poll", {"id": server["id"]}, scope=old)
+            self.assertIsNone(host.request(
+                "restart-test", "server.poll", {"id": server["id"]}, scope=new))
+        finally:
+            host.close_plugin("restart-test", scope=new)
+
     def test_classifier_accepts_server_imports(self):
         import isolation_classifier
 
