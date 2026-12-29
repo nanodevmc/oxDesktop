@@ -1,10 +1,12 @@
 import hashlib
+import base64
 import importlib.util
 from pathlib import Path
 import struct
 import sys
 import types
 import unittest
+from unittest.mock import patch
 import zlib
 
 ROOT = Path(__file__).resolve().parents[5]
@@ -25,6 +27,15 @@ import dex_bridge
 import oxd_java
 from dextrace.core.dex_code_map import build_sig_to_codeoff_map
 from dextrace.core.dex_resolver import DexResolver
+
+
+def patch_dex_file(data):
+    def read(capability, args):
+        if capability != "files.read" or data is None:
+            raise PermissionError("File unavailable")
+        offset = args["offset"]
+        return base64.b64encode(data[offset:offset + 30000]).decode("ascii")
+    return patch("isolated_dex._file_call", side_effect=read)
 
 
 def fixture(answer=True):
@@ -222,14 +233,14 @@ class DexBridgeTests(unittest.TestCase):
                         package.writestr("classes.dex", fixture())
             return output.getvalue()
 
-        with patch("file_utils.read_file_bytes", return_value=archive()):
+        with patch_dex_file(archive()):
             loader = DexClassLoader("plugin/test.apk")
         self.assertTrue(loader.module.isolated)
         self.assertEqual(loader.loadClass("Test").getMethod("answer").invoke(None), 42)
-        with patch("file_utils.read_file_bytes", return_value=archive(True)):
+        with patch_dex_file(archive(True)):
             with self.assertRaises(ValueError):
                 DexClassLoader("plugin/test.apk")
-        with patch("file_utils.read_file_bytes", return_value=None):
+        with patch_dex_file(None):
             with self.assertRaises(PermissionError):
                 DexClassLoader("outside/test.apk")
 
@@ -254,15 +265,15 @@ class DexBridgeTests(unittest.TestCase):
 
         payload = archive([("classes10.dex", b"ten"), ("classes2.dex", b"two"),
                            ("classes.dex", b"one"), ("unrelated.dex", b"ignored")])
-        with patch("file_utils.read_file_bytes", return_value=payload), \
+        with patch_dex_file(payload), \
                 patch.object(dex_bridge, "DexModule", side_effect=module):
             DexClassLoader("plugin/test.apk")
         self.assertEqual(seen, [b"one", b"two", b"ten"])
-        with patch("file_utils.read_file_bytes", return_value=archive([("classes2.dex", b"x")])):
+        with patch_dex_file(archive([("classes2.dex", b"x")])):
             with self.assertRaises(ValueError):
                 DexClassLoader("plugin/test.apk")
         many = [("classes.dex", b"x")] + [(f"classes{i}.dex", b"x") for i in range(2, 34)]
-        with patch("file_utils.read_file_bytes", return_value=archive(many)):
+        with patch_dex_file(archive(many)):
             with self.assertRaises(ValueError):
                 DexClassLoader("plugin/test.apk")
 

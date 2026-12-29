@@ -4668,8 +4668,12 @@ LanguageId History::translateOfferedFrom() const {
 
 void History::translateTo(LanguageId id) {
 	if (!_translation) {
-		return;
-	} else if (!id && !translateOfferedFrom()) {
+		if (!id) {
+			return;
+		}
+		_translation = std::make_unique<HistoryTranslation>(this, LanguageId());
+	}
+	if (!id && !translateOfferedFrom()) {
 		_translation = nullptr;
 		session().changes().historyUpdated(this, UpdateFlag::TranslatedTo);
 	} else {

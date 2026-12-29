@@ -946,6 +946,10 @@ topBarCall: IconButton(topBarSearch) {
 	icon: icon {{ "top_bar_call", menuIconFg }};
 	iconOver: icon {{ "top_bar_call", menuIconFgOver }};
 }
+topBarTranslate: IconButton(topBarSearch) {
+	icon: icon {{ "menu/translate", menuIconFg }};
+	iconOver: icon {{ "menu/translate", menuIconFgOver }};
+}
 topBarGroupCall: IconButton(topBarSearch) {
 	icon: icon {{ "top_bar_group_call", menuIconFg }};
 	iconOver: icon {{ "top_bar_group_call", menuIconFgOver }};
