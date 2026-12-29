@@ -512,6 +512,15 @@ void MainWindow::forceIconRefresh() {
 }
 
 void MainWindow::workmodeUpdated(Core::Settings::WorkMode mode) {
+	// Work mode can change before Qt has created the native window.
+	// Creating it here also gives setTransientParent a valid QWindow.
+	if (!windowHandle()) {
+		winId();
+	}
+	const auto handle = windowHandle();
+	if (!handle) {
+		return;
+	}
 	using WorkMode = Core::Settings::WorkMode;
 
 	switch (mode) {
@@ -519,7 +528,7 @@ void MainWindow::workmodeUpdated(Core::Settings::WorkMode mode) {
 		HWND psOwner = (HWND)GetWindowLongPtr(_hWnd, GWLP_HWNDPARENT);
 		if (psOwner) {
 			SetWindowLongPtr(_hWnd, GWLP_HWNDPARENT, 0);
-			windowHandle()->setTransientParent(nullptr);
+			handle->setTransientParent(nullptr);
 			forceIconRefresh();
 		}
 	} break;
@@ -529,7 +538,7 @@ void MainWindow::workmodeUpdated(Core::Settings::WorkMode mode) {
 		if (!psOwner) {
 			const auto hwnd = _taskbarHiderWindow->winId();
 			SetWindowLongPtr(_hWnd, GWLP_HWNDPARENT, (LONG_PTR)hwnd);
-			windowHandle()->setTransientParent(_taskbarHiderWindow.get());
+			handle->setTransientParent(_taskbarHiderWindow.get());
 		}
 	} break;
 
@@ -537,7 +546,7 @@ void MainWindow::workmodeUpdated(Core::Settings::WorkMode mode) {
 		HWND psOwner = (HWND)GetWindowLongPtr(_hWnd, GWLP_HWNDPARENT);
 		if (psOwner) {
 			SetWindowLongPtr(_hWnd, GWLP_HWNDPARENT, 0);
-			windowHandle()->setTransientParent(nullptr);
+			handle->setTransientParent(nullptr);
 			forceIconRefresh();
 		}
 	} break;

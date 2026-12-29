@@ -29,6 +29,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 
 #include <algorithm>
 #include <array>
+#include <atomic>
+#include <chrono>
 #include <cstdio>
 
 #include <QtCore/QLoggingCategory>
@@ -576,6 +578,21 @@ void Launcher::initQtMessageLogging() {
 			QtMsgType type,
 			const QMessageLogContext &context,
 			const QString &msg) {
+		// Win32 may downgrade short Qt timers repeatedly during rendering.
+		// Keep the first warning and at most one per minute.
+		if (type == QtWarningMsg
+			&& msg.startsWith(u"QEventDispatcherWin32Private::registerTimer: Failed to create a precise timer"_q)) {
+			static auto last = std::atomic<qint64>(0);
+			const auto now = std::chrono::duration_cast<std::chrono::seconds>(
+				std::chrono::steady_clock::now().time_since_epoch()).count();
+			auto previous = last.load();
+			if (previous && now - previous < 60) {
+				return;
+			}
+			if (!last.compare_exchange_strong(previous, now)) {
+				return;
+			}
+		}
 		if (OriginalMessageHandler) {
 			OriginalMessageHandler(type, context, msg);
 		}

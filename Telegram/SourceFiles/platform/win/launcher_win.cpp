@@ -15,13 +15,108 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include <QtCore/QDateTime>
 #include <QtCore/QDir>
 #include <QtCore/QFile>
+#include <QtCore/QCoreApplication>
+#include <QtCore/QProcess>
 
 #include <windows.h>
 #include <shellapi.h>
 
 #include <crtdbg.h>
+#include <iterator>
 
 namespace Platform {
+
+bool ScheduleRestart() {
+	auto created = FILETIME();
+	auto exited = FILETIME();
+	auto kernel = FILETIME();
+	auto user = FILETIME();
+	if (!GetProcessTimes(GetCurrentProcess(), &created, &exited, &kernel, &user)) {
+		return false;
+	}
+	const auto creationTime = (quint64(created.dwHighDateTime) << 32)
+		| created.dwLowDateTime;
+	auto args = QStringList{
+		u"--oxd-restart-handoff"_q,
+		QString::number(GetCurrentProcessId()),
+		QString::number(creationTime),
+		u"-noupdate"_q,
+		u"-tosettings"_q,
+	};
+	if (cDataFile() != u"data"_q) {
+		args << u"-key"_q << cDataFile();
+	}
+	if (Core::Launcher::Instance().customWorkingDir()) {
+		args << u"-workdir"_q << cWorkingDir();
+	}
+	return QProcess::startDetached(
+		QCoreApplication::applicationFilePath(),
+		args,
+		cWorkingDir());
+}
+
+int RunRestartHandoff() {
+	auto count = 0;
+	const auto args = CommandLineToArgvW(GetCommandLineW(), &count);
+	if (!args) {
+		return 1;
+	}
+	const auto freeArgs = gsl::finally([&] { LocalFree(args); });
+	if (count < 4) {
+		return 1;
+	}
+	auto idOk = false;
+	auto timeOk = false;
+	const auto id = QString::fromWCharArray(args[2]).toULong(&idOk);
+	const auto expected = QString::fromWCharArray(args[3]).toULongLong(&timeOk);
+	if (!idOk || !timeOk || !id || !expected || id == GetCurrentProcessId()) {
+		return 1;
+	}
+	wchar_t executable[32768] = {};
+	if (!GetModuleFileNameW(nullptr, executable, DWORD(std::size(executable)))) {
+		return 1;
+	}
+	const auto process = OpenProcess(
+		SYNCHRONIZE | PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_TERMINATE,
+		FALSE,
+		DWORD(id));
+	if (process) {
+		const auto closeProcess = gsl::finally([&] { CloseHandle(process); });
+		auto created = FILETIME();
+		auto exited = FILETIME();
+		auto kernel = FILETIME();
+		auto user = FILETIME();
+		wchar_t image[32768] = {};
+		auto size = DWORD(std::size(image));
+		if (!GetProcessTimes(process, &created, &exited, &kernel, &user)
+			|| ((quint64(created.dwHighDateTime) << 32) | created.dwLowDateTime) != expected
+			|| !QueryFullProcessImageNameW(process, 0, image, &size)
+			|| CompareStringOrdinal(executable, -1, image, -1, TRUE) != CSTR_EQUAL) {
+			return 1;
+		}
+		// The old client has been asked to save and quit. Bound the wait
+		// if a plugin or platform teardown blocks the process.
+		constexpr auto kRestartWaitMs = 30000;
+		auto wait = WaitForSingleObject(process, kRestartWaitMs);
+		if (wait == WAIT_TIMEOUT && TerminateProcess(process, ERROR_PROCESS_ABORTED)) {
+			wait = WaitForSingleObject(process, kRestartWaitMs);
+		}
+		if (wait != WAIT_OBJECT_0) {
+			return 1;
+		}
+	} else if (GetLastError() != ERROR_INVALID_PARAMETER) {
+		return 1;
+	}
+	auto restartArgs = QStringList();
+	for (auto i = 4; i < count; ++i) {
+		restartArgs.push_back(QString::fromWCharArray(args[i]));
+	}
+	return QProcess::startDetached(
+		QString::fromWCharArray(executable),
+		restartArgs,
+		QDir::currentPath()) ? 0 : 1;
+}
+
 namespace {
 
 constexpr auto kMaxUpdateLogBytes = 1024 * 1024;

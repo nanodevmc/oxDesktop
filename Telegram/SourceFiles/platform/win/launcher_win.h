@@ -11,6 +11,11 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 
 namespace Platform {
 
+// Start a small handoff process before shutdown can block.
+[[nodiscard]] bool ScheduleRestart();
+// Handles the handoff before the normal application is initialized.
+[[nodiscard]] int RunRestartHandoff();
+
 class Launcher : public Core::Launcher {
 public:
 	Launcher(int argc, char *argv[]);
