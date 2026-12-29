@@ -143,6 +143,10 @@ class DexBridgeTests(unittest.TestCase):
         name = registry["Ljava/lang/Class;->getName()Ljava/lang/String;"]
         cls = get_class([instance], heap, []).handle
         self.assertEqual(heap.get_value(name([cls], heap, []).handle), "com.example.Thing")
+        array = heap.allocate_array("[Ljava/lang/String;", 0)
+        array_cls = get_class([array], heap, []).handle
+        self.assertEqual(heap.get_value(name([array_cls], heap, []).handle),
+                         "[Ljava.lang.String;")
         with self.assertRaises(_ThrowSignal):
             get_class([0], heap, [])
 
