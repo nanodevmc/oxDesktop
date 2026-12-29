@@ -1,0 +1,30 @@
+7.5.4.1 (30.12.2026)
+
+Ru:
+- Живой предпросмотр акцента и сброс порядка меню. [Оформление](tg://settings/extera/appearance) · [Меню](tg://settings/extera/navigation)
+- Предпросмотр каналов из контекстного меню. [Чаты](https://github.com/nanodevmc/oxDesktop/blob/main/Telegram/SourceFiles/history/view/history_view_chat_preview.cpp)
+- Поиск и переключение тем форума из заголовка. [Темы](https://github.com/nanodevmc/oxDesktop/blob/main/Telegram/SourceFiles/history/view/history_view_top_bar_widget.cpp)
+- Выбор изменений при импорте настроек. [Импорт](tg://settings/extera/other?highlight=import)
+- Локальные правила папок по имени, username и последнему сообщению. [Папки](tg://settings/folders)
+- Настройки сообщений разделены на подразделы с поиском. Перевод доступен в панели чата. [Сообщения](tg://settings/extera/chats) · [#44](https://github.com/nanodevmc/oxDesktop/issues/44)
+- Шрифты Linear A и Tai Tham; исправлено сохранение позиции медиа при загрузке. [#44](https://github.com/nanodevmc/oxDesktop/issues/44)
+- SDK 0.2.5, совместимость DEX и статус запуска плагинов. [Плагины](tg://settings/extera/plugins)
+- В ИИ-чате можно указать свою модель. [ИИ-чат](tg://settings/extera/aichat?highlight=ai_model)
+- Питомцы, «Мой бейджик» и настройки оформления. [Питомец](tg://settings?=extera/companion_mine) · [Бейджик](tg://settings?=extera/badge_mine)
+- База обновлена до [Telegram Desktop 7.5.4](https://github.com/telegramdesktop/tdesktop/compare/v7.5.1...v7.5.4).
+
+En:
+- Live accent preview and main menu order reset. [Appearance](tg://settings/extera/appearance) · [Menu](tg://settings/extera/navigation)
+- Preview channels from the context menu. [Chats](https://github.com/nanodevmc/oxDesktop/blob/main/Telegram/SourceFiles/history/view/history_view_chat_preview.cpp)
+- Search and switch forum topics from the header. [Topics](https://github.com/nanodevmc/oxDesktop/blob/main/Telegram/SourceFiles/history/view/history_view_top_bar_widget.cpp)
+- Review and select changes when importing settings. [Import](tg://settings/extera/other?highlight=import)
+- Local folder rules match names, usernames and the latest message. [Folders](tg://settings/folders)
+- Searchable message subsections and a chat toolbar translate button. [Messages](tg://settings/extera/chats) · [#44](https://github.com/nanodevmc/oxDesktop/issues/44)
+- Linear A and Tai Tham fonts; fixed media position saving during loading. [#44](https://github.com/nanodevmc/oxDesktop/issues/44)
+- SDK 0.2.5, improved DEX compatibility and plugin startup status. [Plugins](tg://settings/extera/plugins)
+- Custom AI chat models. [AI chat](tg://settings/extera/aichat?highlight=ai_model)
+- Companions, My badge and appearance options. [Companion](tg://settings?=extera/companion_mine) · [Badge](tg://settings?=extera/badge_mine)
+- Updated to [Telegram Desktop 7.5.4](https://github.com/telegramdesktop/tdesktop/compare/v7.5.1...v7.5.4).
+
+Ideas / Идеи · [AstraGram](https://github.com/Kindness-Net/AstraGram-Desktop) · [Nagram](https://github.com/NextAlone/Nagram-Qt)
+
