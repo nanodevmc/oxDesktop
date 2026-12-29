@@ -127,3 +127,6 @@ scratch/*
 /ox*
 
 REVIEW.md
+.claude/
+.agents/
+.grok/
