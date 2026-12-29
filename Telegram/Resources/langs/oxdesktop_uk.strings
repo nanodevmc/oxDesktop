@@ -14,6 +14,7 @@
 "lng_extera_crowdin" = "Перекласти";
 "lng_extera_badge_developer" = "{name} — розробник oxDesktop.";
 "lng_extera_badge_resource" = "{name} — офіційний ресурс oxDesktop.";
+"lng_extera_port" = "oxDesktop";
 "lng_extera_port_developer" = "Розробник";
 "lng_extera_translate_messages" = "Перекладати повідомлення";
 "lng_extera_translate_button" = "Показувати кнопку перекладу";
@@ -40,6 +41,8 @@
 "lng_extera_hide_phone" = "Приховати номер телефону";
 "lng_extera_show_id_dc" = "Показувати ID і DC";
 "lng_extera_id_hidden" = "Приховано";
+"lng_extera_id_telegram" = "Telegram API";
+"lng_extera_id_bot" = "Bot API";
 "lng_extera_show_id_about" = "Telegram API показує ID без змін, а Bot API додає мінус для груп і -100 для супергруп та каналів.";
 "lng_extera_archive" = "Архівовані чати";
 "lng_extera_hide_archive" = "Приховати папку архіву";
@@ -154,6 +157,9 @@
 "lng_extera_backup_write_failed" = "Не вдалося зберегти налаштування. Перевірте права на запис і вільне місце.";
 "lng_extera_ai_chat" = "Чат із ШІ";
 "lng_extera_ai_model" = "Модель чату із ШІ";
+"lng_extera_ai_model_flash" = "Gemini 2.5 Flash";
+"lng_extera_ai_model_pro" = "Gemini 2.5 Pro";
+"lng_extera_ai_model_lite" = "Gemini 2.5 Flash-Lite";
 "lng_extera_ai_about" = "Чат із ШІ використовує ваш ключ Google AI Studio. Повідомлення надсилаються до Google.";
 "lng_extera_ai_empty" = "Напишіть щось, щоб почати розмову.";
 "lng_extera_ai_you" = "Ви";
@@ -202,6 +208,7 @@
 "lng_oxd_description_more" = "Показати більше";
 "lng_oxd_badge_trusted" = "{name} — довірене джерело плагінів oxDesktop.";
 "lng_oxd_plugins_sdk" = "SDK плагінів";
+"lng_oxd_plugins_sdk_version" = "oxDesktop SDK";
 "lng_oxd_plugins_engine" = "Рушій плагінів oxDesktop";
 "lng_oxd_changelog_title" = "Журнал змін";
 "lng_oxd_changelog_loading" = "Завантаження...";
@@ -259,6 +266,8 @@
 "lng_oxd_player_cover_system_about" = "Відкривати обкладинки в системному переглядачі. Якщо вимкнено, відкривати їх в oxDesktop.";
 "lng_oxd_player_cover_failed" = "Не вдалося зберегти обкладинку альбому";
 "lng_oxd_no_administered_chats" = "Немає груп або каналів, де ви адміністратор";
+"lng_oxd_forward_without_quote" = "Переслати без цитати";
+"lng_oxd_forward_without_caption" = "Переслати без підпису";
 "lng_oxd_cache_cleared" = "Кеш очищено";
 "lng_oxd_pdf_loading" = "Завантаження документа";
 "lng_oxd_pdf_failed" = "Не вдалося відкрити документ";
@@ -303,21 +312,21 @@
 "lng_oxd_wizard_settings" = "Основні налаштування";
 "lng_oxd_wizard_settings_about" = "Усі параметри доступні в налаштуваннях oxDesktop.";
 "lng_oxd_wizard_finish" = "Завершити";
-"lng_oxd_cat_appearance_about" = "Іконка, список чатів, папки, навігація";
+"lng_oxd_cat_appearance_about" = "Іконка, чати, папки, навігація";
 "lng_oxd_cat_messages" = "Повідомлення";
-"lng_oxd_cat_messages_about" = "Вигляд, жести, введення, медіа, стікери";
+"lng_oxd_cat_messages_about" = "Вигляд, жести, ввід, медіа, стікери";
 "lng_oxd_cat_translate" = "Переклад";
-"lng_oxd_cat_translate_about" = "Сервіс, мова, цілий чат";
+"lng_oxd_cat_translate_about" = "Сервіс, мова, чат";
 "lng_oxd_cat_privacy" = "Приватність";
-"lng_oxd_cat_privacy_about" = "Телефон, ID, режим трансляції, архів";
+"lng_oxd_cat_privacy_about" = "Номер, ID, стример, архів";
 "lng_oxd_cat_network" = "Мережа";
 "lng_oxd_cat_network_about" = "tg-ws-proxy, завантаження, швидкість";
 "lng_oxd_cat_plugins" = "Плагіни та ШІ";
-"lng_oxd_cat_plugins_about" = "Плагіни, рушій, чат із ШІ";
+"lng_oxd_cat_plugins_about" = "Плагіни, рушій, ШІ-чат";
 "lng_oxd_cat_updates" = "Оновлення";
-"lng_oxd_cat_updates_about" = "Автооновлення, резервна копія";
-"lng_oxd_cat_support" = "Підтримати проєкт";
-"lng_oxd_cat_support_about" = "Значок, пожертва, посилання";
+"lng_oxd_cat_updates_about" = "Автооновлення, копія";
+"lng_oxd_cat_support" = "Підтримка";
+"lng_oxd_cat_support_about" = "Значок, донат, посилання";
 "lng_oxd_badge_support_about" = "Значок підтримки підтверджує ваш внесок у розвиток oxDesktop і сервери обходу.";
 "lng_oxd_badge_status_label" = "Статус";
 "lng_oxd_badge_status_api_error" = "Помилка запиту API";
@@ -358,6 +367,7 @@
 "lng_oxd_round_video_hint" = "Перетягніть коло, щоб перемістити область. Колесо миші змінює її розмір.";
 "lng_oxd_round_video_preparing" = "Відео готується до надсилання.";
 "lng_oxd_round_video_failed" = "Не вдалося обробити відео.";
+"lng_oxd_app_icon_telegram" = "Telegram";
 "lng_oxd_app_icon_accent" = "Системний акцент Windows";
 "lng_oxd_app_icon_dark" = "Темна";
 "lng_oxd_app_icon_light" = "Світла";
@@ -421,6 +431,8 @@
 "lng_oxd_bot_login_token" = "Токен бота";
 "lng_oxd_bot_login_invalid" = "Недійсний токен бота.";
 "lng_oxd_donate" = "Підтримати проєкт";
+"lng_oxd_donate_ton" = "TON";
+"lng_oxd_donate_usdt" = "USDT TRC20";
 "lng_oxd_donate_copied" = "Адресу скопійовано в буфер обміну.";
 "lng_oxd_donate_about" = "Пожертви підтримують розвиток oxDesktop.";
 "lng_oxd_send_from" = "Надіслати від {name}";
@@ -492,8 +504,8 @@
 "lng_extera_streamer_always_hide" = "Завжди приховувати";
 "lng_extera_wide_feed" = "Стрічка";
 "lng_extera_wide_channels" = "Канали";
-"lng_extera_ai_settings_about" = "Спілкуйтеся з Google Gemini за власним ключем, вибирайте модель, роль і параметри генерації.";
-"lng_extera_ai_header_about" = "Створюйте текст за допомогою Google Gemini прямо в застосунку.";
+"lng_extera_ai_settings_about" = "Чат з ШІ через вибраний сервіс із налаштуванням моделі й генерації.";
+"lng_extera_ai_header_about" = "Генерація тексту через вибраний сервіс ШІ.";
 "lng_extera_ai_general" = "Загальні";
 "lng_extera_ai_open" = "Відкрити чат із ШІ";
 "lng_extera_ai_service" = "Сервіс";
@@ -514,6 +526,8 @@
 "lng_extera_ai_streaming" = "Потокова відповідь";
 "lng_extera_ai_streaming_about" = "Показує відповідь під час її створення.";
 "lng_extera_ai_temperature" = "Температура";
+"lng_extera_ai_temperature_min" = "0.0";
+"lng_extera_ai_temperature_max" = "2.0";
 "lng_extera_ai_temperature_about" = "Температура керує випадковістю відповідей: вищі значення додають творчості, нижчі роблять відповіді зосередженішими.";
 "lng_extera_app_icon_default" = "Типово";
 "lng_extera_app_icon_keep" = "Залишити цей";
@@ -526,6 +540,7 @@
 "lng_extera_nav_divider" = "Роздільник";
 "lng_extera_nav_add_divider" = "Додати роздільник";
 "lng_extera_plugins_engine_title" = "Рушій плагінів oxDesktop";
+"lng_extera_plugins_runtime" = "Python";
 "lng_extera_plugins_runtime_python" = "Середовище Python 3.11";
 "lng_extera_plugins_runtime_running" = "Працює";
 "lng_extera_plugins_runtime_stopped" = "Зупинено";
@@ -545,6 +560,7 @@
 "lng_extera_streamer_avatar" = "Приховати аватар";
 "lng_extera_streamer_phone" = "Номер телефону";
 "lng_extera_streamer_username" = "Ім’я користувача";
+"lng_extera_streamer_id" = "ID";
 "lng_extera_streamer_profile" = "Приховати відомості профілю";
 "lng_extera_streamer_profile_about" = "Приховує біографію, день народження, години роботи, музику, особистий канал, статус емодзі та додаткові імена користувача в профілі.";
 "lng_extera_streamer_chats_title" = "Чати";
@@ -595,6 +611,7 @@
 "lng_extera_welcome_help" = "Проєкт шукає розробників.";
 "lng_extera_welcome_continue" = "Продовжити";
 "lng_extera_welcome_site" = "Вебсайт";
+"lng_extera_welcome_github" = "GitHub";
 "lng_extera_welcome_dev" = "Розробник";
 "lng_extera_welcome_channel" = "Канал";
 "lng_extera_badge_extera_developer" = "{name} — розробник оригінального мобільного клієнта.";
@@ -631,6 +648,10 @@
 "lng_extera_details_file" = "Файл";
 "lng_extera_details_size" = "Розмір";
 "lng_extera_translate_about" = "Кнопка перекладу з’являється в контекстному меню повідомлення.";
+"lng_extera_provider_telegram" = "Telegram";
+"lng_extera_provider_google" = "Google";
+"lng_extera_provider_yandex" = "Yandex";
+"lng_extera_provider_deepl" = "DeepL";
 "lng_extera_storage" = "Сховище";
 "lng_extera_save_folder" = "Власна папка збереження";
 "lng_extera_save_folder_about" = "Завантажені файли зберігаються у вибраній папці.";
@@ -640,6 +661,7 @@
 "lng_extera_system_fonts" = "Використовувати системні шрифти";
 "lng_extera_restart_required" = "Зміни набудуть чинності після перезапуску.";
 "lng_extera_restart" = "Перезапустити";
+"lng_extera_material" = "Material Design 3";
 "lng_extera_md3_containers" = "Контейнери налаштувань";
 "lng_extera_md3_surfaces" = "Поверхні MD3";
 "lng_extera_monet" = "Кольори Material You";
@@ -951,28 +973,6 @@
 "lng_oxd_badge_copy_info" = "Скопіювати дані бейджа";
 "lng_oxd_panel_radius" = "Заокруглення панелей";
 
-"lng_extera_material" = "Material Design 3";
-"lng_extera_port" = "oxDesktop";
-"lng_extera_id_telegram" = "Telegram API";
-"lng_extera_id_bot" = "Bot API";
-"lng_extera_ai_model_flash" = "Gemini 2.5 Flash";
-"lng_extera_ai_model_pro" = "Gemini 2.5 Pro";
-"lng_extera_ai_model_lite" = "Gemini 2.5 Flash-Lite";
-"lng_oxd_plugins_sdk_version" = "oxDesktop SDK";
-"lng_oxd_forward_without_quote" = "Переслати без цитати";
-"lng_oxd_forward_without_caption" = "Переслати без підпису";
-"lng_oxd_app_icon_telegram" = "Telegram";
-"lng_oxd_donate_ton" = "TON";
-"lng_oxd_donate_usdt" = "USDT TRC20";
-"lng_extera_ai_temperature_min" = "0.0";
-"lng_extera_ai_temperature_max" = "2.0";
-"lng_extera_plugins_runtime" = "Python";
-"lng_extera_streamer_id" = "ID";
-"lng_extera_welcome_github" = "GitHub";
-"lng_extera_provider_telegram" = "Telegram";
-"lng_extera_provider_google" = "Google";
-"lng_extera_provider_yandex" = "Yandex";
-"lng_extera_provider_deepl" = "DeepL";
 "lng_oxd_message_animations" = "Анімація повідомлень";
 "lng_oxd_gifts_total" = "Порахувати вартість подарунків";
 "lng_oxd_gifts_unpriced" = "Подарунків без ціни в зірках";
@@ -981,7 +981,9 @@
 "lng_oxd_plugin_state_starting" = "Запускається";
 "lng_oxd_plugin_state_stopped" = "Зупинено";
 "lng_oxd_plugin_state_start_failed" = "Помилка запуску";
+
 "lng_oxd_ai_list_models" = "Список моделей";
+
 "lng_oxd_msg_send" = "Надсилання";
 "lng_oxd_msg_replies" = "Відповіді";
 "lng_oxd_msg_view" = "Вигляд";
