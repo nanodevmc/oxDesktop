@@ -8,6 +8,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "data/data_chat_filters.h"
 
 #include <QtCore/QJsonDocument>
+#include <QtCore/QJsonArray>
 #include <QtCore/QJsonObject>
 #include <QtCore/QFile>
 
@@ -22,11 +23,13 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "data/data_user.h"
 #include "dialogs/dialogs_main_list.h"
 #include "history/history.h"
+#include "history/history_item.h"
 #include "history/history.h"
 #include "history/history_unread_things.h"
 #include "main/main_app_config.h"
 #include "main/main_session.h"
 #include "oxdesk/oxdesk_bot_account.h"
+#include "oxdesk/oxdesk_config.h"
 #include "ui/chat/more_chats_bar.h"
 #include "ui/ui_utility.h"
 
@@ -446,6 +449,9 @@ bool ChatFilter::contains(
 		// group nor a channel); it can only be included explicitly by id.
 		return _always.contains(history);
 	}
+	if (history->owner().chatsFilters().matchesLocalKeywords(_id, history)) {
+		return true;
+	}
 	const auto state = (_flags & (Flag::NoMuted | Flag::NoRead))
 		? history->chatListBadgesState()
 		: Dialogs::BadgesState();
@@ -796,6 +802,10 @@ void ChatFilters::remove(FilterId id) {
 		return;
 	}
 	applyRemove(i - begin(_list));
+	loadLocalKeywords();
+	if (_localKeywords.find(id) != end(_localKeywords)) {
+		(void)setLocalKeywords(id, QString());
+	}
 	_listChanged.fire({});
 }
 
@@ -1112,6 +1122,111 @@ void ChatFilters::refreshHistory(not_null<History*> history) {
 	if (history->inChatList() && !list().empty()) {
 		_owner->refreshChatListEntry(history);
 	}
+}
+
+void ChatFilters::loadLocalKeywords() const {
+	if (_localKeywordsLoaded) {
+		return;
+	}
+	_localKeywordsLoaded = true;
+	const auto key = u"folder_keywords_"_q
+		+ QString::number(_owner->session().uniqueId());
+	const auto json = QJsonDocument::fromJson(
+		Extera::Config::Instance().stringValue(key).toUtf8()).object();
+	for (auto i = json.constBegin(); i != json.constEnd(); ++i) {
+		auto ok = false;
+		const auto id = i.key().toInt(&ok);
+		if (!ok || id <= 0) {
+			continue;
+		}
+		auto words = QStringList();
+		for (const auto &word : i.value().toArray()) {
+			const auto text = word.toString().trimmed();
+			if (!text.isEmpty() && text.size() <= 64 && words.size() < 32) {
+				words.push_back(text);
+			}
+		}
+		if (!words.isEmpty()) {
+			_localKeywords.emplace(id, words);
+		}
+	}
+}
+
+QString ChatFilters::localKeywords(FilterId id) const {
+	loadLocalKeywords();
+	const auto i = _localKeywords.find(id);
+	return (i == end(_localKeywords)) ? QString() : i->second.join(u", "_q);
+}
+
+bool ChatFilters::hasLocalKeywords() const {
+	loadLocalKeywords();
+	return !_localKeywords.empty();
+}
+
+bool ChatFilters::matchesLocalKeywords(
+		FilterId id,
+		not_null<History*> history) const {
+	if (!id) {
+		return false;
+	}
+	loadLocalKeywords();
+	const auto i = _localKeywords.find(id);
+	if (i == end(_localKeywords)) {
+		return false;
+	}
+	const auto peer = history->peer;
+	const auto name = peer->name();
+	const auto username = peer->username();
+	const auto last = history->lastMessage();
+	const auto text = last ? last->originalText().text : QString();
+	return ranges::any_of(i->second, [&](const QString &word) {
+		return name.contains(word, Qt::CaseInsensitive)
+			|| username.contains(word, Qt::CaseInsensitive)
+			|| text.contains(word, Qt::CaseInsensitive);
+	});
+}
+
+bool ChatFilters::setLocalKeywords(FilterId id, const QString &keywords) {
+	if (id <= 0) {
+		return false;
+	}
+	loadLocalKeywords();
+	auto words = QStringList();
+	for (const auto &part : keywords.split(u',', Qt::SkipEmptyParts)) {
+		const auto word = part.trimmed();
+		if (word.size() > 64 || words.size() >= 32) {
+			return false;
+		}
+		if (!word.isEmpty() && !words.contains(word, Qt::CaseInsensitive)) {
+			words.push_back(word);
+		}
+	}
+	auto updated = _localKeywords;
+	updated.erase(id);
+	if (!words.isEmpty()) {
+		updated.emplace(id, words);
+	}
+	auto json = QJsonObject();
+	for (const auto &[filterId, entries] : updated) {
+		json.insert(QString::number(filterId), QJsonArray::fromStringList(entries));
+	}
+	const auto key = u"folder_keywords_"_q
+		+ QString::number(_owner->session().uniqueId());
+	if (!Extera::Config::Instance().setNow(
+			key,
+			QString::fromUtf8(QJsonDocument(json).toJson(QJsonDocument::Compact)))) {
+		return false;
+	}
+	_localKeywords = std::move(updated);
+	const auto refresh = [=](not_null<PeerData*> peer) {
+		if (const auto history = _owner->historyLoaded(peer->id)) {
+			refreshHistory(history);
+		}
+	};
+	_owner->enumerateUsers(refresh);
+	_owner->enumerateGroups(refresh);
+	_owner->enumerateBroadcasts(refresh);
+	return true;
 }
 
 void ChatFilters::requestSuggested() {

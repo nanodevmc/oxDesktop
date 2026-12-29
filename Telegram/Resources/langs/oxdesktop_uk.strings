@@ -983,3 +983,10 @@
 "lng_oxd_msg_view" = "Вигляд";
 "lng_oxd_msg_actions" = "Дії";
 "lng_oxd_msg_other" = "Інше";
+
+"lng_oxd_folder_keywords" = "Локальні слова";
+"lng_oxd_folder_keywords_placeholder" = "Слова через кому";
+"lng_oxd_folder_keywords_about" = "Шукає слова в назві, імені користувача й останньому повідомленні на цьому пристрої. Явні винятки мають пріоритет. До 32 слів.";
+"lng_extera_import_no_changes" = "Змін у налаштуваннях немає.";
+"lng_oxd_topics_switch" = "Змінити тему";
+"lng_oxd_topics_search" = "Пошук тем";

@@ -3203,6 +3203,9 @@ void History::setLastMessage(HistoryItem *item) {
 	if (const auto hint = _topMessageHint.get()) {
 		hint->lastMessageSet(item, true);
 	}
+	if (owner().chatsFilters().hasLocalKeywords()) {
+		owner().chatsFilters().refreshHistory(this);
+	}
 }
 
 void History::refreshChatListMessage() {

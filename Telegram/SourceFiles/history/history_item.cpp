@@ -34,6 +34,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "data/data_changes.h"
 #include "data/data_channel.h"
 #include "data/data_chat.h"
+#include "data/data_chat_filters.h"
 #include "data/data_document.h"
 #include "data/data_document_media.h"
 #include "data/data_folder.h"
@@ -1341,6 +1342,10 @@ void HistoryItem::finishEdition(int oldKeyboardTop) {
 	//}
 
 	_history->owner().updateDependentMessages(this);
+	if (_history->lastMessage() == this
+		&& _history->owner().chatsFilters().hasLocalKeywords()) {
+		_history->owner().chatsFilters().refreshHistory(_history);
+	}
 }
 
 void HistoryItem::setGroupId(MessageGroupId groupId) {

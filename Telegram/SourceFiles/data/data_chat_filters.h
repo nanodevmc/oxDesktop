@@ -9,6 +9,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 
 #include "base/flags.h"
 #include "base/timer.h"
+#include <QtCore/QStringList>
 
 class History;
 
@@ -178,6 +179,12 @@ public:
 	bool loadNextExceptions(bool chatsListLoaded);
 
 	void refreshHistory(not_null<History*> history);
+	[[nodiscard]] bool hasLocalKeywords() const;
+	[[nodiscard]] QString localKeywords(FilterId id) const;
+	[[nodiscard]] bool matchesLocalKeywords(
+		FilterId id,
+		not_null<History*> history) const;
+	bool setLocalKeywords(FilterId id, const QString &keywords);
 
 	[[nodiscard]] not_null<Dialogs::MainList*> chatsList(FilterId filterId);
 	void clear();
@@ -221,6 +228,7 @@ public:
 	void requestToggleTags(bool value, Fn<void()> fail);
 
 private:
+	void loadLocalKeywords() const;
 	struct MoreChatsData {
 		std::vector<not_null<PeerData*>> missing;
 		crl::time lastUpdate = 0;
@@ -239,6 +247,8 @@ private:
 	void loadMoreChatsList(FilterId id);
 
 	const not_null<Session*> _owner;
+	mutable bool _localKeywordsLoaded = false;
+	mutable base::flat_map<FilterId, QStringList> _localKeywords;
 
 	std::vector<ChatFilter> _list;
 	base::flat_map<FilterId, std::unique_ptr<Dialogs::MainList>> _chatsLists;

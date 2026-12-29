@@ -314,6 +314,19 @@ void FillSettings(not_null<Ui::VerticalLayout*> container) {
 			}
 			Ui::AddDividerText(container, tr::lng_extera_nav_hidden_about());
 		}
+		container->add(Settings::CreateButtonWithIcon(
+			container,
+			tr::lng_settings_experimental_restore(),
+			st::settingsButton,
+			{ &st::menuIconRestore }
+		))->setClickedCallback([=] {
+			Save({}, {});
+			crl::on_main(container, [=] {
+				if (const auto strong = weak.lock()) {
+					(*strong)();
+				}
+			});
+		});
 		container->resizeToWidth(container->width());
 	};
 	(*rebuild)();

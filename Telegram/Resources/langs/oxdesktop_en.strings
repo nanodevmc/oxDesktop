@@ -989,3 +989,10 @@
 "lng_oxd_msg_view" = "Appearance";
 "lng_oxd_msg_actions" = "Actions";
 "lng_oxd_msg_other" = "Other";
+
+"lng_oxd_folder_keywords" = "Local keywords";
+"lng_oxd_folder_keywords_placeholder" = "Separate keywords with commas";
+"lng_oxd_folder_keywords_about" = "Matches chat names, usernames and the latest message on this device. Explicit exclusions take priority. Up to 32 keywords.";
+"lng_extera_import_no_changes" = "No settings have changed.";
+"lng_oxd_topics_switch" = "Switch topic";
+"lng_oxd_topics_search" = "Search topics";
