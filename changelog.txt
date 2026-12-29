@@ -1,6 +1,17 @@
 7.5.4.1 (24.12.2026)
 
 Ru:
+Сообщения и настройки:
+- Настройки сообщений разделены на компактные подразделы. Поиск по настройкам находит пункты внутри них.
+- Добавлена кнопка перевода в панели чата. Ручной перевод доступен и для языков, исключённых из автоматических предложений.
+- Добавлены шрифты для символов Linear A и Tai Tham.
+- Исправлено сохранение позиции аудио и видео при загрузке потока.
+
+Плагины и ИИ:
+- SDK обновлён до 0.2.5. Исправлена загрузка DEX в изоляции и расширена совместимость API.
+- В меню плагинов показывается фактический статус запуска. Ошибки изоляции переведены.
+- В ИИ-чате можно указать свою модель для выбранного сервиса.
+
 
 Производительность:
 - Анимация питомцев использует общие кадры, а профили обновляются по мере просмотра. Снижена нагрузка при открытии выбора питомца и отображении 3D-стрелки.
@@ -38,6 +49,17 @@ Ru:
 - Улучшены навигация с клавиатуры и читаемость документации. ([Документация](https://github.com/nanodevmc/oxDesktop/tree/main/docs))
 
 En:
+Messages and settings:
+- Message settings are organized into compact subsections. Settings search also finds items inside them.
+- Added a chat toolbar translation button. Manual translation also works for languages excluded from automatic suggestions.
+- Added fonts for Linear A and Tai Tham characters.
+- Fixed audio and video playback position saving while streams load.
+
+Plugins and AI:
+- Updated the SDK to 0.2.5. Fixed isolated DEX loading and expanded API compatibility.
+- Plugin menus now show the actual startup state. Isolation errors are localized.
+- AI chat supports custom models for the selected service.
+
 
 Performance:
 - Companion animations now share frames and profiles refresh as they are viewed. Reduced rendering work in the companion picker and 3D arrow.
