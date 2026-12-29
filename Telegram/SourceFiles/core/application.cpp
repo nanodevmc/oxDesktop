@@ -171,23 +171,12 @@ QString CrashText(const QString &english, const QString &russian) {
 
 void DeliverCrashReport(
 		const QString &report,
-		QPointer<QWidget> window,
-		std::function<void()> resume) {
-	const auto finish = [window, resume](const QString &result) {
+		QPointer<QWidget> window) {
+	const auto finish = [window](const QString &result) {
 		if (!window) {
 			return;
 		}
-		const auto launch = QMessageBox::question(
-			nullptr,
-			u"oxDesktop"_q,
-			result + u"\n\n"_q + CrashText(
-				u"Launch oxDesktop?"_q,
-				u"Запустить oxDesktop?"_q));
-		if (launch == QMessageBox::Yes) {
-			resume();
-		} else {
-			Quit();
-		}
+		QMessageBox::information(window, u"oxDesktop"_q, result);
 	};
 	const auto current = []() -> Main::Session* {
 		auto &domain = App().domain();
@@ -802,9 +791,6 @@ void Application::run() {
 	const auto crashReport = Sandbox::Instance().takePendingCrashReport();
 	const auto recoveryWindow = QPointer<QWidget>(
 		_lastActivePrimaryWindow->widget().get());
-	if (!crashReport.isEmpty()) {
-		recoveryWindow->setAttribute(Qt::WA_DontShowOnScreen);
-	}
 	startTray();
 
 	_lastActivePrimaryWindow->firstShow();
@@ -848,11 +834,6 @@ void Application::run() {
 	processCreatedWindow(_lastActivePrimaryWindow);
 
 	const auto finishStartup = [=] {
-		if (recoveryWindow && !crashReport.isEmpty()) {
-			recoveryWindow->hide();
-			recoveryWindow->setAttribute(Qt::WA_DontShowOnScreen, false);
-			recoveryWindow->show();
-		}
 		_savedWindows->startRestore();
 		Extera::StartBadges();
 		Extera::Plugins::Start();
@@ -868,7 +849,10 @@ void Application::run() {
 		finishStartup();
 	} else {
 		QTimer::singleShot(0, this, [=] {
-			DeliverCrashReport(crashReport, recoveryWindow, finishStartup);
+			// Launch normally before waiting for a network request. A failed
+			// report must never prevent access to the client.
+			finishStartup();
+			DeliverCrashReport(crashReport, recoveryWindow);
 		});
 	}
 }

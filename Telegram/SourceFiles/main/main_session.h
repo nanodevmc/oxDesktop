@@ -140,6 +140,10 @@ public:
 	[[nodiscard]] bool isTestMode() const;
 	[[nodiscard]] uint64 uniqueId() const; // userId() with TestDC shift.
 	[[nodiscard]] UserId userId() const;
+	// Available while Data::Session and the self user are being constructed.
+	[[nodiscard]] bool isBot() const {
+		return _isBot;
+	}
 	[[nodiscard]] PeerId userPeerId() const;
 	[[nodiscard]] not_null<UserData*> user() const {
 		return _user;
@@ -319,6 +323,7 @@ private:
 	void appConfigRefreshed();
 
 	const UserId _userId;
+	const bool _isBot;
 	const not_null<Account*> _account;
 
 	const std::unique_ptr<SessionSettings> _settings;
