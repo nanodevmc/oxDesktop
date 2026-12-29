@@ -11,6 +11,52 @@ _menus = {}
 _metrics = None
 
 
+class InputType:
+    TYPE_NULL = 0
+    TYPE_CLASS_TEXT = 1
+    TYPE_CLASS_NUMBER = 2
+    TYPE_CLASS_PHONE = 3
+    TYPE_CLASS_DATETIME = 4
+    TYPE_TEXT_VARIATION_NORMAL = 0
+    TYPE_TEXT_VARIATION_PASSWORD = 0x80
+    TYPE_TEXT_VARIATION_EMAIL_ADDRESS = 0x20
+    TYPE_TEXT_FLAG_CAP_SENTENCES = 0x4000
+    TYPE_TEXT_FLAG_MULTI_LINE = 0x20000
+    TYPE_NUMBER_FLAG_DECIMAL = 0x2000
+    TYPE_NUMBER_FLAG_SIGNED = 0x1000
+
+
+class Intent:
+    """An intent value. Creating one never launches an external activity."""
+    ACTION_VIEW = "android.intent.action.VIEW"
+    ACTION_SEND = "android.intent.action.SEND"
+    EXTRA_TEXT = "android.intent.extra.TEXT"
+    FLAG_ACTIVITY_NEW_TASK = 0x10000000
+
+    def __init__(self, action=None, data=None):
+        self.action, self.data, self.flags = action, data, 0
+        self.extras = {}
+
+    def setAction(self, action):
+        self.action = action
+        return self
+
+    def setData(self, data):
+        self.data = data
+        return self
+
+    def addFlags(self, flags):
+        self.flags |= int(flags)
+        return self
+
+    def putExtra(self, key, value):
+        self.extras[str(key)] = value
+        return self
+
+    def getStringExtra(self, key):
+        value = self.extras.get(str(key))
+        return value if isinstance(value, str) else None
+
 def dp(value):
     global _metrics
     if _metrics is None:
@@ -106,18 +152,39 @@ class LayoutHelper:
     createFrameRelatively = createFrame
 
 
-class ColorDrawable:
+class Drawable:
+    def __init__(self):
+        self.alpha = 255
+        self.color_filter = None
+
+    def setAlpha(self, alpha):
+        self.alpha = max(0, min(255, int(alpha)))
+
+    def setColorFilter(self, color_filter, mode=None):
+        self.color_filter = getattr(color_filter, "color", color_filter)
+
+    def clearColorFilter(self):
+        self.color_filter = None
+
+    def _data(self):
+        return {}
+
+
+class ColorDrawable(Drawable):
     def __init__(self, color):
+        super().__init__()
         self.color = int(color)
 
     def _data(self):
-        return {"color": self.color}
+        color = self.color if self.color_filter is None else int(self.color_filter)
+        return {"color": (color & 0xffffff) | (((color >> 24 & 255) * self.alpha // 255) << 24)}
 
 
-class GradientDrawable:
+class GradientDrawable(Drawable):
     RECTANGLE = 0
 
     def __init__(self, *args):
+        super().__init__()
         self.color = None
         self.radius = 0
 
@@ -139,6 +206,76 @@ class GradientDrawable:
         if self.color is not None:
             result["color"] = self.color
         return result
+
+
+class RectShape:
+    pass
+
+
+class RoundRectShape(RectShape):
+    def __init__(self, outerRadii=None, inset=None, innerRadii=None):
+        self.radii = list(outerRadii or ())
+
+
+class PathShape(RectShape):
+    def __init__(self, path, width, height):
+        self.path, self.width, self.height = path, width, height
+
+
+class ShapeDrawable(Drawable):
+    def __init__(self, shape=None):
+        from isolated_graphics import Paint
+        super().__init__()
+        self.shape = shape
+        self.paint = Paint()
+
+    def getPaint(self):
+        return self.paint
+
+    def setShape(self, shape):
+        self.shape = shape
+
+    def _data(self):
+        result = ColorDrawable(self.paint.getColor())._data()
+        if isinstance(self.shape, RoundRectShape) and self.shape.radii:
+            result["radius"] = max(0, min(256, int(self.shape.radii[0])))
+        return result
+
+
+class LayerDrawable(Drawable):
+    def __init__(self, layers):
+        super().__init__()
+        self.layers = list(layers)
+
+    def getDrawable(self, index):
+        return self.layers[index]
+
+    def getNumberOfLayers(self):
+        return len(self.layers)
+
+    def _data(self):
+        result = {}
+        for layer in self.layers:
+            if layer is not None:
+                result.update(layer._data())
+        return result
+
+
+class ClipDrawable(Drawable):
+    HORIZONTAL = 1
+    VERTICAL = 2
+
+    def __init__(self, drawable, gravity, orientation):
+        super().__init__()
+        self.drawable, self.gravity, self.orientation = drawable, gravity, orientation
+        self.level = 0
+
+    def setLevel(self, level):
+        self.level = max(0, min(10000, int(level)))
+        return True
+
+    def _data(self):
+        return self.drawable._data() if self.level else {}
 
 
 class TextUtils:
@@ -791,11 +928,13 @@ def modules(existing):
     exports = {
         "android.view": (View, ViewGroup, Gravity),
         "android.widget": (TextView, EditText, LinearLayout, FrameLayout, ScrollView),
-        "android.graphics.drawable": (ColorDrawable, GradientDrawable),
+        "android.graphics.drawable": (Drawable, ColorDrawable, GradientDrawable,
+                                      ShapeDrawable, LayerDrawable, ClipDrawable),
+        "android.graphics.drawable.shapes": (RectShape, RoundRectShape, PathShape),
         "android.graphics": (Typeface, *isolated_graphics.EXPORTS),
         "android.util": (TypedValue,),
-        "android.text": (TextWatcher, InputFilter, TextUtils),
-        "android.content": (DialogInterface, Context),
+        "android.text": (TextWatcher, InputFilter, TextUtils, InputType),
+        "android.content": (DialogInterface, Context, Intent),
         "android.net": (Uri,),
         "dalvik.system": (isolated_dex.DexClassLoader, isolated_dex.InMemoryDexClassLoader,
                           isolated_dex.PathClassLoader),
@@ -845,12 +984,18 @@ def modules(existing):
         "android.widget.LinearLayout": LinearLayout, "android.widget.FrameLayout": FrameLayout,
         "android.widget.ScrollView": ScrollView, "android.text.TextWatcher": TextWatcher,
         "android.text.InputFilter": InputFilter,
+        "android.text.InputType": InputType,
         "android.text.TextUtils": TextUtils,
         "android.text.TextUtils$TruncateAt": TextUtils.TruncateAt,
         "android.text.InputFilter$LengthFilter": InputFilter.LengthFilter,
         "android.content.DialogInterface": DialogInterface,
         "android.app.AlertDialog": AlertDialog,
         "android.content.Context": Context, "android.app.Activity": Activity,
+        "android.content.Intent": Intent,
+        **{"android.graphics.drawable." + cls.__name__: cls for cls in
+           (Drawable, ColorDrawable, GradientDrawable, ShapeDrawable, LayerDrawable, ClipDrawable)},
+        **{"android.graphics.drawable.shapes." + cls.__name__: cls for cls in
+           (RectShape, RoundRectShape, PathShape)},
         "android.content.pm.ActivityInfo": ActivityInfo,
         "android.view.inputmethod.EditorInfo": EditorInfo,
         "android.graphics.Typeface": Typeface, "android.util.TypedValue": TypedValue,

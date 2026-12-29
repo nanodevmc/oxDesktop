@@ -19,6 +19,7 @@ plugins only use this subset; those are isolated automatically.
 
 import importlib.machinery
 import importlib.util
+import os
 import sys
 import time
 import types
@@ -529,11 +530,27 @@ def _make_modules():
 
     android_os = types.ModuleType("android.os")
     android_os.SystemClock = SystemClock
+    class Process:
+        @staticmethod
+        def myPid():
+            return os.getpid()
+
+        @staticmethod
+        def killProcess(pid):
+            if int(pid) != os.getpid():
+                raise PermissionError("Only the plugin process can be stopped")
+            raise SystemExit()
+
+    android_os.Process = Process
     modules["android.os"] = android_os
     modules["android"].os = android_os
     lookup = modules["java"].jclass
     def find_class(name):
-        return SystemClock if name == "android.os.SystemClock" else lookup(name)
+        if name == "android.os.SystemClock":
+            return SystemClock
+        if name == "android.os.Process":
+            return Process
+        return lookup(name)
     modules["java"].jclass = find_class
     modules["hook_utils"].find_class = find_class
     class LocaleController:
@@ -797,6 +814,7 @@ def load(path, plugin_id, transport, module_name="oxd_isolated_plugin"):
     import os
     import isolated_http_server
     import isolated_requests
+    import isolated_dex
 
     wheels = os.path.join(os.path.dirname(__file__), "vendor_wheels")
     if os.path.isdir(wheels):
@@ -806,6 +824,7 @@ def load(path, plugin_id, transport, module_name="oxd_isolated_plugin"):
     isolated_requests.install(_call)
     isolated_http_server.install(_call)
     isolated_ui.configure(_call)
+    isolated_dex.configure(_call)
     for name, module in _make_modules().items():
         sys.modules[name] = module
     # Keep dotted imports and the urllib package attribute consistent.
