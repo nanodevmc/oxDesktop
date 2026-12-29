@@ -15,6 +15,7 @@ extern "C" {
 } // extern "C"
 
 #if defined(_WIN32)
+#include "platform/win/launcher_win.h"
 #include <QtPlugin>
 #include <QtCore/QDir>
 Q_IMPORT_PLUGIN(QWindowsIntegrationPlugin)
@@ -27,6 +28,11 @@ Q_IMPORT_PLUGIN(QSchannelBackend)
 #endif
 
 int main(int argc, char *argv[]) {
+#if defined(_WIN32)
+	if (argc > 1 && std::strcmp(argv[1], "--oxd-restart-handoff") == 0) {
+		return Platform::RunRestartHandoff();
+	}
+#endif
         // The restricted plugin worker uses the same embedded CPython runtime
         // but exits before Qt, Telegram networking, or the client API bridge
         // is initialized. Its Python entry point must verify the OS boundary.
