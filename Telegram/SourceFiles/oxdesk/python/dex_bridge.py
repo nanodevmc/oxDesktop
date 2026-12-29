@@ -167,10 +167,16 @@ class DexModule:
                 "Landroid/os/Looper;->getMainLooper()Landroid/os/Looper;",
                 "Landroid/os/Handler;-><init>()V",
                 "Landroid/os/Handler;-><init>(Landroid/os/Looper;)V",
+                "Landroid/os/SystemClock;->uptimeMillis()J",
+                "Landroid/os/SystemClock;->elapsedRealtime()J",
             }
             registry.update({sig: fn for sig, fn in java.items() if sig in safe_handler or sig.startswith((
                 "Ljava/lang/", "Ljava/util/Locale;->", "Ljava/util/concurrent/atomic/",
                 "Ljava/security/MessageDigest;->"))})
+            import time
+            from dextrace.vm.android_stubs import Wide
+            registry["Ljava/lang/System;->currentTimeMillis()J"] = (
+                lambda args, heap, trace: Wide(int(time.time() * 1000)))
             register_network(registry, self)
             import dex_isolated_graphics
             dex_isolated_graphics.register(registry, self, resolver)
