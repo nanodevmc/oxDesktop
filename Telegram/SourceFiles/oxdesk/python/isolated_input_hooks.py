@@ -330,6 +330,59 @@ class _JavaSystem:
         return time.monotonic_ns()
 
 
+_MAX_BYTE_ARRAY_BYTES = 16 * 1024 * 1024
+
+
+class _ByteArrayOutputStream:
+    """An in-memory Java-style output stream local to the worker."""
+
+    def __init__(self, size=32):
+        if not isinstance(size, int) or size < 0:
+            raise ValueError("invalid initial capacity")
+        self._data = bytearray()
+
+    def write(self, data, offset=0, length=None):
+        if isinstance(data, int):
+            if offset != 0 or length is not None:
+                raise TypeError("offset and length require a byte array")
+            chunk = bytes((data & 0xFF,))
+        else:
+            if not isinstance(data, (bytes, bytearray, memoryview, list, tuple)):
+                raise TypeError("a byte array is required")
+            total = len(data)
+            if not isinstance(offset, int) or (length is not None and not isinstance(length, int)):
+                raise TypeError("offset and length must be integers")
+            count = total - offset if length is None else length
+            if offset < 0 or count < 0 or offset > total or count > total - offset:
+                raise IndexError("byte array range is invalid")
+            if count > _MAX_BYTE_ARRAY_BYTES - len(self._data):
+                raise ValueError("byte array output exceeds size limit")
+            selected = data[offset:offset + count]
+            chunk = (bytes(value & 0xFF for value in selected)
+                     if isinstance(selected, (list, tuple)) else bytes(selected))
+        if len(chunk) > _MAX_BYTE_ARRAY_BYTES - len(self._data):
+            raise ValueError("byte array output exceeds size limit")
+        self._data.extend(chunk)
+
+    def toByteArray(self):
+        return bytes(self._data)
+
+    def size(self):
+        return len(self._data)
+
+    def reset(self):
+        self._data.clear()
+
+    def toString(self, encoding="utf-8"):
+        return self.toByteArray().decode(str(encoding), errors="replace")
+
+    def flush(self):
+        pass
+
+    def close(self):
+        pass
+
+
 class _JavaArrayList(list):
     """In-worker representation of the common Java ArrayList operations."""
 
@@ -466,6 +519,8 @@ def modules():
     from saved_tags import ReactionsLayoutInBubble
 
     def find_class(name):
+        if name == "java.io.ByteArrayOutputStream":
+            return _ByteArrayOutputStream
         if name == "java.lang.System":
             return _JavaSystem
         if name == "java.util.ArrayList":
@@ -484,7 +539,7 @@ def modules():
     result["java"].jint = result["java"].jlong = result["java"].jbyte = int
     result["java"].jfloat = result["java"].jdouble = float
     result["java"].jboolean = bool
-    for name in ("java.lang", "java.util"):
+    for name in ("java.lang", "java.util", "java.io"):
         module = types.ModuleType(name)
         result[name] = module
         setattr(result["java"], name.rsplit(".", 1)[-1], module)
@@ -494,6 +549,7 @@ def modules():
     result["java.lang"].Boolean = _JavaBoolean
     result["java.lang"].Class = _JavaClass
     result["java.lang"].System = _JavaSystem
+    result["java.io"].ByteArrayOutputStream = _ByteArrayOutputStream
     result["java.util"].Locale = _JavaLocale
     result["java.util"].ArrayList = _JavaArrayList
     result["java.util"].HashMap = _JavaHashMap

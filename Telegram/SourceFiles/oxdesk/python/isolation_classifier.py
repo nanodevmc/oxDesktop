@@ -44,8 +44,9 @@ _MODULE_ATTRS = {
     )),
     "java": frozenset(("jclass", "dynamic_proxy", "jarray", "cast", "jint", "jlong",
                        "jbyte", "jfloat", "jdouble", "jboolean")),
-    "java.lang": frozenset(("Class", "String", "Boolean", "Integer", "Long", "Float", "System")),
+    "java.lang": frozenset(("Class", "String", "Boolean", "Integer", "Long", "Float", "System", "Runnable")),
     "java.util": frozenset(("Locale", "ArrayList", "HashMap")),
+    "java.io": frozenset(("ByteArrayOutputStream",)),
     "gc": frozenset(("collect",)),
     "android.view": frozenset(("View", "ViewGroup", "Gravity")),
     "android.widget": frozenset(("TextView", "EditText", "LinearLayout", "FrameLayout", "ScrollView")),
@@ -97,7 +98,7 @@ _FORBIDDEN_NAMES = frozenset((
 _FORBIDDEN_METHODS = frozenset()
 _HOOK_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_.]{0,127}\Z")
 
-MAX_SOURCE = 2 * 1024 * 1024
+MAX_SOURCE = 4 * 1024 * 1024
 MAX_ARCHIVE = 16 * 1024 * 1024
 
 

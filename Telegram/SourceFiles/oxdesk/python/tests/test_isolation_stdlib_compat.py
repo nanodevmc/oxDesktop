@@ -12,6 +12,46 @@ import isolation_classifier
 
 
 class StandardLibraryCompatibilityTests(unittest.TestCase):
+    def test_worker_byte_array_output_stream_is_bounded(self):
+        import isolated_compat
+
+        modules = isolated_compat._make_modules()
+        Stream = modules["java.io"].ByteArrayOutputStream
+        self.assertIs(modules["java"].jclass("java.io.ByteArrayOutputStream"), Stream)
+        stream = Stream()
+        stream.write([65, -1, 67], 1, 2)
+        stream.write(68)
+        self.assertEqual(stream.toByteArray(), b"\xffCD")
+        self.assertEqual(stream.size(), 3)
+        with self.assertRaises(IndexError):
+            stream.write([1], 2, 1)
+        self.assertEqual(stream.size(), 3)
+        with self.assertRaises(ValueError):
+            stream.write(bytearray(16 * 1024 * 1024))
+        self.assertEqual(stream.size(), 3)
+        stream.reset()
+        self.assertEqual(stream.toByteArray(), b"")
+
+    def test_worker_java_runnable_import_and_proxy(self):
+        import isolated_compat
+
+        modules = isolated_compat._make_modules()
+        java = modules["java"]
+        Runnable = modules["java.lang"].Runnable
+        self.assertIs(java.jclass("java.lang.Runnable"), Runnable)
+        calls = []
+
+        class Job(java.dynamic_proxy(Runnable)):
+            def run(self):
+                calls.append("done")
+
+        Job().run()
+        self.assertEqual(calls, ["done"])
+        self.assertTrue(isolation_classifier.check(
+            "from java.lang import Runnable\n"
+            "from base_plugin import BasePlugin\n"
+            "class P(BasePlugin): pass")[0])
+
     def test_existing_standard_library_modules_are_supported(self):
         source = """
 import sys, io, ast, platform, errno, stat, shutil, argparse

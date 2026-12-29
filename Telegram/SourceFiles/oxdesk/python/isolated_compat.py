@@ -513,6 +513,8 @@ def _make_modules():
     alert = types.ModuleType("ui.alert")
     alert.AlertDialogBuilder = _AlertBuilder
     modules = isolated_ui.modules(input_modules())
+    # The same worker-only interface is available through direct imports and jclass.
+    modules["java.lang"].Runnable = isolated_ui.Runnable
     modules["urllib.request"] = _urllib_request_module()
     # The clock is local to the worker and exposes no host objects.
     class SystemClock:
