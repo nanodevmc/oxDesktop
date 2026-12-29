@@ -44,7 +44,7 @@ _MODULE_ATTRS = {
     )),
     "java": frozenset(("jclass", "dynamic_proxy", "jarray", "cast", "jint", "jlong",
                        "jbyte", "jfloat", "jdouble", "jboolean")),
-    "java.lang": frozenset(("Class", "String", "Boolean", "Integer", "Long", "Float")),
+    "java.lang": frozenset(("Class", "String", "Boolean", "Integer", "Long", "Float", "System")),
     "java.util": frozenset(("Locale", "ArrayList", "HashMap")),
     "gc": frozenset(("collect",)),
     "android.view": frozenset(("View", "ViewGroup", "Gravity")),
@@ -139,6 +139,7 @@ def check(source, meta=None, *, local_modules=(), require_plugin=True):
     class_loaders = set()
     android_utilities = set()
     system_clocks = set()
+    java_systems = set()
     locale_classes = {"LocaleController"}
     locale_factories = {"get_locale_controller"}
     locale_instances = set()
@@ -146,6 +147,9 @@ def check(source, meta=None, *, local_modules=(), require_plugin=True):
     controllers = set()
     controller_factories = {"get_messages_controller"}
     for node in ast.walk(tree):
+        if isinstance(node, ast.ImportFrom) and node.module == "java.lang":
+            java_systems.update(alias.asname or alias.name for alias in node.names
+                                if alias.name == "System")
         if isinstance(node, ast.ImportFrom) and node.module == "android.os":
             system_clocks.update(alias.asname or alias.name for alias in node.names
                                  if alias.name == "SystemClock")
@@ -208,6 +212,9 @@ def check(source, meta=None, *, local_modules=(), require_plugin=True):
                 elif allowed is not None and alias.name not in allowed:
                     reasons.append("%s.%s" % (module, alias.name))
         elif isinstance(node, ast.Attribute):
+            if (isinstance(node.value, ast.Name) and node.value.id in java_systems
+                    and node.attr not in ("identityHashCode", "currentTimeMillis", "nanoTime")):
+                reasons.append("java.lang.System." + node.attr)
             if (isinstance(node.value, ast.Attribute)
                     and isinstance(node.value.value, ast.Name)
                     and node.value.value.id == "urllib"

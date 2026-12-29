@@ -252,6 +252,26 @@ isolated_compat.unload()
                                     capture_output=True, text=True, timeout=15)
         self.assertEqual(result.returncode, 0, result.stderr)
 
+    def test_java_system_identity_is_local_to_worker(self):
+        import isolated_compat
+        modules = isolated_compat._make_modules()
+        system = modules["java.lang"].System
+        self.assertIs(modules["java"].jclass("java.lang.System"), system)
+        self.assertIs(modules["hook_utils"].find_class("java.lang.System"), system)
+        value = object()
+        self.assertEqual(system.identityHashCode(None), 0)
+        self.assertEqual(system.identityHashCode(value), system.identityHashCode(value))
+        self.assertEqual(system.identityHashCode(value), id(value) & 0x7fffffff)
+        with patch("time.time_ns", return_value=1234567890), \
+                patch("time.monotonic_ns", return_value=9999):
+            self.assertEqual(system.currentTimeMillis(), 1234)
+            self.assertEqual(system.nanoTime(), 9999)
+        prefix = ("from java.lang import System as S\n"
+                  "from base_plugin import BasePlugin\nclass P(BasePlugin): pass\n")
+        self.assertTrue(isolation_classifier.check(prefix + "S.identityHashCode(None)")[0])
+        self.assertFalse(isolation_classifier.check(prefix + "S.exit(0)")[0])
+        self.assertFalse(isolation_classifier.check(prefix + "S.getProperty('user.home')")[0])
+
     def test_array_list_worker_shim(self):
         import isolated_compat
         modules = isolated_compat._make_modules()
