@@ -126,6 +126,56 @@ class _ByHandleFileInformation(ctypes.Structure):
     )
 
 
+class _SecurityAttributes(ctypes.Structure):
+    _fields_ = (("nLength", wintypes.DWORD),
+                ("lpSecurityDescriptor", ctypes.c_void_p),
+                ("bInheritHandle", wintypes.BOOL))
+
+
+def _create_local_pipe(kernel32, advapi32, user_sid, parent_writes):
+    """Create a private local pipe with an inheritable child end only."""
+    descriptor = ctypes.c_void_p()
+    server = client = None
+    invalid_handle = wintypes.HANDLE(-1).value
+    try:
+        # CreatePipe uses the process default DACL, which can deny access on
+        # hardened Windows hosts. The child inherits an already-open handle.
+        sddl = "D:P(A;;GA;;;SY)(A;;GA;;;%s)" % user_sid
+        if not advapi32.ConvertStringSecurityDescriptorToSecurityDescriptorW(
+            sddl, 1, ctypes.byref(descriptor), None
+        ):
+            raise _win_error("ConvertStringSecurityDescriptorToSecurityDescriptorW(pipe)")
+        sa = _SecurityAttributes(ctypes.sizeof(_SecurityAttributes), descriptor, False)
+        name = r"\\.\pipe\oxdesktop-" + uuid.uuid4().hex
+        # FIRST_PIPE_INSTANCE prevents another process from pre-creating the
+        # endpoint. REJECT_REMOTE_CLIENTS confines it to the local machine.
+        access = (0x2 if parent_writes else 0x1) | 0x00080000
+        server = kernel32.CreateNamedPipeW(
+            name, access, 0x8, 1, 65536, 65536, 0, ctypes.byref(sa))
+        if server == invalid_handle:
+            server = None
+            raise _win_error("CreateNamedPipeW")
+        client = kernel32.CreateFileW(
+            name, 0x80000000 if parent_writes else 0x40000000,
+            0, None, 3, 0x80, None)
+        if client == invalid_handle:
+            client = None
+            raise _win_error("CreateFileW(pipe)")
+        if not kernel32.ConnectNamedPipe(server, None) and ctypes.get_last_error() != 535:
+            raise _win_error("ConnectNamedPipe")
+        if not kernel32.SetHandleInformation(client, 1, 1):
+            raise _win_error("SetHandleInformation(pipe)")
+        result = (wintypes.HANDLE(server), wintypes.HANDLE(client))
+        server = client = None
+        return result
+    finally:
+        for handle in (client, server):
+            if handle is not None:
+                kernel32.CloseHandle(handle)
+        if descriptor:
+            kernel32.LocalFree(descriptor)
+
+
 def _win_error(api):
     return WindowsIsolationUnavailable(
         "%s failed with Windows error %d" % (api, ctypes.get_last_error()))
@@ -156,6 +206,8 @@ def _apis():
         (kernel32, "InitializeProcThreadAttributeList"),
         (kernel32, "UpdateProcThreadAttribute"),
         (kernel32, "CreateProcessW"),
+        (kernel32, "CreateNamedPipeW"),
+        (kernel32, "ConnectNamedPipe"),
         (kernel32, "GetWindowsDirectoryW"),
         (kernel32, "GetSystemDirectoryW"),
         (kernel32, "GetFileInformationByHandle"),
@@ -192,10 +244,12 @@ def _apis():
     kernel32.UpdateProcThreadAttribute.restype = wintypes.BOOL
     kernel32.DeleteProcThreadAttributeList.argtypes = (ctypes.c_void_p,)
     kernel32.DeleteProcThreadAttributeList.restype = None
-    kernel32.CreatePipe.argtypes = (
-        ctypes.POINTER(wintypes.HANDLE), ctypes.POINTER(wintypes.HANDLE),
-        ctypes.c_void_p, wintypes.DWORD)
-    kernel32.CreatePipe.restype = wintypes.BOOL
+    kernel32.CreateNamedPipeW.argtypes = (
+        wintypes.LPCWSTR, wintypes.DWORD, wintypes.DWORD, wintypes.DWORD,
+        wintypes.DWORD, wintypes.DWORD, wintypes.DWORD, ctypes.c_void_p)
+    kernel32.CreateNamedPipeW.restype = wintypes.HANDLE
+    kernel32.ConnectNamedPipe.argtypes = (wintypes.HANDLE, ctypes.c_void_p)
+    kernel32.ConnectNamedPipe.restype = wintypes.BOOL
     kernel32.SetHandleInformation.argtypes = (
         wintypes.HANDLE, wintypes.DWORD, wintypes.DWORD)
     kernel32.SetHandleInformation.restype = wintypes.BOOL
@@ -806,22 +860,14 @@ def launch(app_exe, plugin_source):
 
         # Parent pipe ends are non-inheritable. Only child stdin/stdout/stderr
         # handles are admitted through PROC_THREAD_ATTRIBUTE_HANDLE_LIST.
-        class _SecurityAttributes(ctypes.Structure):
-            _fields_ = (("nLength", wintypes.DWORD), ("lpSecurityDescriptor", ctypes.c_void_p), ("bInheritHandle", wintypes.BOOL))
         sa = _SecurityAttributes(ctypes.sizeof(_SecurityAttributes), None, True)
-        child_stdin = wintypes.HANDLE()
-        parent_stdin = wintypes.HANDLE()
-        child_stdout = wintypes.HANDLE()
-        parent_stdout = wintypes.HANDLE()
-        if not kernel32.CreatePipe(ctypes.byref(child_stdin), ctypes.byref(parent_stdin), ctypes.byref(sa), 0):
-            raise _win_error("CreatePipe(stdin)")
+        user_sid = _current_user_sid_string(kernel32, advapi32)
+        parent_stdin, child_stdin = _create_local_pipe(
+            kernel32, advapi32, user_sid, parent_writes=True)
         pipe_handles.extend((child_stdin, parent_stdin))
-        if not kernel32.CreatePipe(ctypes.byref(parent_stdout), ctypes.byref(child_stdout), ctypes.byref(sa), 0):
-            raise _win_error("CreatePipe(stdout)")
+        parent_stdout, child_stdout = _create_local_pipe(
+            kernel32, advapi32, user_sid, parent_writes=False)
         pipe_handles.extend((child_stdout, parent_stdout))
-        for handle in (parent_stdin, parent_stdout):
-            if not kernel32.SetHandleInformation(handle, 1, 0):
-                raise _win_error("SetHandleInformation")
         null_handle = kernel32.CreateFileW(
             "NUL", 0x40000000, 3, ctypes.byref(sa), 3, 0x80, None)
         if null_handle == wintypes.HANDLE(-1).value:
