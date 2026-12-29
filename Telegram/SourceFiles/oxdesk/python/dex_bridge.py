@@ -159,6 +159,22 @@ class DexModule:
             allowed = ("Ljava/lang/String;->", "Ljava/lang/StringBuilder;->", "Ljava/lang/Boolean;->")
             registry.update({sig: fn for sig, fn in REGISTRY.items() if sig.startswith(allowed)})
             registry["Ljava/lang/Object;-><init>()V"] = lambda args, heap, trace: VOID
+            from dextrace.vm.android_stubs import ObjectRef
+            from dextrace.vm.signals import _ThrowSignal
+
+            def object_class(args, heap, trace):
+                if not args[0]:
+                    raise _ThrowSignal("Ljava/lang/NullPointerException;")
+                return ObjectRef(heap.allocate("Ljava/lang/Class;", heap.get_class(args[0])))
+
+            def class_name(args, heap, trace):
+                if not args[0]:
+                    raise _ThrowSignal("Ljava/lang/NullPointerException;")
+                value = _name(heap.get_value(args[0]))
+                return ObjectRef(heap.allocate("Ljava/lang/String;", value))
+
+            registry["Ljava/lang/Object;->getClass()Ljava/lang/Class;"] = object_class
+            registry["Ljava/lang/Class;->getName()Ljava/lang/String;"] = class_name
             register_collections(registry)
             register_json(registry)
             java = {}

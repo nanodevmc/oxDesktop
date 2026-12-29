@@ -134,6 +134,18 @@ class DexBridgeTests(unittest.TestCase):
         self.assertEqual(maximum([bits(0.0), bits(-0.0)], heap, []).value, bits(0.0))
         self.assertEqual(maximum([0x7FC00001, bits(2.0)], heap, []).value, 0x7FC00001)
 
+    def test_isolated_object_class_uses_vm_heap_only(self):
+        from dextrace.vm.signals import _ThrowSignal
+        module = dex_bridge.DexModule(fixture(), isolated=True)
+        heap, registry = module._vm._heap, module._vm._stub_registry
+        instance = heap.allocate("Lcom/example/Thing;")
+        get_class = registry["Ljava/lang/Object;->getClass()Ljava/lang/Class;"]
+        name = registry["Ljava/lang/Class;->getName()Ljava/lang/String;"]
+        cls = get_class([instance], heap, []).handle
+        self.assertEqual(heap.get_value(name([cls], heap, []).handle), "com.example.Thing")
+        with self.assertRaises(_ThrowSignal):
+            get_class([0], heap, [])
+
     def test_isolated_bytebuffer_bulk_operations_and_bounds(self):
         from isolated_dex import ByteBuffer
 
@@ -445,6 +457,34 @@ class DexBridgeTests(unittest.TestCase):
         self.assertEqual(remove([mapping, equal_key], heap, []).handle, value)
         self.assertEqual(remove([mapping, equal_key], heap, []).handle, 0)
         self.assertEqual(registry[owner + "size()I"]([mapping], heap, []).value, 0)
+
+    def test_isolated_message_digest_update_and_reset(self):
+        from dextrace.vm.signals import _ThrowSignal
+        module = dex_bridge.DexModule(fixture(), isolated=True)
+        heap, registry = module._vm._heap, module._vm._stub_registry
+        owner = "Ljava/security/MessageDigest;->"
+        name = heap.allocate("Ljava/lang/String;", "SHA-256")
+        digest = registry[owner + "getInstance(Ljava/lang/String;)Ljava/security/MessageDigest;"](
+            [name], heap, []).handle
+        payload = heap.allocate_array("[B", 3)
+        heap.get_array(payload)[:] = [97, 98, 99]
+        update = registry[owner + "update([B)V"]
+        finish = registry[owner + "digest()[B"]
+        update([digest, payload], heap, [])
+        actual = finish([digest], heap, []).handle
+        self.assertEqual(bytes(value & 255 for value in heap.get_array(actual)),
+                         hashlib.sha256(b"abc").digest())
+        empty = finish([digest], heap, []).handle
+        self.assertEqual(bytes(value & 255 for value in heap.get_array(empty)),
+                         hashlib.sha256(b"").digest())
+        update([digest, payload], heap, [])
+        combined = registry[owner + "digest([B)[B"]([digest, payload], heap, []).handle
+        self.assertEqual(bytes(value & 255 for value in heap.get_array(combined)),
+                         hashlib.sha256(b"abcabc").digest())
+        shake = heap.allocate("Ljava/lang/String;", "shake_128")
+        with self.assertRaises(_ThrowSignal):
+            registry[owner + "getInstance(Ljava/lang/String;)Ljava/security/MessageDigest;"](
+                [shake], heap, [])
 
     def test_graphics_bindings_and_float_values(self):
         from types import SimpleNamespace
