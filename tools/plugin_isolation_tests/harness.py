@@ -1,9 +1,8 @@
 """Runtime negative-access checks for the isolated plugin worker.
 
 Run only on a disposable CI runner against a packaged client build, never on a
-developer machine and never elevated. Each probe runs in its own worker; a
-probe fails the suite only if the worker reports that a forbidden action
-succeeded. A worker killed by the OS policy (seccomp, Job) counts as blocked.
+developer machine and never elevated. Each probe runs in its own worker.
+Missing results, failed cleanup and forbidden actions are all failures.
 
 Usage: python harness.py <app_dir> <extera_python_dir>
 """
@@ -63,7 +62,10 @@ def _last_exit():
         return "no process"
     process = processes[-1]
     try:
-        return "exit=%r" % process.wait(timeout=5)
+        code = process.poll()
+        if code is None:
+            code = process.wait(timeout=5)
+        return "exit=%r" % code
     except Exception as error:
         return "exit=? (%s)" % error
 
