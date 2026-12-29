@@ -487,6 +487,27 @@ def _make_modules():
         return SystemClock if name == "android.os.SystemClock" else lookup(name)
     modules["java"].jclass = find_class
     modules["hook_utils"].find_class = find_class
+    class LocaleController:
+        @staticmethod
+        def getInstance():
+            return LocaleController()
+
+        @staticmethod
+        def getCurrentLocale():
+            return modules["java.util"].Locale.getDefault()
+
+        @staticmethod
+        def getLanguageOverride():
+            return LocaleController.getCurrentLocale().getLanguage()
+
+    modules["org.telegram.messenger"].LocaleController = LocaleController
+    previous_find_class = modules["java"].jclass
+    def find_locale_class(name):
+        if name == "org.telegram.messenger.LocaleController":
+            return LocaleController
+        return previous_find_class(name)
+    modules["java"].jclass = find_locale_class
+    modules["hook_utils"].find_class = find_locale_class
     modules["org.telegram.messenger"].UserObject = _UserObject
     class AndroidUtilities:
         dp = staticmethod(isolated_ui.dp)
@@ -591,6 +612,7 @@ def _make_modules():
     client.get_user_config = lambda account=None: (
         UserConfig() if account is None else UserConfig.getInstance(account))
     client.get_selected_account = lambda: UserConfig.selectedAccount
+    client.get_locale_controller = lambda account=None: LocaleController.getInstance()
     class MessagesController(SavedTagsController):
         @classmethod
         def getClass(cls):

@@ -67,7 +67,7 @@ _MODULE_ATTRS = {
     "hook_utils": frozenset(("find_class", "get_private_field", "set_private_field",
                               "get_static_private_field", "set_static_private_field", "set_field")),
     "org.telegram.ui": frozenset(("ChatActivity", "LaunchActivity")),
-    "org.telegram.messenger": frozenset(("SendMessagesHelper", "MessagesController", "UserObject", "ApplicationLoader", "UserConfig", "AndroidUtilities")),
+    "org.telegram.messenger": frozenset(("SendMessagesHelper", "MessagesController", "UserObject", "ApplicationLoader", "UserConfig", "AndroidUtilities", "LocaleController")),
     "org.telegram.tgnet": frozenset(("TLRPC", "ConnectionsManager")),
     "org.telegram.ui.Components": frozenset((
         "ChatActivityEnterView", "EditTextBoldCursor", "EditTextEmoji",
@@ -80,7 +80,7 @@ _MODULE_ATTRS = {
         "get_last_fragment", "get_current_fragment",
         "show_info_bulletin", "show_error_bulletin", "list_dialogs",
         "get_public_user", "get_public_chat",
-        "get_message", "edit_message", "delete_message", "get_messages_controller",
+        "get_message", "edit_message", "delete_message", "get_messages_controller", "get_locale_controller",
     )),
 }
 
@@ -138,6 +138,9 @@ def check(source, meta=None, *, local_modules=(), require_plugin=True):
     class_loaders = set()
     android_utilities = set()
     system_clocks = set()
+    locale_classes = {"LocaleController"}
+    locale_factories = {"get_locale_controller"}
+    locale_instances = set()
     controller_classes = {"MessagesController"}
     controllers = set()
     controller_factories = {"get_messages_controller"}
@@ -146,9 +149,13 @@ def check(source, meta=None, *, local_modules=(), require_plugin=True):
             system_clocks.update(alias.asname or alias.name for alias in node.names
                                  if alias.name == "SystemClock")
         if isinstance(node, ast.ImportFrom) and node.module == "client_utils":
+            locale_factories.update(alias.asname or alias.name for alias in node.names
+                                    if alias.name == "get_locale_controller")
             controller_factories.update(alias.asname or alias.name for alias in node.names
                                         if alias.name == "get_messages_controller")
         if isinstance(node, ast.ImportFrom) and node.module == "org.telegram.messenger":
+            locale_classes.update(alias.asname or alias.name for alias in node.names
+                                  if alias.name == "LocaleController")
             controller_classes.update(alias.asname or alias.name for alias in node.names
                                       if alias.name == "MessagesController")
             android_utilities.update(alias.asname or alias.name for alias in node.names
@@ -165,6 +172,13 @@ def check(source, meta=None, *, local_modules=(), require_plugin=True):
                 class_factory = (isinstance(func, ast.Attribute) and func.attr == "getInstance"
                                  and isinstance(func.value, ast.Name)
                                  and func.value.id in controller_classes)
+                locale_direct = isinstance(func, ast.Name) and func.id in locale_factories
+                locale_class_factory = (isinstance(func, ast.Attribute) and func.attr == "getInstance"
+                                        and isinstance(func.value, ast.Name)
+                                        and func.value.id in locale_classes)
+                if locale_direct or locale_class_factory:
+                    targets = node.targets if isinstance(node, ast.Assign) else [node.target]
+                    locale_instances.update(target.id for target in targets if isinstance(target, ast.Name))
                 if direct or class_factory:
                     targets = node.targets if isinstance(node, ast.Assign) else [node.target]
                     controllers.update(target.id for target in targets if isinstance(target, ast.Name))
@@ -193,6 +207,19 @@ def check(source, meta=None, *, local_modules=(), require_plugin=True):
                 elif allowed is not None and alias.name not in allowed:
                     reasons.append("%s.%s" % (module, alias.name))
         elif isinstance(node, ast.Attribute):
+            locale_methods = ("getInstance", "getCurrentLocale", "getLanguageOverride")
+            if (isinstance(node.value, ast.Name)
+                    and node.value.id in locale_classes | locale_instances
+                    and node.attr not in locale_methods):
+                reasons.append("LocaleController." + node.attr)
+            if isinstance(node.value, ast.Call):
+                func = node.value.func
+                locale_direct = isinstance(func, ast.Name) and func.id in locale_factories
+                locale_factory = (isinstance(func, ast.Attribute) and func.attr == "getInstance"
+                                  and isinstance(func.value, ast.Name)
+                                  and func.value.id in locale_classes)
+                if (locale_direct or locale_factory) and node.attr not in locale_methods:
+                    reasons.append("LocaleController." + node.attr)
             if (isinstance(node.value, ast.Call)
                     and isinstance(node.value.func, ast.Attribute)
                     and node.value.func.attr == "getInstance"
