@@ -171,6 +171,23 @@ class JavaSdkTests(unittest.TestCase):
 
 
 class IsolationRoutingTests(unittest.TestCase):
+    def test_worker_http_requires_domain_permission(self):
+        import isolated_http_host
+
+        args = {"url": "https://example.org/path"}
+        with patch.object(isolated_http_host, "request") as request:
+            with patch.object(extera_host, "_oxd_check_net", None, create=True):
+                with self.assertRaises(PermissionError):
+                    extera_host._worker_http("plugin", "http.open", args)
+            with patch.object(extera_host, "_oxd_check_net", side_effect=PermissionError, create=True):
+                with self.assertRaises(PermissionError):
+                    extera_host._worker_http("plugin", "http.open", args)
+            request.assert_not_called()
+            with patch.object(extera_host, "_oxd_check_net", create=True) as check:
+                extera_host._worker_http("plugin", "http.open", args)
+            check.assert_called_once_with("plugin", "example.org")
+            request.assert_called_once_with("plugin", "http.open", args)
+
     def test_worker_callbacks_stop_when_worker_is_replaced(self):
         import threading
 

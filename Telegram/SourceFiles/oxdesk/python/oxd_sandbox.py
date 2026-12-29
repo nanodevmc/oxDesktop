@@ -876,4 +876,5 @@ def install(host, plugins_dir, settings_dir, files_dir, deps_dir, interactive=Tr
 
     host._oxd_consent_given = consent_given
     host._oxd_request_consent = request_consent
+    host._oxd_check_net = check_net
     return list_permissions, revoke, grant_file, text, plugin_in_stack
