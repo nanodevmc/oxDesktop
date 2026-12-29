@@ -1,6 +1,17 @@
 7.5.4.1 (24.12.2026)
 
 Ru:
+Идеи оформления и удобства:
+- Живой образец акцентного цвета в редакторе. [Пример редактора Nagram](https://github.com/NextAlone/Nagram-Qt/tree/main/Telegram/SourceFiles/window/themes)
+- Сброс порядка пунктов главного меню. Редактор oxDesktop сохранён. [Главное меню](https://github.com/nanodevmc/oxDesktop/blob/main/Telegram/SourceFiles/extera/extera_navigation.cpp)
+- Предпросмотр канала из контекстного меню и кнопка открытия канала. [Предпросмотр AstraGram](https://github.com/Kindness-Net/AstraGram-Desktop/blob/main/Telegram/SourceFiles/window/window_chat_preview.cpp)
+- Поиск и переключение тем форума из шапки темы. [Темы Telegram в oxDesktop](https://github.com/nanodevmc/oxDesktop/blob/main/Telegram/SourceFiles/data/data_forum.h)
+- Импорт настроек с выбором изменений. [Идея настроек Nagram](https://github.com/NextAlone/Nagram-Qt)
+- Локальные правила папок по названию, username и последнему сообщению. [AstraGram](https://github.com/Kindness-Net/AstraGram-Desktop) · [Nagram](https://github.com/NextAlone/Nagram-Qt)
+
+Предложения сообщества:
+- Перевод в панели чата, действия с сообщениями, шрифты и сохранение позиции медиа обсуждались в [предложении #44](https://github.com/nanodevmc/oxDesktop/issues/44).
+
 Сообщения и настройки:
 - Настройки сообщений разделены на компактные подразделы. Поиск по настройкам находит пункты внутри них.
 - Добавлена кнопка перевода в панели чата. Ручной перевод доступен и для языков, исключённых из автоматических предложений.
@@ -49,6 +60,17 @@ Ru:
 - Улучшены навигация с клавиатуры и читаемость документации. ([Документация](https://github.com/nanodevmc/oxDesktop/tree/main/docs))
 
 En:
+Design and usability:
+- Live accent color sample in the editor. [Nagram theme editor reference](https://github.com/NextAlone/Nagram-Qt/tree/main/Telegram/SourceFiles/window/themes)
+- Reset the order of main menu items. [oxDesktop menu editor](https://github.com/nanodevmc/oxDesktop/blob/main/Telegram/SourceFiles/extera/extera_navigation.cpp)
+- Preview channels from the context menu and open the channel from the preview. [AstraGram preview](https://github.com/Kindness-Net/AstraGram-Desktop/blob/main/Telegram/SourceFiles/window/window_chat_preview.cpp)
+- Search and switch forum topics from the topic header. [oxDesktop forum code](https://github.com/nanodevmc/oxDesktop/blob/main/Telegram/SourceFiles/data/data_forum.h)
+- Review and select changes when importing settings. [Nagram inspiration](https://github.com/NextAlone/Nagram-Qt)
+- Local folder rules matching names, usernames and the latest message. [AstraGram](https://github.com/Kindness-Net/AstraGram-Desktop) · [Nagram](https://github.com/NextAlone/Nagram-Qt)
+
+Community suggestions:
+- Chat toolbar translation, message actions, fonts and media playback position were discussed in [feature request #44](https://github.com/nanodevmc/oxDesktop/issues/44).
+
 Messages and settings:
 - Message settings are organized into compact subsections. Settings search also finds items inside them.
 - Added a chat toolbar translation button. Manual translation also works for languages excluded from automatic suggestions.
