@@ -891,6 +891,18 @@ def _worker_toast(plugin_id, text):
     _extera.toast("%s: %s" % (name, text))
 
 
+def _worker_http(plugin_id, capability, args):
+    import isolated_http_host
+    if capability == "http.open":
+        from urllib.parse import urlsplit
+        hostname = urlsplit(args["url"]).hostname
+        check = getattr(sys.modules[__name__], "_oxd_check_net", None)
+        if not hostname or check is None:
+            raise PermissionError("Network permission confirmation is unavailable")
+        check(plugin_id, hostname)
+    return isolated_http_host.request(plugin_id, capability, args)
+
+
 def _worker_tags(plugin_id, capability, args):
     record = _records.get(plugin_id)
     if record is None or record.worker_mode != "compat":
@@ -1139,7 +1151,7 @@ def _activate_isolated_worker(record, mode="v1"):
                     ui_callback=guarded(ui_session.request),
                     tags_callback=guarded(_worker_tags),
                     files_callback=guarded(isolated_file_host.request),
-                    http_callback=guarded(isolated_http_host.request),
+                    http_callback=guarded(_worker_http),
                     server_callback=guarded(isolated_http_server_host.request),
                     dialogs_callback=guarded(dialogs),
                     peers_callback=guarded(peers),
