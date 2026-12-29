@@ -983,3 +983,9 @@
 "lng_oxd_plugin_state_start_failed" = "Error de inicio";
 
 "lng_oxd_ai_list_models" = "Listar modelos";
+
+"lng_oxd_msg_send" = "Envío";
+"lng_oxd_msg_replies" = "Respuestas";
+"lng_oxd_msg_view" = "Aspecto";
+"lng_oxd_msg_actions" = "Acciones";
+"lng_oxd_msg_other" = "Otros";
