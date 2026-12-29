@@ -18,6 +18,26 @@ _LIMIT = 24000
 _LOOPBACK_NAMES = frozenset(("localhost", "127.0.0.1", "::1"))
 
 
+class _BoundedHeaderReader:
+    """Apply the request limit while the standard HTTP parser reads."""
+
+    def __init__(self, source, limit):
+        self.source = source
+        self.remaining = limit
+
+    def readline(self, size=-1):
+        if self.remaining <= 0:
+            raise ValueError("HTTP headers exceed limit")
+        limit = self.remaining + 1
+        if size >= 0:
+            limit = min(limit, size)
+        data = self.source.readline(limit)
+        self.remaining -= len(data)
+        if self.remaining < 0:
+            raise ValueError("HTTP headers exceed limit")
+        return data
+
+
 def _loopback_host(value):
     """True if a Host header or Origin names this machine (any port)."""
     value = (value or "").strip().lower()
@@ -38,7 +58,8 @@ class _Handler(socketserver.StreamRequestHandler):
             line = self.rfile.readline(_LIMIT + 1)
             if not line or len(line) > _LIMIT:
                 return
-            headers = http.client.parse_headers(self.rfile)
+            headers = http.client.parse_headers(
+                _BoundedHeaderReader(self.rfile, _LIMIT - len(line)))
             if headers.get("Transfer-Encoding"):
                 return
             # DNS rebinding / cross-site requests from a browser: a page on
