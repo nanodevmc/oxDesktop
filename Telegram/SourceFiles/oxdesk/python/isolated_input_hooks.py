@@ -312,6 +312,24 @@ class _JavaLocale:
         return "_".join(part for part in (self.language, self.country) if part)
 
 
+class _JavaSystem:
+    """The local worker's clocks and object identities."""
+
+    @staticmethod
+    def identityHashCode(value):
+        return 0 if value is None else id(value) & 0x7FFFFFFF
+
+    @staticmethod
+    def currentTimeMillis():
+        import time
+        return time.time_ns() // 1_000_000
+
+    @staticmethod
+    def nanoTime():
+        import time
+        return time.monotonic_ns()
+
+
 class _JavaArrayList(list):
     """In-worker representation of the common Java ArrayList operations."""
 
@@ -448,6 +466,8 @@ def modules():
     from saved_tags import ReactionsLayoutInBubble
 
     def find_class(name):
+        if name == "java.lang.System":
+            return _JavaSystem
         if name == "java.util.ArrayList":
             return _JavaArrayList
         if name == "java.util.HashMap":
@@ -473,6 +493,7 @@ def modules():
     result["java.lang"].Float = _JavaFloat
     result["java.lang"].Boolean = _JavaBoolean
     result["java.lang"].Class = _JavaClass
+    result["java.lang"].System = _JavaSystem
     result["java.util"].Locale = _JavaLocale
     result["java.util"].ArrayList = _JavaArrayList
     result["java.util"].HashMap = _JavaHashMap
