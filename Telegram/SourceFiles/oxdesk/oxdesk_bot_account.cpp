@@ -888,7 +888,7 @@ void RefreshDialogs(not_null<Main::Session*> session, Fn<void()> done) {
 } // namespace
 
 bool Is(not_null<const Main::Session*> session) {
-	return session->user()->isBot();
+	return session->isBot();
 }
 
 void Track(not_null<Main::Session*> session) {
