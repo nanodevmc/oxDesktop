@@ -46,14 +46,15 @@ def main() -> int:
             continue
         status(head, 'pending', 'Checking translations')
         try:
-            command('git', 'fetch', '--no-tags', '--depth=1', 'origin', base)
-            command('git', 'fetch', '--no-tags', '--depth=1', 'origin',
+            command('git', 'fetch', '--no-tags', 'origin', base)
+            command('git', 'fetch', '--no-tags', 'origin',
                 f'refs/pull/{number}/head')
             if command('git', 'rev-parse', 'FETCH_HEAD') != head:
                 raise ValueError('Pull request changed during the check')
-            result = subprocess.run([
-                sys.executable, '-B', 'tools/check_crowdin_pr.py', base, head,
-            ])
+            args = [sys.executable, '-B', 'tools/check_crowdin_pr.py', base, head]
+            if pull['head']['ref'] == 'l10n_main':
+                args.append('--require-source-sync')
+            result = subprocess.run(args)
             state = 'success' if result.returncode == 0 else 'failure'
             failed |= result.returncode != 0
             status(head, state, description)
