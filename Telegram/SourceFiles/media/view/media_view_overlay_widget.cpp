@@ -4941,6 +4941,18 @@ void OverlayWidget::show(OpenRequest request) {
 	const auto contextTopicRootId = request.topicRootId();
 	const auto contextMonoforumPeerId = request.monoforumPeerId();
 	const auto startTime = request.startTime();
+	const auto session = photo
+		? &photo->session()
+		: document
+		? &document->session()
+		: story
+		? &story->session()
+		: call
+		? &call->session()
+		: nullptr;
+	if (session && session->updates().simRestricted()) {
+		return;
+	}
 	_drawButtonEnabled = request.showDrawButton();
 	if (!request.continueStreaming() && !startTime && !_reShow) {
 		if (_message && (_message == contextItem)) {

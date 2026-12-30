@@ -127,11 +127,13 @@ public:
 		return {};
 	}
 
+	[[nodiscard]] bool roundVideoActive(not_null<HistoryItem*> item) const;
 	[[nodiscard]] Streaming::Instance *roundVideoStreamed(
 		HistoryItem *item) const;
 	[[nodiscard]] View::PlaybackProgress *roundVideoPlayback(
 		HistoryItem *item) const;
 
+	[[nodiscard]] rpl::producer<float64> roundVideoProgress() const;
 	[[nodiscard]] Streaming::Instance *roundVideoPreview(
 		not_null<DocumentData*> document) const;
 
@@ -371,6 +373,7 @@ private:
 	bool _roundPlaying = false;
 	AudioLoopRegion _loopRegion;
 
+	rpl::event_stream<float64> _roundVideoProgress;
 	rpl::event_stream<Switch> _switchToNext;
 	rpl::event_stream<AudioMsgId::Type> _tracksFinished;
 	rpl::event_stream<AudioMsgId::Type> _trackChanged;

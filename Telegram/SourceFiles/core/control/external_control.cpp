@@ -5,14 +5,20 @@ the official desktop application for the Telegram messaging service.
 For license and copyright information please follow this link:
 https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
-#include "core/external_control.h"
+#include "core/control/external_control.h"
 
 #include "base/random.h"
+#include "base/timer.h"
 #include "boxes/connection_box.h"
 #include "boxes/stacked_box_actions.h"
+#include "core/control/folders_control.h"
 #include "core/application.h"
 #include "core/core_settings.h"
+#include "core/update_checker.h"
+#include "main/main_account.h"
 #include "main/main_domain.h"
+#include "mtproto/facade.h"
+#include "mtproto/proxy_check.h"
 #include "storage/localstorage.h"
 #include "storage/storage_domain.h"
 #include "ui/layers/generic_box.h"
@@ -20,27 +26,37 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/toast/toast.h"
 #include "ui/widgets/buttons.h"
 #include "ui/widgets/labels.h"
+#include "ui/qt_object_factory.h"
 #include "ui/vertical_list.h"
 #include "window/themes/window_theme.h"
+#include "window/notifications_manager.h"
 #include "window/window_controller.h"
 
 #include "styles/style_boxes.h"
 #include "styles/style_layers.h"
 #include "styles/style_widgets.h"
 
-#include <QtWidgets/QApplication>
-#include <QtWidgets/QWidget>
 #include <QtCore/QFileInfo>
 #include <QtCore/QJsonArray>
 #include <QtCore/QJsonDocument>
 #include <QtCore/QJsonObject>
+#include <QtWidgets/QApplication>
+#include <QtWidgets/QWidget>
 
 namespace Core {
+
+bool HasThemeExtension(const QString &path) {
+	return path.endsWith(u".tdesktop-theme"_q, Qt::CaseInsensitive)
+		|| path.endsWith(u".tdesktop-palette"_q, Qt::CaseInsensitive);
+}
+
 namespace {
 
+constexpr auto kParallelChecks = 4;
+constexpr auto kProbeTimeout = crl::time(5000);
+constexpr auto kWebProbeTimeout = crl::time(12000);
 constexpr auto kAutomationKey = std::string_view("automation.enabled");
 constexpr auto kUndoDuration = crl::time(8000);
-constexpr auto kThemeFileSizeLimit = 5 * 1024 * 1024;
 
 struct WindowEntry {
 	not_null<Window::Controller*> controller;
@@ -118,10 +134,11 @@ void RequestEnableAutomation() {
 			box,
 			u"An external program is trying to control "
 			u"Telegram Desktop over the local socket — read open "
-			u"windows and activate them, change the proxy, the theme "
-			u"and lock the app.\n\nEnable local "
-			u"automation? While it is on, anything running under your "
-			u"user account can control the app."_q,
+			u"windows and activate them, change the proxy and theme, "
+			u"turn notifications on or off, lock the app, read chat IDs "
+			u"and edit synced chat folders.\n\n"
+			u"Enable local automation? While it is on, anything running "
+			u"under your user account can control the app."_q,
 			[=] {
 				box->closeBox();
 				if (!Core::App().passcodeLocked()) {
@@ -306,19 +323,260 @@ void ShowUndoToast(const QString &text, Fn<void()> undo) {
 	return proxy ? proxies.indexInList(proxy) : -1;
 }
 
+using CheckState = MTP::ProxyCheckResult::State;
+
+[[nodiscard]] QJsonValue Availability(CheckState state) {
+	return (state == CheckState::NotTested)
+		? QJsonValue(QJsonValue::Null)
+		: QJsonValue(state == CheckState::Available);
+}
+
+[[nodiscard]] QJsonObject ProxyRow(
+		int index,
+		const MTP::ProxyData &proxy,
+		const MTP::ProxyCheckResult *check = nullptr) {
+	auto object = QJsonObject();
+	object.insert(u"id"_q, index);
+	object.insert(u"type"_q, ProxyTypeName(proxy.type));
+	object.insert(u"host"_q, ProxyAddress(proxy));
+	object.insert(u"port"_q, int(proxy.port));
+	const auto selected = (proxy == App().settings().proxy().selected());
+	object.insert(u"selected"_q, selected);
+	if (check) {
+		object.insert(u"available"_q, Availability(check->state));
+		if (check->state == CheckState::Available) {
+			object.insert(u"ping_ms"_q, check->ping);
+		}
+	}
+	return object;
+}
+
+[[nodiscard]] QByteArray ProxyCheckResponse(
+		std::optional<int> index,
+		const std::vector<MTP::ProxyData> &proxies,
+		const std::vector<MTP::ProxyCheckResult> &results) {
+	if (results.empty() || !IsAppLaunched() || !AutomationEnabled()) {
+		return Error(u"proxy check cancelled"_q);
+	}
+	const auto &list = App().settings().proxy().list();
+	const auto changed = index
+		? (*index >= int(list.size()) || list[*index] != proxies.front())
+		: (list != proxies);
+	if (changed) {
+		return Error(u"proxy list changed"_q);
+	}
+	auto result = QJsonObject();
+	if (index) {
+		result = ProxyRow(*index, proxies.front(), &results.front());
+	} else {
+		auto rows = QJsonArray();
+		auto state = CheckState::Available;
+		for (auto i = 0; i != int(results.size()); ++i) {
+			rows.append(ProxyRow(i, proxies[i], &results[i]));
+			if (results[i].state == CheckState::Unavailable
+				|| state == CheckState::Available) {
+				state = results[i].state;
+			}
+		}
+		result.insert(u"available"_q, Availability(state));
+		result.insert(u"proxies"_q, rows);
+	}
+	result.insert(u"ok"_q, true);
+	return Pack(result);
+}
+
+class ProxyChecks final : public QObject {
+public:
+	ProxyChecks(
+		not_null<QObject*> context,
+		std::optional<int> index,
+		Fn<void(QByteArray)> reply);
+
+private:
+	void startNext(rpl::lifetime &slot);
+	void finish();
+
+	const std::optional<int> _index;
+	Fn<void(QByteArray)> _reply;
+	const not_null<MTP::Instance*> _mtp = &App().domain().active().mtp();
+	const bool _tryIPv6 = App().settings().proxy().tryIPv6();
+	std::vector<MTP::ProxyData> _proxies;
+	std::vector<MTP::ProxyCheckResult> _results;
+	std::array<rpl::lifetime, kParallelChecks> _active;
+	base::Timer _deadline{ [=] { finish(); } };
+	int _next = 0;
+	int _finished = 0;
+
+};
+
+ProxyChecks::ProxyChecks(
+	not_null<QObject*> context,
+	std::optional<int> index,
+	Fn<void(QByteArray)> reply)
+: QObject(context)
+, _index(index)
+, _reply(std::move(reply)) {
+	const auto &list = App().settings().proxy().list();
+	_proxies = index ? std::vector{ list[*index] } : list;
+	_results.resize(_proxies.size());
+	connect(
+		_mtp,
+		&QObject::destroyed,
+		this,
+		[=] {
+			_results.clear();
+			finish();
+		});
+	_deadline.callOnce(kProxyCheckDeadline);
+	for (auto &slot : _active) {
+		startNext(slot);
+	}
+}
+
+void ProxyChecks::startNext(rpl::lifetime &slot) {
+	if (_next == int(_proxies.size())) {
+		return;
+	}
+	const auto index = _next++;
+	slot = MTP::StartProxyCheck(
+		_mtp,
+		_proxies[index],
+		_tryIPv6,
+		[=, &slot](MTP::ProxyCheckResult result) {
+			_results[index] = result;
+			if (++_finished == int(_results.size())) {
+				finish();
+			} else {
+				startNext(slot);
+			}
+		},
+		(_proxies[index].type == MTP::ProxyData::Type::Web)
+			? kWebProbeTimeout
+			: kProbeTimeout);
+}
+
+void ProxyChecks::finish() {
+	if (auto reply = base::take(_reply)) {
+		for (auto &slot : _active) {
+			slot.destroy();
+		}
+		deleteLater();
+		reply(ProxyCheckResponse(_index, _proxies, _results));
+	}
+}
+
+[[nodiscard]] QByteArray HandleProxyCheck(
+		const QString &argument,
+		not_null<QObject*> context,
+		Fn<void(QByteArray)> reply) {
+	static auto running = QPointer<ProxyChecks>();
+	if (!reply) {
+		return Error(u"send proxy checks separately"_q);
+	} else if (running) {
+		return Error(u"proxy check already running"_q);
+	} else if (!App().domain().started()) {
+		return Error(u"account is not ready"_q);
+	}
+	const auto &proxies = App().settings().proxy();
+	auto index = std::optional<int>();
+	if (proxies.list().empty()) {
+		return Error(u"no proxies configured"_q);
+	} else if (argument.isEmpty()) {
+		index = proxies.indexInList(proxies.selected());
+		if (*index < 0) {
+			return Error(u"no proxy selected"_q);
+		}
+	} else if (argument != u"all"_q) {
+		const auto id = argument.toInt();
+		if (id < 0
+			|| id >= int(proxies.list().size())
+			|| QString::number(id) != argument) {
+			return Error(u"no such proxy"_q);
+		}
+		index = id;
+	}
+	running = Ui::CreateChild<ProxyChecks>(context, index, std::move(reply));
+	return {};
+}
+
+[[nodiscard]] QByteArray HandleNotifications(std::optional<bool> enabled) {
+	if (App().passcodeLocked()) {
+		return Error(u"application is locked"_q);
+	}
+	const auto &settings = App().settings();
+	const auto changed = enabled
+		&& App().notifications().setEnabled(*enabled);
+	auto object = QJsonObject();
+	object.insert(u"ok"_q, true);
+	object.insert(u"enabled"_q, settings.desktopNotify());
+	object.insert(u"sound"_q, settings.soundNotify());
+	object.insert(u"flash"_q, settings.flashBounceNotify());
+	object.insert(u"changed"_q, changed);
+	return Pack(object);
+}
+
+[[nodiscard]] QByteArray HandleUpdateCheck(
+		not_null<QObject*> context,
+		Fn<void(QByteArray)> reply) {
+	using Phase = UpdateChecker::Phase;
+	if (!reply) {
+		return Error(u"send update checks separately"_q);
+	} else if (App().passcodeLocked()) {
+		return Error(u"application is locked"_q);
+	} else if (UpdaterDisabled()) {
+		return Error(u"disabled"_q);
+	}
+	auto checker = UpdateChecker();
+	if (!checker.checkNow(UpdateChecker::Origin::External)) {
+		return Error(u"disabled"_q);
+	}
+	const auto lifetime = Ui::CreateChild<rpl::lifetime>(context.get());
+	checker.statusValue(
+	) | rpl::filter([](const UpdateChecker::Status &status) {
+		return status.phase != Phase::Checking;
+	}) | rpl::take(1) | rpl::on_next([=](const auto &status) {
+		const auto phase = status.phase;
+		const auto state = (phase == Phase::Ready)
+			? u"ready"_q
+			: (phase == Phase::Latest)
+			? u"up-to-date"_q
+			: (phase == Phase::Loading || phase == Phase::Unpacking)
+			? u"downloading"_q
+			: QString();
+		reply(state.isEmpty()
+			? Error(u"failed"_q)
+			: Pack({ { u"ok"_q, true }, { u"state"_q, state } }));
+	}, *lifetime);
+	return {};
+}
+
+[[nodiscard]] QByteArray HandleProxyStatus() {
+	if (!App().domain().started()) {
+		return Error(u"account is not ready"_q);
+	}
+	const auto state = App().domain().active().mtp().dcstate();
+	const auto connected = (state == MTP::ConnectedState);
+	const auto &proxies = App().settings().proxy();
+	const auto name = connected
+		? u"connected"_q
+		: (state == MTP::ConnectingState)
+		? u"connecting"_q
+		: (state < 0)
+		? u"waiting"_q
+		: u"disconnected"_q;
+	auto result = QJsonObject();
+	result.insert(u"ok"_q, true);
+	result.insert(u"connected"_q, connected);
+	result.insert(u"state"_q, name);
+	result.insert(u"mode"_q, ProxyModeName(proxies.settings()));
+	return Pack(result);
+}
+
 [[nodiscard]] QByteArray HandleProxyList() {
 	const auto &proxies = App().settings().proxy();
-	const auto selected = proxies.selected();
 	auto list = QJsonArray();
-	auto index = 0;
-	for (const auto &proxy : proxies.list()) {
-		auto object = QJsonObject();
-		object.insert(u"id"_q, index++);
-		object.insert(u"type"_q, ProxyTypeName(proxy.type));
-		object.insert(u"host"_q, ProxyAddress(proxy));
-		object.insert(u"port"_q, int(proxy.port));
-		object.insert(u"selected"_q, (proxy == selected));
-		list.append(object);
+	for (auto i = 0; i != int(proxies.list().size()); ++i) {
+		list.append(ProxyRow(i, proxies.list()[i]));
 	}
 	auto object = QJsonObject();
 	object.insert(u"ok"_q, true);
@@ -438,11 +696,17 @@ void ShowUndoToast(const QString &text, Fn<void()> undo) {
 	return HandleProxySelect(proxies.list()[(current + 1) % count]);
 }
 
-[[nodiscard]] QByteArray HandleProxyToggle() {
+[[nodiscard]] QByteArray HandleProxyMode(MTP::ProxyData::Settings mode) {
+	using Settings = MTP::ProxyData::Settings;
 	auto &proxies = App().settings().proxy();
 	const auto wasSelected = proxies.selected();
 	const auto wasSettings = proxies.settings();
-	if (!proxies.isEnabled()) {
+	if (wasSettings == mode) {
+		auto result = QJsonObject();
+		result.insert(u"ok"_q, true);
+		result.insert(u"enabled"_q, proxies.isEnabled());
+		return Pack(result);
+	} else if (mode == Settings::Enabled) {
 		if (!wasSelected && proxies.list().empty()) {
 			return Error(u"no proxies configured"_q);
 		}
@@ -450,9 +714,12 @@ void ShowUndoToast(const QString &text, Fn<void()> undo) {
 			? wasSelected
 			: proxies.list().back());
 	}
-	App().setCurrentProxy(wasSelected, MTP::ProxyData::Settings::Disabled);
+	App().setCurrentProxy(wasSelected, mode);
 	Local::writeSettings();
-	ShowUndoToast(u"Proxy disabled."_q, [=] {
+	const auto text = (mode == Settings::System)
+		? u"Using system proxy settings."_q
+		: u"Proxy disabled."_q;
+	ShowUndoToast(text, [=] {
 		App().setCurrentProxy(wasSelected, wasSettings);
 		Local::writeSettings();
 	});
@@ -498,6 +765,9 @@ void RestoreTheme(const Window::Theme::Object &object) {
 
 [[nodiscard]] QByteArray HandleTheme() {
 	using namespace Window::Theme;
+	if (App().passcodeLocked()) {
+		return Error(u"application is locked"_q);
+	}
 	const auto &current = Background()->themeObject();
 	auto object = QJsonObject();
 	object.insert(u"ok"_q, true);
@@ -530,8 +800,7 @@ void RestoreTheme(const Window::Theme::Object &object) {
 		|| ranges::any_of(path, [](QChar ch) { return ch.unicode() < 0x20; });
 	if (broken) {
 		return Error(u"theme path must be base64 of a UTF-8 path"_q);
-	} else if (!path.endsWith(u".tdesktop-theme"_q, Qt::CaseInsensitive)
-		&& !path.endsWith(u".tdesktop-palette"_q, Qt::CaseInsensitive)) {
+	} else if (!HasThemeExtension(path)) {
 		return Error(u"theme file name must end with "
 			u".tdesktop-theme or .tdesktop-palette"_q);
 	}
@@ -587,7 +856,10 @@ void RestoreTheme(const Window::Theme::Object &object) {
 
 } // namespace
 
-QByteArray HandleExternalControl(const QString &command) {
+QByteArray HandleExternalControl(
+		const QString &command,
+		not_null<QObject*> context,
+		Fn<void(QByteArray)> reply) {
 	if (!IsAppLaunched()) {
 		return Error(u"application is not launched"_q);
 	} else if (!AutomationEnabled()) {
@@ -615,8 +887,25 @@ QByteArray HandleExternalControl(const QString &command) {
 		return HandleCycle();
 	} else if (command == u"lock"_q) {
 		return HandleLock();
+	} else if (command.startsWith(u"folder"_q)) {
+		return HandleFoldersControl(command, context, std::move(reply));
+	} else if (command == u"notifications"_q) {
+		return HandleNotifications(std::nullopt);
+	} else if (command == u"notifications-toggle"_q) {
+		return HandleNotifications(!App().settings().desktopNotify());
+	} else if (command == u"notifications-enable"_q) {
+		return HandleNotifications(true);
+	} else if (command == u"notifications-disable"_q) {
+		return HandleNotifications(false);
+	} else if (command == u"update-check"_q) {
+		return HandleUpdateCheck(context, std::move(reply));
 	} else if (command == u"proxies"_q) {
 		return HandleProxyList();
+	} else if (command == u"proxy-status"_q) {
+		return HandleProxyStatus();
+	} else if (command == u"proxy-check"_q
+			|| command.startsWith(u"proxy-check:"_q)) {
+		return HandleProxyCheck(command.mid(12), context, std::move(reply));
 	} else if (command.startsWith(u"proxy-add:"_q)) {
 		return HandleProxyAdd(command.mid(10));
 	} else if (command.startsWith(u"proxy-remove:"_q)) {
@@ -626,7 +915,15 @@ QByteArray HandleExternalControl(const QString &command) {
 	} else if (command == u"proxy-next"_q) {
 		return HandleProxyNext();
 	} else if (command == u"proxy-toggle"_q) {
-		return HandleProxyToggle();
+		return HandleProxyMode(App().settings().proxy().isEnabled()
+			? MTP::ProxyData::Settings::Disabled
+			: MTP::ProxyData::Settings::Enabled);
+	} else if (command == u"proxy-enable"_q) {
+		return HandleProxyMode(MTP::ProxyData::Settings::Enabled);
+	} else if (command == u"proxy-disable"_q) {
+		return HandleProxyMode(MTP::ProxyData::Settings::Disabled);
+	} else if (command == u"proxy-system"_q) {
+		return HandleProxyMode(MTP::ProxyData::Settings::System);
 	} else if (command == u"theme"_q) {
 		return HandleTheme();
 	} else if (command.startsWith(u"theme-apply:"_q)) {

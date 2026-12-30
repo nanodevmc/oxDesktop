@@ -101,7 +101,7 @@ struct ViewButton::Inner {
 	void toggleRipple(bool pressed, int height);
 
 	const Kind kind;
-	const style::margins &margins;
+	not_null<const style::margins*> margins;
 	const ClickHandlerPtr link;
 	const Fn<void()> updateCallback;
 	Data::Media *media = nullptr;
@@ -124,7 +124,7 @@ ViewButton::Inner::Inner(
 	uint8 colorIndex,
 	Fn<void()> updateCallback)
 : kind(Kind::Giveaway)
-, margins(st::historyViewButtonMargins)
+, margins(&st::historyViewButtonMargins)
 , link(MakeMediaButtonClickHandler(media))
 , updateCallback(std::move(updateCallback))
 , media(media)
@@ -138,7 +138,7 @@ ViewButton::Inner::Inner(
 	uint8 colorIndex,
 	Fn<void()> updateCallback)
 : kind(Kind::RichMessage)
-, margins(st::historyViewButtonMargins)
+, margins(&st::historyViewButtonMargins)
 , link(MakeRichMessageButtonClickHandler(itemId))
 , updateCallback(std::move(updateCallback))
 , itemId(itemId)
@@ -154,7 +154,7 @@ void ViewButton::Inner::createRipple(int height) {
 	ripple = std::make_unique<Ui::RippleAnimation>(
 		st::defaultRippleAnimation,
 		Ui::RippleAnimation::RoundRectMask(
-			QSize(lastWidth, height - margins.top() - margins.bottom()),
+			QSize(lastWidth, height - margins->top() - margins->bottom()),
 			radius),
 		updateCallback);
 }
@@ -210,9 +210,15 @@ void ViewButton::resized() const {
 int ViewButton::height() const {
 	return (_inner->kind == Kind::RichMessage)
 		? (st::historyPageButtonHeight
-			+ _inner->margins.top()
-			+ _inner->margins.bottom())
+			+ _inner->margins->top()
+			+ _inner->margins->bottom())
 		: st::historyViewButtonHeight;
+}
+
+void ViewButton::setFlat(bool flat) {
+	_inner->margins = flat
+		? &st::historyViewButtonFlatMargins
+		: &st::historyViewButtonMargins;
 }
 
 bool ViewButton::belowMessageInfo() const {
@@ -347,7 +353,7 @@ QRect ViewButton::countRect(const QRect &r) const {
 		r.left(),
 		r.top() + r.height() - height(),
 		r.width(),
-		height()) - _inner->margins;
+		height()) - *_inner->margins;
 }
 
 } // namespace HistoryView

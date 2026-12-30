@@ -82,13 +82,6 @@ ENV CCACHE_MAXSIZE=20G
 ENV CMAKE_GENERATOR=Ninja
 ENV CMAKE_BUILD_TYPE=None
 ENV CMAKE_BUILD_PARALLEL_LEVEL='{{ JOBS }}'
-ENV CARGO_BUILD_JOBS='{{ JOBS or "default" }}'
-ENV CARGO_PROFILE_RELEASE_DEBUG='{% if DEBUG %}full{% else %}none{% endif %}'
-ENV CARGO_PROFILE_RELEASE_OPT_LEVEL='{% if MINSIZE %}z{% else %}3{% endif %}'
-ENV CARGO_PROFILE_RELEASE_LTO='{% if LTO %}thin{% else %}off{% endif %}'
-ENV CARGO_PROFILE_RELEASE_CODEGEN_UNITS=1
-ENV CARGO_PROFILE_RELEASE_PANIC=unwind
-ENV RUSTFLAGS='{% if DEBUG %}-Cllvm-args=-dwarf64{% endif %}'
 
 ENV CARGO_BUILD_JOBS='{{ JOBS or "default" }}'
 ENV CARGO_PROFILE_RELEASE_DEBUG='{% if DEBUG %}full{% else %}none{% endif %}'
@@ -202,8 +195,7 @@ RUN <<EOF
 git init patches
 cd patches
 git remote add origin https://github.com/desktop-app/patches.git
-# Keep the Docker patch set aligned with the repository's ThirdParty/patches gitlink.
-git fetch --depth=1 origin 76c76d462a1942d6fc82d7c41ead032b2719890e
+git fetch --depth=1 origin 0d3c64f3fc7703e7f54379b178bf8568ba6dda77
 git reset --hard FETCH_HEAD
 rm -rf .git
 EOF
@@ -659,7 +651,7 @@ RUN --mount=type=cache,target=/var/cache/ccache <<EOF
 git init FFmpeg
 cd FFmpeg
 git remote add origin https://github.com/FFmpeg/FFmpeg.git
-git fetch --depth=1 origin b591b1fc0f69af869a2462963b96ef8aeeb456b6
+git fetch --depth=1 origin ffe6cbcbb34c2e352d18ca16b998e4887354a418
 git reset --hard FETCH_HEAD
 find ../patches/ffmpeg -type f -name '*.patch' -print0 | sort -z | xargs -r0 git apply
 ./configure \
@@ -922,9 +914,9 @@ git clone -b v$QT --depth=1 https://github.com/qt/qt5.git
 cd qt5
 git submodule update --init --recursive --depth=1 \
 	qtbase qtdeclarative qtwayland qtimageformats qtsvg qtshadertools
-find $PWD/../patches/qtbase_$QT -type f -print0 | sort -z | xargs -r0 -n1 git -C qtbase apply
-find $PWD/../patches/qtsvg_$QT -type f -print0 | sort -z | xargs -r0 -n1 git -C qtsvg apply
-find $PWD/../patches/qtwayland_$QT -type f -print0 | sort -z | xargs -r0 -n1 git -C qtwayland apply
+find $PWD/../patches/qtbase_$QT -type f -print0 | sort -z | xargs -r0 git -C qtbase apply
+find $PWD/../patches/qtsvg_$QT -type f -print0 | sort -z | xargs -r0 git -C qtsvg apply
+find $PWD/../patches/qtwayland_$QT -type f -print0 | sort -z | xargs -r0 git -C qtwayland apply
 cmake -B build . \
 	-DCMAKE_INSTALL_PREFIX=/usr/local \
 	-DBUILD_SHARED_LIBS=OFF \
@@ -952,10 +944,8 @@ RUN --mount=type=cache,target=/var/cache/ccache <<EOF
 curl -fL -o boost_1_92_0.tar.gz https://archives.boost.io/release/1.92.0/source/boost_1_92_0.tar.gz
 echo "c4a3b310ddd2472416e091067166b0713be97c63f38c212c484ada022fd296ce  boost_1_92_0.tar.gz" | sha256sum -c -
 tar -xf boost_1_92_0.tar.gz
-cd boost_1_92_0
-./bootstrap.sh --prefix=/usr/src/boost-cache/usr/local --with-libraries=regex
-./b2 release link=static cflags="$CFLAGS" cxxflags="$CXXFLAGS" linkflags="$LDFLAGS" -j$(nproc) install
-cd ..
+mkdir -p /usr/src/boost-cache/usr/local/include
+mv boost_1_92_0/boost /usr/src/boost-cache/usr/local/include
 rm -rf boost_*
 EOF
 
@@ -1002,7 +992,7 @@ RUN --mount=type=cache,target=/var/cache/ccache <<EOF
 git init tg_owt
 cd tg_owt
 git remote add origin https://github.com/desktop-app/tg_owt.git
-git fetch --depth=1 origin b0f60203a4348eb4062346a18276170a499f9234
+git fetch --depth=1 origin 6ead2b16525ec47a88c5fabce5169c5267577df7
 git reset --hard FETCH_HEAD
 git submodule update --init --recursive --depth=1
 cmake -B build . -DTG_OWT_DLOPEN_PIPEWIRE=ON
@@ -1060,7 +1050,7 @@ git init tinyasr
 cd tinyasr
 git remote add origin https://github.com/dkaraush/tinyasr.git
 git sparse-checkout set --cone include src
-git fetch --depth=1 --filter=blob:none origin e034289132667fa8e87dd8d474a4dc59d447b2dc
+git fetch --depth=1 --filter=blob:none origin bd8e59900de75a18ce1dc0041d6afb703a53c117
 git checkout FETCH_HEAD
 cd ..
 git init tinylid
@@ -1092,8 +1082,7 @@ cargo rustc --locked --lib --release \
 	--crate-type staticlib --crate-type cdylib \
 	-- --print native-static-libs
 mkdir -p $DESTDIR/usr/local/lib64 $DESTDIR/usr/local/include/tlottie $DESTDIR/usr/local/include/wallet_engine $DESTDIR/usr/local/include/tinyasr $DESTDIR/usr/local/include/tinylid $DESTDIR/usr/local/include/tmath $DESTDIR/usr/local/include/tmarkdown
-# oxDesktop: strip debug info to keep the Linux bundle small.
-objcopy --strip-debug $CARGO_TARGET_DIR/release/libtdesktop_rust.a $DESTDIR/usr/local/lib64/libtdesktop_rust.a
+cp $CARGO_TARGET_DIR/release/libtdesktop_rust.a $DESTDIR/usr/local/lib64/libtdesktop_rust.a
 cp ../tlottie/include/tlottie.h $DESTDIR/usr/local/include/tlottie/tlottie.h
 cp ../tinyasr/include/tinyasr.h $DESTDIR/usr/local/include/tinyasr/tinyasr.h
 cp ../tinylid/include/tinylid.h $DESTDIR/usr/local/include/tinylid/tinylid.h

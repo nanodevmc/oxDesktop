@@ -968,6 +968,7 @@
 "lng_oxd_panel_radius" = "Скругленне панэляў";
 
 "lng_oxd_message_animations" = "Анімацыя паведамленняў";
+"lng_oxd_message_animations_about" = "Аніміраваць з’яўленне новых паведамленняў у чаце і вылет тэксту або стыкера з поля ўводу.";
 "lng_oxd_gifts_total" = "Падлічыць кошт падарункаў";
 "lng_oxd_gifts_unpriced" = "Падарункаў без цаны ў зорках";
 "lng_oxd_gifts_total_failed" = "Не ўдалося падлічыць кошт падарункаў";

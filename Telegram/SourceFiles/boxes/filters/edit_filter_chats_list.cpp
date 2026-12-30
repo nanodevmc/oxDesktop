@@ -637,6 +637,7 @@ object_ptr<Ui::RpWidget> EditFilterChatsListController::prepareTypesList() {
 	_deselectOption = [=](PeerListRowId itemId) {
 		if (const auto row = _typesDelegate->peerListFindRow(itemId)) {
 			_typesDelegate->peerListSetRowChecked(row, false);
+			_selected &= ~static_cast<TypeRow*>(row)->flag();
 		} else if (_roleDelegate) {
 			if (const auto row = _roleDelegate->peerListFindRow(itemId)) {
 				_roleDelegate->peerListSetRowChecked(row, false);

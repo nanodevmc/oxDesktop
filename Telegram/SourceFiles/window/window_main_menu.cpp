@@ -856,30 +856,39 @@ void MainMenu::setupMenu() {
 				QString::fromLatin1(id));
 		}
 	};
+	const auto addToggledAction = [&](
+			rpl::producer<QString> text,
+			IconDescriptor &&descriptor,
+			rpl::producer<bool> shown) {
+		const auto result = _menu->add(
+			object_ptr<Ui::SlideWrap<Ui::SettingsButton>>(
+				_menu,
+				CreateButtonWithIcon(
+					_menu,
+					std::move(text),
+					menuButtonStyle(),
+					std::move(descriptor))));
+		result->toggleOn(std::move(shown));
+		result->finishAnimating();
+		return result->entity();
+	};
 	const auto addBadgedAction = [&](
 			rpl::producer<QString> text,
 			IconDescriptor &&descriptor,
 			rpl::producer<bool> shown,
 			QDate firstPublicReleaseDateWithBadge,
 			int badgeExtraDays = 0) {
-		const auto &buttonSt = menuButtonStyle();
-		const auto result = _menu->add(
-			object_ptr<Ui::SlideWrap<Ui::SettingsButton>>(
-				_menu,
-				CreateButtonWithIcon(
-					_menu,
-					rpl::duplicate(text),
-					buttonSt,
-					std::move(descriptor))));
+		const auto result = addToggledAction(
+			rpl::duplicate(text),
+			std::move(descriptor),
+			std::move(shown));
 		Ui::NewBadge::AddAfterButtonText(
-			result->entity(),
+			result,
 			std::move(text),
-			buttonSt,
+			menuButtonStyle(),
 			firstPublicReleaseDateWithBadge,
 			badgeExtraDays);
-		result->toggleOn(std::move(shown));
-		result->finishAnimating();
-		return result->entity();
+		return result;
 	};
 	if (!_controller->session().supportMode()) {
 		_menu->add(

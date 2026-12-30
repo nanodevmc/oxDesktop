@@ -6,9 +6,6 @@ For license and copyright information please follow this link:
 https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "history/view/history_view_chat_section.h"
-#include "oxdesk/oxdesk_see_through.h"
-#include "oxdesk/oxdesk_config.h"
-#include "ui/widgets/fields/input_field.h"
 
 #include "api/api_bot.h"
 #include "api/api_chat_participants.h"
@@ -56,6 +53,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "data/data_shared_media.h"
 #include "data/data_user.h"
 #include "history/admin_log/history_admin_log_section.h"
+#include "history/view/controls/history_view_agent_model.h"
 #include "history/view/controls/history_view_bottom_controls.h"
 #include "history/view/controls/history_view_compose_controls.h"
 #include "history/view/controls/history_view_compose_search.h"
@@ -64,6 +62,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "history/view/controls/history_view_suggest_options.h"
 #include "history/view/controls/history_view_top_controls.h"
 #include "history/view/history_view_about_view.h"
+#include "history/view/history_view_bot_thread_button.h"
 #include "history/view/history_view_cursor_state.h"
 #include "history/view/history_view_draw_to_reply.h"
 #include "history/view/history_view_group_members_widget.h"
@@ -81,12 +80,9 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "history/view/history_view_translate_tracker.h"
 #include "history/view/history_view_visit_actions.h"
 #include "history/history.h"
-#include "history/history_drag_area.h"
-#include "history/history_inner_widget.h"
 #include "history/history_item_components.h"
 #include "history/history_item_helpers.h" // GetErrorForSending.
 #include "history/history_item_reply_markup.h"
-#include "history/history_view_pull_to_next_channel.h"
 #include "history/history_view_pull_to_next_channel.h"
 #include "history/history_view_timed_video.h"
 #include "info/profile/info_profile_values.h"
@@ -123,6 +119,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/widgets/labels.h"
 #include "ui/widgets/popup_menu.h"
 #include "ui/widgets/scroll_area.h"
+#include "ui/widgets/shadow.h"
 #include "ui/rect.h"
 #include "ui/screen_reader_mode.h"
 #include "ui/ui_utility.h"
@@ -338,7 +335,7 @@ ChatWidget::ChatWidget(
 	not_null<Window::SessionController*> controller,
 	ChatViewId id)
 : Window::SectionWidget(parent, controller, id.history->peer)
-, WindowListDelegate(controller)
+, WindowListDelegate(controller, PlainMode::Supported)
 , _history(id.history)
 , _peer(_history->peer)
 , _id(id)
@@ -431,6 +428,7 @@ ChatWidget::ChatWidget(
 			= _botKeyboardHideToggleShown.value(),
 		.botCommandStartShownExtraGuard
 			= _botCommandStartExtraGuard.value(),
+		.agentChat = Controls::AgentChatStateValue(_peer),
 	}))
 , _bottom(std::make_unique<BottomControls>(
 	this,
@@ -467,26 +465,17 @@ ChatWidget::ChatWidget(
 		_scroll->updateBars();
 	}, _scroll->lifetime());
 
-	Window::ChatThemeValueFromPeer(
-		controller,
-		_peer
-	) | rpl::on_next([=](std::shared_ptr<Ui::ChatTheme> &&theme) {
+	rpl::combine(
+		Window::ChatThemeValueFromPeer(controller, _peer),
+		listBubblelessIncomingValue()
+	) | rpl::on_next([=](std::shared_ptr<Ui::ChatTheme> theme, bool) {
 		_theme = std::move(theme);
-		controller->setChatStyleTheme(_theme);
+		refreshChatStyle(_theme);
+		refreshBottomShadow();
+		update();
 	}, lifetime());
 
 	setupRoot();
-	session().data().viewRepaintRequest(
-	) | rpl::on_next([=](Data::RequestViewRepaint data) {
-		if (seeThroughBars() && data.view->delegate().get() == _inner.data()) {
-			Extera::UpdateSeeThroughBandsForItem(
-				this,
-				_scroll->geometry(),
-				_scroll->scrollTop(),
-				_inner->itemTop(data.view),
-				data.view->height());
-		}
-	}, lifetime());
 
 	_peer->updateFull();
 	const auto settingsPeer = _peer->migrateToOrMe();
@@ -545,6 +534,12 @@ ChatWidget::ChatWidget(
 		static_cast<ListDelegate*>(this)));
 	_bottom->setChannelBarVisit(_inner.data());
 	_inner->lower();
+	if (mode() == Mode::History && !_topic) {
+		BotThreadButton::TrackLastTopic(
+			_history,
+			[=] { _inner->updateSize(); },
+			_inner->lifetime());
+	}
 	_topControls = std::make_unique<TopControls>(
 		this,
 		TopControlsDescriptor{
@@ -1177,6 +1172,9 @@ void ChatWidget::orderWidgets() {
 	}
 	_topBar->raise();
 	_topBarShadow->raise();
+	if (_bottomShadow) {
+		_bottomShadow->raise();
+	}
 	if (_kbScroll) {
 		_kbScroll->raise();
 	}
@@ -1187,6 +1185,10 @@ void ChatWidget::orderWidgets() {
 	}
 	if (_chooseTheme) {
 		_chooseTheme->raise();
+	}
+	if (_attachDragAreas.document) {
+		_attachDragAreas.document->raise();
+		_attachDragAreas.photo->raise();
 	}
 }
 
@@ -1590,13 +1592,14 @@ void ChatWidget::setupComposeControls() {
 			&& (update.topic->rootId() == resolvedTopicRootId());
 	}) | rpl::to_empty);
 	auto canSendTexts = rpl::combine(
+		session().frozenValue(),
 		session().changes().peerFlagsValue(
 			_peer,
 			Data::PeerUpdate::Flag::Rights),
 		Data::CanSendAnythingValue(_peer),
 		rpl::duplicate(replyThreadChanges),
 		rpl::duplicate(topicClosedChanges)
-	) | rpl::map([=](auto, auto, auto, auto) {
+	) | rpl::map([=] {
 		const auto topic = resolvedTopic();
 		return topic
 			? Data::CanSend(topic, ChatRestriction::SendOther)
@@ -1606,7 +1609,8 @@ void ChatWidget::setupComposeControls() {
 		session().frozenValue(),
 		session().changes().peerFlagsValue(
 			_peer,
-			Data::PeerUpdate::Flag::Rights),
+			(Data::PeerUpdate::Flag::Rights
+				| Data::PeerUpdate::Flag::FullInfo)),
 		Data::CanSendAnythingValue(_peer),
 		std::move(replyThreadChanges),
 		std::move(topicClosedChanges),
@@ -1618,10 +1622,7 @@ void ChatWidget::setupComposeControls() {
 			auto,
 			auto,
 			auto) {
-		if (_bottom->isButtonActive()) {
-			return Controls::WriteRestriction();
-		}
-		if (info) {
+		if (info && !_peer->isFreezeAppealChat()) {
 			return Controls::WriteRestriction{
 				.type = Controls::WriteRestrictionType::Frozen,
 			};
@@ -1658,7 +1659,9 @@ void ChatWidget::setupComposeControls() {
 			: Data::SendError();
 		return text ? Controls::WriteRestriction{
 			.text = std::move(*text),
-			.type = Controls::WriteRestrictionType::Rights,
+			.type = (text.premiumToLift
+				? Controls::WriteRestrictionType::PremiumRequired
+				: Controls::WriteRestrictionType::Rights),
 			.boostsToLift = text.boostsToLift,
 		} : Controls::WriteRestriction();
 	});
@@ -1762,14 +1765,11 @@ void ChatWidget::setupComposeControls() {
 	_composeControls->editRequests(
 	) | rpl::on_next([=](auto data) {
 		if (const auto item = session().data().message(data.fullId)) {
-			const auto spoiler = data.spoilered;
 			edit(
 				item,
 				data.options,
 				saveEditMsgRequestId,
-				spoiler,
-				data.videoCover,
-				data.albumOrder);
+				std::move(data.media));
 		}
 	}, lifetime());
 
@@ -2044,7 +2044,7 @@ void ChatWidget::setupSwipeReplyAndBack() {
 		const auto item = _inner->lookupItemByPoint(
 			data.cursorPosition,
 			view);
-		if (!can(item)) {
+		if (IsAnchoredEphemeral(item) || !can(item)) {
 			return result;
 		}
 
@@ -2052,6 +2052,7 @@ void ChatWidget::setupSwipeReplyAndBack() {
 		const auto viewItemId = view->data()->fullId();
 		const auto itemId = item->fullId();
 		result.msgBareId = viewItemId.msg.bare;
+		result.isReply = true;
 		result.callback = [=] {
 			const auto still = show->session().data().message(viewItemId);
 			const auto view = still
@@ -2459,27 +2460,9 @@ bool ChatWidget::showSendingFilesError(
 
 Api::SendAction ChatWidget::prepareSendAction(
 		Api::SendOptions options,
-		std::optional<FullReplyTo> reply,
-		bool showDeletedReplyToast) const {
+		std::optional<FullReplyTo> reply) const {
 	auto result = Api::SendAction(_history, options);
 	result.replyTo = reply ? std::move(*reply) : replyTo();
-	if (const auto item = result.replyTo.messageId
-		? session().data().message(result.replyTo.messageId)
-		: nullptr; item && item->isDeleted()) {
-		// Anti-delete keeps the text locally, but the server-side message
-		// is gone, so a reply or a quote pointing at it is rejected with
-		// QUOTED_MESSAGE_INVALID. Send the text as a regular message and
-		// keep the user informed instead of losing the draft.
-		result.replyTo.messageId = {};
-		result.replyTo.quote = {};
-		result.replyTo.richQuote.reset();
-		result.replyTo.quoteOffset = 0;
-		result.replyTo.todoItemId = 0;
-		result.replyTo.pollOption = {};
-		if (showDeletedReplyToast) {
-			controller()->showToast(tr::lng_oxd_quote_deleted_sent(tr::now));
-		}
-	}
 
 	if (mode() == Mode::History) {
 		if (const auto forum = _history->asForum()) {
@@ -2586,6 +2569,7 @@ void ChatWidget::sendVoice(const ComposeControls::VoiceToSend &data) {
 		data.duration,
 		data.video,
 		data.videoSource,
+		data.transcription,
 		std::move(action));
 
 	_composeControls->cancelReplyMessage();
@@ -2871,95 +2855,8 @@ void ChatWidget::sendTextWithTags(
 	if (!options.scheduled) {
 		_cornerButtons.clearReplyReturns();
 	}
-	const auto originalReplyTo = replyTo();
-	const auto deletedReply = originalReplyTo.messageId
-		? session().data().message(originalReplyTo.messageId)
-		: nullptr;
-	const auto hasDeletedReplySnapshot = deletedReply
-		&& deletedReply->isDeleted()
-		&& _deletedReplySnapshot
-		&& (_deletedReplySnapshot->replyTo.messageId
-			== originalReplyTo.messageId);
-	auto quotedDeletedText = false;
-	const auto &selectedReplyQuote = originalReplyTo.richQuote
-		? originalReplyTo.richQuote->text
-		: originalReplyTo.quote;
-	if (deletedReply
-		&& deletedReply->isDeleted()
-		&& Extera::Bool(u"quote_deleted_text"_q)) {
-		const auto &savedReplyTo = hasDeletedReplySnapshot
-			? _deletedReplySnapshot->replyTo
-			: originalReplyTo;
-		const auto &savedQuote = savedReplyTo.richQuote
-			? savedReplyTo.richQuote->text
-			: savedReplyTo.quote;
-		const auto original = !selectedReplyQuote.empty()
-			? selectedReplyQuote
-			: (!savedQuote.empty()
-				? savedQuote
-				: (hasDeletedReplySnapshot
-					? _deletedReplySnapshot->text
-					: deletedReply->originalText()));
-		auto quote = original.text.left(128);
-		if (!quote.isEmpty() && quote.back().isHighSurrogate()) {
-			quote.chop(1);
-		}
-		if (!quote.isEmpty()) {
-			auto prefix = QString();
-			if (Extera::Bool(u"quote_deleted_author"_q)) {
-				const auto author = hasDeletedReplySnapshot
-					? _deletedReplySnapshot->author
-					: (deletedReply->from()
-						? deletedReply->from()->name()
-						: QString());
-				if (!author.isEmpty()) {
-					prefix = author + u":\n"_q;
-				}
-			}
-			const auto quoteOffset = int(prefix.size());
-			const auto quoteLength = int(quote.size());
-			const auto alreadyQuoted = ranges::any_of(
-				textWithTags.tags,
-				[&](const TextWithTags::Tag &tag) {
-					return tag.id == Ui::InputField::kTagBlockquote
-						&& tag.offset == quoteOffset
-						&& tag.length == quoteLength
-						&& textWithTags.text.mid(tag.offset, tag.length) == quote;
-				});
-			if (alreadyQuoted) {
-				quotedDeletedText = true;
-			} else {
-				const auto bodyPrefix = prefix + quote + u"\n\n"_q;
-				const auto bodyPrefixSize = int(bodyPrefix.size());
-				auto combined = TextWithTags();
-				combined.text = bodyPrefix + textWithTags.text;
-				for (auto tag : TextUtilities::ConvertEntitiesToTextTags(
-						original.entities)) {
-					if (tag.offset >= quoteLength) {
-						continue;
-					}
-					tag.length = std::min(tag.length, quoteLength - tag.offset);
-					if (tag.length > 0) {
-						tag.offset += quoteOffset;
-						combined.tags.push_back(std::move(tag));
-					}
-				}
-				combined.tags.push_back({
-					quoteOffset,
-					quoteLength,
-					Ui::InputField::kTagBlockquote,
-				});
-				for (auto tag : textWithTags.tags) {
-					tag.offset += bodyPrefixSize;
-					combined.tags.push_back(std::move(tag));
-				}
-				textWithTags = std::move(combined);
-				quotedDeletedText = true;
-			}
-		}
-	}
 
-	auto message = Api::MessageToSend(prepareSendAction(options, std::nullopt, false));
+	auto message = Api::MessageToSend(prepareSendAction(options));
 	message.textWithTags = textWithTags;
 	if (useCurrentWebPageDraft) {
 		message.webPage = _composeControls->webPageDraft();
@@ -3019,7 +2916,11 @@ void ChatWidget::sendTextWithTags(
 
 	const auto field = _composeControls->fieldForMention();
 	auto wasScrollBottom = std::optional<int>();
-	if (field && hasText && message.webPage.url.isEmpty()) {
+	if (field
+		&& hasText
+		&& message.webPage.url.isEmpty()
+		&& !Ui::SelectionBlocksSendingAnimation(
+			_inner->elementInSelectionMode(nullptr))) {
 		auto from = Ui::PrepareTextSending(
 			field,
 			textWithTags,
@@ -3041,11 +2942,6 @@ void ChatWidget::sendTextWithTags(
 	_justMarkingAsRead = justMarkingAsRead;
 	session().api().sendMessage(std::move(message), nextLocalMessageId);
 	_justMarkingAsRead = false;
-	if (deletedReply && deletedReply->isDeleted()) {
-		controller()->showToast(quotedDeletedText
-			? tr::lng_oxd_quote_deleted_quoted(tr::now)
-			: tr::lng_oxd_quote_deleted_sent(tr::now));
-	}
 
 	const auto created = fromField
 		&& session().data().message(_peer, nextLocalMessageId);
@@ -3091,9 +2987,7 @@ void ChatWidget::edit(
 		not_null<HistoryItem*> item,
 		Api::SendOptions options,
 		mtpRequestId *const saveEditMsgRequestId,
-		bool spoilered,
-		Api::VideoCoverEdit videoCover,
-		std::shared_ptr<Api::AlbumOrder> albumOrder) {
+		Api::MediaEdit mediaEdit) {
 	if (*saveEditMsgRequestId) {
 		return;
 	}
@@ -3106,7 +3000,9 @@ void ChatWidget::edit(
 	if (sending.text.isEmpty()
 		&& (webpage.removed
 			|| webpage.url.isEmpty()
-			|| !webpage.manual)
+			|| !webpage.manual
+			|| (!item->originalText().text.isEmpty()
+				&& webpage.url == Data::WebPageDraft::FromItem(item).url))
 		&& !hasMediaWithCaption) {
 		if (item->computeSuggestionActions() == SuggestionActions::None) {
 			controller()->show(Box<DeleteMessagesBox>(item));
@@ -3195,13 +3091,7 @@ void ChatWidget::edit(
 			if (const auto item = session().data().message(fullId)) {
 				auto copy = options;
 				copy.starsApproved = approved;
-				edit(
-					item,
-					copy,
-					saveEditMsgRequestId,
-					spoilered,
-					videoCover,
-					albumOrder);
+				edit(item, copy, saveEditMsgRequestId, mediaEdit);
 			}
 		};
 		const auto messagesCount = hasMediaWithCaption
@@ -3225,9 +3115,7 @@ void ChatWidget::edit(
 		options,
 		done,
 		fail,
-		spoilered,
-		videoCover,
-		albumOrder);
+		mediaEdit);
 
 	_composeControls->hidePanelsAnimated();
 	doSetInnerFocus();
@@ -3287,6 +3175,7 @@ void ChatWidget::validateSubsectionTabs() {
 		if (_subsectionTabs) {
 			_subsectionTabsLifetime.destroy();
 			_subsectionTabs = nullptr;
+			_inner->overrideChatMode(std::nullopt);
 			updateControlsGeometry();
 
 			if (const auto forum = _history->asForum()
@@ -3312,6 +3201,7 @@ void ChatWidget::validateSubsectionTabs() {
 	_subsectionTabs->removeRequests() | rpl::on_next([=] {
 		_subsectionTabsLifetime.destroy();
 		_subsectionTabs = nullptr;
+		_inner->overrideChatMode(std::nullopt);
 		updateControlsGeometry();
 	}, _subsectionTabsLifetime);
 	_subsectionTabs->layoutRequests() | rpl::on_next([=] {
@@ -4349,7 +4239,11 @@ void ChatWidget::showAtPosition(
 		};
 	}
 	if (params.fromNews) {
-		_inner->showAtPositionKept(position, params, std::move(done));
+		_inner->showAtPositionKept(
+			position,
+			params,
+			[=] { return _topControls->heightToAppear(); },
+			std::move(done));
 	} else {
 		_inner->showAtPosition(position, params, std::move(done));
 	}
@@ -4359,6 +4253,26 @@ void ChatWidget::updateAdaptiveLayout() {
 	_topBarShadow->moveToLeft(
 		controller()->adaptive().isOneColumn() ? 0 : st::lineWidth,
 		_topBar->height());
+	refreshBottomShadow();
+}
+
+void ChatWidget::refreshBottomShadow() {
+	const auto had = (_bottomShadow != nullptr);
+	if (_subsectionTabs && _subsectionTabs->bottomSkip() > 0) {
+		_bottomShadow = nullptr; // The tabs have the same line at their top.
+	} else {
+		const auto tabsLine = (_subsectionTabs
+			&& _subsectionTabs->leftSkip() > 0)
+			? st::lineWidth
+			: 0;
+		updateBottomShadow(
+			_bottomShadow,
+			this,
+			_scroll->geometry().adjusted(tabsLine, 0, 0, 0));
+	}
+	if (_bottomShadow && !had) {
+		orderWidgets();
+	}
 }
 
 Dialogs::RowDescriptor ChatWidget::activeChat() const {
@@ -4374,8 +4288,12 @@ Dialogs::RowDescriptor ChatWidget::activeChat() const {
 	return { _history, messageId };
 }
 
+bool ChatWidget::preventsLock(Fn<void()> &&continueCallback) const {
+	return _composeControls->preventsClose(std::move(continueCallback));
+}
+
 bool ChatWidget::preventsClose(Fn<void()> &&continueCallback) const {
-	if (_composeControls->preventsClose(base::duplicate(continueCallback))) {
+	if (preventsLock(base::duplicate(continueCallback))) {
 		return true;
 	} else if (!_newTopicDiscarded
 		&& _topic
@@ -4420,7 +4338,7 @@ QPixmap ChatWidget::grabForShowAnimation(const Window::SectionSlideParams &param
 	if (_supportAutocomplete) {
 		_supportAutocomplete->hide();
 	}
-	auto result = Ui::GrabWidget(this);
+	auto result = grabWithChatStyle(this, _theme);
 	if (hideTopBarShadow) {
 		_topBarShadow->show();
 	}
@@ -4662,18 +4580,6 @@ bool ChatWidget::confirmSendingFiles(
 }
 
 void ChatWidget::replyToMessage(FullReplyTo id) {
-	_deletedReplySnapshot.reset();
-	if (id.messageId) {
-		if (const auto item = session().data().message(id.messageId)) {
-			_deletedReplySnapshot = DeletedReplySnapshot{
-				.replyTo = id,
-				.text = item->originalText(),
-				.author = item->from()
-					? item->from()->name()
-					: QString(),
-			};
-		}
-	}
 	_composeControls->replyToMessage(std::move(id));
 	refreshTopBarActiveChat();
 }
@@ -5080,6 +4986,7 @@ void ChatWidget::updateControlsGeometry() {
 		_inner->resizeToWidth(scrollSize.width(), _scroll->height());
 		_skipScrollEvent = false;
 	}
+	refreshBottomShadow();
 	if (!_scroll->isHidden()) {
 		if (!_inner->keepsPosition()) {
 			if (wasAtBottom) {
@@ -5151,14 +5058,13 @@ void ChatWidget::paintEvent(QPaintEvent *e) {
 		return;
 	}
 
-	// The MD3 top bar is a translucent floating capsule: the wallpaper has
-	// to be painted under it too, or its rounded corners show black.
+	// The MD3 top bar is translucent, so paint the wallpaper beneath it.
 	const auto translucentTop = Extera::Bool(u"material_design"_q)
 		&& Extera::Bool(u"ox_md3_chats"_q, true);
 	const auto aboveHeight = translucentTop ? 0 : _topBar->height();
 	const auto bg = e->rect().intersected(
 		QRect(0, aboveHeight, width(), height() - aboveHeight));
-	SectionWidget::PaintBackground(controller(), _theme.get(), this, bg);
+	paintChatBackground(this, _theme.get(), bg);
 	if (seeThroughBars()) {
 		auto p = QPainter(this);
 		Extera::PaintSeeThroughBands(
@@ -5193,13 +5099,6 @@ void ChatWidget::mousePressEvent(QMouseEvent *e) {
 	} else {
 		SectionWidget::mousePressEvent(e);
 	}
-}
-
-bool ChatWidget::seeThroughBars() const {
-	return _inner
-		&& !_inner->isHidden()
-		&& !_scroll->isHidden()
-		&& Extera::SeeThroughBars();
 }
 
 bool ChatWidget::emptyShown() const {
@@ -5241,16 +5140,6 @@ void ChatWidget::updateInnerVisibleArea() {
 	}
 	const auto scrollTop = _scroll->scrollTop();
 	_inner->setVisibleTopBottom(scrollTop, scrollTop + _scroll->height());
-	if (seeThroughBars()) {
-		// The bars float over the chat: repaint the messages under them.
-		const auto viewport = _scroll->geometry();
-		update(0, 0, width(), viewport.y());
-		update(
-			0,
-			viewport.y() + viewport.height(),
-			width(),
-			height() - viewport.y() - viewport.height());
-	}
 	updatePinnedVisibility();
 	_topControls->updatePinnedViewer();
 	_cornerButtons.updateJumpDownVisibility();
@@ -5328,6 +5217,7 @@ void ChatWidget::showAnimatedHook(
 }
 
 void ChatWidget::showFinishedHook() {
+	applyChatStyle(_theme);
 	_topBar->setAnimatingMode(false);
 	const auto replaced = _bottom->hasOpenChatButton()
 		|| _bottom->hasAboutHiddenAuthor()
@@ -6053,7 +5943,6 @@ MessagesBarData ChatWidget::listMessagesBar(
 				session().api().markContentsRead(item);
 			}
 			listMarkReadTill(item);
-			readBoundaryLoaded = true;
 			continue;
 		}
 		if (!readBoundaryLoaded) {
@@ -6435,13 +6324,6 @@ bool ChatWidget::lastForceReplyReplied(const FullMsgId &replyTo) const {
 		&& (_keyboard->forMsgId().msg == replyTo.msg);
 }
 
-bool ChatWidget::lastForceReplyReplied() const {
-	return _keyboard
-		&& _keyboard->forceReply()
-		&& _keyboard->forMsgId() == replyTo().messageId
-		&& (_keyboard->forMsgId() == keyboardSourceId());
-}
-
 bool ChatWidget::cancelReply(bool lastKeyboardUsed) {
 	const auto wasReply = bool(_composeControls->replyingToMessage());
 	_composeControls->cancelReplyMessage();
@@ -6686,7 +6568,7 @@ base::unique_qptr<Ui::PopupMenu> ChatWidget::listFillSenderUserpicMenu(
 		senderPeer,
 		groupPeer,
 		_composeControls->fieldForMention(),
-		searchInEntry,
+		groupPeer ? searchInEntry : Dialogs::Key(),
 		Ui::Menu::CreateAddActionCallback(menu.get()));
 	return menu->empty() ? nullptr : std::move(menu);
 }
@@ -6847,7 +6729,7 @@ void ChatWidget::setupDragArea() {
 			resolvedTopic(),
 			SendPermission::Files);
 	};
-	const auto areas = DragArea::SetupDragAreaToContainer(
+	_attachDragAreas = DragArea::SetupDragAreaToContainer(
 		this,
 		filter,
 		nullptr,
@@ -6861,9 +6743,10 @@ void ChatWidget::setupDragArea() {
 			Window::ActivateWindow(controller());
 		};
 	};
-	areas.document->setDroppedCallback(droppedCallback(false));
-	areas.photo->setDroppedCallback(droppedCallback(true));
-	areas.photo->setArchiveDroppedCallback([=](const QMimeData *data) {
+	_attachDragAreas.document->setDroppedCallback(droppedCallback(false));
+	_attachDragAreas.photo->setDroppedCallback(droppedCallback(true));
+	_attachDragAreas.photo->setArchiveDroppedCallback([=](
+			const QMimeData *data) {
 		const auto urls = Core::ReadMimeUrls(data);
 		if (!urls.isEmpty()) {
 			auto list = Ui::PreparedList();
@@ -6892,6 +6775,8 @@ void ChatWidget::setupShortcuts() {
 			_topBar->showPeerMenu();
 			return true;
 		});
+		request->check(Command::StartCall, 1)
+			&& request->handle([=] { return _topBar->startCall(); });
 		_canSendMessages
 			&& request->check(Command::ShowScheduled, 1)
 			&& request->handle([=] {
@@ -7070,7 +6955,7 @@ bool ChatWidget::searchInChatEmbedded(
 		if ((mode() != Mode::History) || (chat.history() != _history)) {
 			return false;
 		} else if (_composeSearch) {
-			_composeSearch->setQuery(query);
+			_composeSearch->setQuery(query, searchFrom);
 			_composeSearch->setInnerFocus();
 			return true;
 		}

@@ -2391,7 +2391,12 @@ void PartAppearance4(SectionBuilder &builder) {
 					.confirmText = tr::lng_extera_restart(),
 				}));
 			});
-		AddToggle(builder, u"message_animations"_q, tr::lng_oxd_message_animations());
+		AddToggle(
+			builder,
+			u"message_animations"_q,
+			tr::lng_oxd_message_animations(),
+			{},
+			tr::lng_oxd_message_animations_about());
 		AddAppearanceGroup(builder, u"material"_q, tr::lng_extera_material, [&] {
 			AddSwitchGroup(
 				builder,
@@ -2604,6 +2609,12 @@ void PartChats3(SectionBuilder &builder) {
 	builder.addSkip();
 	builder.addSubsectionTitle(tr::lng_extera_gestures());
 	builder.card([&] {
+		AddToggle(
+			builder,
+			u"chat_preview_hover"_q,
+			tr::lng_oxd_chat_preview_hover(),
+			{},
+			tr::lng_oxd_chat_preview_hover_about());
 		AddChoice(
 			builder,
 			u"double_click_incoming"_q,
