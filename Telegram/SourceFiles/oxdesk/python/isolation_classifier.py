@@ -321,6 +321,10 @@ def check(source, meta=None, *, local_modules=(), require_plugin=True):
             elif isinstance(func, ast.Name) and name in ("eval", "exec", "compile"):
                 # Dynamic code may use APIs outside the worker subset.
                 reasons.append(name)
+            elif name in class_loaders and (
+                    not node.args or not isinstance(node.args[0], ast.Constant)
+                    or not isinstance(node.args[0].value, str)):
+                reasons.append("dynamic class lookup")
         elif isinstance(node, (ast.AsyncFunctionDef, ast.Await)):
             reasons.append("async code")
     if require_plugin and not has_plugin_class:
@@ -376,6 +380,8 @@ def describe(reasons, tr):
             flags.add("dynamic")
         elif reason in _JAVA_BRIDGE:
             android.append(reason)
+        elif reason == "dynamic class lookup":
+            flags.add("dynamic")
         elif reason == "add_menu_item":
             flags.add("menu")
         elif reason == "async code":

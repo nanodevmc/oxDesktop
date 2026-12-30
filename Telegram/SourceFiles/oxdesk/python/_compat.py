@@ -9,7 +9,14 @@ import tempfile
 from html.parser import HTMLParser
 from typing import Any, Dict, List, Optional, Tuple, Union
 
-import _extera
+try:
+    import _extera
+except ImportError:
+    class _UnavailableExtera:
+        def __getattr__(self, name):
+            raise PermissionError("Host Extera API is unavailable in this runtime: " + name)
+
+    _extera = _UnavailableExtera()
 
 try:
     from tl_runtime import ArrayList

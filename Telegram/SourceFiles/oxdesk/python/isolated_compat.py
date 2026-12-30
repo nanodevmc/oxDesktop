@@ -37,6 +37,7 @@ import isolated_input_hooks
 import isolated_ui
 import isolated_message_hooks
 from saved_tags import reaction_key
+Toast = isolated_ui.Toast
 _input_hooks = InputHooks()
 _message_hooks = isolated_message_hooks.MessageHooks()
 _update_names = set()
@@ -627,7 +628,9 @@ def _make_modules():
     modules["org.telegram.messenger"].R = isolated_ui.R
     class AndroidUtilities:
         dp = staticmethod(isolated_ui.dp)
-        density = float(isolated_ui.dp(1))
+        # Do not request UI metrics while the worker's module table is built;
+        # the transport is connected only after imports are installed.
+        density = 1.0
         runOnUIThread = staticmethod(_run_now)
         @staticmethod
         def isDarkColor(color):

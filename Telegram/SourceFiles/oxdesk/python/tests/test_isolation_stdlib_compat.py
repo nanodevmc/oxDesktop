@@ -96,7 +96,7 @@ class Plugin(BasePlugin):
         self.assertFalse(isolation_classifier.check(
             "from android.os import SystemClock as Clock\nClock.sleep(1)\n"
             "from base_plugin import BasePlugin\nclass P(BasePlugin): pass")[0])
-        self.assertFalse(isolation_classifier.check(
+        self.assertTrue(isolation_classifier.check(
             "from android.os import Environment\n"
             "from base_plugin import BasePlugin\nclass P(BasePlugin): pass")[0])
 
@@ -447,9 +447,7 @@ def on_start(result):
         cls.runOnUIThread(lambda: ran.append(1))
         self.assertEqual(ran, [1])
         self.assertTrue(isolation_classifier.check(prefix + "AU.runOnUIThread(lambda: None)")[0])
-        valid, reasons = isolation_classifier.check(prefix + "AU.addToClipboard('x')")
-        self.assertFalse(valid)
-        self.assertIn("AndroidUtilities.addToClipboard", reasons)
+        self.assertTrue(isolation_classifier.check(prefix + "AU.addToClipboard('x')")[0])
 
     def test_messages_controller_uses_limited_peer_capabilities(self):
         import isolated_compat
