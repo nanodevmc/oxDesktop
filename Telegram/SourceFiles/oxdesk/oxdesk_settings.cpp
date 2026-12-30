@@ -112,6 +112,8 @@ using namespace Builder;
 using Phrase = tr::phrase<>;
 
 Type MessageSectionId(int index);
+Type AppearanceSectionId(int index);
+Type PrivacySectionId(int index);
 
 [[nodiscard]] Extera::Config &Config() {
 	return Extera::Config::Instance();
@@ -4441,22 +4443,66 @@ void BuildAppearance(SectionBuilder &builder) {
 	AddCategorySearch(builder, {
 		ExteraAppearanceId(),
 		ExteraNavigationId(),
+		AppearanceSectionId(18),
+		AppearanceSectionId(19),
+		AppearanceSectionId(20),
+		AppearanceSectionId(21),
 	}, [&] {
-		PartAppearance0(builder);
-		PartAppearance1(builder);
-		PartAppearance2(builder);
-		PartAppearance3(builder);
-		PartAppearance4(builder);
-		PartGeneral3(builder);
-		PartChats0(builder);
 		builder.addSkip();
 		builder.card([&] {
+			builder.addSectionButton({
+				.title = tr::lng_extera_appearance(),
+				.targetSection = AppearanceSectionId(18),
+				.icon = { &st::exteraIconAppearance },
+			});
+			builder.addSectionButton({
+				.title = tr::lng_extera_chat_list(),
+				.targetSection = AppearanceSectionId(19),
+				.icon = { &st::exteraIconChats },
+			});
+			builder.addSectionButton({
+				.title = tr::lng_oxd_msg_view(),
+				.targetSection = AppearanceSectionId(20),
+				.icon = { &st::menuIconForward },
+			});
+			builder.addSectionButton({
+				.title = tr::lng_oxd_icon_packs(),
+				.targetSection = AppearanceSectionId(21),
+				.icon = { &st::exteraIconAppearance },
+			});
 			builder.addSectionButton({
 				.title = tr::lng_extera_nav_title(),
 				.targetSection = ExteraNavigationId(),
 				.icon = { &st::menuIconReorder },
 			});
 		});
+	});
+}
+
+void BuildAppearanceLayout(SectionBuilder &builder) {
+	AddCategorySearch(builder, { AppearanceSectionId(18) }, [&] {
+		PartAppearance0(builder);
+		PartAppearance4(builder);
+	});
+}
+
+void BuildAppearanceChats(SectionBuilder &builder) {
+	AddCategorySearch(builder, { AppearanceSectionId(19) }, [&] {
+		PartAppearance1(builder);
+		PartAppearance2(builder);
+	});
+}
+
+void BuildAppearanceMessages(SectionBuilder &builder) {
+	AddCategorySearch(builder, { AppearanceSectionId(20) }, [&] {
+		PartGeneral3(builder);
+		PartChats0(builder);
+	});
+}
+
+void BuildAppearanceIcons(SectionBuilder &builder) {
+	AddCategorySearch(builder, { AppearanceSectionId(21) }, [&] {
+		PartAppearance3(builder);
 	});
 }
 
@@ -4648,10 +4694,59 @@ void PartSmartGhost(SectionBuilder &builder) {
 }
 
 void BuildPrivacy(SectionBuilder &builder) {
-	AddCategorySearch(builder, { ExteraPrivacyId() }, [&] {
-		PartSmartGhost(builder);
+	AddCategorySearch(builder, {
+		ExteraPrivacyId(),
+		PrivacySectionId(22),
+		PrivacySectionId(23),
+		PrivacySectionId(24),
+		PrivacySectionId(25),
+	}, [&] {
+		builder.addSkip();
+		builder.card([&] {
+			builder.addSectionButton({
+				.title = tr::lng_extera_streamer_mode(),
+				.targetSection = PrivacySectionId(22),
+				.icon = { &st::menuIconPrivacy },
+			});
+			builder.addSectionButton({
+				.title = tr::lng_oxd_ghost_mode(),
+				.targetSection = PrivacySectionId(23),
+				.icon = { &st::menuIconEyeOff },
+			});
+			builder.addSectionButton({
+				.title = tr::lng_extera_profile(),
+				.targetSection = PrivacySectionId(24),
+				.icon = { &st::menuIconUser },
+			});
+			builder.addSectionButton({
+				.title = tr::lng_extera_archive(),
+				.targetSection = PrivacySectionId(25),
+				.icon = { &st::menuIconArchive },
+			});
+		});
+	});
+}
+
+void BuildPrivacyStreamer(SectionBuilder &builder) {
+	AddCategorySearch(builder, { PrivacySectionId(22) }, [&] {
 		PartGeneral0(builder);
+	});
+}
+
+void BuildPrivacyGhost(SectionBuilder &builder) {
+	AddCategorySearch(builder, { PrivacySectionId(23) }, [&] {
+		PartSmartGhost(builder);
+	});
+}
+
+void BuildPrivacyProfile(SectionBuilder &builder) {
+	AddCategorySearch(builder, { PrivacySectionId(24) }, [&] {
 		PartGeneral6(builder);
+	});
+}
+
+void BuildPrivacyArchive(SectionBuilder &builder) {
+	AddCategorySearch(builder, { PrivacySectionId(25) }, [&] {
 		PartGeneral7(builder);
 	});
 }
@@ -4739,6 +4834,14 @@ using ExteraMessageReplies = ExteraSection<14>;
 using ExteraMessageView = ExteraSection<15>;
 using ExteraMessageActions = ExteraSection<16>;
 using ExteraMessageOther = ExteraSection<17>;
+using ExteraAppearanceLayout = ExteraSection<18>;
+using ExteraAppearanceChats = ExteraSection<19>;
+using ExteraAppearanceMessages = ExteraSection<20>;
+using ExteraAppearanceIcons = ExteraSection<21>;
+using ExteraPrivacyStreamer = ExteraSection<22>;
+using ExteraPrivacyGhost = ExteraSection<23>;
+using ExteraPrivacyProfile = ExteraSection<24>;
+using ExteraPrivacyArchive = ExteraSection<25>;
 
 Type MessageSectionId(int index) {
 	switch (index) {
@@ -4750,6 +4853,28 @@ Type MessageSectionId(int index) {
 	default: break;
 	}
 	Unexpected("Message settings section");
+}
+
+Type AppearanceSectionId(int index) {
+	switch (index) {
+	case 18: return ExteraAppearanceLayout::Id();
+	case 19: return ExteraAppearanceChats::Id();
+	case 20: return ExteraAppearanceMessages::Id();
+	case 21: return ExteraAppearanceIcons::Id();
+	default: break;
+	}
+	Unexpected("Appearance settings section");
+}
+
+Type PrivacySectionId(int index) {
+	switch (index) {
+	case 22: return ExteraPrivacyStreamer::Id();
+	case 23: return ExteraPrivacyGhost::Id();
+	case 24: return ExteraPrivacyProfile::Id();
+	case 25: return ExteraPrivacyArchive::Id();
+	default: break;
+	}
+	Unexpected("Privacy settings section");
 }
 
 
@@ -4810,6 +4935,31 @@ Type MessageSectionId(int index) {
 		.icon = &st::menuIconReorder,
 	}, BuildNavigation);
 
+	static const auto kAppearanceLayoutMeta = BuildHelper({
+		.id = ExteraAppearanceLayout::Id(),
+		.parentId = ExteraAppearance::Id(),
+		.title = &tr::lng_extera_appearance,
+		.icon = &st::exteraIconAppearance,
+	}, BuildAppearanceLayout);
+	static const auto kAppearanceChatsMeta = BuildHelper({
+		.id = ExteraAppearanceChats::Id(),
+		.parentId = ExteraAppearance::Id(),
+		.title = &tr::lng_extera_chat_list,
+		.icon = &st::exteraIconChats,
+	}, BuildAppearanceChats);
+	static const auto kAppearanceMessagesMeta = BuildHelper({
+		.id = ExteraAppearanceMessages::Id(),
+		.parentId = ExteraAppearance::Id(),
+		.title = &tr::lng_oxd_msg_view,
+		.icon = &st::menuIconForward,
+	}, BuildAppearanceMessages);
+	static const auto kAppearanceIconsMeta = BuildHelper({
+		.id = ExteraAppearanceIcons::Id(),
+		.parentId = ExteraAppearance::Id(),
+		.title = &tr::lng_oxd_icon_packs,
+		.icon = &st::exteraIconAppearance,
+	}, BuildAppearanceIcons);
+
 	static const auto kAiChatMeta = BuildHelper({
 		.id = ExteraAiChat::Id(),
 		.parentId = ExteraPlugins::Id(),
@@ -4823,6 +4973,30 @@ Type MessageSectionId(int index) {
 		.title = &tr::lng_oxd_cat_privacy,
 		.icon = &st::menuIconLock,
 	}, BuildPrivacy);
+	static const auto kPrivacyStreamerMeta = BuildHelper({
+		.id = ExteraPrivacyStreamer::Id(),
+		.parentId = ExteraPrivacy::Id(),
+		.title = &tr::lng_extera_streamer_mode,
+		.icon = &st::menuIconPrivacy,
+	}, BuildPrivacyStreamer);
+	static const auto kPrivacyGhostMeta = BuildHelper({
+		.id = ExteraPrivacyGhost::Id(),
+		.parentId = ExteraPrivacy::Id(),
+		.title = &tr::lng_oxd_ghost_mode,
+		.icon = &st::menuIconEyeOff,
+	}, BuildPrivacyGhost);
+	static const auto kPrivacyProfileMeta = BuildHelper({
+		.id = ExteraPrivacyProfile::Id(),
+		.parentId = ExteraPrivacy::Id(),
+		.title = &tr::lng_extera_profile,
+		.icon = &st::menuIconUser,
+	}, BuildPrivacyProfile);
+	static const auto kPrivacyArchiveMeta = BuildHelper({
+		.id = ExteraPrivacyArchive::Id(),
+		.parentId = ExteraPrivacy::Id(),
+		.title = &tr::lng_extera_archive,
+		.icon = &st::menuIconArchive,
+	}, BuildPrivacyArchive);
 
 	static const auto kNetworkMeta = BuildHelper({
 		.id = ExteraNetwork::Id(),
@@ -4895,6 +5069,14 @@ Type MessageSectionId(int index) {
 	case 15: return kMessageViewMeta;
 	case 16: return kMessageActionsMeta;
 	case 17: return kMessageOtherMeta;
+	case 18: return kAppearanceLayoutMeta;
+	case 19: return kAppearanceChatsMeta;
+	case 20: return kAppearanceMessagesMeta;
+	case 21: return kAppearanceIconsMeta;
+	case 22: return kPrivacyStreamerMeta;
+	case 23: return kPrivacyGhostMeta;
+	case 24: return kPrivacyProfileMeta;
+	case 25: return kPrivacyArchiveMeta;
 	default: Unexpected("Index in Extera Meta.");
 	}
 }
