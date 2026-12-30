@@ -1,69 +1,44 @@
 7.6.0 (30.12.2026)
 
-- Undo deleting chats and messages, archiving, unpinning, bans and more.
-- Show chats without bubbles using the Plain style in Chat Settings.
-- Record video messages in different shapes with Telegram Premium.
-- Link collectible usernames to your profile, channels, bots or wallet.
-- Connect your own AI provider key to AI agent bots and pick the model.
-- Craft with gifts stored in your wallet.
-- Choose a date range for chats when exporting all your data.
-- Add quotes with Markdown and replace media with a GIF when editing.
-- Mute the microphone or toggle the camera in calls by shortcuts.
-- Manage proxies, themes and notifications from the command line.
-- Many crash fixes and other bug fixes.
-
 Ru:
-Оформление и папки:
-- Акцент виден прямо в редакторе [Меню](tg://settings/extera/navigation) [Nagram](https://github.com/NextAlone/Nagram-Qt)
-- Порядок меню можно сбросить [Оформление](tg://settings/extera/appearance)
-- Открывайте предпросмотр канала из меню, ищите темы форума и переключайтесь между ними. [Коммит](https://github.com/nanodevmc/oxDesktop/commit/04fdd44036c02d6007f6b18bf7e96b6d5db57587) · [AstraGram](https://github.com/Kindness-Net/AstraGram-Desktop)
-- Импорт с выбором изменений и локальные правила папок по имени, username и последнему сообщению. [Папки](tg://settings/folders) · [Nagram](https://github.com/NextAlone/Nagram-Qt)
+Telegram Desktop 7.6.0:
+- oxDesktop обновлён с Telegram Desktop 7.5.4 до 7.6.0. [Изменения Telegram Desktop](https://github.com/telegramdesktop/tdesktop/compare/v7.5.4...v7.6.0) · [Коммит слияния](https://github.com/nanodevmc/oxDesktop/commit/fc8abb1fe00d8053bbb6fb7e89b155e6899657a1)
+- Добавлена отмена удаления, архивации, открепления и блокировки; стиль Plain без пузырей; новые формы видеосообщений; коллекционные имена пользователей; подарки в кошельке; диапазон дат экспорта; Markdown-цитаты и GIF при редактировании; горячие клавиши звонков и управление прокси из командной строки. [Полный список изменений](https://github.com/telegramdesktop/tdesktop/compare/v7.5.4...v7.6.0)
+Чаты и папки:
+- Предпросмотр чатов доступен из меню для групп и сообществ, а на сенсорном экране — долгим касанием. [Исправление](https://github.com/nanodevmc/oxDesktop/commit/a42a91b724ac745953b42f0b849a8c804540a663) · [Первоначальная реализация и локальные правила папок](https://github.com/nanodevmc/oxDesktop/commit/04fdd44036c02d6007f6b18bf7e96b6d5db57587) · [Предпросмотр при наведении](tg://settings/extera/general?=chat_preview_hover) · [Папки](tg://settings/folders)
+- Импорт настроек позволяет выбрать, какие значения менять; локальные правила папок ищут чаты по имени, username и последнему сообщению. [Коммит](https://github.com/nanodevmc/oxDesktop/commit/04fdd44036c02d6007f6b18bf7e96b6d5db57587) · [Папки](tg://settings/folders)
 Сообщения:
-- Настройки сообщений теперь с поиском по подразделам. Перевод доступен из панели чата даже для исключённых языков. [Сообщения](tg://settings/extera/chats)
-- Шрифты Linear A и Tai Tham; исправлено сохранение позиции медиа при загрузке. [#44](https://github.com/nanodevmc/oxDesktop/issues/44)
-Плагины и SDK:
-- SDK 0.2.5 улучшает DEX и Java, исправляет хуки методов и конструкторов. Проверка обновлений каждые 5 минут. [SDK](tg://settings/extera/plugins?=plugins_sdk)
-- Песочница получила API тегов реакций и хуки сообщений, ввода и чатов, а также диалоги, панели, меню, события, цвета и масштаб. [SDK](tg://settings/extera/plugins?=plugins_sdk)
-- Исправлены нажатия, списки, изображения и .eaf/.elyx. Статус запуска и переводы ошибок в меню плагинов. [Плагины](tg://settings/extera/plugins)
-ИИ:
-- ИИ-чат поддерживает свою модель. [ИИ](tg://settings/extera/aichat)
-Основное:
-- Telegram Desktop 7.5.4. [TDesktop](https://github.com/telegramdesktop/tdesktop/compare/v7.5.1...v7.5.4)
-- Питомцы в профиле с сохранением через бота и «Мой бейджик». Главное окно открывается развёрнутым. [Питомец](tg://settings?=extera/companion_mine) · [Бейджик](tg://settings?=extera/badge_mine)
-- Скругления и стекло обновляются сразу. Доступны свои цвета значка, предпросмотр, Material You, Liquid Glass и Expressive Motion. [Оформление](tg://settings/extera/appearance)
-- Исправлены отступы, размытие, свечение, подсветка и значки. Ускорена работа наборов иконок. [Оформление](tg://settings/extera/appearance)
-Производительность:
-- Питомцы, 3D-стрелка и полоса плеера отрисовываются быстрее. [Питомец](tg://settings?=extera/companion_mine)
-Конфиденциальность:
-- Ключи ИИ и кэши ботов и последнего посещения в защищённом хранилище; публичный кэш не хранит отдельные запросы профилей. [ИИ](tg://settings/extera/aichat)
-Установка:
-- Установщик показывает состояние папки и проверяет закрытие клиента. Улучшены навигация с клавиатуры и документация. [Установщик](https://github.com/nanodevmc/oxDesktop/tree/main/tools/oxdesktop-go/installer)
+- Настройки сообщений сгруппированы и ищутся по подразделам; перевод доступен из панели чата и обновляется при смене настроек. [Настройки сообщений](https://github.com/nanodevmc/oxDesktop/commit/143e8d11946990a31a659485c2fa09a8d1ea9f31) · [Кнопка перевода](https://github.com/nanodevmc/oxDesktop/commit/36303399c2) · [Сообщения](tg://settings/extera/general)
+- Добавлены шрифты Linear A и Tai Tham; исправлено сохранение позиции медиа во время загрузки. [Задача](https://github.com/nanodevmc/oxDesktop/issues/44)
+Оформление и профиль:
+- Разделы оформления и приватности упорядочены, параметры Material Design 3 сгруппированы. [Оформление и приватность](https://github.com/nanodevmc/oxDesktop/commit/9e285eff0da691dffdd1744ae8ec021e76822769) · [Material Design 3](https://github.com/nanodevmc/oxDesktop/commit/7153631fca696b4275fa458c5d998757b6b6a13b) · [Оформление](tg://settings/extera/appearance)
+- Добавлены расписание значка приложения и трея по местным дате и времени, питомец профиля, итог стоимости подарков и отдельный переключатель анимации сообщений. [Профиль и настройки](https://github.com/nanodevmc/oxDesktop/commit/529e5d7b9c2a5ecc3dbfd46010ed7a92ef8527cb) · [Подарки и анимация](https://github.com/nanodevmc/oxDesktop/commit/0e29022056391f3b260846647a7e0d67b9d9a6eb) · [Оформление](tg://settings/extera/appearance)
+- Обновлена UI-библиотека форка; восстановлена совместимость отрисовки меню с tdesktop. [Коммит в lib_ui](https://github.com/nanodevmc/lib_ui/commit/4e3e9c733fe1038671a5afaf4b6e34c44354823c)
+ИИ и плагины:
+- В ИИ-чате можно выбрать свою модель, включая модели Gemini. [Коммит](https://github.com/nanodevmc/oxDesktop/commit/04586acb662839b89b6d4cfdb4d44a344f7d790d) · [ИИ-чат](tg://settings/extera/aichat)
+- SDK обновлён до 0.2.5: расширена совместимость изолированных DEX/Java-плагинов. [Совместимость DEX](https://github.com/nanodevmc/oxDesktop/commit/651e97a0148048d3f6d3830e6489aa9c32124928) · [SDK 0.2.5](https://github.com/nanodevmc/oxDesktop/commit/756b905a9c9213c87c6eff47be61498251459968) · [SDK](tg://settings/extera/plugins?=plugins_sdk)
+Сеть:
+- Настройки автоматического обхода и времени ожидания показываются, только когда включён встроенный обход блокировок. [Коммит](https://github.com/nanodevmc/oxDesktop/commit/d1c81d268b4c824adf509ad697ae0fecce802c13) · [Настройка обхода](tg://settings/extera/network?=ws_proxy_auto)
 
 En:
-Appearance and folders:
-- Preview accent colors in the editor and reset menu order. [Appearance](tg://settings/extera/appearance) · [Menu](tg://settings/extera/navigation) · [Nagram](https://github.com/NextAlone/Nagram-Qt)
-- Preview channels from the menu; search and switch forum topics. [Chats](https://github.com/nanodevmc/oxDesktop/blob/main/Telegram/SourceFiles/history/view/history_view_chat_preview.cpp) · [AstraGram](https://github.com/Kindness-Net/AstraGram-Desktop)
-- Select changes on import and match local folders by name, username or latest message. [Folders](tg://settings/folders) · [Nagram](https://github.com/NextAlone/Nagram-Qt)
+Telegram Desktop 7.6.0:
+- oxDesktop is updated from Telegram Desktop 7.5.4 to 7.6.0. [Telegram Desktop changes](https://github.com/telegramdesktop/tdesktop/compare/v7.5.4...v7.6.0) · [Merge commit](https://github.com/nanodevmc/oxDesktop/commit/fc8abb1fe00d8053bbb6fb7e89b155e6899657a1)
+- Added undo for deletions, archiving, unpinning and bans; the Plain style; new video message shapes; collectible usernames; wallet gifts; date ranges for export; Markdown quotes and GIF replacement while editing; call shortcuts and command-line proxy controls. [Full change list](https://github.com/telegramdesktop/tdesktop/compare/v7.5.4...v7.6.0)
+Chats and folders:
+- Chat previews are available from menus for groups and communities, and by touch and hold on touchscreens. [Fix](https://github.com/nanodevmc/oxDesktop/commit/a42a91b724ac745953b42f0b849a8c804540a663) · [Initial implementation and local folder rules](https://github.com/nanodevmc/oxDesktop/commit/04fdd44036c02d6007f6b18bf7e96b6d5db57587) · [Hover preview setting](tg://settings/extera/general?=chat_preview_hover) · [Folders](tg://settings/folders)
+- Settings import lets you choose which values to change; local folder rules match chat names, usernames and latest messages. [Commit](https://github.com/nanodevmc/oxDesktop/commit/04fdd44036c02d6007f6b18bf7e96b6d5db57587) · [Folders](tg://settings/folders)
 Messages:
-- Search message subsections and translate from the chat toolbar, including excluded languages. [Messages](tg://settings/extera/chats)
-- Linear A and Tai Tham fonts; fixed media position saving during loading. [#44](https://github.com/nanodevmc/oxDesktop/issues/44)
-Plugins and SDK:
-- SDK 0.2.5 improves isolated DEX, Java and method/constructor hooks. Updates are checked every 5 minutes. [SDK](tg://settings/extera/plugins?=plugins_sdk)
-- Sandbox APIs cover reaction tags, message, input and chat hooks, dialogs, sheets, menus, events, colors and scaling. [SDK](tg://settings/extera/plugins?=plugins_sdk)
-- Fixed clicks, lists, images and .eaf/.elyx. Plugin startup status and localized errors. [Plugins](tg://settings/extera/plugins)
-AI:
-- Custom AI chat models. [AI](tg://settings/extera/aichat)
-Highlights:
-- Updated to Telegram Desktop 7.5.4. [TDesktop](https://github.com/telegramdesktop/tdesktop/compare/v7.5.1...v7.5.4)
-- Profile companions with bot saving and My badge. Main window opens maximized. [Companion](tg://settings?=extera/companion_mine) · [Badge](tg://settings?=extera/badge_mine)
-- Corners and glass update live. Custom icon colors and preview join Material You, Liquid Glass and Expressive Motion. [Appearance](tg://settings/extera/appearance)
-- Fixed spacing, blur, glows, highlighting and icons. Faster icon packs. [Appearance](tg://settings/extera/appearance)
-Performance:
-- Faster companion, 3D arrow and player progress rendering. [Companion](tg://settings?=extera/companion_mine)
-Privacy:
-- AI keys, bot and last-seen caches use protected storage; public cache no longer stores individual profile lookups. [AI](tg://settings/extera/aichat)
-Installation:
-- Installer shows folder status and checks the client is closed. Improved keyboard navigation and documentation. [Installer](https://github.com/nanodevmc/oxDesktop/tree/main/tools/oxdesktop-go/installer)
+- Message settings are grouped and searchable by subsection; chat translation is available from the toolbar and updates when settings change. [Message settings](https://github.com/nanodevmc/oxDesktop/commit/143e8d11946990a31a659485c2fa09a8d1ea9f31) · [Translate button](https://github.com/nanodevmc/oxDesktop/commit/36303399c2) · [Messages](tg://settings/extera/general)
+- Added Linear A and Tai Tham fonts and fixed media position saving while loading. [Issue](https://github.com/nanodevmc/oxDesktop/issues/44)
+Appearance and profile:
+- Reorganized Appearance and Privacy and grouped the Material Design 3 options. [Appearance and Privacy](https://github.com/nanodevmc/oxDesktop/commit/9e285eff0da691dffdd1744ae8ec021e76822769) · [Material Design 3](https://github.com/nanodevmc/oxDesktop/commit/7153631fca696b4275fa458c5d998757b6b6a13b) · [Appearance](tg://settings/extera/appearance)
+- Added app and tray icon schedules based on local date and time, profile companions, gift totals and a separate message animation toggle. [Profile and settings](https://github.com/nanodevmc/oxDesktop/commit/529e5d7b9c2a5ecc3dbfd46010ed7a92ef8527cb) · [Gifts and animation](https://github.com/nanodevmc/oxDesktop/commit/0e29022056391f3b260846647a7e0d67b9d9a6eb) · [Appearance](tg://settings/extera/appearance)
+- Updated the UI library fork and restored menu painting compatibility with tdesktop. [lib_ui commit](https://github.com/nanodevmc/lib_ui/commit/4e3e9c733fe1038671a5afaf4b6e34c44354823c)
+AI and plugins:
+- The AI chat supports custom models, including Gemini models. [Commit](https://github.com/nanodevmc/oxDesktop/commit/04586acb662839b89b6d4cfdb4d44a344f7d790d) · [AI chat](tg://settings/extera/aichat)
+- SDK 0.2.5 expands compatibility for isolated DEX/Java plugins. [DEX compatibility](https://github.com/nanodevmc/oxDesktop/commit/651e97a0148048d3f6d3830e6489aa9c32124928) · [SDK 0.2.5](https://github.com/nanodevmc/oxDesktop/commit/756b905a9c9213c87c6eff47be61498251459968) · [SDK](tg://settings/extera/plugins?=plugins_sdk)
+Network:
+- Automatic bypass and timeout settings appear only when the built-in bypass is enabled. [Commit](https://github.com/nanodevmc/oxDesktop/commit/d1c81d268b4c824adf509ad697ae0fecce802c13) · [Bypass setting](tg://settings/extera/network?=ws_proxy_auto)
 
 7.5.1 (10.12.2026)
 
