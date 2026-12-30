@@ -3497,9 +3497,11 @@ endif()
 
 target_include_directories(Telegram PRIVATE ${src_loc})
 
+set_property(SOURCE "${src_loc}/core/cli/cli_output.cpp"
+    APPEND PROPERTY COMPILE_DEFINITIONS "TDESKTOP_BUILD_CONFIG=\"$<CONFIG>\"")
+
 target_compile_definitions(Telegram
 PRIVATE
-    TDESKTOP_BUILD_CONFIG="$<CONFIG>"
     TDESKTOP_API_ID=${TDESKTOP_API_ID}
     TDESKTOP_API_HASH=${TDESKTOP_API_HASH}
     G_LOG_DOMAIN="Telegram"
