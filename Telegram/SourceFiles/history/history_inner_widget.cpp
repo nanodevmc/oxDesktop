@@ -3248,14 +3248,20 @@ void HistoryInner::showContextMenu(QContextMenuEvent *e, bool showFromTouch) {
 			}, &st::menuIconCopy);
 			if (Extera::Bool(u"ocr_enabled"_q) && Extera::Bool(u"ocr_show_button"_q)) {
 				const auto ocrAction = _menu->addAction(tr::lng_oxd_ocr_extract(tr::now), [=] {
+					auto raw = QImage();
 					if (const auto mediaView = photo->activeMediaView()) {
-						if (const auto image = mediaView->image(Data::PhotoSize::Large)) {
-							const auto raw = image->original();
-							if (!raw.isNull()) {
-								Extera::Ocr::ExtractAndShowBox(controller, raw);
-							}
+						auto image = mediaView->image(Data::PhotoSize::Large);
+						if (!image) {
+							image = mediaView->image(Data::PhotoSize::Thumbnail);
+						}
+						if (!image) {
+							image = mediaView->image(Data::PhotoSize::Small);
+						}
+						if (image) {
+							raw = image->original();
 						}
 					}
+					Extera::Ocr::ExtractAndShowBox(controller, raw);
 				}, &st::menuIconTranslate);
 				Extera::Ocr::AttachNewBadge(_menu->menu(), ocrAction);
 			}
