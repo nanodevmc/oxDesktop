@@ -632,6 +632,9 @@ void Manager::fillDefaults() {
 	set(u"ctrl+="_q                  , Command::InterfaceScaleUp);
 	set(u"ctrl+shift+="_q            , Command::InterfaceScaleUp);
 	set(u"ctrl+-"_q                  , Command::InterfaceScaleDown);
+	set(u"ctrl+shift+k"_q            , Command::StartCall);
+	set(u"ctrl+shift+i"_q            , Command::ToggleCallMicrophone);
+	set(u"ctrl+shift+o"_q            , Command::ToggleCallCamera);
 
 	_defaults = keysCurrents();
 }

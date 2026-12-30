@@ -777,6 +777,12 @@ void ChatFilters::set(ChatFilter filter) {
 	if (roleFlags != GetFilterRoleFlags(filter.id())) {
 		SetFilterRoleFlags(filter.id(), roleFlags);
 	}
+	if (const auto i = _removed.find(filter.id()); i != end(_removed)) {
+		if (*i->second == filter) {
+			return;
+		}
+		_removed.erase(i);
+	}
 	const auto i = ranges::find(_list, filter.id(), &ChatFilter::id);
 	if (i == end(_list)) {
 		applyInsert(std::move(filter), _list.size());
@@ -797,6 +803,7 @@ void ChatFilters::applyInsert(ChatFilter filter, int position) {
 
 void ChatFilters::remove(FilterId id) {
 	RemoveFilterRoleFlags(id);
+	_removed.remove(id);
 	const auto i = ranges::find(_list, id, &ChatFilter::id);
 	if (i == end(_list)) {
 		return;

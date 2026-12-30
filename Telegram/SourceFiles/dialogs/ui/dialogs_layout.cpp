@@ -1446,7 +1446,10 @@ void RowPainter::Paint(
 		PaintStreamerRow(p, row->height(), context);
 		return;
 	}
-	const auto badgesState = entry->chatListBadgesState();
+	const auto cleared = entry->pendingClear();
+	const auto badgesState = cleared
+		? BadgesState()
+		: entry->chatListBadgesState();
 	entry->chatListPreloadData(); // Allow chat list message resolve.
 	const auto canonicalItem = entry->chatListMessage();
 	const auto item = history

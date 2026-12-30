@@ -7,8 +7,13 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #pragma once
 
-namespace Core {
+class LanguageList;
 
-[[nodiscard]] QByteArray HandleExternalControl(const QString &command);
+namespace Ui {
+class VerticalLayout;
+} // namespace Ui
 
-} // namespace Core
+void LoadLanguageList(
+	not_null<Ui::VerticalLayout*> rows,
+	rpl::producer<int> available,
+	Fn<void(not_null<LanguageList*>)> ready);

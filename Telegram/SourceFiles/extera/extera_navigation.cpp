@@ -103,21 +103,44 @@ void Save(const QStringList &order, const QStringList &hidden) {
 	return object_ptr<Ui::PlainShadow>(parent);
 }
 
-void AddDragHandle(not_null<Ui::RpWidget*> button) {
-	const auto handle = Ui::CreateChild<Ui::RpWidget>(button.get());
+class ReorderHandle final : public Ui::RpWidget {
+public:
+	explicit ReorderHandle(not_null<Ui::RpWidget*> parent);
+
+protected:
+	void paintEvent(QPaintEvent *) override;
+
+};
+
+ReorderHandle::ReorderHandle(not_null<Ui::RpWidget*> parent)
+: RpWidget(parent) {
 	const auto &icon = st::usernamesReorderIcon;
-	handle->resize(icon.width(), icon.height());
-	handle->setAttribute(Qt::WA_TransparentForMouseEvents);
-	handle->paintRequest() | rpl::on_next([=] {
-		auto p = QPainter(handle);
-		icon.paint(p, 0, 0, handle->width());
-	}, handle->lifetime());
-	button->sizeValue() | rpl::on_next([=](QSize size) {
+	resize(icon.width(), icon.height());
+	setAttribute(Qt::WA_TransparentForMouseEvents);
+}
+
+void ReorderHandle::paintEvent(QPaintEvent *) {
+	auto p = QPainter(this);
+	st::usernamesReorderIcon.paintInCenter(p, rect());
+}
+
+void AddDragHandle(not_null<Ui::SettingsButton*> button) {
+	auto padding = st::settingsButton.padding;
+	padding.setRight(
+		padding.right()
+		+ st::usernamesReorderIcon.width()
+		+ st::settingsButton.padding.right() / 2);
+	button->setPaddingOverride(padding);
+	const auto handle = Ui::CreateChild<ReorderHandle>(button);
+	const auto position = [=](QSize size) {
 		handle->moveToRight(
-			st::settingsButtonNoIcon.padding.right(),
+			st::settingsButton.padding.right(),
 			(size.height() - handle->height()) / 2,
 			size.width());
-	}, handle->lifetime());
+		handle->raise();
+	};
+	position(button->size());
+	button->sizeValue() | rpl::on_next(position, handle->lifetime());
 }
 
 } // namespace
