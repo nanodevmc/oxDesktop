@@ -5044,6 +5044,13 @@ bool ChatWidget::contentOverlapped(const QRect &globalRect) {
 	return _composeControls->overlaps(globalRect);
 }
 
+bool ChatWidget::seeThroughBars() const {
+	return _inner
+		&& !_inner->isHidden()
+		&& !_scroll->isHidden()
+		&& Extera::SeeThroughBars();
+}
+
 QRect ChatWidget::suggestOptionsBarRect() const {
 	if (!_suggestOptions || _bottom->isButtonActive()) {
 		return QRect();

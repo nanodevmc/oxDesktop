@@ -816,6 +816,30 @@ void ChatFilters::remove(FilterId id) {
 	_listChanged.fire({});
 }
 
+std::weak_ptr<const ChatFilter> ChatFilters::removeTemporarily(FilterId id) {
+	const auto i = ranges::find(_list, id, &ChatFilter::id);
+	if (!id || i == end(_list)) {
+		return {};
+	}
+	const auto removed = std::make_shared<ChatFilter>(*i);
+	_removed.emplace(id, removed);
+	applyRemove(i - begin(_list));
+	_listChanged.fire({});
+	return removed;
+}
+
+void ChatFilters::finishRemoval(
+		const std::weak_ptr<const ChatFilter> &removed,
+		std::optional<int> restoreAt) {
+	if (const auto filter = removed.lock()) {
+		_removed.remove(filter->id());
+		if (restoreAt) {
+			applyInsert(*filter, std::min(*restoreAt, int(_list.size())));
+			_listChanged.fire({});
+		}
+	}
+}
+
 void ChatFilters::moveAllToFront() {
 	const auto i = ranges::find(_list, FilterId(), &ChatFilter::id);
 	if (!_list.empty() && i == begin(_list)) {

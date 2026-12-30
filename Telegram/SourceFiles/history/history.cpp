@@ -2325,6 +2325,9 @@ void History::inboxRead(MsgId upTo, std::optional<int> stillUnread) {
 		owner().histories().requestDialogEntry(this);
 	}
 	setInboxReadTill(upTo);
+	if (_pendingReadTill && upTo >= _pendingReadTill) {
+		setPendingReadTill(0);
+	}
 	updateChatListEntry();
 	if (const auto to = peer->migrateTo()) {
 		if (const auto migrated = peer->owner().historyLoaded(to->id)) {
@@ -2394,6 +2397,23 @@ bool History::unreadCountKnown() const {
 
 bool History::useMyUnreadInParent() const {
 	return !isForum() && !amMonoforumAdmin();
+}
+
+MsgId History::pendingReadTill() const {
+	return _pendingReadTill;
+}
+
+void History::setPendingReadTill(MsgId till) {
+	{
+		const auto notifier = unreadStateChangeNotifier(
+			useMyUnreadInParent());
+		_pendingReadTill = till;
+		_pendingReadCount = till ? unreadCount() : 0;
+		if (isLinkedCommunityMember()) {
+			_communityInfo->oneUnreadStateChanged();
+		}
+	}
+	updateChatListEntry();
 }
 
 void History::setUnreadCount(int newUnreadCount, MsgId removedId) {
@@ -2926,8 +2946,8 @@ Dialogs::BadgesState History::adjustBadgesStateByFolder(
 
 Dialogs::UnreadState History::computeUnreadState() const {
 	auto result = Dialogs::UnreadState();
-	const auto count = _unreadCount.value_or(0);
-	const auto mark = !count && unreadMark();
+	const auto count = unreadCount() - _pendingReadCount;
+	const auto mark = !count && !_pendingReadTill && unreadMark();
 	const auto muted = this->muted();
 	result.messages = count;
 	result.chats = count ? 1 : 0;
@@ -3742,6 +3762,9 @@ void History::applyDialogFields(
 		&& maxInboxRead + 1 >= _inboxReadBefore.value_or(1)) {
 		setUnreadCount(unreadCount);
 		setInboxReadTill(maxInboxRead);
+		if (_pendingReadTill && maxInboxRead >= _pendingReadTill) {
+			setPendingReadTill(0);
+		}
 	}
 	setOutboxReadTill(maxOutboxRead);
 }
