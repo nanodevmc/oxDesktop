@@ -52,14 +52,12 @@ struct RowSelectionChange {
 class TypeRow final : public PeerListRow {
 public:
 	explicit TypeRow(Flag flag);
+	[[nodiscard]] Flag flag() const;
 
 	QString generateName() override;
 	QString generateShortName() override;
 	PaintRoundImageCallback generatePaintUserpicCallback(
 		bool forceRound) override;
-
-private:
-	[[nodiscard]] Flag flag() const;
 
 };
 

@@ -624,8 +624,6 @@ Widget::Widget(
 			}
 		}, lifetime());
 	}
-		}, lifetime());
-	}
 
 	_cancelSearch->setClickedCallback([=] {
 		cancelSearch({ .jumpBackToSearchedChat = true });

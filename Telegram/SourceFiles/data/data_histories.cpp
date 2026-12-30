@@ -1330,7 +1330,6 @@ int Histories::sendPreparedMessage(
 			}
 		}
 	}
-	}
 	if (isCreatingTopic(history, replyTo.topicRootId)) {
 		const auto id = ++_requestAutoincrement;
 		const auto creatingId = FullMsgId(

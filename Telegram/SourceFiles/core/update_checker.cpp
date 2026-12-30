@@ -1847,11 +1847,9 @@ void Updater::start(bool forceWait, Origin origin) {
 			}, _proxyLifetime);
 		}
 		_checking.fire({});
-		_action = Action::Checking;
 		Extera::Update::CheckNow([=](Extera::Update::CheckResult result) {
 			using Result = Extera::Update::CheckResult;
 			if (result == Result::Available) {
-				_action = Action::Ready;
 				_ready.fire({});
 				handleReady();
 			} else if (result == Result::Latest) {

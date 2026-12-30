@@ -77,7 +77,6 @@ QJsonObject GiftAction(
 		}
 	};
 }
-}
 
 } // namespace
 

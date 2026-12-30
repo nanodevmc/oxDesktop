@@ -85,6 +85,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 namespace HistoryView {
 namespace {
 
+constexpr auto kPlayStatusLimit = 2;
+
 [[nodiscard]] QString ActiveDeletedMark(not_null<const HistoryItem*> item) {
 	const auto customMark = Extera::String(u"deleted_mark_text"_q);
 	const auto mark = customMark.isEmpty() ? u"Удалено"_q : customMark;
