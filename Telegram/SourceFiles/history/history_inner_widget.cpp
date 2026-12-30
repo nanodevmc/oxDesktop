@@ -1748,7 +1748,18 @@ void HistoryInner::paintEvent(QPaintEvent *e) {
 				context.fullMessageSelected = selection.fullMessageSelected;
 				context.messageSelection = selection.messageSelection;
 				context.highlight = _widget->itemHighlight(item);
+				const auto revealProgress = _widget->itemRevealProgress(item);
+				if (revealProgress < 1.) {
+					p.save();
+					p.setOpacity(p.opacity() * revealProgress);
+					p.translate(
+						0,
+						st::itemRevealOffset * (1. - revealProgress));
+				}
 				view->draw(p, context);
+				if (revealProgress < 1.) {
+					p.restore();
+				}
 				processPainted(view, top, height);
 			}
 			top += height;

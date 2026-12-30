@@ -96,7 +96,8 @@ msgShadow: 2px;
 msgSelectionOffset: 30px;
 msgSelectionBottomSkip: 5px;
 
-itemRevealDuration: 150;
+itemRevealDuration: 220;
+itemRevealOffset: 8px;
 textRevealGradient: 24px;
 middleClickAutoscrollSpeedScale: 30px;
 middleClickAutoscrollMaxSpeed: 7200px;

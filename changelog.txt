@@ -1,4 +1,4 @@
-7.6 (29.12.26)
+7.6.0 (30.12.2026)
 
 - Undo deleting chats and messages, archiving, unpinning, bans and more.
 - Show chats without bubbles using the Plain style in Chat Settings.
@@ -11,8 +11,6 @@
 - Mute the microphone or toggle the camera in calls by shortcuts.
 - Manage proxies, themes and notifications from the command line.
 - Many crash fixes and other bug fixes.
-
-7.5.4.1 (30.12.2026)
 
 Ru:
 Оформление и папки:

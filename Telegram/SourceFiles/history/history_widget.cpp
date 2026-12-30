@@ -10018,6 +10018,10 @@ void HistoryWidget::liftItemReveal(not_null<HistoryItem*> item, int lift) {
 
 void HistoryWidget::startItemRevealAnimations() {
 	for (const auto &item : base::take(_itemRevealPending)) {
+		if (!Extera::Bool(u"message_animations"_q, true)) {
+			controller()->sendingAnimation().dropPendingSnapshot(item);
+			continue;
+		}
 		if (const auto view = item->mainView()) {
 			if (const auto top = _list->itemTop(view); top >= 0) {
 				if (const auto height = view->height()) {
@@ -10033,7 +10037,7 @@ void HistoryWidget::startItemRevealAnimations() {
 							0.,
 							1.,
 							reveal ? reveal->duration : st::itemRevealDuration,
-							reveal ? anim::linear : anim::easeOutCirc);
+							reveal ? anim::linear : anim::easeOutCubic);
 						if (item->out() || _history->peer->isSelf()) {
 							_list->theme()->rotateComplexGradientBackground();
 						}
@@ -10042,6 +10046,18 @@ void HistoryWidget::startItemRevealAnimations() {
 			}
 		}
 	}
+}
+
+float64 HistoryWidget::itemRevealProgress(
+		not_null<HistoryItem*> item) const {
+	const auto i = _itemRevealAnimations.find(item);
+	if (i == end(_itemRevealAnimations)) {
+		return 1.;
+	}
+	return std::clamp(
+		1. - float64(i->second.current()) / std::max(i->second.height, 1),
+		0.,
+		1.);
 }
 
 auto HistoryWidget::startMessageSendingAnimation(
