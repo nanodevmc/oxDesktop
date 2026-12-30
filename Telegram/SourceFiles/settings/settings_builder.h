@@ -63,6 +63,7 @@ enum class SearchEntryCheckIcon {
 struct SearchEntry {
 	QString id;
 	QString title;
+	QString description;
 	QStringList keywords;
 	Type section;
 	Type directSection;
@@ -161,6 +162,7 @@ struct SearchContext {
 	Type sectionId;
 	not_null<::Main::Session*> session;
 	not_null<std::vector<SearchEntry>*> entries;
+	size_t descriptionStart = 0;
 };
 
 using BuildContext = std::variant<WidgetContext, SearchContext>;
@@ -196,6 +198,7 @@ public:
 		Fn<object_ptr<Ui::RpWidget>(not_null<Ui::VerticalLayout*>)> factory;
 		QString id;
 		rpl::producer<QString> title;
+		rpl::producer<QString> description;
 		style::margins margin;
 		style::align align = style::al_left;
 		HighlightArgs highlight;
@@ -211,6 +214,7 @@ public:
 	struct ButtonArgs {
 		QString id;
 		rpl::producer<QString> title;
+		rpl::producer<QString> description;
 		Type targetSection;
 		const style::SettingsButton *st = nullptr;
 		IconDescriptor icon;

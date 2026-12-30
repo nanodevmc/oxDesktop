@@ -10,12 +10,17 @@ MENU_TYPES = frozenset((
     "MESSAGE_CONTEXT_MENU", "DRAWER_MENU", "MAIN_MENU",
     "CHAT_ACTION_MENU", "PROFILE_ACTION_MENU",
 ))
-KINDS = frozenset(("view", "linear", "frame", "scroll", "text", "edit"))
+KINDS = frozenset(("view", "linear", "frame", "scroll", "hscroll",
+                   "text", "edit", "image", "seek", "progress"))
 CONTAINERS = frozenset(("linear", "frame", "scroll"))
 PROPERTIES = frozenset((
     "text", "hint", "color", "size", "size_px", "bold", "gravity", "single_line",
     "visibility", "padding", "background", "click", "watch", "orientation", "max_length", "pressed_feedback",
     "ellipsize", "hint_color", "input_type",
+    "alpha", "translation_x", "translation_y", "scale_x", "scale_y", "rotation", "touch",
+    "resource", "scale_type", "progress", "minimum", "maximum", "indeterminate", "tint",
+    "bitmap",
+    "opaque",
 ))
 
 
@@ -43,11 +48,29 @@ def valid_property(key, value):
         return _integer(value, -2147483648, 4294967295)
     if key in ("size", "size_px"):
         return _integer(value, 1, 256)
+    if key in ("alpha", "scale_x", "scale_y", "rotation",
+               "translation_x", "translation_y"):
+        return type(value) in (int, float) and abs(value) <= 100000
+    if key in ("progress", "minimum", "maximum"):
+        return _integer(value, -1000000, 1000000)
+    if key in ("scale_type",):
+        return _integer(value, 0, 16)
+    if key == "resource":
+        return (type(value) is int and 0 <= value <= 2147483647
+                or isinstance(value, str) and len(value) <= 256)
+    if key == "bitmap":
+        return _integer(value, 1, 2147483647)
+    if key == "indeterminate":
+        return type(value) is bool
+    if key == "opaque":
+        return type(value) is bool
+    if key == "tint":
+        return _integer(value, -2147483648, 4294967295)
     if key == "gravity":
         return _integer(value, 0, 16777215)
     if key == "max_length":
         return _integer(value, 0, 2147483647)
-    if key in ("bold", "single_line", "click", "watch", "pressed_feedback"):
+    if key in ("bold", "single_line", "click", "watch", "pressed_feedback", "touch"):
         return type(value) is bool
     if key == "visibility":
         return type(value) is int and value in (0, 4, 8)
@@ -93,7 +116,7 @@ def valid_tree(root):
         seen.add(ident)
         if children and kind not in CONTAINERS:
             return False
-        if kind == "scroll" and len(children) != 1:
+        if kind in ("scroll", "hscroll") and len(children) != 1:
             return False
         if "watch" in props and kind != "edit":
             return False
@@ -109,6 +132,23 @@ def valid_tree(root):
 def valid_request(operation, args):
     if not isinstance(args, dict):
         return False
+    if operation == "bitmap.decode":
+        return (set(args) == {"data", "sample"} and isinstance(args["data"], str)
+                and 16 <= len(args["data"]) <= 48000
+                and _integer(args["sample"], 1, 16))
+    if operation == "bitmap.render":
+        if (set(args) != {"width", "height", "operations"}
+                or not _integer(args["width"], 1, 2048)
+                or not _integer(args["height"], 1, 2048)
+                or not isinstance(args["operations"], list)
+                or len(args["operations"]) > 512):
+            return False
+        import json
+        try:
+            return len(json.dumps(args["operations"], ensure_ascii=False,
+                                  separators=(",", ":")).encode("utf-8")) <= 48000
+        except (TypeError, ValueError, UnicodeError):
+            return False
     if operation == "metrics.get":
         return not args
     if operation == "theme.color":

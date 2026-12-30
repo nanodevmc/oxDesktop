@@ -143,6 +143,10 @@ class DexModule:
 
         resolver = DexResolver(data)
         self.methods = build_sig_to_codeoff_map(data, resolver)
+        from dextrace.core.dex_class_iter import iter_class_defs
+        self._classes = ({_signature(sig)[0] for sig in self.methods}
+                         | {resolver.get_type(item.class_idx)
+                            for item in iter_class_defs(data)})
         registry = {}
         self._vm = DalvikVM(data, resolver, self.methods, stub_registry=registry,
                             strict_stubs=True, memory_limit_mb=32)
@@ -185,6 +189,10 @@ class DexModule:
                 "Landroid/os/Looper;->getMainLooper()Landroid/os/Looper;",
                 "Landroid/os/Handler;-><init>()V",
                 "Landroid/os/Handler;-><init>(Landroid/os/Looper;)V",
+                "Landroid/os/Handler;->post(Ljava/lang/Runnable;)Z",
+                "Landroid/os/Handler;->postDelayed(Ljava/lang/Runnable;J)Z",
+                "Landroid/os/Handler;->removeCallbacks(Ljava/lang/Runnable;)V",
+                "Ljava/lang/Runnable;->run()V",
                 "Landroid/os/SystemClock;->uptimeMillis()J",
                 "Landroid/os/SystemClock;->elapsedRealtime()J",
             }
@@ -214,15 +222,18 @@ class DexModule:
 
             registry["Ljava/lang/Math;->max(FF)F"] = float_max
             register_network(registry, self)
+            from dex_reflection import register_reflection
+            register_reflection(registry, self)
             import dex_isolated_graphics
             dex_isolated_graphics.register(registry, self, resolver)
+            import dex_isolated_preferences
+            dex_isolated_preferences.register(registry, self, resolver)
             from isolated_dex import initialize_standard_fields
             initialize_standard_fields(self._vm, resolver)
         else:
             registry.update(_registry(self, resolver))
             from dex_framework import initialize_fields
             initialize_fields(self, resolver)
-        self._classes = {_signature(sig)[0] for sig in self.methods}
         self._initialized = set()
         self._install_initialization()
         import sys
@@ -231,7 +242,61 @@ class DexModule:
         self._hooks = {}
         self._lock = _ExecutionLock()
         self._active = threading.local()
+        self._schedule_lock = threading.RLock()
+        self._scheduled = {}
+        self._schedule_serial = itertools.count(1)
+        self._schedule_closed = False
         _MODULES.add(self)
+
+    def schedule_callback(self, callback, delay_ms=0):
+        """Schedule an isolated DEX callback without exposing host UI objects."""
+        if not self.isolated:
+            raise PermissionError("DEX callback scheduling is worker-only")
+        delay_ms = int(delay_ms)
+        if delay_ms < 0 or delay_ms > 86400000:
+            raise ValueError("DEX callback delay exceeds the worker limit")
+        with self._schedule_lock:
+            if self._schedule_closed:
+                return None
+            if len(self._scheduled) >= 128:
+                raise ValueError("DEX callback queue limit exceeded")
+            token = next(self._schedule_serial)
+            timer = threading.Timer(delay_ms / 1000.0, self._run_scheduled,
+                                    args=(token, callback))
+            timer.daemon = True
+            self._scheduled[token] = timer
+            timer.start()
+            return token
+
+    def _run_scheduled(self, token, callback):
+        with self._schedule_lock:
+            if self._schedule_closed or self._scheduled.pop(token, None) is None:
+                return
+        try:
+            callback()
+        except Exception as error:
+            try:
+                compat = __import__("sys").modules.get("isolated_compat")
+                if compat is not None:
+                    compat._log("isolated DEX callback failed: %s" % error)
+            except Exception:
+                pass
+
+    def cancel_callback(self, token):
+        with self._schedule_lock:
+            timer = self._scheduled.pop(token, None)
+        if timer is not None:
+            timer.cancel()
+            return True
+        return False
+
+    def cancel_scheduled_callbacks(self):
+        with self._schedule_lock:
+            self._schedule_closed = True
+            timers = tuple(self._scheduled.values())
+            self._scheduled.clear()
+        for timer in timers:
+            timer.cancel()
 
     def load_class(self, name):
         desc = _descriptor(str(name))
@@ -656,3 +721,10 @@ def hook_method(method, plugin, handler, priority):
 def unhook(hook_id=None, plugin=None):
     for module in list(_MODULES):
         module.remove_hooks(hook_id, plugin)
+
+
+def close_isolated_modules():
+    """Cancel worker-local delayed callbacks during plugin shutdown."""
+    for module in list(_MODULES):
+        if module.isolated:
+            module.cancel_scheduled_callbacks()

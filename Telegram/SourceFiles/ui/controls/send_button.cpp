@@ -89,8 +89,8 @@ void SendButton::setState(State state) {
 				[=] { update(); },
 				from,
 				ComposerShape(newType),
-				st::universalDuration,
-				anim::materialSpatial);
+				crl::time(150),
+				anim::easeOutCubic);
 		} else {
 			_materialShapeAnimation.stop();
 		}

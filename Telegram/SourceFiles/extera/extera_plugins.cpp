@@ -54,12 +54,14 @@
 
 #include "oxdesk/oxdesk_plugin_trust.h"
 #include "oxdesk/oxdesk_plugin_qt_types.h"
+#include "webview/webview_embed.h"
 
 #include <atomic>
 #include <array>
 #include <chrono>
 #include <future>
 #include <memory>
+#include <map>
 #include <cstdio>
 #include <string>
 #include <stdexcept>
@@ -906,6 +908,58 @@ PyObject *NativeOpenUrl(PyObject *, PyObject *args) {
 	const auto value = QString::fromUtf8(text);
 	crl::on_main([=] { UrlClickHandler::Open(value); });
 	return Py_BuildValue("");
+}
+
+// Isolated plugin WebViews use the app's bundled cross-platform webview
+// engine. Keep one app-owned window per plugin and only permit ordinary web
+// navigation; the plugin worker never receives a Webview or QWidget object.
+PyObject *NativeOpenPluginBrowser(PyObject *, PyObject *args) {
+	const char *pluginId = nullptr;
+	const char *text = nullptr;
+	const char *title = nullptr;
+	if (!PyArg_ParseTuple(args, "sss", &pluginId, &text, &title)) {
+		return nullptr;
+	}
+	const auto id = QString::fromUtf8(pluginId);
+	const auto url = QString::fromUtf8(text);
+	const auto windowTitle = QString::fromUtf8(title);
+	crl::on_main([=] {
+		const auto parsed = QUrl(url, QUrl::StrictMode);
+		if (!parsed.isValid() || parsed.host().isEmpty()
+			|| (parsed.scheme() != u"http"_q && parsed.scheme() != u"https"_q)
+			|| !parsed.userInfo().isEmpty()) {
+			return;
+		}
+		static auto windows = std::map<QString, std::unique_ptr<Webview::Window>>();
+		const auto i = windows.find(id);
+		if (i != windows.end() && i->second && i->second->valid()) {
+			i->second->navigate(url);
+			return;
+		}
+		auto config = Webview::WindowConfig();
+		config.mode = Webview::WindowMode::External;
+		config.windowStyle = Webview::WindowStyle::Default;
+		config.initialSize = QSize(960, 720);
+		auto window = std::make_unique<Webview::Window>(nullptr, config);
+		if (!window->valid()) {
+			UrlClickHandler::Open(url);
+			return;
+		}
+		window->setNavigationPolicyHandler([](QString target, bool) {
+			const auto parsed = QUrl(target, QUrl::StrictMode);
+			return parsed.isValid() && !parsed.host().isEmpty()
+				&& parsed.userInfo().isEmpty()
+				&& (parsed.scheme() == u"http"_q || parsed.scheme() == u"https"_q);
+		});
+		window->navigate(url);
+		if (auto widget = window->widget()) {
+			widget->setWindowTitle(windowTitle.isEmpty()
+				? u"oxDesktop Plugin Browser"_q
+				: windowTitle.left(128));
+		}
+		windows[id] = std::move(window);
+	});
+	Py_RETURN_TRUE;
 }
 
 PyObject *NativeCopy(PyObject *, PyObject *args) {
@@ -1916,6 +1970,7 @@ PyMethodDef NativeMethods[] = {
 	{ "log", NativeLog, METH_VARARGS, nullptr },
 	{ "toast", NativeToast, METH_VARARGS, nullptr },
 	{ "open_url", NativeOpenUrl, METH_VARARGS, nullptr },
+	{ "open_plugin_browser", NativeOpenPluginBrowser, METH_VARARGS, nullptr },
 	{ "copy", NativeCopy, METH_VARARGS, nullptr },
 	{ "send_message", NativeSendMessage, METH_VARARGS, nullptr },
 	{ "run_on_main", NativeRunOnMain, METH_VARARGS, nullptr },

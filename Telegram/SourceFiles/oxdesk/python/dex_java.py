@@ -325,6 +325,7 @@ def register_collections(registry):
 
 def register_java(registry, module):
     from dextrace.vm.android_stubs import VOID, ObjectRef, Value, Wide
+    import threading
     import time
 
     def text(heap, handle):
@@ -554,12 +555,10 @@ def register_java(registry, module):
         return VOID
 
     pending = {}
+    pending_lock = threading.RLock()
 
     def post(args, heap, trace):
-        from android_utils import run_on_ui_thread
-        from extera_host import current_plugin_id, _plugin_context
-
-        handle = args[1]
+        handler, handle = args[0], args[1]
         if not handle:
             raise ValueError("Null runnable")
         desc = heap.get_class(handle)
@@ -568,35 +567,98 @@ def register_java(registry, module):
             raise ValueError("DEX runnable has no run method")
         from dex_bridge import DexObject
         obj = DexObject(module, handle)
-        plugin = current_plugin_id()
-        delay = max(0, args[2]) if len(args) > 2 else 0
+        plugin = None
+        if not module.isolated:
+            from extera_host import current_plugin_id
+            plugin = current_plugin_id()
+        delay = 0
+        if len(args) > 2:
+            delay = args[2] & 0xFFFFFFFF
+            if len(args) > 3:
+                delay |= (args[3] & 0xFFFFFFFF) << 32
+                if delay & (1 << 63):
+                    delay -= 1 << 64
+            delay = max(0, delay)
         token = object()
-        pending.setdefault(handle, set()).add(token)
+        with pending_lock:
+            pending.setdefault(handler, {}).setdefault(handle, {})[token] = None
 
         def run():
-            tokens = pending.get(handle)
-            if not tokens or token not in tokens:
-                return
-            tokens.remove(token)
-            if not tokens:
-                pending.pop(handle, None)
-            if plugin:
+            with pending_lock:
+                callbacks = pending.get(handler)
+                tokens = callbacks.get(handle) if callbacks is not None else None
+                if tokens is None or token not in tokens:
+                    return
+                tokens.pop(token, None)
+                if not tokens:
+                    callbacks.pop(handle, None)
+                    if not callbacks:
+                        pending.pop(handler, None)
+            if plugin is not None:
+                from extera_host import _plugin_context
                 with _plugin_context(plugin):
                     module.invoke(sig, obj, ())
             else:
                 module.invoke(sig, obj, ())
 
-        run_on_ui_thread(run, delay)
+        if module.isolated:
+            try:
+                scheduled = module.schedule_callback(run, delay)
+            except ValueError:
+                with pending_lock:
+                    callbacks = pending.get(handler)
+                    tokens = callbacks.get(handle) if callbacks is not None else None
+                    if tokens is not None:
+                        tokens.pop(token, None)
+                        if not tokens:
+                            callbacks.pop(handle, None)
+                            if not callbacks:
+                                pending.pop(handler, None)
+                return Value(0)
+            with pending_lock:
+                callbacks = pending.get(handler)
+                tokens = callbacks.get(handle) if callbacks is not None else None
+                if scheduled is None:
+                    if tokens is not None:
+                        tokens.pop(token, None)
+                        if not tokens:
+                            callbacks.pop(handle, None)
+                            if not callbacks:
+                                pending.pop(handler, None)
+                    return Value(0)
+            # A zero-delay timer may finish before schedule_callback returns.
+            with pending_lock:
+                callbacks = pending.get(handler)
+                tokens = callbacks.get(handle) if callbacks is not None else None
+                if tokens is not None and token in tokens:
+                    tokens[token] = scheduled
+                    keep = True
+                else:
+                    keep = False
+            if keep:
+                return Value(1)
+            else:
+                module.cancel_callback(scheduled)
+        else:
+            from android_utils import run_on_ui_thread
+            run_on_ui_thread(run, delay)
         return Value(1)
 
     def remove_callbacks(args, heap, trace):
-        pending.pop(args[1], None)
+        handler, handle = args[0], args[1]
+        with pending_lock:
+            callbacks = pending.get(handler)
+            tokens = callbacks.pop(handle, {}) if callbacks is not None else {}
+            if callbacks is not None and not callbacks:
+                pending.pop(handler, None)
+        if module.isolated:
+            for scheduled in tokens.values():
+                if scheduled is not None:
+                    module.cancel_callback(scheduled)
         return VOID
 
     def execute(args, heap, trace):
-        import threading
         from dex_bridge import DexObject
-        from extera_host import current_plugin_id, _plugin_context, log
 
         handle = args[1]
         if not handle:
@@ -609,20 +671,35 @@ def register_java(registry, module):
         sig = (owner or "") + "->run()V"
         if sig not in module.methods:
             raise ValueError("DEX runnable has no run method")
-        plugin = current_plugin_id()
+        plugin = None
+        if not module.isolated:
+            from extera_host import current_plugin_id
+            plugin = current_plugin_id()
         obj = DexObject(module, handle)
 
         def run():
-            try:
-                if plugin:
-                    with _plugin_context(plugin):
-                        module.invoke(sig, obj, ())
-                else:
+            if plugin is not None:
+                from extera_host import _plugin_context
+                with _plugin_context(plugin):
                     module.invoke(sig, obj, ())
-            except Exception as error:
-                log(f"DEX background task failed: {error!r}")
+            else:
+                module.invoke(sig, obj, ())
 
-        threading.Thread(target=run, name="oxDesktop DEX task", daemon=True).start()
+        if module.isolated:
+            try:
+                module.schedule_callback(run, 0)
+            except ValueError:
+                return VOID
+            return VOID
+        else:
+            import threading
+            from extera_host import log
+            def host_run():
+                try:
+                    run()
+                except Exception as error:
+                    log(f"DEX background task failed: {error!r}")
+            threading.Thread(target=host_run, name="oxDesktop DEX task", daemon=True).start()
         return VOID
 
     def run_runnable(args, heap, trace):

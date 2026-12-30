@@ -895,6 +895,14 @@ def _worker_toast(plugin_id, text):
     _extera.toast("%s: %s" % (name, text))
 
 
+def _worker_clipboard(plugin_id, text):
+    record = _records.get(plugin_id)
+    if record is None or record.worker_mode != "compat":
+        raise PermissionError("Clipboard access is unavailable")
+    _extera.copy(text)
+    return True
+
+
 def _worker_http(plugin_id, capability, args, scope=None):
     import isolated_http_host
     if capability == "http.open":
@@ -1129,6 +1137,23 @@ def _activate_isolated_worker(record, mode="v1"):
             _extera.run_on_main(apply, 0)
             return True  # Queued; the client may still reject the operation.
 
+        def open_worker_url(plugin_id, url):
+            if plugin_id != record.id or stop.is_set():
+                raise PermissionError("Plugin worker is unavailable")
+            from urllib.parse import urlsplit
+            parsed = urlsplit(str(url))
+            if (parsed.scheme.lower() not in ("http", "https", "tg")
+                    or (parsed.scheme.lower() in ("http", "https") and not parsed.hostname)):
+                raise ValueError("Only web and Telegram links can be opened")
+            _extera.open_url(str(url))
+            return True
+
+        def open_worker_webview(plugin_id, url, title):
+            if plugin_id != record.id or stop.is_set():
+                raise PermissionError("Plugin worker is unavailable")
+            _extera.open_plugin_browser(plugin_id, str(url), str(title))
+            return True
+
         try:
             import isolation_launcher
             import isolated_file_host
@@ -1161,6 +1186,7 @@ def _activate_isolated_worker(record, mode="v1"):
                         plugin_id, key)),
                     setting_set_callback=guarded(_set_worker_setting),
                     toast_callback=guarded(_worker_toast),
+                    clipboard_callback=guarded(_worker_clipboard),
                     send_callback=guarded(_worker_send),
                     ui_callback=guarded(ui_session.request),
                     tags_callback=guarded(_worker_tags),
@@ -1173,6 +1199,8 @@ def _activate_isolated_worker(record, mode="v1"):
                     peers_callback=guarded(peers),
                     messages_callback=guarded(messages),
                     client_callback=guarded(lambda plugin_id: {"account": 0, "user_id": account_user_id}),
+                    url_callback=guarded(open_worker_url),
+                    webview_callback=guarded(open_worker_webview),
                 )
                 if frame is None:
                     continue

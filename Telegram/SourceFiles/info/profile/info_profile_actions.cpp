@@ -1782,8 +1782,19 @@ BlockPart DetailsFiller::makeInfo() {
 			tr::lng_info_mobile_label(),
 			PhoneWithSpoilerValue(user, PhoneOrHiddenValue(user)),
 			tr::lng_profile_copy_phone(tr::now),
-			st::infoProfileLabeledPadding,
+			st::infoProfileLabeledIconPadding,
 			st::popupMenuWithIcons);
+		object_ptr<Profile::FloatingIcon>(
+			phoneLine.wrap,
+			st::menuIconPhone,
+			QPoint(18, 12));
+		const auto phoneRow = phoneLine.text->parentWidget();
+		const auto updatePhoneRow = [=](bool shown) {
+			phoneRow->setVisible(shown);
+		};
+		updatePhoneRow(Extera::Bool(u"profile_show_phone"_q, true));
+		Extera::Config::Instance().boolChanges(u"profile_show_phone"_q)
+			| rpl::on_next(updatePhoneRow, phoneRow->lifetime());
 		{
 			const auto phoneLabel = phoneLine.text;
 			const auto hook = [=](Ui::FlatLabel::ContextMenuRequest request) {
@@ -1827,7 +1838,18 @@ BlockPart DetailsFiller::makeInfo() {
 					: tr::link(u, UsernameUrl(user, u.text.mid(1)));
 			}),
 			QString(),
-			st::infoProfileLabeledUsernamePadding);
+			st::infoProfileLabeledIconPadding);
+		object_ptr<Profile::FloatingIcon>(
+			usernameLine.wrap,
+			st::menuIconUsername,
+			QPoint(18, 12));
+		const auto usernameRow = usernameLine.text->parentWidget();
+		const auto updateUsernameRow = [=](bool shown) {
+			usernameRow->setVisible(shown);
+		};
+		updateUsernameRow(Extera::Bool(u"profile_show_username"_q, true));
+		Extera::Config::Instance().boolChanges(u"profile_show_username"_q)
+			| rpl::on_next(updateUsernameRow, usernameRow->lifetime());
 		const auto callback = UsernamesLinkCallback(
 			_peer,
 			controller,
@@ -1886,10 +1908,16 @@ BlockPart DetailsFiller::makeInfo() {
 
 		if (!user->isBot()
 			&& (!user->isSelf() || !Extera::Streamer::HideProfile())) {
+			auto birthday = CreateBirthday(result, controller, user);
+			const auto birthdayRow = birthday.data();
+			birthdayRow->setVisible(Extera::Bool(
+				u"profile_show_birthday"_q, true));
+			Extera::Config::Instance().boolChanges(u"profile_show_birthday"_q)
+				| rpl::on_next([=](bool shown) {
+					birthdayRow->setVisible(shown);
+				}, birthdayRow->lifetime());
 			tracker.track(result->add(
-				CreateBirthday(result, controller, user),
-				{},
-				style::al_justify));
+				std::move(birthday), {}, style::al_justify));
 			tracker.track(result->add(
 				CreateWorkingHours(result, user), {}, style::al_justify));
 
@@ -2062,9 +2090,13 @@ BlockPart DetailsFiller::makePersonalChannel(not_null<UserData*> user) {
 	const auto window = _controller->parentController();
 	const auto duration = st::slideWrapDuration;
 
-	result->toggleOn(PersonalChannelValue(
-		user
-	) | rpl::map(rpl::mappers::_1 != nullptr));
+	result->toggleOn(rpl::combine(
+		PersonalChannelValue(user),
+		Extera::Config::Instance().boolValue(
+			u"profile_show_personal_channel"_q)
+	) | rpl::map([](ChannelData *channel, bool shown) {
+		return shown && channel;
+	}));
 	result->finishAnimating();
 
 	auto channel = PersonalChannelValue(

@@ -102,13 +102,16 @@ class UiSession:
         cls = {
             "view": views.View, "linear": views.LinearLayout,
             "frame": views.FrameLayout, "scroll": views.ScrollView,
+            "hscroll": views.HorizontalScrollView,
             "text": views.TextView, "edit": views.EditText,
+            "image": views.ImageView, "seek": views.SeekBar,
+            "progress": views.ProgressBar,
         }[kind]
         view = cls()
         item["views"][node["id"]] = view
         props = node["props"]
         for key, value in props.items():
-            if key not in ("click", "watch", "pressed_feedback"):
+            if key not in ("click", "watch", "pressed_feedback", "touch"):
                 self._apply(view, key, value, kind)
         if props.get("click"):
             click = lambda view=None: self._event(sheet, item, "click", node["id"])
@@ -118,10 +121,33 @@ class UiSession:
                 view.setOnTouchListener(_TouchClick(click))
         if props.get("pressed_feedback"):
             view._set_pressed_feedback()
+        if props.get("touch"):
+            def forward_touch(_view, event):
+                action = int(event.getActionMasked())
+                if action in (views.MotionEvent.ACTION_DOWN, views.MotionEvent.ACTION_MOVE,
+                              views.MotionEvent.ACTION_UP, views.MotionEvent.ACTION_CANCEL):
+                    payload = {
+                        "action": action,
+                        "x": float(event.getX()),
+                        "y": float(event.getY()),
+                        "pointer_id": int(event.getPointerId(0)),
+                    }
+                    self._event(sheet, item, "touch", node["id"], __import__("json").dumps(payload))
+                return False
+            view.setOnTouchListener(forward_touch)
         if props.get("watch") and kind == "edit":
             view.addTextChangedListener(types.SimpleNamespace(
                 afterTextChanged=lambda text: self._event(
                     sheet, item, "text", node["id"], text)))
+        if kind == "seek":
+            view.setOnSeekBarChangeListener(types.SimpleNamespace(
+                onProgressChanged=lambda _bar, value, from_user: (
+                    self._event(sheet, item, "seek", node["id"], value)
+                    if from_user else None),
+                onStartTrackingTouch=lambda _bar: self._event(
+                    sheet, item, "seek_start", node["id"]),
+                onStopTrackingTouch=lambda _bar: self._event(
+                    sheet, item, "seek_stop", node["id"])))
         for child in node["children"]:
             child_view = self._build(child["node"], sheet, item)
             data = child["params"]
@@ -148,6 +174,39 @@ class UiSession:
             view.setHintTextColor(value)
         elif key == "input_type" and isinstance(view, views.EditText):
             view.setInputType(value)
+        elif key == "resource" and isinstance(view, views.ImageView):
+            view.setImageResource(value)
+        elif key == "bitmap" and isinstance(view, views.ImageView):
+            bitmap = views.Bitmap(1, 1)
+            bitmap._id = int(value)
+            bitmap._rendered = True
+            view.setImageBitmap(bitmap)
+        elif key == "scale_type" and isinstance(view, views.ImageView):
+            view.setScaleType(value)
+        elif key == "tint" and isinstance(view, views.ImageView):
+            view.setColorFilter(value)
+        elif key == "minimum" and isinstance(view, views.SeekBar):
+            view.setMin(value)
+        elif key == "maximum" and isinstance(view, views.SeekBar):
+            view.setMax(value)
+        elif key == "progress" and isinstance(view, (views.SeekBar, views.ProgressBar)):
+            view.setProgress(value)
+        elif key == "indeterminate" and isinstance(view, views.ProgressBar):
+            view.setIndeterminate(value)
+        elif key == "alpha":
+            view.setAlpha(value)
+        elif key == "translation_x":
+            view.setTranslationX(value)
+        elif key == "translation_y":
+            view.setTranslationY(value)
+        elif key == "scale_x":
+            view.setScaleX(value)
+        elif key == "scale_y":
+            view.setScaleY(value)
+        elif key == "rotation":
+            view.setRotation(value)
+        elif key == "opaque":
+            view._props["opaque"] = bool(value)
         elif key == "color" and isinstance(view, views.TextView):
             view.setTextColor(value)
         elif key == "size" and isinstance(view, views.TextView):
@@ -211,6 +270,16 @@ class UiSession:
     def request(self, operation, args):
         if not valid_request(operation, args):
             raise ValueError("Invalid UI request")
+        if operation == "bitmap.decode":
+            import base64
+            data = base64.b64decode(args["data"], validate=True)
+            if len(data) > 36000:
+                raise ValueError("Bitmap exceeds the isolated decoder limit")
+            bitmap = views.decode_bitmap_bytes(data, args["sample"])
+            return {"id": bitmap._id, "width": bitmap.width, "height": bitmap.height}
+        if operation == "bitmap.render":
+            return views.render_canvas_bitmap(
+                args["width"], args["height"], args["operations"])
         with self._lock:
             if self._closed:
                 raise ValueError("UI session is closed")

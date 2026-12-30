@@ -7,6 +7,8 @@
 #include <QtCore/QFile>
 #include <QtCore/QJsonArray>
 #include <QtCore/QJsonDocument>
+#include <QtCore/QJsonObject>
+#include <QtCore/QDate>
 #include <QtCore/QPointer>
 #include <QtCore/QRegularExpression>
 #include <QtCore/QTimer>
@@ -73,6 +75,7 @@
 #include "ui/widgets/checkbox.h"
 #include "ui/widgets/continuous_sliders.h"
 #include "ui/widgets/labels.h"
+#include "ui/widgets/tooltip.h"
 #include "ui/widgets/color_editor.h"
 #include "ui/widgets/pill_tabs.h"
 #include "ui/wrap/padding_wrap.h"
@@ -81,6 +84,8 @@
 #include "ui/text/text_utilities.h"
 #include "ui/vertical_list.h"
 #include "window/main_window.h"
+#include "mainwindow.h"
+#include "mainwidget.h"
 #include "window/window_session_controller.h"
 #include "window/themes/window_theme_monet.h"
 #include "styles/style_layers.h"
@@ -135,6 +140,7 @@ void AddToggle(
 	const auto button = builder.addButton({
 		.id = u"extera/"_q + key,
 		.title = std::move(title),
+		.description = rpl::duplicate(subtitle),
 		.st = (withSubtitle
 			? &subtitleSt
 			: &st::settingsButtonNoIcon),
@@ -1186,6 +1192,201 @@ void ShowBadgeInfoBox(
 	}));
 }
 
+namespace {
+
+[[nodiscard]] QString AppIconVariantTitle(const QString &id) {
+	const auto variants = Extera::AppIcon::Variants();
+	const auto i = ranges::find(variants, id, &Extera::AppIcon::Variant::id);
+	return (i == end(variants)) ? QString() : i->title;
+}
+
+void ChooseScheduledIcon(
+		not_null<Window::SessionController*> controller,
+		const QString &title,
+		Fn<void(QString)> chosen) {
+	const auto variants = Extera::AppIcon::Variants();
+	auto names = std::vector<QString>();
+	for (const auto &variant : variants) {
+		names.push_back(variant.title);
+	}
+	controller->show(Box([=](not_null<Ui::GenericBox*> box) {
+		SingleChoiceBox(box, {
+			.title = title,
+			.options = names,
+			.callback = [=](int index) {
+				if (index >= 0 && index < int(variants.size())) {
+					chosen(variants[index].id);
+				}
+			},
+		});
+	}));
+}
+
+[[nodiscard]] QJsonArray AppIconScheduleDates() {
+	const auto data = QJsonDocument::fromJson(
+		Config().stringValue(u"app_icon_schedule_dates"_q).toUtf8());
+	return data.isArray() ? data.array() : QJsonArray();
+}
+
+void SaveAppIconScheduleDates(const QJsonArray &dates) {
+	Config().setString(
+		u"app_icon_schedule_dates"_q,
+		QString::fromUtf8(QJsonDocument(dates).toJson(QJsonDocument::Compact)));
+	Extera::AppIcon::Apply();
+}
+
+void ShowAppIconScheduleBox(not_null<Window::SessionController*> controller);
+
+void ShowAppIconDateEditor(
+		not_null<Window::SessionController*> controller,
+		QJsonObject value,
+		int index,
+		QPointer<Ui::GenericBox> parent) {
+	controller->show(Box([=](not_null<Ui::GenericBox*> box) {
+		box->setTitle(tr::lng_oxd_app_icon_schedule_date());
+		const auto name = box->addRow(object_ptr<Ui::InputField>(
+			box,
+			st::defaultInputField,
+			rpl::single(tr::lng_oxd_app_icon_schedule_date_name(tr::now)),
+			value.value(u"name"_q).toString()));
+		const auto date = box->addRow(object_ptr<Ui::InputField>(
+			box,
+			st::defaultInputField,
+			rpl::single(tr::lng_oxd_app_icon_schedule_date_day_month(tr::now)),
+			QString("%1.%2").arg(value.value(u"day"_q).toInt(4), 2, 10, QChar('0'))
+				.arg(value.value(u"month"_q).toInt(11), 2, 10, QChar('0'))));
+		const auto icon = box->lifetime().make_state<QString>(
+			value.value(u"icon"_q).toString());
+		const auto iconLabel = box->addRow(object_ptr<Ui::FlatLabel>(
+			box,
+			rpl::single(AppIconVariantTitle(*icon)),
+			st::boxLabel));
+		const auto choose = box->addRow(object_ptr<Ui::SettingsButton>(
+			box,
+			tr::lng_oxd_app_icon_schedule_choose_icon(),
+			st::defaultSettingsButton));
+		choose->setClickedCallback([=] {
+			ChooseScheduledIcon(controller,
+				tr::lng_oxd_app_icon_schedule_choose_icon(tr::now),
+				[=](QString id) {
+					*icon = std::move(id);
+					iconLabel->setText(AppIconVariantTitle(*icon));
+				});
+		});
+		const auto finish = [=] {
+			if (parent) {
+				parent->closeBox();
+			}
+			ShowAppIconScheduleBox(controller);
+		};
+		const auto save = [=] {
+			const auto parts = date->getLastText().trimmed().split('.');
+			if (parts.size() != 2 || !parts[0].toInt() || !parts[1].toInt()
+				|| !QDate(2000, parts[1].toInt(), parts[0].toInt()).isValid()
+				|| name->getLastText().trimmed().isEmpty()) {
+				date->showError();
+				return;
+			}
+			value.insert(u"name"_q, name->getLastText().trimmed());
+			value.insert(u"day"_q, parts[0].toInt());
+			value.insert(u"month"_q, parts[1].toInt());
+			value.insert(u"icon"_q, *icon);
+			value.insert(u"enabled"_q, true);
+			auto dates = AppIconScheduleDates();
+			if (index >= 0 && index < dates.size()) {
+				dates.replace(index, value);
+			} else {
+				if (dates.size() >= 128) {
+					controller->showToast(tr::lng_oxd_app_icon_schedule_limit(tr::now));
+					return;
+				}
+				dates.push_back(value);
+			}
+			SaveAppIconScheduleDates(dates);
+			box->closeBox();
+			finish();
+		};
+		box->addButton(tr::lng_settings_save(), save);
+		if (index >= 0) {
+			box->addButton(tr::lng_settings_delete(), [=] {
+				auto dates = AppIconScheduleDates();
+				if (index < dates.size()) {
+					dates.removeAt(index);
+					SaveAppIconScheduleDates(dates);
+				}
+				box->closeBox();
+				finish();
+			});
+		}
+		box->addButton(tr::lng_cancel(), [=] { box->closeBox(); });
+	}));
+}
+
+void ShowAppIconScheduleBox(not_null<Window::SessionController*> controller) {
+	controller->show(Box([=](not_null<Ui::GenericBox*> box) {
+		box->setTitle(tr::lng_oxd_app_icon_schedule());
+		box->addTopButton(st::boxTitleClose, [=] { box->closeBox(); });
+		box->addRow(object_ptr<Ui::FlatLabel>(
+			box,
+			tr::lng_oxd_app_icon_schedule_about(),
+			st::boxLabel));
+		const auto enabled = box->addRow(object_ptr<Ui::Checkbox>(
+			box,
+			tr::lng_oxd_app_icon_schedule_enabled(tr::now),
+			Extera::Bool(u"app_icon_schedule_enabled"_q),
+			st::defaultBoxCheckbox));
+		enabled->checkedChanges() | rpl::on_next([=](bool value) {
+			Config().setBool(u"app_icon_schedule_enabled"_q, value);
+			Extera::AppIcon::Apply();
+		}, enabled->lifetime());
+		const auto periods = std::vector<std::pair<QString, QString>>{
+			{ u"dawn"_q, tr::lng_oxd_app_icon_schedule_dawn(tr::now) },
+			{ u"day"_q, tr::lng_oxd_app_icon_schedule_day(tr::now) },
+			{ u"sunset"_q, tr::lng_oxd_app_icon_schedule_sunset(tr::now) },
+			{ u"night"_q, tr::lng_oxd_app_icon_schedule_night(tr::now) },
+		};
+		for (const auto &[id, title] : periods) {
+			const auto key = u"app_icon_schedule_"_q + id;
+			const auto row = box->addRow(object_ptr<Ui::SettingsButton>(
+				box,
+				rpl::single(title + u" — "_q + AppIconVariantTitle(Config().stringValue(key))),
+				st::defaultSettingsButton));
+			row->setClickedCallback([=] {
+				ChooseScheduledIcon(controller, title, [=](QString selected) {
+					Config().setString(key, selected);
+					Extera::AppIcon::Apply();
+					box->closeBox();
+					ShowAppIconScheduleBox(controller);
+				});
+			});
+		}
+		const auto dates = AppIconScheduleDates();
+		for (auto i = 0; i != dates.size(); ++i) {
+			const auto value = dates[i].toObject();
+			const auto text = QString("%1  ·  %2.%3  ·  %4")
+				.arg(value.value(u"name"_q).toString())
+				.arg(value.value(u"day"_q).toInt(), 2, 10, QChar('0'))
+				.arg(value.value(u"month"_q).toInt(), 2, 10, QChar('0'))
+				.arg(AppIconVariantTitle(value.value(u"icon"_q).toString()));
+			const auto row = box->addRow(object_ptr<Ui::SettingsButton>(
+				box, rpl::single(text), st::defaultSettingsButton));
+			row->setClickedCallback([=] {
+				ShowAppIconDateEditor(controller, value, i, box);
+			});
+		}
+		const auto add = box->addRow(object_ptr<Ui::SettingsButton>(
+			box,
+			tr::lng_oxd_app_icon_schedule_add_date(),
+			st::defaultSettingsButton));
+		add->setClickedCallback([=] {
+			ShowAppIconDateEditor(controller, QJsonObject(), -1, box);
+		});
+		box->addButton(tr::lng_close(), [=] { box->closeBox(); });
+	}));
+}
+
+} // namespace
+
 void ShowAppIconBox(not_null<Window::SessionController*> controller) {
 	controller->show(Box([=](not_null<Ui::GenericBox*> box) {
 		box->setTitle(tr::lng_extera_app_icon());
@@ -1391,6 +1592,14 @@ void ShowAppIconBox(not_null<Window::SessionController*> controller) {
 				render();
 				grid->update();
 			});
+
+		const auto schedule = box->addRow(object_ptr<Ui::SettingsButton>(
+			box,
+			tr::lng_oxd_app_icon_schedule(),
+			st::defaultSettingsButton));
+		schedule->setClickedCallback([=] {
+			ShowAppIconScheduleBox(controller);
+		});
 
 		box->addButton(tr::lng_extera_app_icon_apply(), [=] {
 			const auto index = state->selected;
@@ -2338,6 +2547,61 @@ void PartAppearance4(SectionBuilder &builder) {
 
 	builder.addSkip();
 	builder.addSubsectionTitle(tr::lng_extera_appearance());
+	builder.card([&] {
+		AddChoice(
+			builder,
+			u"settings_preview_mode"_q,
+			tr::lng_oxd_settings_preview_mode,
+			{
+				&tr::lng_oxd_settings_preview_hover_right,
+				&tr::lng_oxd_settings_preview_hover_cursor,
+				&tr::lng_oxd_settings_preview_click_right,
+			});
+	});
+	builder.card([&] {
+		AddToggle(
+			builder,
+			u"profile_compact_pet"_q,
+			tr::lng_oxd_profile_compact_pet(),
+			{},
+			tr::lng_oxd_profile_compact_pet_about());
+		AddToggle(
+			builder,
+			u"profile_show_personal_channel"_q,
+			tr::lng_oxd_profile_show_channel(),
+			{},
+			tr::lng_oxd_profile_show_channel_about());
+		AddToggle(
+			builder,
+			u"profile_show_phone"_q,
+			tr::lng_oxd_profile_show_phone(),
+			{},
+			tr::lng_oxd_profile_show_phone_about());
+		AddToggle(
+			builder,
+			u"profile_show_username"_q,
+			tr::lng_oxd_profile_show_username(),
+			{},
+			tr::lng_oxd_profile_show_username_about());
+		AddToggle(
+			builder,
+			u"profile_show_birthday"_q,
+			tr::lng_oxd_profile_show_birthday(),
+			{},
+			tr::lng_oxd_profile_show_birthday_about());
+		AddToggle(
+			builder,
+			u"profile_show_music"_q,
+			tr::lng_oxd_profile_show_music(),
+			{},
+			tr::lng_oxd_profile_show_music_about());
+		AddToggle(
+			builder,
+			u"profile_show_balance"_q,
+			tr::lng_oxd_profile_show_balance(),
+			{},
+			tr::lng_oxd_profile_show_balance_about());
+	});
 	builder.card([&] {
 		const auto settings = &Core::App().settings();
 		builder.addButton({
@@ -4806,6 +5070,176 @@ void BuildMain(SectionBuilder &builder) {
 	});
 }
 
+class SettingsPreviewContent final : public Ui::RpWidget {
+public:
+	explicit SettingsPreviewContent(QWidget *parent)
+	: Ui::RpWidget(parent)
+	, _title(Ui::CreateChild<Ui::FlatLabel>(
+		this,
+		rpl::single(QString()),
+		st::defaultSubsectionTitle))
+	, _description(Ui::CreateChild<Ui::FlatLabel>(
+		this,
+		rpl::single(QString()),
+		st::defaultFlatLabel))
+	, _control(Ui::CreateChild<Ui::VerticalLayout>(this)) {
+		setAttribute(Qt::WA_TransparentForMouseEvents);
+		_title->show();
+		_description->show();
+		_control->show();
+		rpl::merge(
+			Config().boolChanges(u"profile_compact_pet"_q) | rpl::to_empty,
+			Config().boolChanges(u"profile_show_personal_channel"_q) | rpl::to_empty,
+			Config().boolChanges(u"profile_show_phone"_q) | rpl::to_empty,
+			Config().boolChanges(u"profile_show_username"_q) | rpl::to_empty,
+			Config().boolChanges(u"profile_show_birthday"_q) | rpl::to_empty,
+			Config().boolChanges(u"profile_show_music"_q) | rpl::to_empty,
+			Config().boolChanges(u"profile_show_balance"_q) | rpl::to_empty
+		) | rpl::on_next([=] {
+			if (_profilePreview) {
+				update();
+			}
+		}, lifetime());
+	}
+
+	[[nodiscard]] bool prepare(
+			not_null<const BuildHelper*> helper,
+			not_null<Window::SessionController*> controller,
+			const QString &id,
+			QWidget *source) {
+		_control->clear();
+		_source = source;
+		_profilePreview = id.startsWith(u"extera/profile_"_q);
+		const auto result = helper->buildPreview(
+			_control,
+			controller,
+			id,
+			[=](Type target) { controller->showSettings(target); });
+		if (!result.widget) {
+			return false;
+		}
+		_title->setText(result.title);
+		_description->setText(result.description.isEmpty()
+			? tr::lng_oxd_settings_preview_generic_about()
+			: result.description);
+		_description->setVisible(true);
+		for (auto widget = result.widget;
+				widget && widget != _control.get();
+				widget = widget->parentWidget()) {
+			if (const auto parent = widget->parentWidget()) {
+				for (const auto child : parent->children()) {
+					if (const auto other = qobject_cast<QWidget*>(child);
+						other && other != widget) {
+						other->hide();
+					}
+				}
+			}
+		}
+		result.widget->setAttribute(Qt::WA_TransparentForMouseEvents);
+		resizeToWidth(320);
+		Ui::SendPendingMoveResizeEvents(this);
+		update();
+		return true;
+	}
+
+protected:
+	int resizeGetHeight(int width) override {
+		constexpr auto kInset = 12;
+		constexpr auto kGap = 8;
+		const auto inner = std::max(1, width - 2 * kInset);
+		_title->resizeToWidth(inner);
+		_title->moveToLeft(kInset, kInset);
+		const auto screenTop = _title->y() + _title->height() + kGap;
+		_screenRect = QRect(kInset, screenTop, inner, 156);
+		_control->resizeToWidth(inner);
+		_control->moveToLeft(kInset, _screenRect.bottom() + kGap);
+		_description->resizeToWidth(inner);
+		_description->moveToLeft(
+			kInset,
+			_control->y() + _control->height() + kGap);
+		return _description->y() + _description->height() + kInset;
+	}
+
+	void paintEvent(QPaintEvent *event) override {
+		auto p = QPainter(this);
+		auto hq = PainterHighQualityEnabler(p);
+		p.setPen(Qt::NoPen);
+		p.setBrush(st::boxBg);
+		p.drawRoundedRect(rect(), st::exteraCardRadius, st::exteraCardRadius);
+		p.setBrush(st::windowBg);
+		p.drawRoundedRect(_screenRect, st::roundRadiusSmall, st::roundRadiusSmall);
+		if (const auto source = _source.data(); source && source->width() > 0) {
+			p.save();
+			p.setClipRect(_screenRect.adjusted(1, 1, -1, -1));
+			p.translate(_screenRect.topLeft());
+			p.scale(
+				_screenRect.width() / qreal(source->width()),
+				_screenRect.height() / qreal(std::max(source->height(), 1)));
+			source->render(
+				&p,
+				QPoint(),
+				QRegion(source->rect()),
+				QWidget::DrawWindowBackground | QWidget::DrawChildren);
+			p.restore();
+		}
+		if (_profilePreview) {
+			p.save();
+			p.setClipRect(_screenRect.adjusted(1, 1, -1, -1));
+			const auto inset = 10;
+			const auto compact = Extera::Bool(u"profile_compact_pet"_q);
+			const auto petHeight = compact ? 42 : 62;
+			const auto pet = _screenRect.adjusted(inset, inset, -inset, 0);
+			const auto petRect = QRect(pet.left(), pet.top(), pet.width(), petHeight);
+			p.setPen(Qt::NoPen);
+			p.setBrush(st::boxBg);
+			p.drawRoundedRect(petRect, st::roundRadiusSmall, st::roundRadiusSmall);
+			p.setPen(st::windowFg->c);
+			p.setFont(st::semiboldFont);
+			p.drawText(petRect.adjusted(10, 4, -petRect.width() * .28, -petHeight / 2),
+				Qt::AlignLeft | Qt::AlignVCenter, tr::lng_oxd_companion_title(tr::now));
+			p.setPen(st::windowSubTextFg->c);
+			p.setFont(st::normalFont);
+			p.drawText(petRect.adjusted(10, petHeight / 2, -petRect.width() * .28, -4),
+				Qt::AlignLeft | Qt::AlignVCenter, u"Companion"_q);
+			const auto rowHeight = 24;
+			auto y = petRect.bottom() + 6;
+			const auto rows = std::vector<std::pair<QString, bool>>{
+				{ tr::lng_info_mobile_label(tr::now), Extera::Bool(u"profile_show_phone"_q) },
+				{ tr::lng_info_username_label(tr::now), Extera::Bool(u"profile_show_username"_q) },
+				{ tr::lng_info_birthday_label(tr::now), Extera::Bool(u"profile_show_birthday"_q) },
+				{ tr::lng_info_personal_channel_label(tr::now), Extera::Bool(u"profile_show_personal_channel"_q) },
+				{ tr::lng_wallet_profile_balance(tr::now), Extera::Bool(u"profile_show_balance"_q) },
+				{ tr::lng_media_saved_music_title(tr::now), Extera::Bool(u"profile_show_music"_q) },
+			};
+			for (const auto &[label, visible] : rows) {
+				if (!visible || y + rowHeight > _screenRect.bottom() - 2) {
+					continue;
+				}
+				p.setPen(st::windowFg->c);
+				p.setFont(st::semiboldFont);
+				p.drawText(QRect(_screenRect.left() + inset, y, pet.width() / 2, rowHeight),
+					Qt::AlignLeft | Qt::AlignVCenter, label);
+				p.setPen(st::windowSubTextFg->c);
+				p.setFont(st::normalFont);
+				p.drawText(QRect(_screenRect.left() + inset + pet.width() / 2, y,
+					pet.width() / 2, rowHeight),
+					Qt::AlignLeft | Qt::AlignVCenter, u"•••"_q);
+				y += rowHeight;
+			}
+			p.restore();
+		}
+	}
+
+private:
+	QPointer<QWidget> _source;
+	bool _profilePreview = false;
+	object_ptr<Ui::FlatLabel> _title;
+	object_ptr<Ui::FlatLabel> _description;
+	object_ptr<Ui::VerticalLayout> _control;
+	QRect _screenRect;
+
+};
+
 template <int Index>
 class ExteraSection : public Section<ExteraSection<Index>> {
 public:
@@ -4814,6 +5248,18 @@ public:
 		not_null<Window::SessionController*> controller);
 
 	[[nodiscard]] rpl::producer<QString> title() override;
+
+protected:
+	bool eventFilter(QObject *watched, QEvent *event) override;
+
+private:
+	void showSettingsPreview(QWidget *row, QPoint globalPosition);
+
+	QPointer<Ui::ImportantTooltip> _settingsPreview;
+	QPointer<SettingsPreviewContent> _settingsPreviewContent;
+	QPointer<QWidget> _previewHover;
+	QTimer _previewShowTimer;
+	QTimer _previewHideTimer;
 
 };
 
@@ -5114,6 +5560,125 @@ ExteraSection<Index>::ExteraSection(
 	const auto content = Ui::CreateChild<Ui::VerticalLayout>(this);
 	this->build(content, Meta(Index).build);
 	Ui::ResizeFitChild(this, content);
+	const auto previewContent = object_ptr<SettingsPreviewContent>(this);
+	_settingsPreviewContent = previewContent.data();
+	_settingsPreview = Ui::CreateChild<Ui::ImportantTooltip>(
+		this,
+		std::move(previewContent),
+		st::defaultImportantTooltip);
+	_settingsPreview->installEventFilter(this);
+	_previewShowTimer.setSingleShot(true);
+	_previewHideTimer.setSingleShot(true);
+	QObject::connect(&_previewShowTimer, &QTimer::timeout, this, [=] {
+		if (const auto row = _previewHover.data()) {
+			showSettingsPreview(row, QCursor::pos());
+		}
+	});
+	QObject::connect(&_previewHideTimer, &QTimer::timeout, this, [=] {
+		if (_settingsPreview) {
+			_settingsPreview->toggleAnimated(false);
+		}
+	});
+	Config().intChanges(u"settings_preview_mode"_q
+	) | rpl::skip(1) | rpl::on_next([=](int) {
+		_previewShowTimer.stop();
+		_previewHideTimer.stop();
+		if (_settingsPreview) {
+			_settingsPreview->toggleAnimated(false);
+		}
+	}, lifetime());
+	const auto install = [&](QWidget *root) {
+		if (root->objectName().startsWith(u"extera/"_q)) {
+			root->installEventFilter(this);
+		}
+		for (const auto child : root->findChildren<QWidget*>()) {
+			if (child->objectName().startsWith(u"extera/"_q)) {
+				child->installEventFilter(this);
+			}
+		}
+	};
+	install(content);
+}
+
+template <int Index>
+bool ExteraSection<Index>::eventFilter(QObject *watched, QEvent *event) {
+	if (watched == _settingsPreview) {
+		if (event->type() == QEvent::Enter) {
+			_previewHideTimer.stop();
+		} else if (event->type() == QEvent::Leave
+			&& Config().intValue(u"settings_preview_mode"_q) != 2) {
+			_previewHideTimer.start(450);
+		}
+		return false;
+	}
+	auto row = qobject_cast<QWidget*>(watched);
+	while (row && row != this
+		&& !row->objectName().startsWith(u"extera/"_q)) {
+		row = row->parentWidget();
+	}
+	if (!row || row == this) {
+		return Section<ExteraSection<Index>>::eventFilter(watched, event);
+	}
+	const auto mode = Config().intValue(u"settings_preview_mode"_q);
+	if (event->type() == QEvent::Enter) {
+		_previewHover = row;
+		_previewHideTimer.stop();
+		if (mode != 2) {
+			_previewShowTimer.start(250);
+		}
+	} else if (event->type() == QEvent::MouseMove && mode == 1
+		&& _settingsPreview && !_settingsPreview->isHidden()) {
+		showSettingsPreview(row, QCursor::pos());
+	} else if (event->type() == QEvent::MouseButtonPress && mode == 2) {
+		_previewHover = row;
+		_previewShowTimer.stop();
+		showSettingsPreview(row, QCursor::pos());
+	} else if (event->type() == QEvent::Leave && _previewHover == row
+		&& mode != 2) {
+		_previewShowTimer.stop();
+		_previewHideTimer.start(450);
+	}
+	return Section<ExteraSection<Index>>::eventFilter(watched, event);
+}
+
+template <int Index>
+void ExteraSection<Index>::showSettingsPreview(
+		QWidget *row,
+		QPoint globalPosition) {
+	if (!row || !_settingsPreview || !_settingsPreviewContent) {
+		return;
+	}
+	const auto id = row->objectName();
+	if (!id.startsWith(u"extera/"_q)) {
+		return;
+	}
+	const auto source = controller()->widget()->sessionContent();
+	if (!_settingsPreviewContent->prepare(
+			Meta(Index),
+			controller(),
+			id,
+			source)) {
+		_settingsPreview->toggleAnimated(false);
+		return;
+	}
+	const auto mode = Config().intValue(u"settings_preview_mode"_q);
+	const auto anchor = (mode == 1)
+		? QRect(mapFromGlobal(globalPosition), QSize(1, 1))
+		: QRect(row->mapTo(this, QPoint()), row->size());
+	if (mode == 1) {
+		_settingsPreview->pointAt(
+			anchor,
+			RectPart::Right | RectPart::Top,
+			[=](QSize size) {
+				const auto local = mapFromGlobal(globalPosition);
+				return QPoint(
+					std::clamp(local.x() + 18, 8, std::max(8, width() - size.width() - 8)),
+					std::clamp(local.y() + 18, 8, std::max(8, height() - size.height() - 8)));
+			});
+	} else {
+		_settingsPreview->pointAt(anchor, RectPart::Right | RectPart::Top);
+	}
+	_settingsPreview->toggleAnimated(true);
 }
 
 template <int Index>

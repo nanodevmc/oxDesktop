@@ -101,6 +101,7 @@ void RevealWidget(not_null<QWidget*> target, int margin = 0);
 struct PreviewRow {
 	QWidget *widget = nullptr;
 	QString title;
+	QString description;
 };
 
 struct HighlightEntry {

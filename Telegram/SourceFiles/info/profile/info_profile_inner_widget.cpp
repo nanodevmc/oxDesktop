@@ -182,12 +182,19 @@ object_ptr<Ui::RpWidget> InnerWidget::setupContent(
 
 	if (!_savedMessages && !_topic && !_sublist && !(_peer->isSelf() && Extera::Streamer::HideProfile())) {
 		if (const auto user = _peer->asUser()) {
-			auto card = object_ptr<Ui::FixedHeightWidget>(
-				result.data(), st::companionProfileHeight);
+				auto card = object_ptr<Ui::FixedHeightWidget>(
+					result.data(), Extera::Bool(u"profile_compact_pet"_q)
+						? qRound(st::companionProfileHeight * .67)
+						: st::companionProfileHeight);
+				const auto cardRaw = card.data();
 			Extera::SetupBadgeCompanionCard(card.data(), _controller->parentController(), user);
 			const auto wrap = result->add(object_ptr<Ui::SlideWrap<Ui::FixedHeightWidget>>(
 				result.data(), std::move(card)));
 			const auto update = [=] {
+				const auto compact = Extera::Bool(u"profile_compact_pet"_q);
+				cardRaw->resize(cardRaw->width(), compact
+					? qRound(st::companionProfileHeight * .67)
+					: st::companionProfileHeight);
 				const auto kind = Extera::BadgeKindFor(user);
 				wrap->toggle(kind != Extera::BadgeKind::None
 					&& Extera::HasBadgeCompanion(user), anim::type::instant);
@@ -197,6 +204,8 @@ object_ptr<Ui::RpWidget> InnerWidget::setupContent(
 				user->session().changes().peerFlagsValue(
 					user, Data::PeerUpdate::Flag::EmojiStatus) | rpl::to_empty,
 				Extera::Config::Instance().boolChanges(u"companion_visible"_q)
+					| rpl::to_empty,
+				Extera::Config::Instance().boolChanges(u"profile_compact_pet"_q)
 					| rpl::to_empty
 			) | rpl::on_next(update, wrap->lifetime());
 		}

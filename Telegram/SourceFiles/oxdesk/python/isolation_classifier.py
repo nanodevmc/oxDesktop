@@ -24,7 +24,7 @@ _STDLIB = frozenset((
     "contextlib", "types", "warnings", "inspect", "locale", "pprint",
     "threading", "concurrent.futures", "pathlib", "weakref", "os", "__future__",
     "sys", "io", "ast", "platform", "errno", "stat", "shutil",
-    "argparse", "xml", "xml.sax", "xml.sax.saxutils", "queue", "gzip", "zipfile",
+    "argparse", "xml", "xml.sax", "xml.sax.saxutils", "queue", "gzip", "zipfile", "lzma",
     "requests", "requests.adapters", "requests.exceptions", "bs4",
 ))
 
@@ -45,40 +45,64 @@ _MODULE_ATTRS = {
     "java": frozenset(("jclass", "dynamic_proxy", "jarray", "cast", "jint", "jlong",
                        "jbyte", "jfloat", "jdouble", "jboolean")),
     "java.lang": frozenset(("Class", "String", "Boolean", "Integer", "Long", "Float", "System", "Runnable")),
+    "java.lang.reflect": frozenset(("AccessibleObject", "Constructor", "Field", "Method", "Modifier")),
     "java.util": frozenset(("Locale", "ArrayList", "HashMap")),
     "java.io": frozenset(("ByteArrayOutputStream",)),
     "gc": frozenset(("collect",)),
-    "android.view": frozenset(("View", "ViewGroup", "Gravity")),
-    "android.widget": frozenset(("TextView", "EditText", "LinearLayout", "FrameLayout", "ScrollView")),
+    "android.view": frozenset(("View", "ViewGroup", "Gravity", "MotionEvent", "TextureView",
+                                "ViewPropertyAnimator")),
+    "android.animation": frozenset(("Animator", "AnimatorListenerAdapter", "AnimatorSet",
+                                    "ArgbEvaluator", "FloatEvaluator", "IntEvaluator",
+                                    "ObjectAnimator", "TimeInterpolator", "ValueAnimator")),
+    "android.view.animation": frozenset(("AccelerateDecelerateInterpolator",
+        "AccelerateInterpolator", "AnticipateInterpolator", "AnticipateOvershootInterpolator",
+        "BaseInterpolator", "BounceInterpolator", "CycleInterpolator", "DecelerateInterpolator",
+        "Interpolator", "LinearInterpolator", "OvershootInterpolator", "PathInterpolator")),
+    "androidx.dynamicanimation.animation": frozenset(("DynamicAnimation", "FloatPropertyCompat",
+        "FloatValueHolder", "FlingAnimation", "SpringAnimation", "SpringForce")),
+    "androidx.interpolator.view.animation": frozenset(("FastOutLinearInInterpolator",
+        "FastOutSlowInInterpolator", "LinearOutSlowInInterpolator")),
+    "androidx.core.view.animation": frozenset(("PathInterpolatorCompat",)),
+    "android.widget": frozenset(("TextView", "EditText", "LinearLayout", "FrameLayout",
+                                  "ScrollView", "HorizontalScrollView", "ImageView",
+                                  "SeekBar", "ProgressBar", "Toast")),
     "android.graphics.drawable": frozenset(("Drawable", "ColorDrawable", "GradientDrawable",
                                            "ShapeDrawable", "LayerDrawable", "ClipDrawable")),
     "android.graphics.drawable.shapes": frozenset(("RectShape", "RoundRectShape", "PathShape")),
-    "android.graphics": frozenset(("Typeface", "Color", "RectF", "Path", "Paint",
+    "android.graphics": frozenset(("Typeface", "Color", "Rect", "RectF", "Path", "Paint",
                                    "PorterDuff", "PorterDuffColorFilter", "Shader",
-                                   "LinearGradient", "RadialGradient")),
+                                   "LinearGradient", "RadialGradient", "Bitmap", "BitmapFactory",
+                                   "BitmapShader", "Canvas", "Matrix", "ColorMatrixColorFilter")),
     "android.util": frozenset(("TypedValue", "Log")),
-    "android.os": frozenset(("SystemClock", "Process")),
-    "android.text": frozenset(("TextWatcher", "InputFilter", "TextUtils", "InputType")),
+    "android.os": frozenset(("SystemClock", "Process", "Environment")),
+    "android.text": frozenset(("TextWatcher", "InputFilter", "TextUtils", "InputType",
+                                "SpannableString")),
     "android.content.pm": frozenset(("ActivityInfo",)),
     "android.view.inputmethod": frozenset(("EditorInfo",)),
-    "android.content": frozenset(("DialogInterface", "Context", "Intent")),
+    "android.content": frozenset(("DialogInterface", "Context", "Intent", "ClipData")),
     "android.net": frozenset(("Uri",)),
     "dalvik.system": frozenset(("DexClassLoader", "InMemoryDexClassLoader", "PathClassLoader")),
     "java.nio": frozenset(("ByteBuffer",)),
-    "android.app": frozenset(("AlertDialog", "Activity")),
-    "android.webkit": frozenset(("CookieManager",)),
+    "android.app": frozenset(("AlertDialog", "Activity", "Dialog")),
+    "android.webkit": frozenset(("CookieManager", "ValueCallback", "WebChromeClient",
+                                  "WebView", "WebViewClient")),
+    "androidx.core.graphics": frozenset(("ColorUtils",)),
+    "typing_extensions": frozenset(("Any",)),
+    "fcntl": frozenset(("flock", "LOCK_SH", "LOCK_EX", "LOCK_NB", "LOCK_UN")),
     "org.telegram.ui.ActionBar": frozenset(("AlertDialog", "Theme", "BottomSheet")),
     "hook_utils": frozenset(("find_class", "get_private_field", "set_private_field",
                               "get_static_private_field", "set_static_private_field", "set_field")),
-    "org.telegram.ui": frozenset(("ChatActivity", "LaunchActivity")),
-    "org.telegram.messenger": frozenset(("SendMessagesHelper", "MessagesController", "UserObject", "ApplicationLoader", "UserConfig", "AndroidUtilities", "LocaleController")),
-    "org.telegram.tgnet": frozenset(("TLRPC", "ConnectionsManager")),
+    "org.telegram.ui": frozenset(("ChatActivity", "LaunchActivity", "AspectRatioFrameLayout")),
+    "org.telegram.messenger": frozenset(("SendMessagesHelper", "MessagesController", "UserObject", "ApplicationLoader", "UserConfig", "AndroidUtilities", "LocaleController", "NotificationCenter", "ImageLocation", "Browser", "R")),
+    "org.telegram.messenger.browser": frozenset(("Browser",)),
+    "org.telegram.tgnet": frozenset(("TLRPC", "ConnectionsManager", "RequestDelegate", "SerializedData")),
     "org.telegram.ui.Components": frozenset((
         "ChatActivityEnterView", "EditTextBoldCursor", "EditTextEmoji",
-        "PhotoViewerCaptionEnterView", "BottomSheet", "LayoutHelper", "ScaleStateListAnimator",
+        "PhotoViewerCaptionEnterView", "BackupImageView", "BottomSheet", "LayoutHelper", "ScaleStateListAnimator",
+        "SeekBarView", "VideoPlayer",
     )),
     "android_utils": frozenset(("log", "run_on_ui_thread", "safe_call", "R", "dp", "get_context",
-                                "OnClickListener")),
+                                "OnClickListener", "OnLongClickListener", "copy_to_clipboard")),
     "client_utils": frozenset((
         "send_message", "send_text", "run_on_queue", "get_selected_account", "get_user_config",
         "get_last_fragment", "get_current_fragment",
@@ -92,7 +116,7 @@ _MODULE_ATTRS = {
 # worker cannot broker.
 _FORBIDDEN_NAMES = frozenset((
     "hook_all_constructors",
-    "__import__", "send_request",
+    "__import__",
     "get_account_instance",
     "get_send_messages_helper", "get_notification_center",
 ))
@@ -242,19 +266,19 @@ def check(source, meta=None, *, local_modules=(), require_plugin=True):
                     and node.value.func.attr == "getInstance"
                     and isinstance(node.value.func.value, ast.Name)
                     and node.value.func.value.id in controller_classes
-                    and node.attr not in ("getUser", "getChat", "getSavedTagName", "renameSavedReactionTag",
+                    and node.attr not in ("getUser", "getChat", "loadFullUser", "getSavedTagName", "renameSavedReactionTag",
                                           "getClass", "getDeclaredMethod", "getMethod",
                                           "getDeclaredMethods", "getMethods")):
                 reasons.append("MessagesController." + node.attr)
             if (isinstance(node.value, ast.Call)
                     and isinstance(node.value.func, ast.Name)
                     and node.value.func.id in controller_factories
-                    and node.attr not in ("getUser", "getChat", "getSavedTagName", "renameSavedReactionTag",
+                    and node.attr not in ("getUser", "getChat", "loadFullUser", "getSavedTagName", "renameSavedReactionTag",
                                           "getClass", "getDeclaredMethod", "getMethod",
                                           "getDeclaredMethods", "getMethods")):
                 reasons.append("MessagesController." + node.attr)
             if (isinstance(node.value, ast.Name) and node.value.id in controllers
-                    and node.attr not in ("getUser", "getChat", "getSavedTagName", "renameSavedReactionTag",
+                    and node.attr not in ("getUser", "getChat", "loadFullUser", "getSavedTagName", "renameSavedReactionTag",
                                           "getClass", "getDeclaredMethod", "getMethod",
                                           "getDeclaredMethods", "getMethods")):
                 reasons.append("MessagesController." + node.attr)
@@ -264,7 +288,8 @@ def check(source, meta=None, *, local_modules=(), require_plugin=True):
                 reasons.append("SystemClock." + node.attr)
             if (isinstance(node.value, ast.Name)
                     and node.value.id in android_utilities
-                    and node.attr not in ("dp", "runOnUIThread")):
+                    and node.attr not in ("dp", "density", "runOnUIThread", "isDarkColor",
+                                          "addToClipboard", "hideKeyboard")):
                 reasons.append("AndroidUtilities." + node.attr)
             if node.attr in _FORBIDDEN_NAMES:
                 reasons.append(node.attr)
@@ -286,10 +311,8 @@ def check(source, meta=None, *, local_modules=(), require_plugin=True):
         elif isinstance(node, ast.Call):
             func = node.func
             name = getattr(func, "attr", getattr(func, "id", ""))
-            if (name in class_loaders or name == "jclass") and node.args:
-                value = node.args[0]
-                if (not isinstance(value, ast.Constant) or not isinstance(value.value, str)):
-                    reasons.append("dynamic Java class lookup")
+            # Every worker class lookup ends in the worker's shim registry;
+            # it never opens a JVM class loader or host process class space.
             if name == "add_hook":
                 literal = (node.args and isinstance(node.args[0], ast.Constant)
                            and isinstance(node.args[0].value, str))

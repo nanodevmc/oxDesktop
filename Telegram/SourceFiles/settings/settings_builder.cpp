@@ -131,20 +131,24 @@ PreviewRow BuildHelper::buildPreview(
 		not_null<Window::SessionController*> controller,
 		const QString &controlId,
 		Fn<void(Type)> showOther) const {
-	if (controlId.isEmpty()
-		|| !ranges::contains(
-			index(&controller->session()),
-			controlId,
-			&SearchEntry::id)) {
+	const auto entries = index(&controller->session());
+	const auto entry = ranges::find(
+		entries,
+		controlId,
+		&SearchEntry::id);
+	if (controlId.isEmpty() || entry == end(entries)) {
 		return {};
 	}
-	return BuildPreview(
+	auto result = BuildPreview(
 		container,
 		controller,
 		controlId,
 		title(),
 		std::move(showOther),
 		[=](SectionBuilder &builder) { _method(builder); });
+	result.title = entry->title;
+	result.description = entry->description;
+	return result;
 }
 
 PreviewRow BuildHelper::BuildPreview(
@@ -445,6 +449,7 @@ Ui::RpWidget *SectionBuilder::addControl(ControlArgs &&args) {
 		}, std::move(shown));
 		return result;
 	}
+	const auto id = args.id;
 	const auto widget = [&](const WidgetContext &ctx) {
 		return WidgetToAdd{
 			.widget = args.factory ? args.factory(ctx.container) : nullptr,
@@ -457,13 +462,18 @@ Ui::RpWidget *SectionBuilder::addControl(ControlArgs &&args) {
 		return SearchEntry{
 			.id = std::move(args.id),
 			.title = ResolveTitle(std::move(args.title)),
+			.description = ResolveTitle(std::move(args.description)),
 			.keywords = std::move(args.keywords),
 			.directSection = args.directSection,
 			.icon = std::move(args.searchIcon),
 			.checkIcon = args.searchCheckIcon,
 		};
 	};
-	return add(widget, search);
+	auto result = add(widget, search);
+	if (result && !id.isEmpty()) {
+		result->setObjectName(id);
+	}
+	return result;
 }
 
 Ui::SettingsButton *SectionBuilder::addButton(ButtonArgs &&args) {
@@ -505,6 +515,7 @@ Ui::SettingsButton *SectionBuilder::addButton(ButtonArgs &&args) {
 		.factory = factory,
 		.id = std::move(args.id),
 		.title = rpl::duplicate(args.title),
+		.description = std::move(args.description),
 		.highlight = std::move(args.highlight),
 		.shown = std::move(args.shown),
 
@@ -532,7 +543,8 @@ void SectionBuilder::addDivider() {
 			ctx.highlights->subsectionTitle.clear();
 		}
 		Ui::AddDivider(ctx.container);
-	}, [](const SearchContext &) {
+	}, [](SearchContext &ctx) {
+		ctx.descriptionStart = ctx.entries->size();
 	});
 }
 
@@ -558,7 +570,18 @@ void SectionBuilder::addDividerText(rpl::producer<QString> text) {
 }
 
 void SectionBuilder::addAbout(rpl::producer<QString> text) {
-	addDividerText(std::move(text));
+	v::match(_context, [&](WidgetContext &ctx) {
+		Ui::AddDividerText(ctx.container, std::move(text));
+	}, [&](SearchContext &ctx) {
+		const auto description = ResolveTitle(std::move(text));
+		for (auto i = ctx.descriptionStart; i < ctx.entries->size(); ++i) {
+			auto &entry = (*ctx.entries)[i];
+			if (entry.description.isEmpty()) {
+				entry.description = description;
+			}
+		}
+		ctx.descriptionStart = ctx.entries->size();
+	});
 }
 
 Ui::SettingsButton *SectionBuilder::addPremiumButton(PremiumButtonArgs &&args) {
@@ -664,7 +687,8 @@ void SectionBuilder::addSubsectionTitle(SubsectionTitleArgs &&args) {
 				{ title.get(), SubsectionTitleHighlight() },
 			});
 		}
-	}, [&](const SearchContext &ctx) {
+	}, [&](SearchContext &ctx) {
+		ctx.descriptionStart = ctx.entries->size();
 		if (!args.id.isEmpty()) {
 			ctx.entries->push_back({
 				.id = std::move(args.id),

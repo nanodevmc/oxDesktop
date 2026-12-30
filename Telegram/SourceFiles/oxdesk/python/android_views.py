@@ -31,6 +31,38 @@ def _native(name):
     return getattr(_extera, name, None)
 
 
+def decode_bitmap_bytes(data, sample=1):
+    native = _native("views_decode_bitmap")
+    if native is None:
+        raise RuntimeError("Native bitmap decoding is unavailable")
+    data = bytes(data)
+    sample = max(1, min(16, int(sample)))
+    with _lock:
+        _bitmaps[0] += 1
+        ident = _bitmaps[0]
+    width, height = native(ident, data, sample)
+    if int(width) <= 0 or int(height) <= 0:
+        raise ValueError("Invalid image data")
+    bitmap = Bitmap(int(width), int(height))
+    bitmap._id = ident
+    bitmap._rendered = True
+    return bitmap
+
+
+def render_canvas_bitmap(width, height, operations):
+    native = _native("views_render_canvas")
+    if native is None:
+        raise RuntimeError("Native canvas rendering is unavailable")
+    width = max(1, min(2048, int(width)))
+    height = max(1, min(2048, int(height)))
+    with _lock:
+        _bitmaps[0] += 1
+        ident = _bitmaps[0]
+    native(ident, width, height, json.dumps(operations, ensure_ascii=False,
+                                             separators=(",", ":")))
+    return {"id": ident, "width": width, "height": height}
+
+
 def _send_update(op):
     native = _native("views_update")
     if native is None:
@@ -1109,16 +1141,36 @@ class View(metaclass=_UiClassMeta):
         self._set_prop("visibility", int(visibility), {"op": "visibility", "value": int(visibility)})
 
     def setAlpha(self, alpha):
-        self._apply({"op": "alpha", "value": float(alpha)})
+        value = float(alpha)
+        self._props["alpha"] = value
+        self._apply({"op": "alpha", "value": value})
+
+    def getAlpha(self):
+        return float(self._props.get("alpha", 1.0))
 
     def setCameraDistance(self, distance):
         self._props["camera_distance"] = float(distance)
 
     def setScaleX(self, scale):
         self._props["scale_x"] = float(scale)
+        self._apply({"op": "scale_x", "value": float(scale)})
 
     def setScaleY(self, scale):
         self._props["scale_y"] = float(scale)
+        self._apply({"op": "scale_y", "value": float(scale)})
+
+    def getScaleX(self):
+        return float(self._props.get("scale_x", 1.0))
+
+    def getScaleY(self):
+        return float(self._props.get("scale_y", 1.0))
+
+    def setRotation(self, rotation):
+        self._props["rotation"] = float(rotation)
+        self._apply({"op": "rotation", "value": float(rotation)})
+
+    def getRotation(self):
+        return float(self._props.get("rotation", 0.0))
 
     def setOverScrollMode(self, mode):
         self._props["overscroll_mode"] = int(mode)
@@ -1136,10 +1188,22 @@ class View(metaclass=_UiClassMeta):
         return self._props.get("system_ui_flags", 0)
 
     def setTranslationX(self, value):
-        self._apply({"op": "translation_x", "value": float(value)})
+        value = float(value)
+        previous = float(self._props.get("translation_x", 0.0))
+        self._props["translation_x"] = value
+        self._apply({"op": "translation_x", "value": value - previous})
 
     def setTranslationY(self, value):
-        self._apply({"op": "translation_y", "value": float(value)})
+        value = float(value)
+        previous = float(self._props.get("translation_y", 0.0))
+        self._props["translation_y"] = value
+        self._apply({"op": "translation_y", "value": value - previous})
+
+    def getTranslationX(self):
+        return float(self._props.get("translation_x", 0.0))
+
+    def getTranslationY(self):
+        return float(self._props.get("translation_y", 0.0))
 
     def setOnTouchListener(self, listener):
         self._touch = listener
@@ -1691,6 +1755,16 @@ class ProgressBar(View):
     def __init__(self, context=None, *args):
         super().__init__(context)
         self._props["type"] = "progressbar"
+
+    def setIndeterminate(self, value):
+        value = bool(value)
+        self._props["indeterminate"] = value
+        self._apply({"op": "indeterminate", "value": value})
+
+    def setProgress(self, value):
+        value = max(0, min(100, int(value)))
+        self._props["progress"] = value
+        self._apply({"op": "progress", "value": value})
 
 
 class TextWatcher:
