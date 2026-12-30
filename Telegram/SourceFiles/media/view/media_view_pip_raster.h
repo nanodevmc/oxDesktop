@@ -18,7 +18,7 @@ public:
 	explicit RendererSW(not_null<Pip*> owner);
 
 	void paintFallback(
-		QPainter &p,
+		Painter &p,
 		const QRegion &clip,
 		Ui::GL::Backend backend) override;
 

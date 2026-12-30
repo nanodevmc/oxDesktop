@@ -425,7 +425,7 @@ Un plugin tiene acceso completo a su cuenta y dispositivo. Un plugin malicioso p
 "lng_oxd_auto_update_install" = "Descargar e instalar";
 "lng_oxd_auto_update_download" = "Descargar y preguntar";
 "lng_oxd_auto_update_off" = "Apagado";
-"lng_oxd_auto_update_confirm" = "Preguntar antes de descargar";
+
 "lng_oxd_update_confirm_download" = "Hay una actualización disponible. ¿Descargarla ahora?";
 "lng_oxd_update_confirm_install" = "La actualización está lista. ¿Instalarla ahora?";
 "lng_oxd_support_bot_badge" = "@oxSup_bot es el bot oficial de soporte y servicios del cliente oxDesktop.";
@@ -677,13 +677,13 @@ Un plugin malicioso puede tomar el control de tu cuenta.";
 "lng_extera_restart" = "Reiniciar";
 "lng_extera_material" = "Material Design 3";
 "lng_extera_md3_containers" = "Configuración de contenedores";
-"lng_extera_md3_surfaces" = "Superficies MD3";
-"lng_extera_monet" = "Colores de Material You";
-"lng_extera_monet_theme_accent" = "Acento del tema actual";
-"lng_extera_md3_settings_catalog" = "Ajustes y catálogo";
-"lng_extera_md3_chat_list" = "Lista de chats y búsqueda";
-"lng_extera_md3_profile_gifts" = "Perfiles y regalos";
-"lng_extera_md3_menus_media" = "Menús y multimedia";
+
+
+
+
+
+
+
 "lng_extera_md3_switches" = "Cambiar estilo";
 "lng_extera_md3_sliders" = "Estilo del deslizador";
 "lng_extera_custom_themes" = "Temas personalizados en chats";
@@ -779,7 +779,7 @@ Un plugin malicioso puede tomar el control de tu cuenta.";
 
 "lng_oxd_md3_chats" = "Controles de chat";
 "lng_oxd_md3_glow" = "Brillo y transparencia";
-"lng_oxd_md3_glow_blur_percent" = "Intensidad del desenfoque";
+
 "lng_ox_md3_chats" = "Controles de chat";
 "lng_ox_md3_glow" = "Brillo y transparencia";
 "lng_oxd_ocr_title" = "Reconocimiento de texto";
@@ -867,23 +867,23 @@ Por qué no está aislado:";
 "lng_extera_md3_profile_gifts" = "Perfiles y regalos";
 "lng_extera_md3_menus_media" = "Menús y multimedia";
 "lng_oxd_md3_glow_blur_percent" = "Intensidad del desenfoque";
-"lng_oxd_md3_glass_headers" = "Cabeceras";
-"lng_oxd_md3_glass_media" = "Controles multimedia";
-"lng_oxd_md3_glass_player" = "Controles del reproductor";
-"lng_oxd_md3_glass_profiles" = "Tarjetas de perfil";
-"lng_oxd_md3_motion" = "Transiciones suaves";
-"lng_oxd_monet_choose_image" = "Elegir imagen para Material You";
-"lng_oxd_monet_image" = "Imagen";
-"lng_oxd_monet_image_error" = "No se pudo extraer un color de la imagen";
-"lng_oxd_monet_system" = "Sistema";
-"lng_oxd_monet_theme" = "Tema";
+
+
+
+
+
+
+
+
+
+
 "lng_oxd_auto_update_confirm" = "Preguntar antes de descargar";
-"lng_oxd_md3_glass_surfaces" = "Superficies de cristal";
-"lng_oxd_update_latest_release" = "Última versión publicada {version}";
-"lng_oxd_sdk_update_available" = "La versión {version} está disponible.";
-"lng_oxd_sdk_update_ready" = "La versión {version} está instalada. Reinicia oxDesktop para activarla.";
-"lng_oxd_sdk_update_incompatible" = "La versión {version} requiere un oxDesktop más reciente.";
-"lng_oxd_sdk_update_downloading" = "Descargando e instalando el SDK...";
+
+
+
+
+
+
 "lng_oxd_scale_restart" = "Escala de la interfaz: {percent}. ¿Reiniciar ahora para aplicarla? (Ctrl + = y Ctrl + - cambian la escala.)";
 "lng_oxd_scale_later" = "Más tarde";
 "lng_oxd_companion_title" = "Compañero";
@@ -949,10 +949,8 @@ Por qué no está aislado:";
 "lng_oxd_companion_small" = "Pequeño";
 "lng_oxd_companion_medium" = "Mediano";
 "lng_oxd_companion_large" = "Grande";
-"lng_about_text1" = "Cliente no oficial de Telegram basado en {api_link}
-con funciones adicionales para escritorio.";
-"lng_about_text2" = "Este software se distribuye bajo la licencia {gpl_link} versión 3.
-El código fuente está disponible en {github_link}.";
+
+
 
 "lng_about_text1" = "Cliente no oficial de Telegram basado en {api_link}\ncon funciones adicionales para escritorio.";
 "lng_oxd_about_api" = "Basado en la {api_link}.";

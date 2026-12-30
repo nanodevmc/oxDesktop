@@ -83,6 +83,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 
 #include "styles/style_dialogs.h"
 
+#include <memory>
+
 #include <QtGui/QPainter>
 
 namespace {
@@ -2394,13 +2396,24 @@ bool History::useMyUnreadInParent() const {
 	return !isForum() && !amMonoforumAdmin();
 }
 
-void History::setUnreadCount(int newUnreadCount) {
+void History::setUnreadCount(int newUnreadCount, MsgId removedId) {
 	Expects(folderKnown());
 
 	if (_unreadCount == newUnreadCount) {
 		return;
 	}
 	const auto notifier = unreadStateChangeNotifier(useMyUnreadInParent());
+	if (_pendingReadTill && newUnreadCount < unreadCount()) {
+		if (removedId > _pendingReadTill) {
+			accumulate_min(_pendingReadCount, newUnreadCount);
+		} else {
+			const auto decrease = unreadCount() - newUnreadCount;
+			_pendingReadCount = std::max(_pendingReadCount - decrease, 0);
+		}
+		if (!_pendingReadCount) {
+			_pendingReadTill = 0;
+		}
+	}
 	_unreadCount = newUnreadCount;
 
 	const auto lastOutgoing = [&] {
@@ -3993,14 +4006,15 @@ void History::forumChanged(Data::Forum *old) {
 
 	if (const auto forum = peer->forum()) {
 		_flags |= Flag::IsForum;
-
+		const auto unread = std::make_shared<Dialogs::UnreadState>(
+			AdjustedForumUnreadState(forum->topicsList()->unreadState()));
 		forum->topicsList()->unreadStateChanges(
-		) | rpl::filter([=] {
-			return (_flags & Flag::IsForum) && inChatList();
-		}) | rpl::map(
-			AdjustedForumUnreadState
-		) | rpl::on_next([=](const Dialogs::UnreadState &old) {
-			notifyUnreadStateChange(old);
+		) | rpl::on_next([=] {
+			if ((_flags & Flag::IsForum) && inChatList()) {
+				notifyUnreadStateChange(*unread);
+			}
+			*unread = AdjustedForumUnreadState(
+				forum->topicsList()->unreadState());
 		}, forum->lifetime());
 
 		forum->chatsListChanges(
@@ -4030,14 +4044,16 @@ void History::monoforumChanged(Data::SavedMessages *old) {
 
 	if (const auto monoforum = peer->monoforum()) {
 		_flags |= Flag::IsMonoforumAdmin;
-
+		const auto unread = std::make_shared<Dialogs::UnreadState>(
+			AdjustedForumUnreadState(
+				withMyMuted(monoforum->chatsList()->unreadState())));
 		monoforum->chatsList()->unreadStateChanges(
-		) | rpl::filter([=] {
-			return (_flags & Flag::IsMonoforumAdmin) && inChatList();
-		}) | rpl::map([=](const Dialogs::UnreadState &was) {
-			return AdjustedForumUnreadState(withMyMuted(was));
-		}) | rpl::on_next([=](const Dialogs::UnreadState &old) {
-			notifyUnreadStateChange(old);
+		) | rpl::on_next([=] {
+			if ((_flags & Flag::IsMonoforumAdmin) && inChatList()) {
+				notifyUnreadStateChange(*unread);
+			}
+			*unread = AdjustedForumUnreadState(
+				withMyMuted(monoforum->chatsList()->unreadState()));
 		}, monoforum->lifetime());
 
 		monoforum->chatsListChanges(
