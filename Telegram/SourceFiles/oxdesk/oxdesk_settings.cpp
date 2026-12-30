@@ -4143,6 +4143,7 @@ void AddCompactMessageToggle(
 	const auto details = Ui::CreateChild<Ui::AbstractButton>(button);
 	details->setPointerCursor(true);
 	details->setAccessibleName(*heading);
+	details->show();
 	details->setClickedCallback([=] {
 		if (const auto strong = controller.get()) {
 			strong->show(Ui::MakeInformBox({
