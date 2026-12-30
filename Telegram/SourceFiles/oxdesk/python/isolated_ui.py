@@ -161,84 +161,6 @@ class WebChromeClient:
         pass
 
 
-class WebView(View):
-    """External-browser handoff for Android WebView calls in isolated plugins."""
-
-    _java_name = "android.webkit.WebView"
-
-    def __init__(self, context=None):
-        super().__init__(context)
-        self._kind = "text"
-        self._set("text", "Страница открыта во внешнем браузере")
-        self._settings = WebSettings()
-        self._web_client = None
-        self._chrome_client = None
-        self._last_url = None
-        self._title = "oxDesktop Plugin Browser"
-        self._stopped = False
-
-    def getSettings(self):
-        return self._settings
-
-    def setWebViewClient(self, client):
-        self._web_client = client
-
-    def setWebChromeClient(self, client):
-        self._chrome_client = client
-
-    def loadUrl(self, url, headers=None):
-        target = str(url or "")
-        if target == "about:blank":
-            self._last_url = target
-            self._stopped = True
-            return
-        if not target.lower().startswith(("https://", "http://")):
-            raise ValueError("Only web URLs can be opened in the external browser")
-        from isolated_compat import _call
-        _call("webview.open", {"url": target, "title": self._title})
-        self._last_url = target
-        self._stopped = False
-        self._set("text", "Страница открыта во внешнем браузере")
-
-    def setText(self, text):
-        self._set("text", str(text or ""))
-
-    def setTitle(self, title):
-        self._title = str(title or "oxDesktop Plugin Browser")[:128]
-
-    def stopLoading(self):
-        self._stopped = True
-
-    def destroy(self):
-        self.stopLoading()
-
-    def removeAllViews(self):
-        return None
-
-    def canGoBack(self):
-        return False
-
-    def canGoForward(self):
-        return False
-
-    def goBack(self):
-        return False
-
-    def goForward(self):
-        return False
-
-    def reload(self):
-        if self._last_url and self._last_url != "about:blank":
-            self.loadUrl(self._last_url)
-
-    def evaluateJavascript(self, script, callback=None):
-        if callback is not None:
-            _invoke(callback, "onReceiveValue", "null")
-
-    def addJavascriptInterface(self, *_args):
-        raise PermissionError("JavaScript interfaces are unavailable in external-browser mode")
-
-
 class Dialog:
     """Dialog facade over the isolated native sheet host."""
 
@@ -900,6 +822,84 @@ class View:
             if result is not None:
                 return result
         return None
+
+
+class WebView(View):
+    """External-browser handoff for Android WebView calls in isolated plugins."""
+
+    _java_name = "android.webkit.WebView"
+
+    def __init__(self, context=None):
+        super().__init__(context)
+        self._kind = "text"
+        self._set("text", "Страница открыта во внешнем браузере")
+        self._settings = WebSettings()
+        self._web_client = None
+        self._chrome_client = None
+        self._last_url = None
+        self._title = "oxDesktop Plugin Browser"
+        self._stopped = False
+
+    def getSettings(self):
+        return self._settings
+
+    def setWebViewClient(self, client):
+        self._web_client = client
+
+    def setWebChromeClient(self, client):
+        self._chrome_client = client
+
+    def loadUrl(self, url, headers=None):
+        target = str(url or "")
+        if target == "about:blank":
+            self._last_url = target
+            self._stopped = True
+            return
+        if not target.lower().startswith(("https://", "http://")):
+            raise ValueError("Only web URLs can be opened in the external browser")
+        from isolated_compat import _call
+        _call("webview.open", {"url": target, "title": self._title})
+        self._last_url = target
+        self._stopped = False
+        self._set("text", "Страница открыта во внешнем браузере")
+
+    def setText(self, text):
+        self._set("text", str(text or ""))
+
+    def setTitle(self, title):
+        self._title = str(title or "oxDesktop Plugin Browser")[:128]
+
+    def stopLoading(self):
+        self._stopped = True
+
+    def destroy(self):
+        self.stopLoading()
+
+    def removeAllViews(self):
+        return None
+
+    def canGoBack(self):
+        return False
+
+    def canGoForward(self):
+        return False
+
+    def goBack(self):
+        return False
+
+    def goForward(self):
+        return False
+
+    def reload(self):
+        if self._last_url and self._last_url != "about:blank":
+            self.loadUrl(self._last_url)
+
+    def evaluateJavascript(self, script, callback=None):
+        if callback is not None:
+            _invoke(callback, "onReceiveValue", "null")
+
+    def addJavascriptInterface(self, *_args):
+        raise PermissionError("JavaScript interfaces are unavailable in external-browser mode")
 
 
 class ViewGroup(View):

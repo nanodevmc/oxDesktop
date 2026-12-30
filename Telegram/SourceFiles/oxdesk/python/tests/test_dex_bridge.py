@@ -109,7 +109,7 @@ class DexBridgeTests(unittest.TestCase):
         child = InMemoryDexClassLoader([ByteBuffer.wrap(fixture())], parent)
         self.assertIs(child.loadClass("Test").module, parent.module)
 
-    def test_isolated_dex_looper_is_inert_and_local(self):
+    def test_isolated_dex_looper_and_handler_stay_worker_local(self):
         module = dex_bridge.DexModule(fixture(), isolated=True)
         heap, registry = module._vm._heap, module._vm._stub_registry
         main = registry["Landroid/os/Looper;->getMainLooper()Landroid/os/Looper;"]([], heap, [])
@@ -117,8 +117,9 @@ class DexBridgeTests(unittest.TestCase):
         registry["Landroid/os/Handler;-><init>(Landroid/os/Looper;)V"](
             [handler, main.handle], heap, [])
         self.assertEqual(heap.get_value(handler), main.handle)
-        self.assertNotIn("Landroid/os/Handler;->post(Ljava/lang/Runnable;)Z", registry)
-        self.assertNotIn("Landroid/os/Handler;->postDelayed(Ljava/lang/Runnable;J)Z", registry)
+        self.assertIn("Landroid/os/Handler;->post(Ljava/lang/Runnable;)Z", registry)
+        self.assertIn("Landroid/os/Handler;->postDelayed(Ljava/lang/Runnable;J)Z", registry)
+        self.assertIn("Landroid/os/Handler;->removeCallbacks(Ljava/lang/Runnable;)V", registry)
 
     def test_isolated_dex_clocks_use_real_time(self):
         import time

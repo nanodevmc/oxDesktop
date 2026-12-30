@@ -7,7 +7,12 @@ import json
 import threading
 
 import _compat
-import _extera
+try:
+    import _extera
+except ImportError:
+    # The isolated plugin worker has no host extension. Canvas and the
+    # compatibility value classes remain usable; host-only calls still fail.
+    _extera = None
 
 
 # State
