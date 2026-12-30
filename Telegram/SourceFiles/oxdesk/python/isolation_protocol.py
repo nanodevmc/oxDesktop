@@ -26,14 +26,18 @@ MAX_MESSAGE_CHARS = 4096
 #                            event; rate-limited by the broker.
 BASE_CAPABILITIES = ("host.log", "settings.get", "settings.set")
 COMPAT_CAPABILITIES = BASE_CAPABILITIES + (
-    "ui.toast", "messages.send", "ui.sheet.show", "ui.sheet.update", "ui.sheet.dismiss",
+    "ui.toast", "clipboard.write", "messages.send", "ui.sheet.show", "ui.sheet.update", "ui.sheet.dismiss",
     "ui.menu.add", "ui.menu.remove", "ui.theme.color", "ui.metrics.get",
+    "ui.bitmap.decode",
+    "ui.bitmap.render",
     "tags.get", "tags.rename",
     "files.path", "files.read", "files.write", "files.delete", "files.list", "files.mkdir",
     "http.open", "http.read", "http.close",
     "server.open", "server.poll", "server.reply", "server.close",
     "files.exists", "files.replace", "client.account", "dialogs.list", "users.get", "chats.get",
     "messages.get", "messages.edit", "messages.delete",
+    "url.open",
+    "webview.open",
 )
 CAPABILITIES = frozenset(COMPAT_CAPABILITIES)
 
@@ -135,6 +139,30 @@ def _validate_request_args(capability: str, args: Any) -> None:
     elif capability == "client.account":
         if args:
             raise ProtocolError("client.account expects no arguments")
+    elif capability == "url.open":
+        if (set(args) != {"url"} or not isinstance(args["url"], str)
+                or not 1 <= len(args["url"]) <= 2048
+                or not args["url"].lower().startswith(("https://", "http://", "tg://"))):
+            raise ProtocolError("Invalid URL")
+    elif capability == "webview.open":
+        if (set(args) != {"url", "title"} or not isinstance(args["url"], str)
+                or not 1 <= len(args["url"]) <= 2048
+                or not args["url"].lower().startswith(("https://", "http://"))
+                or not isinstance(args["title"], str) or len(args["title"]) > 128):
+            raise ProtocolError("Invalid WebView request")
+    elif capability == "ui.bitmap.decode":
+        if (set(args) != {"data", "sample"} or not isinstance(args["data"], str)
+                or not 16 <= len(args["data"]) <= 48000
+                or type(args["sample"]) is not int or not 1 <= args["sample"] <= 16):
+            raise ProtocolError("Invalid bitmap data")
+    elif capability == "ui.bitmap.render":
+        if (set(args) != {"width", "height", "operations"}
+                or type(args["width"]) is not int or not 1 <= args["width"] <= 2048
+                or type(args["height"]) is not int or not 1 <= args["height"] <= 2048
+                or not isinstance(args["operations"], list)
+                or len(args["operations"]) > 512
+                or len(_json_bytes(args["operations"])) > 48000):
+            raise ProtocolError("Invalid canvas data")
     elif capability == "host.log":
         if set(args) != {"message"} or not isinstance(args["message"], str):
             raise ProtocolError("host.log expects only a string message")
@@ -150,6 +178,10 @@ def _validate_request_args(capability: str, args: Any) -> None:
             raise ProtocolError("ui.toast expects only a string text")
         if not args["text"] or len(args["text"]) > MAX_TOAST_CHARS:
             raise ProtocolError("toast text is empty or exceeds limit")
+    elif capability == "clipboard.write":
+        if (set(args) != {"text"} or not isinstance(args["text"], str)
+                or len(args["text"].encode("utf-8")) > 32768):
+            raise ProtocolError("clipboard.write expects bounded text only")
     elif capability.startswith(("ui.sheet.", "ui.menu.", "ui.theme.", "ui.metrics.")):
         from isolated_ui_schema import valid_request
         operation = capability[3:]
@@ -402,11 +434,14 @@ def dispatch_capability(
     setting_get_callback,
     setting_set_callback,
     toast_callback=None,
+    clipboard_callback=None,
     send_callback=None,
     ui_callback=None,
     tags_callback=None,
     files_callback=None, http_callback=None, server_callback=None, client_callback=None,
     dialogs_callback=None, peers_callback=None, messages_callback=None,
+    url_callback=None,
+    webview_callback=None,
 ) -> bytes:
     """Validate and dispatch one request through explicit broker callbacks.
 
@@ -441,7 +476,12 @@ def dispatch_capability(
                 raise ProtocolError("capability is not brokered")
             toast_callback(plugin_id, args["text"])
             result = None
-        elif capability.startswith(("ui.sheet.", "ui.menu.", "ui.theme.", "ui.metrics.")):
+        elif capability == "clipboard.write":
+            if clipboard_callback is None:
+                raise ProtocolError("capability is not brokered")
+            result = clipboard_callback(plugin_id, args["text"])
+        elif capability.startswith(("ui.sheet.", "ui.menu.", "ui.theme.", "ui.metrics.",
+                                    "ui.bitmap.")):
             if ui_callback is None:
                 raise ProtocolError("capability is not brokered")
             operation = capability[3:]
@@ -483,6 +523,14 @@ def dispatch_capability(
             if send_callback is None:
                 raise ProtocolError("capability is not brokered")
             result = bool(send_callback(plugin_id, args["peer"], args["text"]))
+        elif capability == "url.open":
+            if url_callback is None:
+                raise ProtocolError("capability is not brokered")
+            result = url_callback(plugin_id, args["url"])
+        elif capability == "webview.open":
+            if webview_callback is None:
+                raise ProtocolError("capability is not brokered")
+            result = webview_callback(plugin_id, args["url"], args["title"])
         else:  # Kept fail-closed if the allowlist is extended incorrectly.
             raise ProtocolError("unsupported capability")
         response = {

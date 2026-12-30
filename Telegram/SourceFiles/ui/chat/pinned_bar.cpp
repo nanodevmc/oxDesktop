@@ -22,6 +22,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include <QtGui/QtEvents>
 #include <QtGui/QLinearGradient>
 #include <QtGui/QPainterPath>
+#include <QtGui/QRegion>
 
 namespace Ui {
 
@@ -41,6 +42,12 @@ BackdropPainter backdrop)
 	_wrap.setAttribute(Qt::WA_NoSystemBackground, true);
 	_wrap.entity()->setAttribute(Qt::WA_OpaquePaintEvent, false);
 	_wrap.entity()->setAttribute(Qt::WA_NoSystemBackground, true);
+	_wrap.entity()->events() | rpl::filter([](not_null<QEvent*> event) {
+		return event->type() == QEvent::Resize
+			|| event->type() == QEvent::Show;
+	}) | rpl::on_next([=] {
+		updateRoundedMask();
+	}, _wrap.lifetime());
 	_wrap.hide(anim::type::instant);
 	_shadow->hide();
 
@@ -54,6 +61,7 @@ BackdropPainter backdrop)
 
 	_wrap.entity()->paintRequest(
 	) | rpl::on_next([=](QRect clip) {
+		updateRoundedMask();
 		auto p = QPainter(_wrap.entity());
 		const auto material = Extera::Bool(u"material_design"_q)
 			&& Extera::Bool(u"ox_md3_chats"_q, true);
@@ -210,10 +218,54 @@ void PinnedBar::setRightButton(object_ptr<Ui::RpWidget> button) {
 }
 
 void PinnedBar::updateControlsGeometry(QRect wrapGeometry) {
+	updateRoundedMask();
 	_bar->widget()->resizeToWidth(wrapGeometry.width());
 	if (_right.button) {
 		_right.button->moveToRight(0, 0);
 	}
+}
+
+void PinnedBar::updateRoundedMask() {
+	const auto entity = _wrap.entity();
+	const auto enabled = RoundedLayers() && !entity->rect().isEmpty();
+	const auto size = entity->size();
+	if (!enabled) {
+		if (!_roundedMaskEnabled) {
+			return;
+		}
+		_roundedMaskEnabled = false;
+		_roundedMaskSize = size;
+		_roundedMaskRadius = -1;
+		entity->clearMask();
+		return;
+	}
+	const auto insetX = style::ConvertScale(8);
+	const auto insetY = style::ConvertScale(3);
+	const auto surface = QRectF(entity->rect()).adjusted(
+		insetX, insetY, -insetX, -insetY);
+	if (surface.width() <= 0. || surface.height() <= 0.) {
+		if (_roundedMaskEnabled) {
+			entity->clearMask();
+		}
+		_roundedMaskEnabled = false;
+		_roundedMaskSize = size;
+		_roundedMaskRadius = -1;
+		return;
+	}
+	const auto radius = std::min(double(RoundedLayerRadius()),
+		std::min(surface.width(), surface.height()) / 2.);
+	const auto radiusPixels = qRound(radius);
+	if (_roundedMaskEnabled
+		&& _roundedMaskSize == size
+		&& _roundedMaskRadius == radiusPixels) {
+		return;
+	}
+	auto path = QPainterPath();
+	path.addRoundedRect(surface, radius, radius);
+	entity->setMask(QRegion(path.toFillPolygon().toPolygon()));
+	_roundedMaskEnabled = true;
+	_roundedMaskSize = size;
+	_roundedMaskRadius = radiusPixels;
 }
 
 void PinnedBar::setShadowGeometryPostprocess(Fn<QRect(QRect)> postprocess) {

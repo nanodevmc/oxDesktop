@@ -30,11 +30,132 @@ class _InputPeerChannel:
         self.access_hash = int(access_hash)
 
 
-class TLRPC:
+class _TLRPCMeta(type):
+    def __getattr__(cls, name):
+        import tl_runtime
+        return getattr(tl_runtime.TLRPC, name)
+
+
+class TLRPC(metaclass=_TLRPCMeta):
     TL_messages_sendMessage = _SendMessage
     TL_inputPeerUser = _InputPeerUser
     TL_inputPeerChat = _InputPeerChat
     TL_inputPeerChannel = _InputPeerChannel
+
+
+class SerializedData:
+    """TL byte stream facade for plugin code that serializes schema objects."""
+
+    _java_name = "org.telegram.tgnet.SerializedData"
+
+    def __init__(self, data=None):
+        import io
+        value = bytes(data or b"") if isinstance(data, (bytes, bytearray, memoryview)) else bytes(
+            int(item) & 255 for item in (data or ()))
+        self._stream = io.BytesIO(value)
+
+    def write(self, data):
+        self._stream.write(bytes(data))
+
+    def readData(self, count, exception=True):
+        value = self._stream.read(max(0, int(count)))
+        if len(value) != int(count) and exception:
+            raise EOFError("Not enough data in TL stream")
+        return value
+
+    def position(self):
+        return self._stream.tell()
+
+    def skip(self, count):
+        self._stream.seek(max(0, int(count)), 1)
+
+    def readInt32(self, exception=True):
+        import struct
+        raw = self._stream.read(4)
+        if len(raw) != 4:
+            if exception:
+                raise EOFError("Not enough data for TL int32")
+            return 0
+        return struct.unpack("<i", raw)[0]
+
+    def readInt64(self, exception=True):
+        import struct
+        raw = self._stream.read(8)
+        if len(raw) != 8:
+            if exception:
+                raise EOFError("Not enough data for TL int64")
+            return 0
+        return struct.unpack("<q", raw)[0]
+
+    def readBool(self, exception=True):
+        constructor = self.readInt32(exception)
+        if constructor == 0x997275b5:
+            return True
+        if constructor == 0xbc799737:
+            return False
+        if exception:
+            raise ValueError("Invalid TL bool constructor")
+        return False
+
+    def readByteArray(self, exception=True):
+        first = self._stream.read(1)
+        if not first:
+            if exception:
+                raise EOFError("Not enough data for TL bytes")
+            return b""
+        length = first[0]
+        prefix = 1
+        if length == 254:
+            raw = self._stream.read(3)
+            if len(raw) != 3:
+                raise EOFError("Not enough data for TL bytes length")
+            length = raw[0] | raw[1] << 8 | raw[2] << 16
+            prefix = 4
+        value = self._stream.read(length)
+        if len(value) != length:
+            raise EOFError("Not enough data for TL bytes payload")
+        padding = (-(prefix + length)) % 4
+        if padding:
+            self._stream.read(padding)
+        return value
+
+    def readString(self, exception=True):
+        return self.readByteArray(exception).decode("utf-8", "replace")
+
+    def writeInt32(self, value):
+        import struct
+        self._stream.write(struct.pack("<i", int(value)))
+
+    def writeInt64(self, value):
+        import struct
+        self._stream.write(struct.pack("<q", int(value)))
+
+    def writeBool(self, value):
+        self.writeInt32(0x997275b5 if value else 0xbc799737)
+
+    def writeByteArray(self, value):
+        raw = bytes(value)
+        if len(raw) < 254:
+            prefix = bytes((len(raw),))
+        else:
+            prefix = bytes((254, len(raw) & 255, (len(raw) >> 8) & 255,
+                            (len(raw) >> 16) & 255))
+        self._stream.write(prefix)
+        self._stream.write(raw)
+        self._stream.write(b"\0" * ((-(len(prefix) + len(raw))) % 4))
+
+    def writeString(self, value):
+        self.writeByteArray(str(value).encode("utf-8"))
+
+    def toByteArray(self):
+        return self._stream.getvalue()
+
+    def remaining(self):
+        current = self._stream.tell()
+        self._stream.seek(0, 2)
+        end = self._stream.tell()
+        self._stream.seek(current)
+        return end - current
 
 
 class ConnectionsManager:

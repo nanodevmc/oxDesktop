@@ -14,6 +14,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "info/profile/info_profile_balance_pill.h"
 #include "info/profile/info_profile_music_button.h"
 #include "info/profile/info_profile_top_bar.h"
+#include "oxdesk/oxdesk_config.h"
 #include "ui/text/format_song_document_name.h"
 #include "ui/rect.h"
 #include "wallet/wallet_card_view.h"
@@ -23,8 +24,6 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 
 namespace Info::Profile {
 namespace {
-
-constexpr auto kFadeStart = 0.6;
 
 [[nodiscard]] rpl::producer<DocumentData*> ProfileMusicValue(
 		not_null<UserData*> user) {
@@ -90,9 +89,16 @@ PillsRow::PillsRow(
 	if (underButtons) {
 		_reserve = rpl::combine(
 			balance->shownValue(),
-			music->shownValue()
-		) | rpl::map([](bool hasBalance, bool hasMusic) {
-			return (hasBalance || hasMusic)
+			music->shownValue(),
+			Extera::Config::Instance().boolChanges(u"profile_show_balance"_q),
+			Extera::Config::Instance().boolChanges(u"profile_show_music"_q)
+		) | rpl::map([](
+				bool hasBalance,
+				bool hasMusic,
+				bool showBalance,
+				bool showMusic) {
+			return ((hasBalance && showBalance)
+				|| (hasMusic && showMusic))
 				? st::infoProfileTopBarPillsReserve
 				: 0;
 		});
@@ -106,6 +112,14 @@ PillsRow::PillsRow(
 	) | rpl::on_next([=] {
 		layout();
 	}, _lifetime);
+	rpl::merge(
+		Extera::Config::Instance().boolChanges(u"profile_show_balance"_q)
+			| rpl::to_empty,
+		Extera::Config::Instance().boolChanges(u"profile_show_music"_q)
+			| rpl::to_empty
+	) | rpl::on_next([=] {
+		layout();
+	}, _lifetime);
 }
 
 PillsRow::~PillsRow() = default;
@@ -115,15 +129,12 @@ rpl::producer<int> PillsRow::reserveValue() const {
 }
 
 void PillsRow::place(int top, float64 progress) {
-	_opacity = std::clamp(
-		(progress - kFadeStart) / (1. - kFadeStart),
-		0.,
-		1.);
+	(void)progress;
 	const auto pillHeight = st::infoProfileBalancePillHeight;
 	const auto fits = _parent->height() >= pillHeight;
 	_top = fits ? std::clamp(top, 0, _parent->height() - pillHeight) : 0;
-	_balance->setOpacity(_showBalance && fits ? _opacity : 0.);
-	_music->setOpacity(_showMusic && fits ? _opacity : 0.);
+	_balance->setOpacity(_showBalance && fits ? 1. : 0.);
+	_music->setOpacity(_showMusic && fits ? 1. : 0.);
 	if (_outerWidth != _parent->width()) {
 		layout();
 	} else {
@@ -140,8 +151,10 @@ void PillsRow::layout() {
 	_outerWidth = _parent->width();
 	const auto &padding = st::infoProfileTopBarActionButtonsPadding;
 	const auto available = std::max(_outerWidth - rect::m::sum::h(padding), 0);
-	const auto hasBalance = !_balance->isHidden();
-	const auto hasMusic = !_music->isHidden();
+	const auto hasBalance = !_balance->isHidden()
+		&& Extera::Bool(u"profile_show_balance"_q, true);
+	const auto hasMusic = !_music->isHidden()
+		&& Extera::Bool(u"profile_show_music"_q, true);
 	_showBalance = hasBalance && available >= _balance->minimumWidth();
 	auto balanceWidth = 0;
 	if (_showBalance) {
@@ -179,8 +192,8 @@ void PillsRow::layout() {
 	_music->move(left, _top);
 	_balance->move(left + musicWidth + actualGap, _top);
 	const auto fits = _parent->height() >= st::infoProfileBalancePillHeight;
-	_balance->setOpacity(_showBalance && fits ? _opacity : 0.);
-	_music->setOpacity(_showMusic && fits ? _opacity : 0.);
+	_balance->setOpacity(_showBalance && fits ? 1. : 0.);
+	_music->setOpacity(_showMusic && fits ? 1. : 0.);
 }
 
 void TopBar::setupPills(

@@ -12,11 +12,18 @@
 #endif
 
 #include <QtCore/QBuffer>
+#include <QtCore/QDateTime>
 #include <QtCore/QDir>
 #include <QtCore/QFileInfo>
+#include <QtCore/QJsonArray>
+#include <QtCore/QJsonDocument>
+#include <QtCore/QJsonObject>
 #include <QtCore/QSettings>
 #include <QtCore/QSaveFile>
 #include <QtCore/QStandardPaths>
+#include <QtCore/QTime>
+#include <QtCore/QTimer>
+#include <QtGui/QPainterPath>
 
 #include <algorithm>
 
@@ -64,6 +71,74 @@ namespace {
 		).first;
 	}
 	return it->second;
+}
+
+[[nodiscard]] QString BaseVariantId() {
+	return Extera::String(u"app_icon"_q);
+}
+
+[[nodiscard]] QString ScheduledVariantIdAt(const QDateTime &now) {
+	const auto fallback = BaseVariantId();
+	if (!Extera::Bool(u"app_icon_schedule_enabled"_q)) {
+		return fallback;
+	}
+	const auto dates = QJsonDocument::fromJson(
+		Extera::String(u"app_icon_schedule_dates"_q).toUtf8()).array();
+	for (const auto &value : dates) {
+		const auto date = value.toObject();
+		if (date.value(u"enabled"_q).toBool(true)
+			&& date.value(u"month"_q).toInt() == now.date().month()
+			&& date.value(u"day"_q).toInt() == now.date().day()) {
+			const auto id = date.value(u"icon"_q).toString();
+			if (!id.isEmpty()) {
+				return id;
+			}
+		}
+	}
+	const auto periodTime = [](const QString &key, const char *fallback) {
+		const auto result = QTime::fromString(Extera::String(key), u"HH:mm"_q);
+		return result.isValid() ? result : QTime::fromString(
+			QString::fromLatin1(fallback), u"HH:mm"_q);
+	};
+	const auto dawn = periodTime(u"app_icon_schedule_dawn_time"_q, "05:00");
+	const auto day = periodTime(u"app_icon_schedule_day_time"_q, "08:00");
+	const auto sunset = periodTime(u"app_icon_schedule_sunset_time"_q, "18:00");
+	const auto night = periodTime(u"app_icon_schedule_night_time"_q, "21:00");
+	const auto time = now.time();
+	const auto period = (time < dawn || time >= night)
+		? u"night"_q
+		: (time < day)
+		? u"dawn"_q
+		: (time < sunset)
+		? u"day"_q
+		: u"sunset"_q;
+	const auto id = Extera::String(u"app_icon_schedule_"_q + period);
+	return id.isEmpty() ? fallback : id;
+}
+
+void EnsureScheduleTimer() {
+	if (!qApp) {
+		return;
+	}
+	static auto timer = [] {
+		auto result = new QTimer(qApp);
+		result->setInterval(30 * 1000);
+		QObject::connect(result, &QTimer::timeout, [=] {
+			if (!Extera::Bool(u"app_icon_schedule_enabled"_q)) {
+				return;
+			}
+			const auto current = ScheduledVariantId();
+			static auto last = current;
+			if (last != current) {
+				last = current;
+				Apply();
+			}
+		});
+		return result;
+	}();
+	if (!timer->isActive()) {
+		timer->start();
+	}
 }
 
 #ifdef Q_OS_WIN
@@ -259,12 +334,21 @@ std::vector<Variant> Variants() {
 			u":/gui/art/app_icon_glyph_ox_monogram.png"_q },
 		{ u"custom"_q, name(tr::lng_oxd_app_icon_custom, "Custom color"),
 			QColor(121, 85, 200), QColor(167, 144, 219), Qt::white, {} },
+		{ u"oxdesktop_birthday"_q,
+			name(tr::lng_oxd_app_icon_birthday, "oxDesktop Birthday"),
+			QColor(90, 62, 166), QColor(225, 96, 167), Qt::white,
+			u":/gui/art/app_icon_glyph_ox_monogram.png"_q },
 	};
 }
 
 bool UsesCustomIcon() {
-	return !Extera::String(u"app_icon"_q).isEmpty()
+	return Extera::Bool(u"app_icon_schedule_enabled"_q)
+		|| !Extera::String(u"app_icon"_q).isEmpty()
 		|| Extera::Bool(u"app_icon_square"_q);
+}
+
+QString ScheduledVariantId() {
+	return ScheduledVariantIdAt(QDateTime::currentDateTime());
 }
 
 QImage Render(
@@ -326,11 +410,33 @@ QImage Render(
 		p.drawEllipse(rect);
 	}
 	p.drawImage(0, 0, glyph);
+	if (id == u"oxdesktop_birthday"_q) {
+		const auto spark = [&](qreal x, qreal y, qreal radius) {
+			auto path = QPainterPath();
+			path.moveTo(x, y - radius);
+			path.lineTo(x + radius * 0.22, y - radius * 0.22);
+			path.lineTo(x + radius, y);
+			path.lineTo(x + radius * 0.22, y + radius * 0.22);
+			path.lineTo(x, y + radius);
+			path.lineTo(x - radius * 0.22, y + radius * 0.22);
+			path.lineTo(x - radius, y);
+			path.lineTo(x - radius * 0.22, y - radius * 0.22);
+			path.closeSubpath();
+			return path;
+		};
+		p.setPen(Qt::NoPen);
+		p.setBrush(QColor(255, 224, 122));
+		p.drawPath(spark(size * 0.2, size * 0.22, size * 0.055));
+		p.drawPath(spark(size * 0.8, size * 0.27, size * 0.04));
+		p.setBrush(QColor(255, 255, 255, 220));
+		p.drawEllipse(QPointF(size * 0.76, size * 0.75), size * 0.025, size * 0.025);
+	}
 	return result;
 }
 
 QImage Current(int size) {
-	const auto id = Extera::String(u"app_icon"_q);
+	EnsureScheduleTimer();
+	const auto id = ScheduledVariantId();
 	return Render(
 		size,
 		id,
@@ -339,7 +445,7 @@ QImage Current(int size) {
 
 void ApplyToShortcuts() {
 #ifdef Q_OS_WIN
-	const auto id = Extera::String(u"app_icon"_q);
+	const auto id = ScheduledVariantId();
 	const auto square = Extera::Bool(u"app_icon_square"_q);
 	auto icon = QCoreApplication::applicationFilePath();
 	if (!id.isEmpty() || square) {
@@ -375,6 +481,7 @@ void ApplyToShortcuts() {
 }
 
 void Apply() {
+	EnsureScheduleTimer();
 	ApplyToShortcuts();
 	Window::RefreshLogo();
 	Window::OverrideApplicationIcon(Window::Logo());

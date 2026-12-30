@@ -52,6 +52,7 @@
 #include "ui/widgets/fields/input_field.h"
 #include "ui/text/text_utilities.h"
 #include "ui/widgets/labels.h"
+#include "ui/controls/userpic_button.h"
 #include "ui/widgets/popup_menu.h"
 #include "ui/wrap/vertical_layout.h"
 #include "window/window_session_controller.h"
@@ -251,14 +252,18 @@ void ShowPluginCatalog(
 		not_null<Window::SessionController*> controller) {
 	controller->show(Box([=](not_null<Ui::GenericBox*> box) {
 		box->setTitle(tr::lng_oxd_plugin_catalog());
-		box->addRow(object_ptr<Ui::FlatLabel>(
-			box,
+		box->setWidth(st::boxWideWidth);
+		const auto content = box->verticalLayout();
+		content->add(object_ptr<Ui::FlatLabel>(
+			content,
 			tr::lng_oxd_plugin_catalog_about(),
 			st::exteraAbout), st::exteraAboutPadding);
-		const auto status = box->addRow(object_ptr<Ui::FlatLabel>(
-			box,
+		const auto status = content->add(object_ptr<Ui::FlatLabel>(
+			content,
 			tr::lng_oxd_plugin_catalog_loading(),
 			st::exteraAbout), st::exteraAboutPadding);
+		const auto sources = content->add(
+			object_ptr<Ui::VerticalLayout>(content));
 		const auto weakBox = base::make_weak(box);
 		const auto weakController = base::make_weak(controller);
 		controller->session().api().request(
@@ -295,13 +300,13 @@ void ShowPluginCatalog(
 						tr::lng_oxd_plugin_catalog_failed(tr::now));
 					return;
 				}
-				status->setText(
-					tr::lng_oxd_plugin_catalog_loading_done(tr::now));
-				strongBox->addRow(object_ptr<Ui::FlatLabel>(
-					strongBox,
+				sources->clear();
+				sources->add(object_ptr<Ui::FlatLabel>(
+					sources,
 					tr::lng_oxd_plugin_catalog_verified(),
 					st::exteraAbout), st::exteraAboutPadding);
 				auto trustedChannels = std::vector<uint64>();
+				auto shown = 0;
 				for (const auto &mtpPeer : peerList) {
 					const auto peer = owner.peer(peerFromMTP(mtpPeer));
 					if (!peer->isChannel()) {
@@ -309,11 +314,32 @@ void ShowPluginCatalog(
 					}
 					trustedChannels.push_back(uint64(
 						peerToChannel(peer->asChannel()->id).bare));
-					const auto row = strongBox->addRow(
+					++shown;
+					const auto row = sources->add(
 						object_ptr<Ui::SettingsButton>(
-							strongBox,
+							sources,
 							rpl::single(peer->name()),
-							st::settingsButtonNoIcon));
+							st::exteraPluginNameButton));
+					const auto avatar = Ui::CreateChild<Ui::UserpicButton>(
+						row,
+						peer,
+						st::websiteBigUserpic,
+						Ui::PeerUserpicShape::Forum);
+					avatar->setAttribute(Qt::WA_TransparentForMouseEvents);
+					avatar->resize(st::exteraPluginIcon, st::exteraPluginIcon);
+					auto padding = st::exteraPluginNameButton.padding;
+					padding.setLeft(padding.left()
+						+ st::exteraPluginIcon
+						+ st::exteraPluginIconSkip);
+					row->setPaddingOverride(padding);
+					row->geometryValue() | rpl::on_next(
+						[=](QRect geometry) {
+							avatar->moveToLeft(
+								st::settingsButtonNoIcon.padding.left(),
+								(geometry.height() - avatar->height()) / 2);
+							avatar->raise();
+						},
+						avatar->lifetime());
 					row->setClickedCallback([=] {
 						if (peer->isChannel()) {
 							ShowPluginRepository(strongController, peer);
@@ -321,6 +347,13 @@ void ShowPluginCatalog(
 							strongController->showPeerHistory(peer);
 						}
 					});
+					Ui::AddSkip(sources, st::exteraPluginCardSkip);
+				}
+				status->setText(
+					tr::lng_oxd_plugin_catalog_loading_done(tr::now));
+				if (!shown) {
+					status->setText(
+						tr::lng_oxd_plugin_catalog_failed(tr::now));
 				}
 				Extera::PluginTrust::SetCatalogTrustedChannels(
 					trustedChannels);
@@ -456,10 +489,11 @@ void ShowPluginRepository(
 								const auto suffix = QFileInfo(filename)
 									.suffix().toLower();
 								if (!QStringList{
-										u"plugin"_q,
+									u"plugin"_q,
 									u"elyx"_q,
 									u"eaf"_q,
 									u"py"_q,
+									u"icon"_q,
 								}.contains(suffix)
 									&& !lowerName.endsWith(u".elyx.zip"_q)
 									&& !lowerName.endsWith(u".eaf.zip"_q)) {
@@ -468,7 +502,7 @@ void ShowPluginRepository(
 								const auto caption = qs(messageFields.vmessage()).trimmed();
 								items->push_back({
 									.messageId = messageFields.vid().v,
-									.name = QFileInfo(filename).completeBaseName(),
+									.name = filename,
 									.description = caption,
 								});
 							}, [](const auto &) {

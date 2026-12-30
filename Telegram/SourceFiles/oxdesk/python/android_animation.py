@@ -1,10 +1,9 @@
-"""android.animation, android.view.animation and Telegram interpolators.
+"""Worker-safe Android animation and interpolator shims for oxDesktop.
 
-The desktop UI bridge animates views itself (ViewPropertyAnimator becomes an
-"animate" op). Plugin-side animators therefore do not tick frame by frame:
-they report start, one update at the start value, one at the end value
-after the duration, then end. Listener callbacks arrive in the same order as
-on Android, which is what plugins rely on.
+ValueAnimator and dynamic animations schedule bounded frame callbacks in the
+plugin worker. ViewPropertyAnimator updates the Android-compatible view model,
+which forwards supported transforms to the Qt host. No Android runtime or Java
+class loader is used.
 """
 
 import math
@@ -562,6 +561,56 @@ class ValueAnimator(Animator):
         self._reversed = not self._reversed
         self.start()
 
+    def start(self):
+        if self._started:
+            self.cancel()
+        self._generation += 1
+        generation = self._generation
+        self._started = True
+        self._running = False
+        self._paused = False
+        for listener in list(self._listeners):
+            _call(listener, "onAnimationStart", self)
+
+        def begin():
+            if generation != self._generation or not self._started:
+                return
+            self._running = True
+            self._on_start()
+            import time
+            started = time.monotonic()
+            previous_cycle = 0
+
+            def frame():
+                nonlocal previous_cycle
+                if generation != self._generation or not self._started:
+                    return
+                if self._paused:
+                    _later(frame, 16)
+                    return
+                elapsed = (time.monotonic() - started) * 1000.0
+                duration = max(1, self._duration)
+                cycle = int(elapsed // duration)
+                fraction = (elapsed % duration) / duration
+                complete = self._repeat != self.INFINITE and cycle > self._repeat
+                if complete:
+                    cycle = max(0, self._repeat)
+                    fraction = 1.0
+                while previous_cycle < min(cycle, self._repeat if self._repeat >= 0 else cycle):
+                    previous_cycle += 1
+                    for listener in list(self._listeners):
+                        _call(listener, "onAnimationRepeat", self)
+                reversed_cycle = self._repeat_mode == self.REVERSE and (cycle % 2 == 1)
+                self._set_fraction(1.0 - fraction if reversed_cycle else fraction)
+                if complete:
+                    self._finish(cancelled=False)
+                else:
+                    _later(frame, 16)
+
+            frame()
+
+        _later(begin, self._delay)
+
     def _value_at(self, fraction):
         values = self._values if not self._reversed else list(reversed(self._values))
         if not values:
@@ -868,6 +917,287 @@ class _ViewProperty:
         return method() if callable(method) else 0.0
 
 
+class FloatPropertyCompat:
+    _java_name = "androidx.dynamicanimation.animation.FloatPropertyCompat"
+
+    def __init__(self, name):
+        self._name = str(name)
+
+    def getName(self):
+        return self._name
+
+    def getValue(self, target):
+        getter = getattr(target, "get" + self._name[:1].upper() + self._name[1:], None)
+        return float(getter() if callable(getter) else getattr(target, self._name))
+
+    def setValue(self, target, value):
+        setter = getattr(target, "set" + self._name[:1].upper() + self._name[1:], None)
+        if callable(setter):
+            setter(float(value))
+        else:
+            setattr(target, self._name, float(value))
+
+
+class FloatValueHolder:
+    _java_name = "androidx.dynamicanimation.animation.FloatValueHolder"
+
+    def __init__(self, value=0.0):
+        self._value = float(value)
+
+    def getValue(self):
+        return self._value
+
+    def setValue(self, value):
+        self._value = float(value)
+
+
+class SpringForce:
+    _java_name = "androidx.dynamicanimation.animation.SpringForce"
+    STIFFNESS_HIGH = 10000.0
+    STIFFNESS_MEDIUM = 1500.0
+    STIFFNESS_LOW = 200.0
+    STIFFNESS_VERY_LOW = 50.0
+    DAMPING_RATIO_HIGH_BOUNCY = 0.2
+    DAMPING_RATIO_MEDIUM_BOUNCY = 0.5
+    DAMPING_RATIO_LOW_BOUNCY = 0.75
+    DAMPING_RATIO_NO_BOUNCY = 1.0
+
+    def __init__(self, finalPosition=None):
+        self._final = None if finalPosition is None else float(finalPosition)
+        self._stiffness = self.STIFFNESS_MEDIUM
+        self._damping = self.DAMPING_RATIO_NO_BOUNCY
+
+    def setFinalPosition(self, value):
+        self._final = float(value)
+        return self
+
+    def getFinalPosition(self):
+        return self._final
+
+    def setStiffness(self, value):
+        value = float(value)
+        if value <= 0:
+            raise ValueError("Spring stiffness must be positive")
+        self._stiffness = value
+        return self
+
+    def setDampingRatio(self, value):
+        value = float(value)
+        if value < 0:
+            raise ValueError("Spring damping ratio must not be negative")
+        self._damping = value
+        return self
+
+
+class DynamicAnimation:
+    _java_name = "androidx.dynamicanimation.animation.DynamicAnimation"
+    MIN_VISIBLE_CHANGE_PIXELS = 1.0
+    MIN_VISIBLE_CHANGE_ROTATION_DEGREES = 0.1
+    MIN_VISIBLE_CHANGE_ALPHA = 1.0 / 256.0
+    MIN_VISIBLE_CHANGE_SCALE = 0.002
+
+    class OnAnimationEndListener(_interface(
+            "androidx.dynamicanimation.animation.DynamicAnimation$OnAnimationEndListener",
+            {"onAnimationEnd": None})):
+        pass
+
+    class OnAnimationUpdateListener(_interface(
+            "androidx.dynamicanimation.animation.DynamicAnimation$OnAnimationUpdateListener",
+            {"onAnimationUpdate": None})):
+        pass
+
+    class ViewProperty:
+        ALPHA = _ViewProperty("alpha")
+        TRANSLATION_X = _ViewProperty("translationX")
+        TRANSLATION_Y = _ViewProperty("translationY")
+        SCALE_X = _ViewProperty("scaleX")
+        SCALE_Y = _ViewProperty("scaleY")
+        ROTATION = _ViewProperty("rotation")
+        X = _ViewProperty("x")
+        Y = _ViewProperty("y")
+
+    ALPHA = ViewProperty.ALPHA
+    TRANSLATION_X = ViewProperty.TRANSLATION_X
+    TRANSLATION_Y = ViewProperty.TRANSLATION_Y
+    SCALE_X = ViewProperty.SCALE_X
+    SCALE_Y = ViewProperty.SCALE_Y
+    ROTATION = ViewProperty.ROTATION
+    X = ViewProperty.X
+    Y = ViewProperty.Y
+
+    def __init__(self, target, prop):
+        self._target, self._property = target, prop
+        self._minimum, self._maximum = float("-inf"), float("inf")
+        self._start, self._velocity = None, 0.0
+        self._listeners, self._updates = [], []
+        self._running, self._generation = False, 0
+        self._minimum_visible_change = 1.0
+
+    def _read(self):
+        if isinstance(self._target, FloatValueHolder):
+            return self._target.getValue()
+        getter = getattr(self._property, "getValue", None)
+        if callable(getter):
+            return float(getter(self._target))
+        getter = getattr(self._property, "get", None)
+        return float(getter(self._target) if callable(getter) else 0.0)
+
+    def _write(self, value):
+        value = min(self._maximum, max(self._minimum, float(value)))
+        if isinstance(self._target, FloatValueHolder):
+            self._target.setValue(value)
+        else:
+            setter = getattr(self._property, "setValue", None)
+            if callable(setter):
+                setter(self._target, value)
+            else:
+                setter = getattr(self._property, "set", None)
+                if callable(setter):
+                    setter(self._target, value)
+        for listener in list(self._updates):
+            _call(listener, "onAnimationUpdate", self, value, self._velocity)
+
+    def setStartValue(self, value):
+        self._start = float(value)
+        return self
+
+    def setStartVelocity(self, value):
+        self._velocity = float(value)
+        return self
+
+    def setMinValue(self, value):
+        self._minimum = float(value)
+        return self
+
+    def setMaxValue(self, value):
+        self._maximum = float(value)
+        return self
+
+    def setMinimumVisibleChange(self, value):
+        self._minimum_visible_change = max(0.0, float(value))
+        return self
+
+    def addEndListener(self, listener):
+        if listener is not None and listener not in self._listeners:
+            self._listeners.append(listener)
+        return self
+
+    def removeEndListener(self, listener):
+        if listener in self._listeners:
+            self._listeners.remove(listener)
+
+    def addUpdateListener(self, listener):
+        if listener is not None and listener not in self._updates:
+            self._updates.append(listener)
+        return self
+
+    def removeUpdateListener(self, listener):
+        if listener in self._updates:
+            self._updates.remove(listener)
+
+    def isRunning(self):
+        return self._running
+
+    def cancel(self):
+        if not self._running:
+            return
+        self._generation += 1
+        self._running = False
+        self._notify_end(True)
+
+    def skipToEnd(self):
+        if self._running:
+            self._write(self._end_value())
+            self._running = False
+            self._generation += 1
+            self._notify_end(False)
+
+    def _notify_end(self, cancelled):
+        value = self._read()
+        for listener in list(self._listeners):
+            _call(listener, "onAnimationEnd", self, bool(cancelled), value, self._velocity)
+
+    def _end_value(self):
+        return self._read()
+
+    def _duration_ms(self):
+        return 280
+
+    def start(self):
+        if self._running:
+            self.cancel()
+        start, end = self._read() if self._start is None else self._start, self._end_value()
+        self._running = True
+        self._generation += 1
+        generation = self._generation
+        import time
+        started = time.monotonic()
+        self._write(start)
+
+        def frame():
+            if generation != self._generation or not self._running:
+                return
+            fraction = min(1.0, (time.monotonic() - started) * 1000.0 / max(1, self._duration_ms()))
+            eased = 1.0 - (1.0 - fraction) ** 3
+            self._write(start + (end - start) * eased)
+            if fraction >= 1.0 or abs(end - self._read()) <= self._minimum_visible_change:
+                self._write(end)
+                self._running = False
+                self._notify_end(False)
+            else:
+                _later(frame, 16)
+        _later(frame, 16)
+        return self
+
+
+class SpringAnimation(DynamicAnimation):
+    _java_name = "androidx.dynamicanimation.animation.SpringAnimation"
+
+    def __init__(self, target, prop, finalPosition=None):
+        super().__init__(target, prop)
+        self._force = SpringForce(finalPosition)
+
+    def setSpring(self, spring):
+        self._force = spring
+        return self
+
+    def getSpring(self):
+        return self._force
+
+    def animateToFinalPosition(self, value):
+        self._force.setFinalPosition(value)
+        self._start = None
+        return self.start()
+
+    def _end_value(self):
+        return self._force.getFinalPosition() if self._force.getFinalPosition() is not None else self._read()
+
+    def _duration_ms(self):
+        return max(120, min(900, int(280 * (1500.0 / self._force._stiffness) ** 0.5)))
+
+
+class FlingAnimation(DynamicAnimation):
+    _java_name = "androidx.dynamicanimation.animation.FlingAnimation"
+    DEFAULT_FRICTION = 1.0
+
+    def __init__(self, target, prop):
+        super().__init__(target, prop)
+        self._friction = self.DEFAULT_FRICTION
+
+    def setFriction(self, value):
+        value = float(value)
+        if value <= 0:
+            raise ValueError("Fling friction must be positive")
+        self._friction = value
+        return self
+
+    def _end_value(self):
+        return self._read() + self._velocity * (0.18 / self._friction)
+
+    def _duration_ms(self):
+        return max(100, min(900, int(abs(self._velocity) * 1.5 / self._friction)))
+
+
 VIEW_PROPERTIES = {
     "ALPHA": _ViewProperty("alpha"),
     "TRANSLATION_X": _ViewProperty("translationX"),
@@ -1028,10 +1358,19 @@ def shims():
         "FastOutLinearInInterpolator": FastOutLinearInInterpolator,
         "LinearOutSlowInInterpolator": LinearOutSlowInInterpolator,
     }
+    dynamic_animation = {
+        "DynamicAnimation": DynamicAnimation,
+        "FloatPropertyCompat": FloatPropertyCompat,
+        "FloatValueHolder": FloatValueHolder,
+        "FlingAnimation": FlingAnimation,
+        "SpringAnimation": SpringAnimation,
+        "SpringForce": SpringForce,
+    }
     return {
         "android.animation": animation,
         "android.view.animation": view_animation,
         "androidx.interpolator.view.animation": androidx,
+        "androidx.dynamicanimation.animation": dynamic_animation,
         "androidx.core.view.animation": {"PathInterpolatorCompat": _PathInterpolatorCompat},
         "android.view": {"ViewTreeObserver": ViewTreeObserver},
         "org.telegram.ui.Components": {"CubicBezierInterpolator": CubicBezierInterpolator},

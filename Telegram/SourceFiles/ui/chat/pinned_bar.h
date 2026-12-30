@@ -63,6 +63,7 @@ public:
 private:
 	using RightButton = object_ptr<Ui::FadeWrapScaled<Ui::RpWidget>>;
 	void createControls();
+	void updateRoundedMask();
 	void updateShadowGeometry(QRect wrapGeometry);
 	void updateControlsGeometry(QRect wrapGeometry);
 
@@ -80,6 +81,9 @@ private:
 	rpl::event_stream<> _barRightClicks;
 	rpl::event_stream<> _contextMenuRequested;
 	Fn<QRect(QRect)> _shadowGeometryPostprocess;
+	QSize _roundedMaskSize;
+	int _roundedMaskRadius = -1;
+	bool _roundedMaskEnabled = false;
 	bool _shouldBeShown = false;
 	bool _forceHidden = false;
 

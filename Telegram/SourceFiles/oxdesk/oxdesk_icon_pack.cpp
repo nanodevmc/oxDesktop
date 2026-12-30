@@ -938,12 +938,34 @@ bool Paint(QPainter &painter, const QString &resourceName, const QRectF &target)
 	if (image.isNull()) {
 		return false;
 	}
-	const auto fitted = QSizeF(image.size()).scaled(box.size(), Qt::KeepAspectRatio);
+	// Icon packs may include uneven transparent margins around otherwise
+	// centered glyphs. Fit the visible pixels so the icon stays centered in the
+	// same button geometry as the built-in icon.
+	auto visible = QRect(image.size());
+	auto left = image.width();
+	auto top = image.height();
+	auto right = -1;
+	auto bottom = -1;
+	for (auto y = 0; y != image.height(); ++y) {
+		for (auto x = 0; x != image.width(); ++x) {
+			if (qAlpha(image.pixel(x, y)) <= 8) {
+				continue;
+			}
+			left = std::min(left, x);
+			top = std::min(top, y);
+			right = std::max(right, x);
+			bottom = std::max(bottom, y);
+		}
+	}
+	if (right >= left && bottom >= top) {
+		visible = QRect(QPoint(left, top), QPoint(right, bottom));
+	}
+	const auto fitted = QSizeF(visible.size()).scaled(box.size(), Qt::KeepAspectRatio);
 	const auto destination = QRectF(box.center() - QPointF(
 		fitted.width() / 2., fitted.height() / 2.), fitted);
 	painter.save();
 	painter.setRenderHint(QPainter::SmoothPixmapTransform);
-	painter.drawImage(destination, image);
+	painter.drawImage(destination, image, QRectF(visible));
 	painter.restore();
 	return true;
 }

@@ -213,7 +213,7 @@ protected:
 		_target = target;
 		if (Ui::MaterialDesign() && Ui::MaterialMotion() && !anim::Disabled()) {
 			_shape.start([=] { update(); }, from, target,
-				crl::time(220), anim::materialSpatial);
+				crl::time(140), anim::easeOutCubic);
 		} else {
 			_shape.stop();
 		}

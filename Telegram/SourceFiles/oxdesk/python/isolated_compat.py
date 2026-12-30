@@ -1,26 +1,27 @@
 """Plugin SDK shim for ordinary plugins running in an isolated worker.
 
-The worker has no `_extera`, client objects or Java bridge. This module
-provides the subset of the exteraGram plugin SDK that can be served through
-the broker's narrow capabilities (log, settings, toast, plain-text send) so a
-plain BasePlugin keeps working unchanged:
+The worker has no `_extera` or host client objects. This module exposes the
+ExteraGram-compatible Python and Android facade and routes supported client
+operations through explicit broker capabilities. Java-facing values remain
+worker-local; unsupported direct client and Telegram internals stay unavailable.
 
   - BasePlugin lifecycle, settings, log/logger
   - on_send_message_hook (default / cancel / modify text)
   - on_update_hook for updateNewMessage
   - create_settings() pages, on_change / on_click callbacks
   - BulletinHelper toasts, android_utils.log / run_on_ui_thread
-  - client_utils.send_message / send_text (rate-limited, known dialogs only)
+  - client_utils send and message operations (brokered to the active account)
 
-Everything else raises PermissionError with a clear message instead of
-silently doing nothing. isolation_classifier decides in advance which
-plugins only use this subset; those are isolated automatically.
+Unimplemented APIs fail with PermissionError instead of exposing host objects.
+isolation_classifier checks plugin imports and the worker shim registry before
+automatic activation.
 """
 
 import importlib.machinery
 import importlib.util
 import os
 import sys
+import threading
 import time
 import types
 
@@ -381,7 +382,14 @@ def _run_now(func, delay=0):
     if func is None:
         return
     if delay:
-        time.sleep(min(float(delay) / 1000.0, 2.0))
+        timer = threading.Timer(
+            min(max(float(delay) / 1000.0, 0.0), 300.0),
+            _run_now,
+            args=(func, 0),
+        )
+        timer.daemon = True
+        timer.start()
+        return
     run = getattr(func, "run", None)
     try:
         (run if callable(run) else func)()
@@ -514,6 +522,41 @@ def _make_modules():
     alert = types.ModuleType("ui.alert")
     alert.AlertDialogBuilder = _AlertBuilder
     modules = isolated_ui.modules(input_modules())
+    typing_extensions = types.ModuleType("typing_extensions")
+    import typing
+    for name in ("Any", "cast", "Literal", "Protocol", "TypedDict", "NotRequired", "Required"):
+        if hasattr(typing, name):
+            setattr(typing_extensions, name, getattr(typing, name))
+    modules["typing_extensions"] = typing_extensions
+
+    fcntl = types.ModuleType("fcntl")
+    fcntl.LOCK_SH, fcntl.LOCK_EX, fcntl.LOCK_NB, fcntl.LOCK_UN = 1, 2, 4, 8
+    lock_guard = threading.Lock()
+    locks = {}
+    owners = {}
+    def flock(fd, operation):
+        fd = int(fd)
+        if operation & fcntl.LOCK_UN:
+            with lock_guard:
+                lock = owners.pop(fd, None)
+            if lock is not None:
+                lock.release()
+            return 0
+        if operation & ~(fcntl.LOCK_SH | fcntl.LOCK_EX | fcntl.LOCK_NB):
+            raise ValueError("Unsupported file lock operation")
+        with lock_guard:
+            lock = locks.setdefault(fd, threading.Lock())
+            if fd in owners:
+                return 0
+            owners[fd] = lock
+        acquired = lock.acquire(blocking=not bool(operation & fcntl.LOCK_NB))
+        if not acquired:
+            with lock_guard:
+                owners.pop(fd, None)
+            raise BlockingIOError("Plugin file lock is busy")
+        return 0
+    fcntl.flock = flock
+    modules["fcntl"] = fcntl
     # The same worker-only interface is available through direct imports and jclass.
     modules["java.lang"].Runnable = isolated_ui.Runnable
     modules["urllib.request"] = _urllib_request_module()
@@ -529,6 +572,7 @@ def _make_modules():
             return SystemClock.elapsedRealtime()
 
     android_os = types.ModuleType("android.os")
+    android_os.Environment = isolated_ui.Environment
     android_os.SystemClock = SystemClock
     class Process:
         @staticmethod
@@ -571,13 +615,33 @@ def _make_modules():
     def find_locale_class(name):
         if name == "org.telegram.messenger.LocaleController":
             return LocaleController
+        if isinstance(name, str) and name.startswith("org.telegram.tgnet.TLRPC$"):
+            import tl_runtime
+            tl_class = tl_runtime.lookup(name.rsplit("$", 1)[-1])
+            if tl_class is not None:
+                return tl_class
         return previous_find_class(name)
     modules["java"].jclass = find_locale_class
     modules["hook_utils"].find_class = find_locale_class
     modules["org.telegram.messenger"].UserObject = _UserObject
+    modules["org.telegram.messenger"].R = isolated_ui.R
     class AndroidUtilities:
         dp = staticmethod(isolated_ui.dp)
+        density = float(isolated_ui.dp(1))
         runOnUIThread = staticmethod(_run_now)
+        @staticmethod
+        def isDarkColor(color):
+            import isolated_graphics
+            luminance = (0.2126 * isolated_graphics.Color.red(color)
+                         + 0.7152 * isolated_graphics.Color.green(color)
+                         + 0.0722 * isolated_graphics.Color.blue(color))
+            return luminance < 128
+        @staticmethod
+        def addToClipboard(text):
+            _call("clipboard.write", {"text": str(text)})
+        @staticmethod
+        def hideKeyboard(view=None):
+            return None
 
     modules["org.telegram.messenger"].AndroidUtilities = AndroidUtilities
 
@@ -605,6 +669,11 @@ def _make_modules():
     android.R = Runnable
     android.dp = isolated_ui.dp
     android.get_context = isolated_ui.Activity
+    def copy_to_clipboard(text):
+        _call("clipboard.write", {"text": str(text)})
+        _toast("Copied to clipboard")
+        return True
+    android.copy_to_clipboard = copy_to_clipboard
     class OnClickListener:
         def __init__(self, callback):
             self.callback = callback
@@ -612,7 +681,15 @@ def _make_modules():
         def onClick(self, view=None):
             return safe_call(self.callback, view)
 
+    class OnLongClickListener:
+        def __init__(self, callback):
+            self.callback = callback
+
+        def onLongClick(self, view=None):
+            return bool(safe_call(self.callback, view))
+
     android.OnClickListener = OnClickListener
+    android.OnLongClickListener = OnLongClickListener
     android.__getattr__ = lambda name: _Unsupported("android_utils").__getattr__(name)
 
     client = types.ModuleType("client_utils")
@@ -680,6 +757,9 @@ def _make_modules():
     client.get_selected_account = lambda: UserConfig.selectedAccount
     client.get_locale_controller = lambda account=None: LocaleController.getInstance()
     class MessagesController(SavedTagsController):
+        UPDATE_MASK_ALL = 0x7fffffff
+        UPDATE_MASK_EMOJI_STATUS = 1 << 22
+
         @classmethod
         def getClass(cls):
             from isolated_input_hooks import InputClass
@@ -720,6 +800,97 @@ def _make_modules():
             return self._snapshot(value)
 
     modules["org.telegram.messenger"].MessagesController = MessagesController
+
+    class NotificationCenter:
+        updateInterfaces = 4
+        userInfoDidLoad = 16
+        dialogsNeedReload = 13
+        _instances = {}
+
+        def __init__(self, account=0):
+            self.currentAccount = int(account)
+            self._observers = {}
+
+        @classmethod
+        def getInstance(cls, account=0):
+            account = int(account or 0)
+            return cls._instances.setdefault(account, cls(account))
+
+        @classmethod
+        def getGlobalInstance(cls):
+            return cls.getInstance(0)
+
+        def addObserver(self, observer, event):
+            observers = self._observers.setdefault(int(event), [])
+            if observer not in observers:
+                observers.append(observer)
+
+        def removeObserver(self, observer, event):
+            event = int(event)
+            self._observers[event] = [item for item in self._observers.get(event, [])
+                                      if item != observer]
+
+        def postNotificationName(self, event, *args):
+            for observer in tuple(self._observers.get(int(event), ())):
+                try:
+                    method = getattr(observer, "didReceivedNotification", None)
+                    if callable(method):
+                        method(int(event), self.currentAccount, args)
+                    elif callable(observer):
+                        observer(int(event), self.currentAccount, *args)
+                except Exception as error:
+                    _log("notification observer failed: %s" % error)
+
+    class ImageLocation:
+        def __init__(self, document=None, thumb=None):
+            self.document = document
+            self.photoSize = thumb
+
+        @classmethod
+        def getForDocument(cls, document, thumb=None):
+            return cls(document, thumb) if document is not None else None
+
+    class Browser:
+        @staticmethod
+        def openUrl(context, url, *args):
+            from isolated_uri import Uri
+            target = str(url)
+            if isinstance(url, Uri):
+                target = str(url)
+            if target.lower().startswith(("https://", "http://")):
+                _call("webview.open", {
+                    "url": target, "title": "oxDesktop Plugin Browser"})
+            elif target.lower().startswith("tg://"):
+                _call("url.open", {"url": target})
+            else:
+                raise ValueError("Only web and Telegram links can be opened")
+            return True
+
+    modules["org.telegram.messenger"].NotificationCenter = NotificationCenter
+    modules["org.telegram.messenger"].ImageLocation = ImageLocation
+    modules["org.telegram.messenger"].Browser = Browser
+    modules["org.telegram.messenger"].MessagesController = MessagesController
+    modules["org.telegram.messenger.browser"] = types.ModuleType(
+        "org.telegram.messenger.browser")
+    modules["org.telegram.messenger.browser"].Browser = Browser
+    modules["org.telegram.messenger"].browser = modules["org.telegram.messenger.browser"]
+
+    isolated_ui._JAVA_SHIMS.update({
+        "android.widget.Toast": Toast,
+        "android.text.SpannableString": isolated_ui.SpannableString,
+        "android.content.ClipData": isolated_ui.ClipData,
+        "android.graphics.Rect": __import__("isolated_graphics").Rect,
+        "android.graphics.Matrix": __import__("isolated_graphics").Matrix,
+        "android.graphics.ColorMatrixColorFilter":
+            __import__("isolated_graphics").ColorMatrixColorFilter,
+        "android.graphics.Canvas": __import__("android_views").Canvas,
+        "android.app.Dialog": isolated_ui.Dialog,
+        "org.telegram.messenger.NotificationCenter": NotificationCenter,
+        "org.telegram.messenger.ImageLocation": ImageLocation,
+        "org.telegram.messenger.Browser": Browser,
+        "org.telegram.messenger.browser.Browser": Browser,
+        "org.telegram.ui.Components.BackupImageView": isolated_ui.BackupImageView,
+    })
     client.get_messages_controller = lambda account=None: MessagesController.getInstance(
         UserConfig.selectedAccount if account is None else account)
     client.show_info_bulletin = lambda message, *a, **k: _toast(message)
@@ -815,6 +986,7 @@ def load(path, plugin_id, transport, module_name="oxd_isolated_plugin"):
     import isolated_http_server
     import isolated_requests
     import isolated_dex
+    import isolated_graphics
 
     wheels = os.path.join(os.path.dirname(__file__), "vendor_wheels")
     if os.path.isdir(wheels):
@@ -824,6 +996,15 @@ def load(path, plugin_id, transport, module_name="oxd_isolated_plugin"):
     isolated_requests.install(_call)
     isolated_http_server.install(_call)
     isolated_ui.configure(_call)
+    import base64
+    isolated_graphics.configure_bitmap_decoder(
+        lambda payload, sample: _call("ui.bitmap.decode", {
+            "data": base64.b64encode(payload).decode("ascii"),
+            "sample": int(sample),
+        }),
+        lambda width, height, operations: _call("ui.bitmap.render", {
+            "width": int(width), "height": int(height), "operations": operations,
+        }))
     isolated_dex.configure(_call)
     for name, module in _make_modules().items():
         sys.modules[name] = module
@@ -868,6 +1049,11 @@ def unload():
         if _instance is not None:
             _instance.on_plugin_unload()
     finally:
+        try:
+            import dex_bridge
+            dex_bridge.close_isolated_modules()
+        except Exception:
+            pass
         _input_hooks.clear()
         _message_hooks.clear()
         _request_hooks.clear()

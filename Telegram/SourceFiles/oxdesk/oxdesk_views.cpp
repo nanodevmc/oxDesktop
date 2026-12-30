@@ -56,6 +56,8 @@
 #include <QPropertyAnimation>
 #include <QVariantAnimation>
 
+#include <cmath>
+
 namespace Extera::Views {
 namespace {
 
@@ -208,6 +210,26 @@ public:
 		_animation->start();
 	}
 
+	void setAlpha(double value) {
+		_alpha = std::clamp(value, 0., 1.);
+		update();
+	}
+
+	void setScaleX(double value) {
+		_scaleX = std::clamp(value, -100., 100.);
+		update();
+	}
+
+	void setScaleY(double value) {
+		_scaleY = std::clamp(value, -100., 100.);
+		update();
+	}
+
+	void setRotation(double value) {
+		_rotation = std::remainder(value, 360.);
+		update();
+	}
+
 protected:
 	void draw(QPainter *painter) override {
 		auto offset = QPoint();
@@ -215,12 +237,23 @@ protected:
 		const auto rect = QRectF(offset, source.size() / source.devicePixelRatio());
 		const auto size = rect.size() * _scale;
 		const auto target = QRectF(rect.center() - QPointF(size.width() / 2., size.height() / 2.), size);
+		painter->save();
+		painter->setOpacity(painter->opacity() * _alpha);
+		painter->translate(target.center());
+		painter->rotate(_rotation);
+		painter->scale(_scaleX, _scaleY);
+		painter->translate(-target.center());
 		painter->drawPixmap(target, source, QRectF(source.rect()));
+		painter->restore();
 	}
 
 private:
 	QVariantAnimation *_animation = nullptr;
 	double _scale = 1.;
+	double _scaleX = 1.;
+	double _scaleY = 1.;
+	double _rotation = 0.;
+	double _alpha = 1.;
 };
 
 class TouchBridge final : public QObject {
@@ -1213,6 +1246,14 @@ void ApplyUpdate(const QJsonObject &payload) {
 		return;
 	}
 	auto widget = it->second;
+	const auto transformEffect = [&] {
+		auto effect = dynamic_cast<PressScaleEffect*>(widget->graphicsEffect());
+		if (!effect) {
+			effect = new PressScaleEffect(widget);
+			widget->setGraphicsEffect(effect);
+		}
+		return effect;
+	};
 	if (op == u"clickable"_q) {
 		if (const auto clickable = dynamic_cast<ClickWidget*>(widget.data())) {
 			clickable->setClickable(payload.value(u"value"_q).toBool());
@@ -1240,20 +1281,15 @@ void ApplyUpdate(const QJsonObject &payload) {
 	} else if (op == u"visibility"_q) {
 		widget->setVisible(payload.value(u"value"_q).toInt() == 0);
 	} else if (op == u"press_scale"_q) {
-		auto effect = dynamic_cast<PressScaleEffect*>(widget->graphicsEffect());
-		if (!effect) {
-			effect = new PressScaleEffect(widget);
-			widget->setGraphicsEffect(effect);
-		}
-		effect->setScale(payload.value(u"value"_q).toDouble(1.));
+		transformEffect()->setScale(payload.value(u"value"_q).toDouble(1.));
 	} else if (op == u"alpha"_q) {
-		auto existing = qobject_cast<QGraphicsOpacityEffect*>(
-			widget->graphicsEffect());
-		if (!existing) {
-			existing = new QGraphicsOpacityEffect(widget);
-			widget->setGraphicsEffect(existing);
-		}
-		existing->setOpacity(payload.value(u"value"_q).toDouble());
+		transformEffect()->setAlpha(payload.value(u"value"_q).toDouble());
+	} else if (op == u"scale_x"_q) {
+		transformEffect()->setScaleX(payload.value(u"value"_q).toDouble(1.));
+	} else if (op == u"scale_y"_q) {
+		transformEffect()->setScaleY(payload.value(u"value"_q).toDouble(1.));
+	} else if (op == u"rotation"_q) {
+		transformEffect()->setRotation(payload.value(u"value"_q).toDouble());
 	} else if (op == u"translation_x"_q) {
 		widget->move(widget->x() + int(payload.value(u"value"_q).toDouble()), widget->y());
 	} else if (op == u"translation_y"_q) {
@@ -1353,6 +1389,17 @@ void ApplyUpdate(const QJsonObject &payload) {
 			const auto blocker = QSignalBlocker(slider);
 			slider->setValue(int(std::clamp(
 				payload.value(u"value"_q).toDouble(), 0., 1.) * 10000.));
+		}
+	} else if (op == u"progress"_q) {
+		if (auto progress = qobject_cast<QProgressBar*>(widget)) {
+			const auto blocker = QSignalBlocker(progress);
+			progress->setRange(0, 100);
+			progress->setValue(std::clamp(payload.value(u"value"_q).toInt(), 0, 100));
+		}
+	} else if (op == u"indeterminate"_q) {
+		if (auto progress = qobject_cast<QProgressBar*>(widget)) {
+			const auto blocker = QSignalBlocker(progress);
+			progress->setRange(0, payload.value(u"value"_q).toBool() ? 0 : 100);
 		}
 	} else if (op == u"bitmap"_q) {
 		if (auto label = qobject_cast<QLabel*>(widget)) {

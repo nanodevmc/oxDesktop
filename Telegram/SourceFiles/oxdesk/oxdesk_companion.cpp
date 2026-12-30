@@ -943,7 +943,10 @@ void SetupBadgeCompanionCard(
 			p.setBrush(st::boxBg);
 		}
 		p.drawRoundedRect(rect, st::companionRadius, st::companionRadius);
-		const auto modelWidth = std::min(rect.height() * 1.4, rect.width() * .48);
+		const auto compact = Bool(u"profile_compact_pet"_q);
+		const auto modelWidth = std::min(
+			rect.height() * (compact ? 1.05 : 1.4),
+			rect.width() * (compact ? .34 : .48));
 		const auto rtl = style::RightToLeft();
 		const auto modelRect = QRectF(rtl ? rect.left() : rect.right() - modelWidth, rect.top(),
 			modelWidth, rect.height());

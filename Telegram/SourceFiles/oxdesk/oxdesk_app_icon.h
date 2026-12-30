@@ -13,6 +13,7 @@ struct Variant {
 
 [[nodiscard]] std::vector<Variant> Variants();
 [[nodiscard]] bool UsesCustomIcon();
+[[nodiscard]] QString ScheduledVariantId();
 [[nodiscard]] QImage Render(
 	int size,
 	const QString &id,
