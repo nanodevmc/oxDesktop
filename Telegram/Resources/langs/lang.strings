@@ -10937,4 +10937,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 "lng_oxd_profile_show_music_about" = "Show the saved music shortcut in the profile header.";
 "lng_oxd_profile_show_balance" = "Show wallet balance";
 "lng_oxd_profile_show_balance_about" = "Show the wallet balance in the profile header.";
-\n"lng_oxd_settings_preview_mode" = "Settings preview";\n"lng_oxd_settings_preview_hover_right" = "On hover, on the right";\n"lng_oxd_settings_preview_hover_cursor" = "On hover, by the cursor";\n"lng_oxd_settings_preview_click_right" = "On click, on the right";\n"lng_oxd_settings_preview_generic_about" = "The live setting control is shown here.";\n
+"lng_oxd_settings_preview_mode" = "Settings preview";
+"lng_oxd_settings_preview_hover_right" = "On hover, on the right";
+"lng_oxd_settings_preview_hover_cursor" = "On hover, by the cursor";
+"lng_oxd_settings_preview_click_right" = "On click, on the right";
+"lng_oxd_settings_preview_generic_about" = "The live setting control is shown here.";
