@@ -151,10 +151,7 @@ void Message::paintFromNameStatus(
 			.position = position + QPoint(-2 * skip, skip),
 			.paused = context.paused || On(PowerSaving::kEmojiStatus),
 		};
-		_fromNameStatus->custom->paintWithRepaint(
-			p,
-			statusContext,
-			delegate()->elementEmojiRepaint(this, p));
+		_fromNameStatus->custom->paint(p, statusContext);
 	} else if (from && from->isPremium()) {
 		st::dialogsPremiumIcon.icon.paint(p, position, width(), color);
 	}
