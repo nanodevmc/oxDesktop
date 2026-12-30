@@ -3390,7 +3390,7 @@ void ListWidget::startItemRevealAnimations() {
 					0.,
 					1.,
 					reveal ? reveal->duration : st::itemRevealDuration,
-					reveal ? anim::linear : anim::easeOutQuint);
+					reveal ? anim::linear : anim::easeOutCubic);
 				if (view->data()->out()) {
 					_delegate->listChatTheme()->rotateComplexGradientBackground();
 				}
@@ -3403,13 +3403,19 @@ auto ListWidget::startMessageSendingAnimation(
 		not_null<HistoryItem*> item,
 		bool textFlightOnly)
 -> std::optional<Ui::MessageSendingReveal> {
-	if (Ui::TooWideForTextSending(elementChatMode(), width(), item)) {
-		if (const auto sending = _delegate->listSendingAnimation()) {
-			sending->dropPendingSnapshot(item);
+	const auto sendingAnimation = _delegate->listSendingAnimation();
+	if (!Extera::Bool(u"message_animations"_q, true)) {
+		if (sendingAnimation) {
+			sendingAnimation->dropPendingSnapshot(item);
 		}
 		return std::nullopt;
 	}
-	const auto sendingAnimation = _delegate->listSendingAnimation();
+	if (Ui::TooWideForTextSending(elementChatMode(), width(), item)) {
+		if (sendingAnimation) {
+			sendingAnimation->dropPendingSnapshot(item);
+		}
+		return std::nullopt;
+	}
 	if (!sendingAnimation || !sendingAnimation->checkExpectedType(item)) {
 		return std::nullopt;
 	}
@@ -3816,7 +3822,25 @@ void ListWidget::paintEvent(QPaintEvent *e) {
 			context.fullMessageSelected = selection.fullMessageSelected;
 			context.messageSelection = selection.messageSelection;
 			context.highlight = _highlighter.state(item);
+			const auto reveal = _itemRevealAnimations.find(view);
+			const auto revealProgress = (reveal == end(_itemRevealAnimations))
+				? 1.
+				: std::clamp(
+					1. - float64(reveal->second.current())
+						/ std::max(reveal->second.height, 1),
+					0.,
+					1.);
+			if (revealProgress < 1.) {
+				p.save();
+				p.setOpacity(p.opacity() * revealProgress);
+				p.translate(
+					0,
+					st::itemRevealOffset * (1. - revealProgress));
+			}
 			view->draw(p, context);
+			if (revealProgress < 1.) {
+				p.restore();
+			}
 			if (view == keptToPaint) {
 				markKeptPainted();
 			}

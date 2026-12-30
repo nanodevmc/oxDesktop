@@ -10883,6 +10883,9 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 "lng_oxd_panel_radius" = "Panel corner radius";
 
 "lng_oxd_message_animations" = "Message animations";
+"lng_oxd_message_animations_about" = "Animate new messages as they appear in chat, including the text or sticker flight from the composer.";
+"lng_oxd_chat_preview_hover" = "Preview chats on hover";
+"lng_oxd_chat_preview_hover_about" = "Open a chat preview after hovering for 2 seconds.";
 "lng_oxd_gifts_total" = "Calculate gift value";
 "lng_oxd_gifts_unpriced" = "Gifts without a star price";
 "lng_oxd_gifts_total_failed" = "Could not calculate gift value";

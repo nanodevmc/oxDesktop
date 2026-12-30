@@ -188,6 +188,8 @@ public:
 	[[nodiscard]] bool markingContentsRead() const;
 	[[nodiscard]] bool countingReads() const;
 	bool skipItemRepaint();
+	[[nodiscard]] float64 itemRevealProgress(
+		not_null<HistoryItem*> item) const;
 	void checkActivation();
 
 	void leaveToChildEvent(QEvent *e, QWidget *child) override;
