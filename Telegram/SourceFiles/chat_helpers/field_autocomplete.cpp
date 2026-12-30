@@ -2135,12 +2135,10 @@ void InitFieldAutocomplete(
 		if (Extera::Bool(u"comma_after_mention"_q)) {
 			auto cursor = field->rawTextEdit()->textCursor();
 			const auto position = cursor.position();
-			const auto start = position - int(text.size()) - 1;
 			const auto full = field->getLastText();
-			if (start >= 0
+			if (position > 0
 				&& position <= full.size()
-				&& full[position - 1] == ' '
-				&& full.left(start).trimmed().isEmpty()) {
+				&& full[position - 1] == ' ') {
 				cursor.movePosition(
 					QTextCursor::PreviousCharacter,
 					QTextCursor::KeepAnchor);

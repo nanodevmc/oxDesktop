@@ -2230,16 +2230,22 @@ void FillContextMenuItems(
 				const auto ocrAction = result->addAction(
 					tr::lng_oxd_ocr_extract(tr::now),
 					[=] {
+						auto raw = QImage();
 						if (const auto mv = photo->activeMediaView()) {
-							if (const auto img = mv->image(Data::PhotoSize::Large)) {
-								const auto raw = img->original();
-								if (!raw.isNull()) {
-									Extera::Ocr::ExtractAndShowBox(
-										list->controller(),
-										raw);
-								}
+							auto img = mv->image(Data::PhotoSize::Large);
+							if (!img) {
+								img = mv->image(Data::PhotoSize::Thumbnail);
+							}
+							if (!img) {
+								img = mv->image(Data::PhotoSize::Small);
+							}
+							if (img) {
+								raw = img->original();
 							}
 						}
+						Extera::Ocr::ExtractAndShowBox(
+							list->controller(),
+							raw);
 					},
 					&st::menuIconTranslate);
 				Extera::Ocr::AttachNewBadge(result->menu(), ocrAction);
