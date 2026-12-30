@@ -327,6 +327,11 @@ TopBarWidget::TopBarWidget(
 		updateAdaptiveLayout();
 	}, lifetime());
 
+	Core::App().settings().translateChatEnabledValue(
+	) | rpl::on_next([=] {
+		updateControlsVisibility();
+	}, lifetime());
+
 	refreshUnreadBadge();
 	{
 		using AnimationUpdate = Data::SendActionManager::AnimationUpdate;
