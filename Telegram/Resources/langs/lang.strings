@@ -10440,7 +10440,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 "lng_extera_md3_sliders" = "Slider Style";
 "lng_oxd_md3_chats" = "Chat Controls";
 "lng_oxd_md3_glow" = "Liquid Glass and Glow";
-"lng_oxd_md3_motion" = "Expressive motion";
+"lng_oxd_md3_motion" = "Smooth transitions";
 "lng_oxd_rounded_menu_panels" = "Rounded menu panels";
 "lng_oxd_menu_item_separators" = "Menu separators";
 "lng_oxd_monet_system" = "System";
@@ -10907,3 +10907,5 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 "lng_extera_import_no_changes" = "No settings have changed.";
 "lng_oxd_topics_switch" = "Switch topic";
 "lng_oxd_topics_search" = "Search topics";
+"lng_extera_md3_options" = "MD3 interface options";
+"lng_oxd_md3_motion_about" = "Animates chat highlighting and changes to the send button’s shape.";
