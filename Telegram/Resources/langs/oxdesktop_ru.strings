@@ -997,6 +997,11 @@
 "lng_oxd_plugin_state_stopped" = "Остановлен";
 "lng_oxd_plugin_state_start_failed" = "Ошибка запуска";
 
+"lng_oxd_folder_keywords" = "Локальные слова";
+"lng_oxd_folder_keywords_placeholder" = "Слова через запятую";
+"lng_oxd_folder_keywords_about" = "Ищет слова в названии, имени пользователя и последнем сообщении на этом устройстве. Явные исключения важнее. До 32 слов.";
+"lng_extera_import_no_changes" = "Нет изменений в настройках.";
+
 "lng_oxd_ai_list_models" = "Список моделей";
 
 "lng_oxd_msg_send" = "Отправка";
