@@ -9,6 +9,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 
 #include "base/flags.h"
 #include "base/timer.h"
+#include <QtCore/QStringList>
 
 class History;
 
@@ -164,6 +165,11 @@ public:
 	void apply(const MTPUpdate &update);
 	void set(ChatFilter filter);
 	void remove(FilterId id);
+	[[nodiscard]] std::weak_ptr<const ChatFilter> removeTemporarily(
+		FilterId id);
+	void finishRemoval(
+		const std::weak_ptr<const ChatFilter> &removed,
+		std::optional<int> restoreAt = std::nullopt);
 	void moveAllToFront();
 	[[nodiscard]] const std::vector<ChatFilter> &list() const;
 	[[nodiscard]] rpl::producer<> changed() const;
@@ -178,6 +184,12 @@ public:
 	bool loadNextExceptions(bool chatsListLoaded);
 
 	void refreshHistory(not_null<History*> history);
+	[[nodiscard]] bool hasLocalKeywords() const;
+	[[nodiscard]] QString localKeywords(FilterId id) const;
+	[[nodiscard]] bool matchesLocalKeywords(
+		FilterId id,
+		not_null<History*> history) const;
+	bool setLocalKeywords(FilterId id, const QString &keywords);
 
 	[[nodiscard]] not_null<Dialogs::MainList*> chatsList(FilterId filterId);
 	void clear();
@@ -221,6 +233,7 @@ public:
 	void requestToggleTags(bool value, Fn<void()> fail);
 
 private:
+	void loadLocalKeywords() const;
 	struct MoreChatsData {
 		std::vector<not_null<PeerData*>> missing;
 		crl::time lastUpdate = 0;
@@ -239,8 +252,11 @@ private:
 	void loadMoreChatsList(FilterId id);
 
 	const not_null<Session*> _owner;
+	mutable bool _localKeywordsLoaded = false;
+	mutable base::flat_map<FilterId, QStringList> _localKeywords;
 
 	std::vector<ChatFilter> _list;
+	base::flat_map<FilterId, std::shared_ptr<const ChatFilter>> _removed;
 	base::flat_map<FilterId, std::unique_ptr<Dialogs::MainList>> _chatsLists;
 	rpl::event_stream<> _listChanged;
 	rpl::event_stream<FilterId> _isChatlistChanged;

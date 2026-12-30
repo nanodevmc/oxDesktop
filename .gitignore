@@ -130,3 +130,6 @@ REVIEW.md
 .claude/
 .agents/
 .grok/
+# Local reference checkouts
+/AstraGram-Desktop/
+/Nagram-Qt/

@@ -81,6 +81,12 @@ def check() -> int:
         english: dict[str, str] = {}
     else:
         english = read_entries(EN)
+        generated_source = read_entries(LANGS / 'lang.strings')
+        for key in english:
+            if key.endswith(('#few', '#many', '#zero', '#two')):
+                continue
+            if key not in generated_source:
+                problems.append(f'lang.strings: missing generated key {key}')
 
     for code, minimum in THRESHOLDS.items():
         path = LANGS / f'oxdesktop_{code}.strings'

@@ -21,6 +21,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "boxes/sticker_creator_box.h"
 #include "boxes/sticker_set_cover.h"
 #include "chat_helpers/compose/compose_show.h"
+#include "chat_helpers/sticker_pack_undo.h"
 #include "chat_helpers/stickers_list_widget.h"
 #include "chat_helpers/stickers_lottie.h"
 #include "chat_helpers/tabbed_panel.h"
@@ -80,8 +81,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "styles/style_premium.h"
 #include "styles/style_window.h"
 
-#include <QtWidgets/QApplication>
 #include <QtSvg/QSvgRenderer>
+#include <QtWidgets/QApplication>
 
 namespace {
 
@@ -485,7 +486,6 @@ public:
 	void install();
 	void showPreviewForDocument(DocumentId documentId);
 	[[nodiscard]] rpl::producer<uint64> setInstalled() const;
-	[[nodiscard]] rpl::producer<uint64> setArchived() const;
 	[[nodiscard]] rpl::producer<> updateControls() const;
 
 	void setReorderState(bool enabled);
@@ -494,8 +494,6 @@ public:
 	}
 
 	[[nodiscard]] rpl::producer<Error> errors() const;
-
-	void archiveStickers();
 
 	[[nodiscard]] Data::StickersType setType() const;
 
@@ -682,7 +680,6 @@ private:
 	Fn<int()> _pickerBoxTop;
 
 	rpl::event_stream<uint64> _setInstalled;
-	rpl::event_stream<uint64> _setArchived;
 	rpl::event_stream<> _updateControls;
 	rpl::event_stream<Error> _errors;
 
@@ -786,17 +783,6 @@ void StickerSetBox::prepare() {
 	_inner->errors(
 	) | rpl::on_next([=](Error error) {
 		handleError(error);
-	}, lifetime());
-
-	_inner->setArchived(
-	) | rpl::on_next([=](uint64 setId) {
-		const auto type = _inner->setType();
-		showToast((type == Data::StickersType::Masks)
-			? tr::lng_masks_has_been_archived(tr::now)
-			: tr::lng_stickers_has_been_archived(tr::now));
-		_session->data().stickers().archiveLocally(setId);
-
-		closeBox();
 	}, lifetime());
 
 	boxClosing(
@@ -1101,7 +1087,15 @@ void StickerSetBox::updateButtons() {
 						((type == Data::StickersType::Masks)
 							? tr::lng_masks_archive_pack(tr::now)
 							: tr::lng_stickers_archive_pack(tr::now)),
-						[=] { _inner->archiveStickers(); },
+						[=] {
+							const auto session = _session;
+							const auto id = _inner->setId();
+							closeBox();
+							ChatHelpers::RemoveStickerPacksWithUndo(
+								session,
+								{ id },
+								true);
+						},
 						&st::menuIconArchive);
 				}
 				if (fillSetCreatorFooter) {
@@ -1284,10 +1278,6 @@ void StickerSetBox::Inner::applySet(const TLStickerSet &set) {
 
 rpl::producer<uint64> StickerSetBox::Inner::setInstalled() const {
 	return _setInstalled.events();
-}
-
-rpl::producer<uint64> StickerSetBox::Inner::setArchived() const {
-	return _setArchived.events();
 }
 
 rpl::producer<> StickerSetBox::Inner::updateControls() const {
@@ -2556,6 +2546,13 @@ void StickerSetBox::Inner::install() {
 	if (_installRequest) {
 		return;
 	}
+	const auto weak = base::make_weak(this);
+	if (_session->data().stickers().undoRemoval(_setId)) {
+		if (weak) {
+			_setInstalled.fire_copy(_setId);
+		}
+		return;
+	}
 	_installRequest = _api.request(MTPmessages_InstallStickerSet(
 		Data::InputStickerSet(_input),
 		MTP_bool(false)
@@ -2563,19 +2560,6 @@ void StickerSetBox::Inner::install() {
 		installDone(result);
 	}).fail([=] {
 		_errors.fire(Error::NotFound);
-	}).send();
-}
-
-void StickerSetBox::Inner::archiveStickers() {
-	_api.request(MTPmessages_InstallStickerSet(
-		Data::InputStickerSet(_input),
-		MTP_boolTrue()
-	)).done([=](const MTPmessages_StickerSetInstallResult &result) {
-		if (result.type() == mtpc_messages_stickerSetInstallResultSuccess) {
-			_setArchived.fire_copy(_setId);
-		}
-	}).fail([=] {
-		_show->showToast(Lang::Hard::ServerError());
 	}).send();
 }
 

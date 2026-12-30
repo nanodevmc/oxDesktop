@@ -417,7 +417,10 @@ void Instance::Private::resolveProxyDomain(const QString &host) {
 				const QString &host,
 				const QStringList &ips,
 				crl::time expireAt) {
-			applyDomainIps(host, ips, expireAt);
+			if (!ips.isEmpty()) {
+				applyDomainIps(host, ips, expireAt);
+			}
+			_instance->proxyDomainResolved(host, ips, expireAt);
 		});
 	}
 	_domainResolver->resolve(host);
@@ -463,7 +466,6 @@ void Instance::Private::applyDomainIps(
 			session->refreshOptions();
 		}
 	}
-	_instance->proxyDomainResolved(host, ips, expireAt);
 }
 
 void Instance::Private::setGoodProxyDomain(
@@ -1339,24 +1341,20 @@ bool Instance::Private::rpcErrorOccured(
 			method = mtpTypeId((*i->second)[SerializedRequest::kMessageBodyPosition]);
 		}
 	}
-	if (error.type() == u"BOT_METHOD_INVALID"_q) {
-		// A bot account cannot call most startup methods, so every launch
-		// produced a dozen of these. Log each method only once per run.
+	auto logError = true;
+	if (error.type() == u"BOT_METHOD_INVALID"_q
+		|| error.type() == u"USER_NOT_PARTICIPANT"_q
+		|| error.type() == u"WEBFILE_NOT_AVAILABLE"_q
+		|| error.type() == u"CHANNEL_PRIVATE"_q) {
+		// These expected access failures can recur for many chats at startup.
+		// Keep the first diagnostic for each method and error.
 		static auto mutex = std::mutex();
-		static auto logged = std::set<uint32>();
+		static auto logged = std::set<std::pair<uint32, QString>>();
 		const auto lock = std::lock_guard(mutex);
-		if (!logged.emplace(uint32(method)).second) {
-			if (onFail) {
-				const auto guard = QPointer<Instance>(_instance);
-				onFail(error, response);
-				if (!guard) {
-					return false;
-				}
-			}
-			return true;
-		}
+		logError = logged.emplace(uint32(method), error.type()).second;
 	}
-	LOG(("RPC Error: request %1 got fail with code %2, error %3%4, method 0x%5").arg(
+	if (logError) {
+		LOG(("RPC Error: request %1 got fail with code %2, error %3%4, method 0x%5").arg(
 		QString::number(response.requestId),
 		QString::number(error.code()),
 		error.type(),
@@ -1364,6 +1362,7 @@ bool Instance::Private::rpcErrorOccured(
 			? QString()
 			: QString(": %1").arg(error.description()),
 		QString::number(uint32(method), 16)));
+	}
 	if (onFail) {
 		const auto guard = QPointer<Instance>(_instance);
 		onFail(error, response);

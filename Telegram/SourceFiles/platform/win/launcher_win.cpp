@@ -7,21 +7,118 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "platform/win/launcher_win.h"
 
+#include "base/platform/base_platform_file_utilities.h"
 #include "core/crash_reports.h"
 #include "core/update_checker.h"
-#include "base/platform/base_platform_file_utilities.h"
+#include "platform/win/command_line_win.h"
 #include "platform/win/update_install_win.h"
+#include "platform/platform_cli.h"
 
 #include <QtCore/QDateTime>
 #include <QtCore/QDir>
 #include <QtCore/QFile>
+#include <QtCore/QCoreApplication>
+#include <QtCore/QProcess>
 
 #include <windows.h>
 #include <shellapi.h>
 
 #include <crtdbg.h>
+#include <iterator>
 
 namespace Platform {
+
+bool ScheduleRestart() {
+	auto created = FILETIME();
+	auto exited = FILETIME();
+	auto kernel = FILETIME();
+	auto user = FILETIME();
+	if (!GetProcessTimes(GetCurrentProcess(), &created, &exited, &kernel, &user)) {
+		return false;
+	}
+	const auto creationTime = (quint64(created.dwHighDateTime) << 32)
+		| created.dwLowDateTime;
+	auto args = QStringList{
+		u"--oxd-restart-handoff"_q,
+		QString::number(GetCurrentProcessId()),
+		QString::number(creationTime),
+		u"-noupdate"_q,
+		u"-tosettings"_q,
+	};
+	if (cDataFile() != u"data"_q) {
+		args << u"-key"_q << cDataFile();
+	}
+	if (Core::Launcher::Instance().customWorkingDir()) {
+		args << u"-workdir"_q << cWorkingDir();
+	}
+	return QProcess::startDetached(
+		QCoreApplication::applicationFilePath(),
+		args,
+		cWorkingDir());
+}
+
+int RunRestartHandoff() {
+	auto count = 0;
+	const auto args = CommandLineToArgvW(GetCommandLineW(), &count);
+	if (!args) {
+		return 1;
+	}
+	const auto freeArgs = gsl::finally([&] { LocalFree(args); });
+	if (count < 4) {
+		return 1;
+	}
+	auto idOk = false;
+	auto timeOk = false;
+	const auto id = QString::fromWCharArray(args[2]).toULong(&idOk);
+	const auto expected = QString::fromWCharArray(args[3]).toULongLong(&timeOk);
+	if (!idOk || !timeOk || !id || !expected || id == GetCurrentProcessId()) {
+		return 1;
+	}
+	wchar_t executable[32768] = {};
+	if (!GetModuleFileNameW(nullptr, executable, DWORD(std::size(executable)))) {
+		return 1;
+	}
+	const auto process = OpenProcess(
+		SYNCHRONIZE | PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_TERMINATE,
+		FALSE,
+		DWORD(id));
+	if (process) {
+		const auto closeProcess = gsl::finally([&] { CloseHandle(process); });
+		auto created = FILETIME();
+		auto exited = FILETIME();
+		auto kernel = FILETIME();
+		auto user = FILETIME();
+		wchar_t image[32768] = {};
+		auto size = DWORD(std::size(image));
+		if (!GetProcessTimes(process, &created, &exited, &kernel, &user)
+			|| ((quint64(created.dwHighDateTime) << 32) | created.dwLowDateTime) != expected
+			|| !QueryFullProcessImageNameW(process, 0, image, &size)
+			|| CompareStringOrdinal(executable, -1, image, -1, TRUE) != CSTR_EQUAL) {
+			return 1;
+		}
+		// The old client has been asked to save and quit. Bound the wait
+		// if a plugin or platform teardown blocks the process.
+		constexpr auto kRestartWaitMs = 30000;
+		auto wait = WaitForSingleObject(process, kRestartWaitMs);
+		if (wait == WAIT_TIMEOUT && TerminateProcess(process, ERROR_PROCESS_ABORTED)) {
+			wait = WaitForSingleObject(process, kRestartWaitMs);
+		}
+		if (wait != WAIT_OBJECT_0) {
+			return 1;
+		}
+	} else if (GetLastError() != ERROR_INVALID_PARAMETER) {
+		return 1;
+	}
+	auto restartArgs = QStringList();
+	for (auto i = 4; i < count; ++i) {
+		restartArgs.push_back(QString::fromWCharArray(args[i]));
+	}
+	return QProcess::startDetached(
+		QString::fromWCharArray(executable),
+		restartArgs,
+		QDir::currentPath()) ? 0 : 1;
+}
+
 namespace {
 
 constexpr auto kMaxUpdateLogBytes = 1024 * 1024;
@@ -148,30 +245,27 @@ void InstallTestAgentCrashHandling() {
 
 } // namespace
 
+std::optional<int> RunCliCommand(const Core::Cli::ParseResult &request) {
+	using Core::Cli::InstallUpdate;
+	if (const auto install = std::get_if<InstallUpdate>(&request)) {
+		return RunUpdateInstaller(install->package, install->beta);
+	}
+	return std::nullopt;
+}
+
 Launcher::Launcher(int argc, char *argv[])
 : Core::Launcher(argc, argv) {
 }
 
-int Launcher::exec() {
-	const auto native = readArgumentsHook(0, nullptr);
-	if (const auto result = InstallUpdateIfRequested(
-			native ? *native : arguments())) {
-		return *result;
-	}
-	return Core::Launcher::exec();
-}
-
 void Launcher::initHook() {
-	if (cTestAgent()) {
+	if (launchRequest().options.testAgent) {
 		InstallTestAgentCrashHandling();
 	}
 }
 
-std::optional<QStringList> Launcher::readArgumentsHook(
-		int argc,
-		char *argv[]) const {
+std::optional<QStringList> Launcher::readArgumentsHook() const {
 	auto count = 0;
-	if (const auto list = CommandLineToArgvW(GetCommandLine(), &count)) {
+	if (const auto list = CommandLineToArgvW(GetCommandLineW(), &count)) {
 		const auto guard = gsl::finally([&] { LocalFree(list); });
 		if (count > 0) {
 			auto result = QStringList();
@@ -205,37 +299,14 @@ bool Launcher::launchUpdater(UpdaterLaunch action) {
 		? (cExeDir() + cExeName())
 		: (cExeDir() + u"Updater.exe"_q);
 
-	auto argumentsList = QStringList();
-	const auto pushArgument = [&](const QString &argument) {
-		argumentsList.push_back(argument.trimmed());
-	};
-	if (cLaunchMode() == LaunchModeAutoStart) {
-		pushArgument(u"-autostart"_q);
-	}
-	if (Logs::DebugEnabled()) {
-		pushArgument(u"-debug"_q);
-	}
-	if (cStartInTray()) {
-		pushArgument(u"-startintray"_q);
-	}
-	if (customWorkingDir()) {
-		pushArgument(u"-workdir"_q);
-		pushArgument('"' + cWorkingDir() + '"');
-	}
-	if (cDataFile() != u"data"_q) {
-		pushArgument(u"-key"_q);
-		pushArgument('"' + cDataFile() + '"');
-	}
-
-	if (action == UpdaterLaunch::JustRelaunch) {
-		if (!_updating || _updateFailed) {
-			pushArgument(u"-noupdate"_q);
-		}
-		if (cRestartingToSettings()) {
-			pushArgument(u"-tosettings"_q);
-		}
-	} else {
-		pushArgument(u"-update"_q);
+	const auto relaunch = (action == UpdaterLaunch::JustRelaunch);
+	auto argumentsList = restartArguments(
+		relaunch
+			? Core::Cli::RestartTarget::Application
+			: Core::Cli::RestartTarget::WindowsUpdater,
+		!_updating || _updateFailed);
+	if (!relaunch) {
+		argumentsList << u"-update"_q;
 		auto created = FILETIME();
 		auto exited = FILETIME();
 		auto kernel = FILETIME();
@@ -245,16 +316,16 @@ bool Launcher::launchUpdater(UpdaterLaunch action) {
 			// the updater can terminate us if remaining process teardown hangs.
 			const auto creationTime = (quint64(created.dwHighDateTime) << 32)
 				| created.dwLowDateTime;
-			pushArgument(u"-finishprocess"_q);
-			pushArgument(QString::number(GetCurrentProcessId()));
-			pushArgument(QString::number(creationTime));
+			argumentsList
+				<< u"-finishprocess"_q
+				<< QString::number(GetCurrentProcessId())
+				<< QString::number(creationTime);
 		} else {
 			const auto error = GetLastError();
 			LOG(("Update Error: could not query process creation time: %1"
 				).arg(error));
 		}
-		pushArgument(u"-exename"_q);
-		pushArgument('"' + cExeName() + '"');
+		argumentsList << u"-exename"_q << cExeName();
 	}
 	return launch(binaryPath, argumentsList);
 }
@@ -262,19 +333,16 @@ bool Launcher::launchUpdater(UpdaterLaunch action) {
 bool Launcher::installProtectedUpdate() {
 	const auto executable = cExeDir() + cExeName();
 	const auto package = ReadyUpdatePackagePath(cWorkingDir());
-	const auto parameters = u"-installupdate \""_q
-		+ QDir::toNativeSeparators(package)
-		+ '"'
-		+ (cInstallBetaVersion() ? u" -beta"_q : QString());
+	const auto nativeParameters = L"-installupdate "
+		+ QuotedArgument(QDir::toNativeSeparators(package).toStdWString())
+		+ (cInstallBetaVersion() ? L" -beta" : L"");
 	const auto nativeExecutable = QDir::toNativeSeparators(
 		executable).toStdWString();
 	const auto nativeDirectory = QDir::toNativeSeparators(
 		cExeDir()).toStdWString();
-	const auto nativeParameters = parameters.toStdWString();
 
-	DEBUG_LOG(("Application Info: installing with privilege %1 %2"
-		).arg(executable
-		).arg(parameters));
+	DEBUG_LOG(("Application Info: installing with privilege %1"
+		).arg(executable));
 	Logs::closeMain();
 	CrashReports::Finish();
 
@@ -326,12 +394,15 @@ bool Launcher::launch(
 	};
 	const auto nativeBinaryPath = convertPath(binaryPath);
 	const auto nativeWorkingDir = convertPath(cWorkingDir());
-	const auto arguments = argumentsList.join(' ');
+	auto arguments = std::wstring();
+	for (const auto &argument : argumentsList) {
+		if (!arguments.empty()) {
+			arguments += L' ';
+		}
+		arguments += QuotedArgument(argument.toStdWString());
+	}
 
-	DEBUG_LOG(("Application Info: executing %1 %2"
-		).arg(binaryPath
-		).arg(arguments
-		));
+	DEBUG_LOG(("Application Info: executing %1").arg(binaryPath));
 
 	Logs::closeMain();
 	CrashReports::Finish();
@@ -341,15 +412,13 @@ bool Launcher::launch(
 		hwnd,
 		nullptr,
 		nativeBinaryPath.c_str(),
-		arguments.toStdWString().c_str(),
+		arguments.c_str(),
 		nativeWorkingDir.empty() ? nullptr : nativeWorkingDir.c_str(),
 		SW_SHOWNORMAL);
 	if (int64(result) < 32) {
-		DEBUG_LOG(("Application Error: failed to execute %1, working directory: '%2', result: %3"
-			).arg(binaryPath
-			).arg(cWorkingDir()
-			).arg(int64(result)
-			));
+		DEBUG_LOG(("Application Error: failed to execute %1, result: %2")
+			.arg(binaryPath)
+			.arg(int64(result)));
 		return false;
 	}
 	return true;

@@ -16,7 +16,6 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "history/history.h"
 #include "history/history_item.h"
 #include "main/main_session.h"
-#include "oxdesk/oxdesk_bot_account.h"
 
 namespace Api {
 namespace {
@@ -51,6 +50,9 @@ constexpr auto kSearchPerPage = 50;
 	if (request.from) {
 		result += '\n' + QString::number(request.from->id.value);
 	}
+	if (request.savedPeer) {
+		result += u"\nsaved"_q + QString::number(request.savedPeer->id.value);
+	}
 	for (const auto &tag : request.tags) {
 		result += '\n';
 		if (const auto customId = tag.custom()) {
@@ -62,14 +64,6 @@ constexpr auto kSearchPerPage = 50;
 	switch (request.filter) {
 	case SearchFilter::NoFilter: break;
 	case SearchFilter::Pinned: result += u"\npinned"_q; break;
-	case SearchFilter::Photo: result += u"\nphoto"_q; break;
-	case SearchFilter::Video: result += u"\nvideo"_q; break;
-	case SearchFilter::Document: result += u"\ndoc"_q; break;
-	case SearchFilter::Music: result += u"\nmusic"_q; break;
-	case SearchFilter::Url: result += u"\nurl"_q; break;
-	case SearchFilter::Voice: result += u"\nvoice"_q; break;
-	case SearchFilter::RoundVideo: result += u"\nround"_q; break;
-	case SearchFilter::Gif: result += u"\ngif"_q; break;
 	}
 	return result;
 }
@@ -78,22 +72,6 @@ constexpr auto kSearchPerPage = 50;
 	switch (filter) {
 	case SearchFilter::Pinned:
 		return MTP_inputMessagesFilterPinned();
-	case SearchFilter::Photo:
-		return MTP_inputMessagesFilterPhotos();
-	case SearchFilter::Video:
-		return MTP_inputMessagesFilterVideo();
-	case SearchFilter::Document:
-		return MTP_inputMessagesFilterDocument();
-	case SearchFilter::Music:
-		return MTP_inputMessagesFilterMusic();
-	case SearchFilter::Url:
-		return MTP_inputMessagesFilterUrl();
-	case SearchFilter::Voice:
-		return MTP_inputMessagesFilterVoice();
-	case SearchFilter::RoundVideo:
-		return MTP_inputMessagesFilterRoundVideo();
-	case SearchFilter::Gif:
-		return MTP_inputMessagesFilterGif();
 	case SearchFilter::NoFilter:
 		return MTP_inputMessagesFilterEmpty();
 	}
@@ -104,6 +82,12 @@ constexpr auto kSearchPerPage = 50;
 
 MessagesSearch::MessagesSearch(not_null<History*> history)
 : _history(history) {
+	_history->owner().itemRemoved(
+	) | rpl::filter([=](not_null<const HistoryItem*> item) {
+		return item->isRegular() && (item->history() == _history);
+	}) | rpl::on_next([=] {
+		_cacheOutdated = true;
+	}, _lifetime);
 }
 
 MessagesSearch::~MessagesSearch() {
@@ -114,13 +98,16 @@ MessagesSearch::~MessagesSearch() {
 void MessagesSearch::searchMessages(Request request) {
 	_history->owner().histories().cancelRequest(
 		base::take(_searchInHistoryRequest));
+	if (base::take(_cacheOutdated)) {
+		_cacheOfStartByToken.clear();
+	}
 	_request = std::move(request);
 	_offsetId = {};
 	searchRequest();
 }
 
 void MessagesSearch::searchMore() {
-	if (_searchInHistoryRequest || _requestId
+	if (!_offsetId || _searchInHistoryRequest || _requestId
 		|| Extera::BotAccount::Is(&_history->session())) {
 		return;
 	}
@@ -129,19 +116,6 @@ void MessagesSearch::searchMore() {
 
 void MessagesSearch::searchRequest() {
 	const auto nextToken = RequestToToken(_request);
-	if (Extera::BotAccount::Is(&_history->session())) {
-		auto messages = MessageIdsList();
-		if (!_request.from && _request.tags.empty()
-			&& !_request.topMsgId && _request.filter == SearchFilter::NoFilter) {
-			for (const auto item : Extera::BotAccount::Search(
-					&_history->session(), _request.query, _history->peer, 200)) {
-				messages.push_back(item->fullId());
-			}
-		}
-		const auto count = int(messages.size());
-		_messagesFounds.fire({ count, std::move(messages), nextToken });
-		return;
-	}
 	if (!_offsetId) {
 		const auto it = _cacheOfStartByToken.find(nextToken);
 		if (it != end(_cacheOfStartByToken)) {
@@ -154,7 +128,9 @@ void MessagesSearch::searchRequest() {
 		using Flag = MTPmessages_Search::Flag;
 		const auto from = _request.from;
 		const auto fromPeer = _history->peer->isUser() ? nullptr : from;
-		const auto savedPeer = _history->peer->isSelf() ? from : nullptr;
+		const auto savedPeer = _history->peer->isSelf()
+			? from
+			: _request.savedPeer;
 		_requestId = _history->session().api().request(MTPmessages_Search(
 			MTP_flags((fromPeer ? Flag::f_from_id : Flag())
 				| (savedPeer ? Flag::f_saved_peer_id : Flag())
@@ -208,13 +184,15 @@ void MessagesSearch::searchReceived(
 	if (requestId != _requestId) {
 		return;
 	}
+	const auto weak = base::make_weak(this);
+	const auto peer = _history->peer;
 	auto &owner = _history->owner();
 	auto found = result.match([&](const MTPDmessages_messages &data) {
 		if (_requestId != 0) {
 			// Don't apply cached data!
 			owner.processUsers(data.vusers());
 			owner.processChats(data.vchats());
-			_history->peer->processTopics(data.vtopics());
+			peer->processTopics(data.vtopics());
 		}
 		auto items = HistoryItemsFromTL(&owner, data.vmessages().v);
 		const auto total = int(data.vmessages().v.size());
@@ -224,7 +202,7 @@ void MessagesSearch::searchReceived(
 			// Don't apply cached data!
 			owner.processUsers(data.vusers());
 			owner.processChats(data.vchats());
-			_history->peer->processTopics(data.vtopics());
+			peer->processTopics(data.vtopics());
 		}
 		auto items = HistoryItemsFromTL(&owner, data.vmessages().v);
 		// data.vnext_rate() is used only in global search.
@@ -235,14 +213,14 @@ void MessagesSearch::searchReceived(
 			// Don't apply cached data!
 			owner.processUsers(data.vusers());
 			owner.processChats(data.vchats());
-			if (const auto channel = _history->peer->asChannel()) {
+			if (const auto channel = peer->asChannel()) {
 				channel->ptsReceived(data.vpts().v);
 			} else {
 				LOG(("API Error: "
 					"received messages.channelMessages when no channel "
 					"was passed!"));
 			}
-			_history->peer->processTopics(data.vtopics());
+			peer->processTopics(data.vtopics());
 		}
 		auto items = HistoryItemsFromTL(&owner, data.vmessages().v);
 		const auto total = int(data.vcount().v);
@@ -250,6 +228,9 @@ void MessagesSearch::searchReceived(
 	}, [](const MTPDmessages_messagesNotModified &data) {
 		return FoundMessages{};
 	});
+	if (!weak) {
+		return;
+	}
 	if (!_offsetId) {
 		_cacheOfStartByToken.emplace(nextToken, result);
 	}

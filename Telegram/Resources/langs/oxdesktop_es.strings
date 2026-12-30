@@ -974,6 +974,7 @@
 "lng_oxd_panel_radius" = "Radio de las esquinas de los paneles";
 
 "lng_oxd_message_animations" = "Animaciones de mensajes";
+"lng_oxd_message_animations_about" = "Animar la aparición de mensajes nuevos en el chat y el vuelo del texto o sticker desde el campo de entrada.";
 "lng_oxd_gifts_total" = "Calcular valor de regalos";
 "lng_oxd_gifts_unpriced" = "Regalos sin precio en estrellas";
 "lng_oxd_gifts_total_failed" = "No se pudo calcular el valor";
@@ -989,3 +990,10 @@
 "lng_oxd_msg_view" = "Aspecto";
 "lng_oxd_msg_actions" = "Acciones";
 "lng_oxd_msg_other" = "Otros";
+
+"lng_oxd_folder_keywords" = "Palabras locales";
+"lng_oxd_folder_keywords_placeholder" = "Separa las palabras con comas";
+"lng_oxd_folder_keywords_about" = "Busca en nombres, usuarios y el último mensaje en este dispositivo. Las exclusiones tienen prioridad. Hasta 32 palabras.";
+"lng_extera_import_no_changes" = "No hay cambios en los ajustes.";
+"lng_oxd_topics_switch" = "Cambiar tema";
+"lng_oxd_topics_search" = "Buscar temas";

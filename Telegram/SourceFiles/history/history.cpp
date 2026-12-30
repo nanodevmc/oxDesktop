@@ -282,7 +282,7 @@ void History::itemVanished(not_null<HistoryItem*> item) {
 		&& item->unread(this)
 		&& unreadCount() > 0) {
 		if (folderKnown()) {
-			setUnreadCount(unreadCount() - 1);
+			setUnreadCount(unreadCount() - 1, item->id);
 		} else {
 			owner().histories().requestDialogEntry(this);
 		}
@@ -3203,6 +3203,9 @@ void History::setLastMessage(HistoryItem *item) {
 	if (const auto hint = _topMessageHint.get()) {
 		hint->lastMessageSet(item, true);
 	}
+	if (owner().chatsFilters().hasLocalKeywords()) {
+		owner().chatsFilters().refreshHistory(this);
+	}
 }
 
 void History::refreshChatListMessage() {
@@ -4667,6 +4670,9 @@ LanguageId History::translateOfferedFrom() const {
 }
 
 void History::translateTo(LanguageId id) {
+	if (_newsTranslation) {
+		return;
+	}
 	if (!_translation) {
 		if (!id) {
 			return;

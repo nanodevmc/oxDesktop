@@ -990,6 +990,9 @@
 "lng_oxd_panel_radius" = "Скругление панелей";
 
 "lng_oxd_message_animations" = "Анимация сообщений";
+"lng_oxd_message_animations_about" = "Анимировать появление новых сообщений в чате и вылет текста или стикера из поля ввода.";
+"lng_oxd_chat_preview_hover" = "Предпросмотр чатов при наведении";
+"lng_oxd_chat_preview_hover_about" = "Открывать предпросмотр, если навести курсор на чат на 2 секунды.";
 "lng_oxd_gifts_total" = "Посчитать стоимость подарков";
 "lng_oxd_gifts_unpriced" = "Подарков без цены в звёздах";
 "lng_oxd_gifts_total_failed" = "Не удалось посчитать стоимость подарков";
@@ -1005,3 +1008,10 @@
 "lng_oxd_msg_view" = "Внешний вид";
 "lng_oxd_msg_actions" = "Действия";
 "lng_oxd_msg_other" = "Прочее";
+
+"lng_oxd_folder_keywords" = "Локальные слова";
+"lng_oxd_folder_keywords_placeholder" = "Слова через запятую";
+"lng_oxd_folder_keywords_about" = "Ищет слова в названии, имени пользователя и последнем сообщении на этом устройстве. Явные исключения важнее. До 32 слов.";
+"lng_extera_import_no_changes" = "Нет изменений в настройках.";
+"lng_oxd_topics_switch" = "Сменить тему";
+"lng_oxd_topics_search" = "Поиск тем";

@@ -190,6 +190,7 @@ void PreservePrivateKey(QJsonObject &keys, const QString &name, const QJsonValue
 		{ u"md3_switches"_q, true },
 		{ u"md3_motion"_q, true },
 		{ u"message_animations"_q, true },
+		{ u"chat_preview_hover"_q, false },
 		{ u"md3_sliders"_q, true },
 		{ u"md3_expressive_cards"_q, true },
 		{ u"md3_settings_catalog"_q, true },
@@ -652,6 +653,22 @@ bool Config::exportToFile(const QString &destination) const {
 
 bool Config::CanImportJson(const QByteArray &data) {
 	return !ReadPortableSettings(data).isEmpty();
+}
+
+QJsonObject Config::importChanges(const QByteArray &data) {
+	load();
+	const auto imported = ReadPortableSettings(data);
+	auto result = QJsonObject();
+	for (auto i = imported.constBegin(); i != imported.constEnd(); ++i) {
+		const auto current = value(i.key());
+		if (current != i.value()) {
+			result.insert(i.key(), QJsonObject{
+				{ u"before"_q, current },
+				{ u"after"_q, i.value() },
+			});
+		}
+	}
+	return result;
 }
 
 bool Config::importJson(const QByteArray &data) {
