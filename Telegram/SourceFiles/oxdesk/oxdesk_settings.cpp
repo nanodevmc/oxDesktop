@@ -1726,14 +1726,16 @@ void PartGeneral1(SectionBuilder &builder) {
 				tr::lng_oxd_ws_proxy(),
 				[] { return Extera::WsProxy::Enabled(); },
 				[](bool v) { Extera::WsProxy::SetEnabled(v); });
-			AddToggle(builder, u"ws_proxy_auto"_q,
-				tr::lng_oxd_ws_proxy_auto(),
-				{ u"proxy"_q, u"automatic"_q },
-				tr::lng_oxd_ws_proxy_auto_about(), true);
-			AddSlider(builder, u"ws_proxy_auto_timeout_ms"_q,
-				tr::lng_oxd_ws_proxy_timeout,
-				{ 1000, 2500, 5000, 7500, 10000, 15000, 30000, 60000 }, {},
-				[](int value) { return QString::number(value / 1000., 'g', 3) + u" s"_q; });
+			builder.scope([&] {
+				AddToggle(builder, u"ws_proxy_auto"_q,
+					tr::lng_oxd_ws_proxy_auto(),
+					{ u"proxy"_q, u"automatic"_q },
+					tr::lng_oxd_ws_proxy_auto_about(), true);
+				AddSlider(builder, u"ws_proxy_auto_timeout_ms"_q,
+					tr::lng_oxd_ws_proxy_timeout,
+					{ 1000, 2500, 5000, 7500, 10000, 15000, 30000, 60000 }, {},
+					[](int value) { return QString::number(value / 1000., 'g', 3) + u" s"_q; });
+			}, Config().boolChanges(u"ws_proxy"_q));
 		});
 		builder.addAbout(tr::lng_oxd_ws_proxy_about());
 	}
