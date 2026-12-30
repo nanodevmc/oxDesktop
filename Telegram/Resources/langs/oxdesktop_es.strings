@@ -827,7 +827,7 @@
 "lng_oxd_md3_glass_media" = "Controles multimedia";
 "lng_oxd_md3_glass_player" = "Controles del reproductor";
 "lng_oxd_md3_glass_profiles" = "Tarjetas de perfil";
-"lng_oxd_md3_motion" = "Movimiento expresivo";
+"lng_oxd_md3_motion" = "Transiciones suaves";
 "lng_oxd_monet_choose_image" = "Elegir imagen para Material You";
 "lng_oxd_monet_image" = "Imagen";
 "lng_oxd_monet_image_error" = "No se pudo extraer un color de la imagen";
@@ -997,3 +997,5 @@
 "lng_extera_import_no_changes" = "No hay cambios en los ajustes.";
 "lng_oxd_topics_switch" = "Cambiar tema";
 "lng_oxd_topics_search" = "Buscar temas";
+"lng_extera_md3_options" = "Opciones de interfaz MD3";
+"lng_oxd_md3_motion_about" = "Anima el resaltado de chats y los cambios de forma del botón de enviar.";

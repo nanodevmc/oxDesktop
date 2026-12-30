@@ -2405,24 +2405,23 @@ void PartAppearance4(SectionBuilder &builder) {
 			AddSwitchGroup(
 				builder,
 				u"material_design"_q,
-				tr::lng_extera_material,
+				tr::lng_extera_md3_options,
 				{
 					{ u"md3_sliders"_q, &tr::lng_extera_md3_sliders },
 					{ u"md3_expressive_cards"_q, &tr::lng_extera_md3_containers },
 					{ u"md3_switches"_q, &tr::lng_extera_md3_switches },
 					{ u"ox_md3_chats"_q, &tr::lng_oxd_md3_chats },
-				});
-			AddToggle(builder, u"md3_motion"_q, tr::lng_oxd_md3_motion());
-			AddSwitchGroup(
-				builder,
-				u"md3_surfaces"_q,
-				tr::lng_extera_md3_surfaces,
-				{
 					{ u"md3_settings_catalog"_q, &tr::lng_extera_md3_settings_catalog },
 					{ u"md3_chat_list"_q, &tr::lng_extera_md3_chat_list },
 					{ u"md3_profile_gifts"_q, &tr::lng_extera_md3_profile_gifts },
 					{ u"md3_menus_media"_q, &tr::lng_extera_md3_menus_media },
 				});
+			AddToggle(
+				builder,
+				u"md3_motion"_q,
+				tr::lng_oxd_md3_motion(),
+				{},
+				tr::lng_oxd_md3_motion_about());
 		});
 		AddAppearanceGroup(builder, u"colors"_q, tr::lng_extera_monet, [&] {
 			AddToggle(builder, u"monet_colors"_q, tr::lng_extera_monet());

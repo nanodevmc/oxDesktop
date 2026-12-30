@@ -923,7 +923,7 @@
 "lng_oxd_md3_glass_media" = "Элементы медиа";
 "lng_oxd_md3_glass_player" = "Управление плеером";
 "lng_oxd_md3_glass_profiles" = "Карточки профилей";
-"lng_oxd_md3_motion" = "Выразная анимация";
+"lng_oxd_md3_motion" = "Плавные переходы";
 "lng_oxd_monet_choose_image" = "Выбрать изображение для Material You";
 "lng_oxd_monet_image" = "Изображение";
 "lng_oxd_monet_image_error" = "Не удалось подобрать цвет из изображения";
@@ -1014,3 +1014,5 @@
 "lng_extera_import_no_changes" = "Нет изменений в настройках.";
 "lng_oxd_topics_switch" = "Сменить тему";
 "lng_oxd_topics_search" = "Поиск тем";
+"lng_extera_md3_options" = "Параметры интерфейса MD3";
+"lng_oxd_md3_motion_about" = "Плавно анимирует подсветку чатов и изменение формы кнопки отправки.";

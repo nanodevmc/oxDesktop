@@ -120,7 +120,7 @@
 "lng_oxd_md3_glass_media" = "Элементы медыя";
 "lng_oxd_md3_glass_player" = "Кіраванне плэерам";
 "lng_oxd_md3_glass_profiles" = "Карткі профіляў";
-"lng_oxd_md3_motion" = "Выразная анімацыя";
+"lng_oxd_md3_motion" = "Плаўныя пераходы";
 "lng_oxd_monet_choose_image" = "Выбраць выяву для Material You";
 "lng_oxd_monet_image" = "Выява";
 "lng_oxd_monet_image_error" = "Не ўдалося выбраць колер з выявы";
@@ -991,3 +991,5 @@
 "lng_extera_import_no_changes" = "Змен у наладах няма.";
 "lng_oxd_topics_switch" = "Змяніць тэму";
 "lng_oxd_topics_search" = "Пошук тэм";
+"lng_extera_md3_options" = "Параметры інтэрфейсу MD3";
+"lng_oxd_md3_motion_about" = "Аніміруе падсвятленне чатаў і змяненне формы кнопкі адпраўкі.";
