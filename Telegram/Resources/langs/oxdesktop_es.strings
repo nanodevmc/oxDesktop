@@ -989,3 +989,17 @@
 "lng_oxd_msg_view" = "Aspecto";
 "lng_oxd_msg_actions" = "Acciones";
 "lng_oxd_msg_other" = "Otros";
+
+"lng_oxd_folder_keywords" = "Palabras locales";
+"lng_oxd_folder_keywords_placeholder" = "Separa las palabras con comas";
+"lng_oxd_folder_keywords_about" = "Busca en nombres, usuarios y el último mensaje en este dispositivo. Las exclusiones tienen prioridad. Hasta 32 palabras.";
+"lng_extera_import_no_changes" = "No hay cambios en los ajustes.";
+"lng_oxd_topics_switch" = "Cambiar tema";
+"lng_oxd_topics_search" = "Buscar temas";
+"lng_extera_md3_options" = "Opciones de interfaz MD3";
+"lng_oxd_md3_motion_about" = "Anima el resaltado de chats y los cambios de forma del botón de enviar.";
+"lng_oxd_settings_preview_mode" = "Vista previa de ajustes";
+"lng_oxd_settings_preview_hover_right" = "Al pasar, a la derecha";
+"lng_oxd_settings_preview_hover_cursor" = "Al pasar, junto al cursor";
+"lng_oxd_settings_preview_click_right" = "Al hacer clic, a la derecha";
+"lng_oxd_settings_preview_generic_about" = "Aquí se muestra el control real de la opción.";

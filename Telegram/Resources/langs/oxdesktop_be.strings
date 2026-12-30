@@ -989,3 +989,17 @@
 "lng_oxd_msg_view" = "Выгляд";
 "lng_oxd_msg_actions" = "Дзеянні";
 "lng_oxd_msg_other" = "Іншае";
+
+"lng_oxd_folder_keywords" = "Лакальныя словы";
+"lng_oxd_folder_keywords_placeholder" = "Словы праз коску";
+"lng_oxd_folder_keywords_about" = "Шукае словы ў назве, імені карыстальніка і апошнім паведамленні на гэтай прыладзе. Выключэнні маюць прыярытэт. Да 32 слоў.";
+"lng_extera_import_no_changes" = "Змен у наладах няма.";
+"lng_oxd_topics_switch" = "Змяніць тэму";
+"lng_oxd_topics_search" = "Пошук тэм";
+"lng_extera_md3_options" = "Параметры інтэрфейсу MD3";
+"lng_oxd_md3_motion_about" = "Аніміруе падсвятленне чатаў і змяненне формы кнопкі адпраўкі.";
+"lng_oxd_settings_preview_mode" = "Папярэдні прагляд налад";
+"lng_oxd_settings_preview_hover_right" = "Пры навядзенні справа";
+"lng_oxd_settings_preview_hover_cursor" = "Пры навядзенні каля курсора";
+"lng_oxd_settings_preview_click_right" = "Пры націску справа";
+"lng_oxd_settings_preview_generic_about" = "Тут паказаны сапраўдны элемент налады.";
