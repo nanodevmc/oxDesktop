@@ -197,7 +197,7 @@ void PreservePrivateKey(QJsonObject &keys, const QString &name, const QJsonValue
 		{ u"md3_switches"_q, true },
 		{ u"md3_motion"_q, true },
 		{ u"message_animations"_q, true },
-		{ u"chat_preview_hover"_q, false },
+		{ u"chat_preview_hover"_q, true },
 		{ u"settings_preview_mode"_q, 0 },
 		{ u"md3_sliders"_q, true },
 		{ u"md3_expressive_cards"_q, true },

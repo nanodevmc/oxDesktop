@@ -4870,7 +4870,10 @@ bool InnerWidget::processTouchEvent(not_null<QTouchEvent*> e) {
 			return false;
 		}
 		selectByMouse(*point);
-		if (isUserpicPressOnWide() && scheduleChatPreview(*point)) {
+		const auto previewLongPress = isUserpicPressOnWide()
+			|| (_selected
+				&& !_selected->entry()->isPinnedDialog(_filterId));
+		if (previewLongPress && scheduleChatPreview(*point)) {
 			_chatPreviewTouchGlobal = point;
 		} else if (!_dragging) {
 			_touchDragStartGlobal = point;

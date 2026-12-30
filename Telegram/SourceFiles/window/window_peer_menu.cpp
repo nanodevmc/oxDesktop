@@ -2005,7 +2005,7 @@ void Filler::fillContextMenuActions(Fn<void()> selectChat) {
 		addNewWindow(false);
 		return;
 	}
-	if (channel && channel->isBroadcast()) {
+	if (history) {
 		const auto controller = base::make_weak(_controller);
 		const auto target = base::make_weak(history);
 		_addAction(tr::lng_shortcuts_show_chat_preview(tr::now), [=] {

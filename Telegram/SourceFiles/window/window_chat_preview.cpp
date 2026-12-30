@@ -26,12 +26,6 @@ namespace {
 
 constexpr auto kChatPreviewDelay = crl::time(1000);
 
-[[nodiscard]] bool SkipChatPreviewFor(Dialogs::Key key) {
-	const auto peer = key.peer();
-	const auto channel = peer ? peer->asChannel() : nullptr;
-	return channel && channel->isCommunity();
-}
-
 } // namespace
 
 ChatPreviewManager::ChatPreviewManager(
@@ -59,10 +53,6 @@ bool ChatPreviewManager::show(
 	} else if (!row.key) {
 		return false;
 	}
-	if (SkipChatPreviewFor(row.key)) {
-		return false;
-	}
-
 	const auto parent = parentOverride
 		? parentOverride
 		: _controller->content();
@@ -131,9 +121,6 @@ bool ChatPreviewManager::schedule(
 			_menu = nullptr;
 		});
 	} else if (!row.key.history()) {
-		return false;
-	}
-	if (SkipChatPreviewFor(row.key)) {
 		return false;
 	}
 	_scheduled = std::move(row);
