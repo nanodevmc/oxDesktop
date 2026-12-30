@@ -76,7 +76,7 @@ private:
 	const not_null<OverlayWidget*> _owner;
 	QBrush _transparentBrush;
 
-	QPainter *_p = nullptr;
+	Painter *_p = nullptr;
 	const QRegion *_clip = nullptr;
 	QRect _clipOuter;
 

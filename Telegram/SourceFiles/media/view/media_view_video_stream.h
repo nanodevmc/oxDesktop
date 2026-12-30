@@ -8,6 +8,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #pragma once
 
 class QPainter;
+class Painter;
 class QOpenGLFunctions;
 class QRhi;
 class QRhiRenderTarget;
@@ -69,7 +70,7 @@ public:
 	void borrowedPaint(QOpenGLFunctions &f);
 
 	void ensureBorrowedRenderer();
-	void borrowedPaint(QPainter &p, const QRegion &clip);
+	void borrowedPaint(Painter &p, const QRegion &clip);
 
 #if QT_VERSION >= QT_VERSION_CHECK(6, 7, 0) && !defined DESKTOP_APP_DISABLE_PRIVATE_QT_API
 	void borrowedPaintOffscreen(QRhi *rhi, QRhiRenderTarget *rt, QRhiCommandBuffer *cb);
