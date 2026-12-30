@@ -14,7 +14,6 @@
 "lng_extera_crowdin" = "Перакласці";
 "lng_extera_badge_developer" = "{name} — распрацоўшчык oxDesktop.";
 "lng_extera_badge_resource" = "{name} — афіцыйны рэсурс oxDesktop.";
-"lng_extera_port" = "oxDesktop";
 "lng_extera_port_developer" = "Распрацоўшчык";
 "lng_extera_translate_messages" = "Перакладаць паведамленні";
 "lng_extera_translate_button" = "Паказваць кнопку перакладу";
@@ -41,8 +40,6 @@
 "lng_extera_hide_phone" = "Схаваць нумар тэлефона";
 "lng_extera_show_id_dc" = "Паказваць ID і DC";
 "lng_extera_id_hidden" = "Схавана";
-"lng_extera_id_telegram" = "Telegram API";
-"lng_extera_id_bot" = "Bot API";
 "lng_extera_show_id_about" = "Telegram API паказвае ID без змен, а Bot API дадае мінус для груп і -100 для супергруп і каналаў.";
 "lng_extera_archive" = "Архіваваныя чаты";
 "lng_extera_hide_archive" = "Схаваць папку архіва";
@@ -157,9 +154,6 @@
 "lng_extera_backup_write_failed" = "Не ўдалося захаваць налады. Праверце правы на запіс і вольнае месца.";
 "lng_extera_ai_chat" = "Чат з ШІ";
 "lng_extera_ai_model" = "Мадэль чата з ШІ";
-"lng_extera_ai_model_flash" = "Gemini 2.5 Flash";
-"lng_extera_ai_model_pro" = "Gemini 2.5 Pro";
-"lng_extera_ai_model_lite" = "Gemini 2.5 Flash-Lite";
 "lng_extera_ai_about" = "Чат з ШІ выкарыстоўвае ваш ключ Google AI Studio. Паведамленні дасылаюцца ў Google.";
 "lng_extera_ai_empty" = "Напішыце штосьці, каб пачаць размову.";
 "lng_extera_ai_you" = "Вы";
@@ -208,7 +202,6 @@
 "lng_oxd_description_more" = "Паказаць больш";
 "lng_oxd_badge_trusted" = "{name} — давераная крыніца ўбудоў oxDesktop.";
 "lng_oxd_plugins_sdk" = "SDK убудоў";
-"lng_oxd_plugins_sdk_version" = "oxDesktop SDK";
 "lng_oxd_plugins_engine" = "Рухавік убудоў oxDesktop";
 "lng_oxd_changelog_title" = "Журнал змен";
 "lng_oxd_changelog_loading" = "Спампоўванне...";
@@ -238,7 +231,9 @@
 "lng_oxd_local_lastseen_about" = "Праграма запамінае, калі бачыла карыстальніка ў сетцы, і паказвае гэты час пасля перазапуску, нават калі сервер хавае статус. Гэта лакальныя назіранні.";
 "lng_oxd_plugin_unknown_blocked" = "Гэты плагін не знойдзены ў давераных крыніцах. Устаноўка плагінаў з невядомых крыніц выключана ў наладах плагінаў.";
 "lng_oxd_plugin_checking_source" = "Праверка крыніцы ўбудовы";
-"lng_oxd_unknown_warning" = "Спампоўвайце ўбудовы толькі з афіцыйных крыніц. Заўсёды правярайце код перад усталяваннем, напрыклад даслаўшы файл любой мадэлі ШІ для праверкі. Калі частка кода зашыфраваная або нечытэльная, не выкарыстоўвайце ўбудову.\n\nУбудова мае поўны доступ да ўліковага запісу і прылады. Шкодная ўбудова можа скрасці даныя, сеансы і файлы cookie або захапіць уліковы запіс.";
+"lng_oxd_unknown_warning" = "Спампоўвайце ўбудовы толькі з афіцыйных крыніц. Заўсёды правярайце код перад усталяваннем, напрыклад даслаўшы файл любой мадэлі ШІ для праверкі. Калі частка кода зашыфраваная або нечытэльная, не выкарыстоўвайце ўбудову.
+
+Убудова мае поўны доступ да ўліковага запісу і прылады. Шкодная ўбудова можа скрасці даныя, сеансы і файлы cookie або захапіць уліковы запіс.";
 "lng_oxd_unknown_allow_wait" = "Дазволіць ({seconds})";
 "lng_oxd_trusted_sources" = "Давераныя крыніцы";
 "lng_oxd_trusted_sources_about" = "Убудовы з гэтых каналаў лічацца даверанымі. Файл з іншага месца лічыцца давераным толькі пры поўным супадзенні з файлам з гэтых каналаў.";
@@ -367,7 +362,6 @@
 "lng_oxd_round_video_hint" = "Перацягніце кола, каб перамясціць вобласць. Колца мышы змяняе яе памер.";
 "lng_oxd_round_video_preparing" = "Відэа рыхтуецца да адпраўкі.";
 "lng_oxd_round_video_failed" = "Не ўдалося апрацаваць відэа.";
-"lng_oxd_app_icon_telegram" = "Telegram";
 "lng_oxd_app_icon_accent" = "Сістэмны акцэнт Windows";
 "lng_oxd_app_icon_dark" = "Цёмная";
 "lng_oxd_app_icon_light" = "Светлая";
@@ -431,8 +425,6 @@
 "lng_oxd_bot_login_token" = "Токен бота";
 "lng_oxd_bot_login_invalid" = "Няправільны токен бота.";
 "lng_oxd_donate" = "Падтрымаць праект";
-"lng_oxd_donate_ton" = "TON";
-"lng_oxd_donate_usdt" = "USDT TRC20";
 "lng_oxd_donate_copied" = "Адрас скапіяваны ў буфер абмену.";
 "lng_oxd_donate_about" = "Ахвяраванні падтрымліваюць развіццё oxDesktop.";
 "lng_oxd_send_from" = "Даслаць ад {name}";
@@ -526,8 +518,6 @@
 "lng_extera_ai_streaming" = "Патокавы адказ";
 "lng_extera_ai_streaming_about" = "Паказвае адказ падчас яго стварэння.";
 "lng_extera_ai_temperature" = "Тэмпература";
-"lng_extera_ai_temperature_min" = "0.0";
-"lng_extera_ai_temperature_max" = "2.0";
 "lng_extera_ai_temperature_about" = "Тэмпература кіруе выпадковасцю адказаў: вышэйшыя значэнні дадаюць творчасці, ніжэйшыя робяць адказы больш скіраванымі.";
 "lng_extera_app_icon_default" = "Прадвызначана";
 "lng_extera_app_icon_keep" = "Пакінуць гэты";
@@ -540,13 +530,23 @@
 "lng_extera_nav_divider" = "Падзельнік";
 "lng_extera_nav_add_divider" = "Дадаць падзельнік";
 "lng_extera_plugins_engine_title" = "Рухавік убудоў oxDesktop";
-"lng_extera_plugins_runtime" = "Python";
 "lng_extera_plugins_runtime_python" = "Асяроддзе Python 3.11";
 "lng_extera_plugins_runtime_running" = "Працуе";
 "lng_extera_plugins_runtime_stopped" = "Спынена";
 "lng_extera_plugins_runtime_about" = "Убудовы oxDesktop працуюць на камп’ютары праз рухавік oxDesktop, сумяшчальны з oxDesktop SDK.";
 "lng_extera_plugins_unknown_allow" = "Дазволіць";
-"lng_extera_plugins_unknown_warning" = "Вы згаджаецеся ўсталяваць убудовы з невядомых крыніц. Кожная ўбудова мае:\n\n**Поўны доступ да ўліковага запісу**\nДзеянні ад вашага імя: чытанне, адпраўка і выдаленне паведамленняў.\n\n**Файлы і даныя праграмы**\nЧытанне кэшаваных чатаў, медыя, налад і даных аўтарызацыі.\n\n**Неабмежаваны код**\nВыкананне любога кода і адпраўка даных на любы сервер.\n\nШкодная ўбудова можа захапіць ваш уліковы запіс.";
+"lng_extera_plugins_unknown_warning" = "Вы згаджаецеся ўсталяваць убудовы з невядомых крыніц. Кожная ўбудова мае:
+
+**Поўны доступ да ўліковага запісу**
+Дзеянні ад вашага імя: чытанне, адпраўка і выдаленне паведамленняў.
+
+**Файлы і даныя праграмы**
+Чытанне кэшаваных чатаў, медыя, налад і даных аўтарызацыі.
+
+**Неабмежаваны код**
+Выкананне любога кода і адпраўка даных на любы сервер.
+
+Шкодная ўбудова можа захапіць ваш уліковы запіс.";
 "lng_extera_plugins_shared" = "Файл убудовы дасланы";
 "lng_extera_plugins_copy_code" = "Капіяваць";
 "lng_extera_edited_at" = "зменена а {time}";
@@ -560,7 +560,6 @@
 "lng_extera_streamer_avatar" = "Схаваць аватар";
 "lng_extera_streamer_phone" = "Нумар тэлефона";
 "lng_extera_streamer_username" = "Імя карыстальніка";
-"lng_extera_streamer_id" = "ID";
 "lng_extera_streamer_profile" = "Схаваць звесткі профілю";
 "lng_extera_streamer_profile_about" = "Хавае біяграфію, дзень нараджэння, гадзіны працы, музыку, асабісты канал, статус эмодзі і дадатковыя імёны карыстальніка ў профілі.";
 "lng_extera_streamer_chats_title" = "Чаты";
@@ -611,7 +610,6 @@
 "lng_extera_welcome_help" = "Праект шукае распрацоўшчыкаў.";
 "lng_extera_welcome_continue" = "Працягнуць";
 "lng_extera_welcome_site" = "Вэбсайт";
-"lng_extera_welcome_github" = "GitHub";
 "lng_extera_welcome_dev" = "Распрацоўшчык";
 "lng_extera_welcome_channel" = "Канал";
 "lng_extera_badge_extera_developer" = "{name} — распрацоўшчык арыгінальнага мабільнага кліента.";
@@ -648,10 +646,6 @@
 "lng_extera_details_file" = "Файл";
 "lng_extera_details_size" = "Памер";
 "lng_extera_translate_about" = "Кнопка перакладу з’яўляецца ў кантэкстным меню паведамлення.";
-"lng_extera_provider_telegram" = "Telegram";
-"lng_extera_provider_google" = "Google";
-"lng_extera_provider_yandex" = "Yandex";
-"lng_extera_provider_deepl" = "DeepL";
 "lng_extera_storage" = "Сховішча";
 "lng_extera_save_folder" = "Уласная папка захавання";
 "lng_extera_save_folder_about" = "Спампаваныя файлы захоўваюцца ў выбранай папцы.";
@@ -661,7 +655,6 @@
 "lng_extera_system_fonts" = "Выкарыстоўваць сістэмныя шрыфты";
 "lng_extera_restart_required" = "Змены набудуць моц пасля перазапуску.";
 "lng_extera_restart" = "Перазапусціць";
-"lng_extera_material" = "Material Design 3";
 "lng_extera_md3_containers" = "Кантэйнеры налад";
 "lng_extera_md3_surfaces" = "Паверхні MD3";
 "lng_extera_monet" = "Колеры Material You";
@@ -998,6 +991,7 @@
 "lng_oxd_topics_search" = "Пошук тэм";
 "lng_extera_md3_options" = "Параметры інтэрфейсу MD3";
 "lng_oxd_md3_motion_about" = "Аніміруе падсвятленне чатаў і змяненне формы кнопкі адпраўкі.";
+
 "lng_oxd_settings_preview_mode" = "Папярэдні прагляд налад";
 "lng_oxd_settings_preview_hover_right" = "Пры навядзенні справа";
 "lng_oxd_settings_preview_hover_cursor" = "Пры навядзенні каля курсора";
