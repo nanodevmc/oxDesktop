@@ -1211,7 +1211,7 @@ void ChooseScheduledIcon(
 	}
 	controller->show(Box([=](not_null<Ui::GenericBox*> box) {
 		SingleChoiceBox(box, {
-			.title = title,
+			.title = rpl::single(title),
 			.options = names,
 			.callback = [=](int index) {
 				if (index >= 0 && index < int(variants.size())) {
@@ -5560,11 +5560,11 @@ ExteraSection<Index>::ExteraSection(
 	const auto content = Ui::CreateChild<Ui::VerticalLayout>(this);
 	this->build(content, Meta(Index).build);
 	Ui::ResizeFitChild(this, content);
-	const auto previewContent = object_ptr<SettingsPreviewContent>(this);
+	auto previewContent = object_ptr<SettingsPreviewContent>(this);
 	_settingsPreviewContent = previewContent.data();
 	_settingsPreview = Ui::CreateChild<Ui::ImportantTooltip>(
 		this,
-		std::move(previewContent),
+		object_ptr<Ui::RpWidget>(std::move(previewContent)),
 		st::defaultImportantTooltip);
 	_settingsPreview->installEventFilter(this);
 	_previewShowTimer.setSingleShot(true);
@@ -5654,7 +5654,7 @@ void ExteraSection<Index>::showSettingsPreview(
 	}
 	const auto source = controller()->widget()->sessionContent();
 	if (!_settingsPreviewContent->prepare(
-			Meta(Index),
+			&Meta(Index),
 			controller(),
 			id,
 			source)) {
@@ -5663,14 +5663,14 @@ void ExteraSection<Index>::showSettingsPreview(
 	}
 	const auto mode = Config().intValue(u"settings_preview_mode"_q);
 	const auto anchor = (mode == 1)
-		? QRect(mapFromGlobal(globalPosition), QSize(1, 1))
+		? QRect(this->mapFromGlobal(globalPosition), QSize(1, 1))
 		: QRect(row->mapTo(this, QPoint()), row->size());
 	if (mode == 1) {
 		_settingsPreview->pointAt(
 			anchor,
 			RectPart::Right | RectPart::Top,
 			[=](QSize size) {
-				const auto local = mapFromGlobal(globalPosition);
+				const auto local = this->mapFromGlobal(globalPosition);
 				return QPoint(
 					std::clamp(local.x() + 18, 8, std::max(8, width() - size.width() - 8)),
 					std::clamp(local.y() + 18, 8, std::max(8, height() - size.height() - 8)));

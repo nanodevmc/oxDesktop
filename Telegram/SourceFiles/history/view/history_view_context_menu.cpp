@@ -444,7 +444,7 @@ void AddCaptionTranslateAction(
 	}
 	const auto text = item->originalText();
 	if (text.text.isEmpty()
-		|| Ui::SkipTranslate(text)
+		|| Ui::SkipTranslate(&list->controller()->session(), text)
 		|| (item->translation() && item->history()->translatedTo())) {
 		return;
 	}

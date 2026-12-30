@@ -21,6 +21,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "api/api_attached_stickers.h"
 #include "api/api_peer_photo.h"
 #include "api/api_polls.h"
+#include "api/api_updates.h"
 #include "apiwrap.h"
 #include "base/platform/base_platform_haptic.h"
 #include "base/platform/base_platform_info.h"

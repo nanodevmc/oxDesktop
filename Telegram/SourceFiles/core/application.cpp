@@ -6,6 +6,7 @@ For license and copyright information please follow this link:
 https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "core/application.h"
+#include "platform/platform_integration.h"
 #include "window/window_controller.h"
 #include "window/main_window.h"
 #include "api/api_common.h"
@@ -825,7 +826,8 @@ void Application::run() {
 		Extera::Demo::Start(_lastActivePrimaryWindow);
 	} else {
 		checkStartSettings();
-		if (!_lastActivePrimaryWindow->locked() && cStartToSettings()) {
+		if (!_lastActivePrimaryWindow->locked()
+			&& Extera::Bool(u"start_to_settings"_q)) {
 			_lastActivePrimaryWindow->showSettings();
 		}
 	}

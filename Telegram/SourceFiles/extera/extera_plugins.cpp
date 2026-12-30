@@ -1490,7 +1490,7 @@ PyObject *NativeEditMessage(PyObject *, PyObject *args) {
 			{},
 			nullptr,
 			nullptr,
-			false);
+			{});
 	});
 	return Py_BuildValue("");
 }

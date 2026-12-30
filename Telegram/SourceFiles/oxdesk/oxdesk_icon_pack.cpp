@@ -941,7 +941,7 @@ bool Paint(QPainter &painter, const QString &resourceName, const QRectF &target)
 	// Icon packs may include uneven transparent margins around otherwise
 	// centered glyphs. Fit the visible pixels so the icon stays centered in the
 	// same button geometry as the built-in icon.
-	auto visible = QRect(image.size());
+	auto visible = QRect(QPoint(), image.size());
 	auto left = image.width();
 	auto top = image.height();
 	auto right = -1;

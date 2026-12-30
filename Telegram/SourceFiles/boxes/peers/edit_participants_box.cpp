@@ -49,6 +49,27 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 
 namespace {
 
+void RemoveRowsNotIn(
+		not_null<PeerListDelegate*> delegate,
+		Api::ChatParticipants::Members members) {
+	for (auto i = 0; i != delegate->peerListFullRowsCount();) {
+		const auto row = delegate->peerListRowAt(i);
+		if (row->special()) {
+			++i;
+			continue;
+		}
+		const auto peerId = row->peer()->id;
+		const auto found = ranges::any_of(members, [=](const auto &member) {
+			return member.id() == peerId;
+		});
+		if (found) {
+			++i;
+		} else {
+			delegate->peerListRemoveRow(row);
+		}
+	}
+}
+
 // How many messages from chat history server should forward to user,
 // that was added to this chat.
 constexpr auto kForwardMessagesOnAdd = 100;
@@ -479,9 +500,9 @@ Fn<void(
 				oldRights,
 				newRights,
 				done,
-				[=](const QString &errorType) {
+				[=](const MTP::Error &error) {
 					if (show) {
-						show->showToast(errorType);
+						show->showToast(error.type());
 					}
 					if (onFail) {
 						onFail();

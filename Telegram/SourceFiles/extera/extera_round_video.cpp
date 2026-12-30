@@ -705,6 +705,7 @@ void ShowCropBox(
 						result.duration,
 						true,
 						nullptr, // Already encoded.
+						rpl::single(HistoryTranscription()),
 						action);
 				});
 			});

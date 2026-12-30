@@ -2460,7 +2460,9 @@ bool ChatWidget::showSendingFilesError(
 
 Api::SendAction ChatWidget::prepareSendAction(
 		Api::SendOptions options,
-		std::optional<FullReplyTo> reply) const {
+		std::optional<FullReplyTo> reply,
+		bool showDeletedReplyToast) const {
+	Q_UNUSED(showDeletedReplyToast);
 	auto result = Api::SendAction(_history, options);
 	result.replyTo = reply ? std::move(*reply) : replyTo();
 

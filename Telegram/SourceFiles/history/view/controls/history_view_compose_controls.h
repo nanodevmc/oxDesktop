@@ -654,8 +654,6 @@ private:
 	bool _suggestPostActive = false;
 	base::unique_qptr<Extera::IconPackButton> _botKeyboardShow;
 	base::unique_qptr<Extera::IconPackButton> _botKeyboardHide;
-	base::unique_qptr<Ui::IconButton> _botKeyboardShow;
-	base::unique_qptr<Ui::IconButton> _botKeyboardHide;
 	base::unique_qptr<Controls::AgentModelPill> _agentPill;
 	QPointer<Ui::BoxContent> _agentConnectBox;
 	rpl::variable<bool> _botCommandStartExtraGuard = true;

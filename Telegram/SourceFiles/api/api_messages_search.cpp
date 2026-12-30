@@ -7,6 +7,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "api/api_messages_search.h"
 
+#include "oxdesk/oxdesk_bot_account.h"
 #include "apiwrap.h"
 #include "data/data_channel.h"
 #include "data/data_histories.h"
