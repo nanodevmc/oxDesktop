@@ -3119,6 +3119,78 @@ PRIVATE
     window/themes/window_themes_embedded.h
     window/themes/window_themes_generate_name.cpp
     window/themes/window_themes_generate_name.h
+    # Telegram Desktop 7.6.0 sources retained by the merge but omitted from
+    # this target's explicit source list.
+    api/api_agent_providers.cpp
+    api/api_archive.cpp
+    api/api_delete_thread.cpp
+    boxes/gift_market_filter_box.cpp
+    boxes/gift_market_recent.cpp
+    boxes/gift_market_unlisted_box.cpp
+    boxes/language_list_loader.cpp
+    boxes/send_files_box_undo.cpp
+    boxes/star_gift_grid_skeleton.cpp
+    boxes/star_gift_market_buttons.cpp
+    boxes/video_editor_hint.cpp
+    chat_helpers/gif_picker_panel.cpp
+    chat_helpers/sticker_pack_undo.cpp
+    core/cli/cli_activation.cpp
+    core/cli/cli_ipc.cpp
+    core/cli/cli_notifications.cpp
+    core/cli/cli_output.cpp
+    core/cli/cli_parser.cpp
+    core/cli/cli_folders.cpp
+    core/cli/cli_proxy.cpp
+    core/cli/cli_restart.cpp
+    core/cli/cli_theme.cpp
+    core/cli/cli_update.cpp
+    platform/linux/cli_linux.cpp
+    platform/posix/cli_posix.cpp
+    platform/win/cli_win.cpp
+    core/control/cli_control.cpp
+    core/control/folders_control.cpp
+    data/data_message_reaction_participants.cpp
+    data/data_paid_send.cpp
+    data/data_pending_messages.cpp
+    data/data_stories_profile.cpp
+    dialogs/dialogs_archive.cpp
+    dialogs/dialogs_folder_undo.cpp
+    dialogs/dialogs_undo.cpp
+    editor/video_cover.cpp
+    history/view/controls/history_view_agent_model.cpp
+    history/view/controls/history_view_agent_model_menu.cpp
+    history/view/controls/history_view_agent_model_pill.cpp
+    history/view/controls/history_view_voice_record_shapes.cpp
+    history/view/controls/history_view_voice_transcription.cpp
+    history/view/media/history_view_video_message_layout.cpp
+    history/view/media/history_view_video_message_line.cpp
+    history/view/media/history_view_video_message_shape.cpp
+    history/view/history_view_bot_thread_button.cpp
+    history/view/history_view_button_glare.cpp
+    history/view/history_view_list_widget_plain.cpp
+    history/view/history_view_name_line.cpp
+    history/view/history_view_plain_layout.cpp
+    history/view/history_view_plain_lines.cpp
+    history/view/history_view_unpin.cpp
+    history/history_item_transcription.cpp
+    history/history_paid_send.cpp
+    history/history_undo.cpp
+    info/profile/info_profile_agent_connect_box.cpp
+    info/profile/info_profile_agent_section.cpp
+    info/profile/info_profile_chat_photos.cpp
+    inline_bots/bot_emoji_status_access.cpp
+    media/stories/media_stories_undo.cpp
+    settings/sections/settings_gift_market.cpp
+    settings/sections/settings_language.cpp
+    storage/storage_account_gifts.cpp
+    storage/storage_account_stickers.cpp
+    ui/controls/undo_button.cpp
+    ui/controls/undo_shortcut.cpp
+    wallet/wallet_collectible_username.cpp
+    wallet/wallet_collectible_username_assign.cpp
+    wallet/wallet_session_username_payments.cpp
+    window/window_moderation_undo.cpp
+    window/window_undo_toast.cpp
     apiwrap.cpp
     apiwrap.h
     config.h
