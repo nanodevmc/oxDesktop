@@ -650,6 +650,12 @@ void RegisterSettingsHandlers(Router &router) {
 		}},
 	});
 	router.add(u"settings"_q, {
+		.path = u"extera/network"_q,
+		.action = CodeBlock{ [=](const Context &ctx) {
+			return applyExteraSettings(ctx, ::Settings::ExteraNetworkId());
+		}},
+	});
+	router.add(u"settings"_q, {
 		.path = u"chats"_q,
 		.action = CodeBlock{ [=](const Context &ctx) {
 			return applyExteraSettings(ctx, ::Settings::ExteraChatsId());
@@ -2405,6 +2411,8 @@ QString SettingsDeepLink(
 			return u"extera/appearance"_q;
 		} else if (section == ::Settings::ExteraChatsId()) {
 			return u"extera/chats"_q;
+		} else if (section == ::Settings::ExteraNetworkId()) {
+			return u"extera/network"_q;
 		} else if (section == ::Settings::ExteraPluginsId()) {
 			return u"extera/plugins"_q;
 		} else if (section == ::Settings::ExteraPluginsEngineId()) {
