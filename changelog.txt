@@ -14,8 +14,9 @@
 
 Ru:
 Оформление и папки:
-- Акцент виден прямо в редакторе. Порядок меню можно сбросить. [Оформление](tg://settings/extera/appearance) · [Меню](tg://settings/extera/navigation) · [Nagram](https://github.com/NextAlone/Nagram-Qt)
-- Открывайте предпросмотр канала из меню, ищите темы форума и переключайтесь между ними. [Чаты](https://github.com/nanodevmc/oxDesktop/blob/main/Telegram/SourceFiles/history/view/history_view_chat_preview.cpp) · [AstraGram](https://github.com/Kindness-Net/AstraGram-Desktop)
+- Акцент виден прямо в редакторе [Меню](tg://settings/extera/navigation) [Nagram](https://github.com/NextAlone/Nagram-Qt)
+- Порядок меню можно сбросить [Оформление](tg://settings/extera/appearance)
+- Открывайте предпросмотр канала из меню, ищите темы форума и переключайтесь между ними. [Коммит](https://github.com/nanodevmc/oxDesktop/commit/04fdd44036c02d6007f6b18bf7e96b6d5db57587) · [AstraGram](https://github.com/Kindness-Net/AstraGram-Desktop)
 - Импорт с выбором изменений и локальные правила папок по имени, username и последнему сообщению. [Папки](tg://settings/folders) · [Nagram](https://github.com/NextAlone/Nagram-Qt)
 Сообщения:
 - Настройки сообщений теперь с поиском по подразделам. Перевод доступен из панели чата даже для исключённых языков. [Сообщения](tg://settings/extera/chats)
