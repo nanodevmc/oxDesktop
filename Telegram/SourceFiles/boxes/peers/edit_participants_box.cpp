@@ -1832,6 +1832,18 @@ void ParticipantsBoxController::loadMoreRows() {
 				? Api::ChatParticipants::ParseRecent(channel, data)
 				: Api::ChatParticipants::Parse(channel, data);
 			oxdReceived = int(list.size());
+			if (wasRecentRequest
+				&& (_role == Role::Profile)
+				&& channel->isMegagroup()
+				&& Api::ChatParticipants::ListsAllMembers(
+					channel,
+					availableCount,
+					list)) {
+				RemoveRowsNotIn(delegate(), list);
+				if (availableCount > channel->membersCount()) {
+					channel->session().api().reloadFullPeer(channel);
+				}
+			}
 			for (const auto &data : list) {
 				if (const auto participant = _additional.applyParticipant(
 						data)) {

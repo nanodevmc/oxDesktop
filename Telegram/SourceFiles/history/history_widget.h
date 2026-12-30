@@ -188,6 +188,8 @@ public:
 	[[nodiscard]] bool markingContentsRead() const;
 	[[nodiscard]] bool countingReads() const;
 	bool skipItemRepaint();
+	[[nodiscard]] float64 itemRevealProgress(
+		not_null<HistoryItem*> item) const;
 	void checkActivation();
 
 	void leaveToChildEvent(QEvent *e, QWidget *child) override;
@@ -262,7 +264,6 @@ public:
 	[[nodiscard]] SuggestOptions suggestOptions(
 		bool skipNoAdminCheck = false) const;
 	bool lastForceReplyReplied(const FullMsgId &replyTo) const;
-	bool lastForceReplyReplied() const;
 	bool cancelReplyOrSuggest(bool lastKeyboardUsed = false);
 	bool cancelReply(bool lastKeyboardUsed = false);
 	bool cancelSuggestPost();
@@ -844,7 +845,7 @@ private:
 	bool kbWasHidden() const;
 	[[nodiscard]] bool forceReplyPending() const;
 
-	void switchToSearch(QString query);
+	void switchToSearch(QString query, PeerData *from);
 
 	void validateSubsectionTabs();
 

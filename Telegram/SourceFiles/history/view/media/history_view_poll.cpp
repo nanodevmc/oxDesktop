@@ -33,6 +33,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "history/admin_log/history_admin_log_item.h"
 #include "history/view/controls/history_view_webpage_processor.h"
 #include "history/view/media/menu/history_view_poll_menu.h"
+#include "history/view/media/history_view_document.h"
 #include "history/view/media/history_view_location.h"
 #include "history/view/media/history_view_media_common.h"
 #include "history/view/media/history_view_web_page.h"
@@ -908,9 +909,11 @@ auto Poll::Footer::computeLayout(int innerWidth) const -> Layout {
 		}
 	}
 
-	const auto buttonSkip = result.compact
-		? 0
-		: st::historyPollBottomButtonSkip;
+	const auto buttonSkip = !result.compact
+		? st::historyPollBottomButtonSkip
+		: _owner->_parent->bubbleless()
+		? (st::msgPadding.bottom() - result.topSkip)
+		: 0;
 	result.textY = result.compact
 		? st::msgPadding.bottom()
 		: (result.topSkip
@@ -951,7 +954,7 @@ auto Poll::Footer::computeLayout(int innerWidth) const -> Layout {
 		+ lineHeight
 		+ (result.timerSeparate ? lineHeight : 0)
 		+ result.dateInfoSkip
-		+ st::msgPadding.bottom();
+		+ _owner->_parent->bubblePadding().bottom();
 
 	return result;
 }
@@ -988,7 +991,7 @@ void Poll::Footer::draw(
 		p.setOpacity(st::historyPollRippleOpacity);
 		_linkRipple->paint(
 			p,
-			left - st::msgPadding.left() - _linkRippleShift,
+			left - _owner->_parent->bubblePadding().left() - _linkRippleShift,
 			layout.topSkip,
 			outerWidth,
 			&stm->msgWaveformInactive->c);
@@ -1158,9 +1161,7 @@ void Poll::Footer::clickHandlerPressedChanged(
 void Poll::Footer::toggleLinkRipple(bool pressed) {
 	if (pressed) {
 		const auto outerWidth = _owner->width();
-		const auto innerWidth = outerWidth
-			- st::msgPadding.left()
-			- st::msgPadding.right();
+		const auto innerWidth = _owner->countInnerWidth(outerWidth);
 		const auto layout = computeLayout(innerWidth);
 		const auto rippleTop = layout.topSkip;
 		const auto linkHeight = layout.totalHeight
@@ -1169,7 +1170,8 @@ void Poll::Footer::toggleLinkRipple(bool pressed) {
 				? (layout.dateInfoSkip + st::historyPollRippleDateInfoSkip)
 				: 0);
 		if (!_linkRipple) {
-			auto mask = (_owner->isRoundedInBubbleBottom()
+			auto mask = (!_owner->_parent->bubbleless()
+				&& _owner->isRoundedInBubbleBottom()
 				&& !layout.dateInfoSkip)
 				? static_cast<Message*>(_owner->_parent.get())
 					->bottomRippleMask(linkHeight)
@@ -1258,9 +1260,8 @@ Poll::AddOption::AddOption(not_null<Poll*> owner)
 			if (const auto delegate = my.elementDelegate
 				? my.elementDelegate()
 				: nullptr) {
-				const auto innerWidth = owner->width()
-					- st::msgPadding.left()
-					- st::msgPadding.right();
+				const auto innerWidth = owner->countInnerWidth(
+					owner->width());
 				delegate->elementShowAddPollOption(
 					owner->_parent,
 					owner->_poll,
@@ -1297,7 +1298,7 @@ void Poll::AddOption::draw(
 		p.setOpacity(st::historyPollRippleOpacity);
 		_addOptionRipple->paint(
 			p,
-			left - st::msgPadding.left(),
+			left - _owner->_parent->bubblePadding().left(),
 			0,
 			outerWidth,
 			&stm->msgWaveformInactive->c);
@@ -1409,6 +1410,7 @@ struct Poll::Header : public Poll::Part {
 	[[nodiscard]] int countTopContentSkip(int pollWidth = 0) const;
 	[[nodiscard]] int countTopMediaHeight(int pollWidth = 0) const;
 	[[nodiscard]] int countAttachHeight(int pollWidth = 0) const;
+	[[nodiscard]] int countMediaSideSkip() const;
 	[[nodiscard]] QRect countTopMediaRect(int top) const;
 	[[nodiscard]] Ui::BubbleRounding topMediaRounding() const;
 	void validateTopMediaCache(QSize size) const;
@@ -1449,6 +1451,7 @@ struct Poll::Header : public Poll::Part {
 	void updateSolutionMedia();
 	[[nodiscard]] int countSolutionBlockHeight(int innerWidth) const;
 	[[nodiscard]] int countSolutionMediaHeight(int mediaWidth) const;
+	[[nodiscard]] int countSolutionMediaShift() const;
 	void paintSolutionBlock(
 		QPainter &p,
 		int left,
@@ -1479,8 +1482,7 @@ struct Poll::Header : public Poll::Part {
 
 int Poll::Header::countHeight(int innerWidth) const {
 	const auto pollWidth = innerWidth
-		+ st::msgPadding.left()
-		+ st::msgPadding.right();
+		+ rect::m::sum::h(_owner->_parent->bubblePadding());
 	return countQuestionTop(innerWidth, pollWidth)
 		+ _question.countHeight(innerWidth)
 		+ st::historyPollSubtitleSkip
@@ -1499,7 +1501,7 @@ void Poll::Header::draw(
 
 	if (const auto mediaHeight = countTopMediaHeight()) {
 		if (_attachedMediaAttach) {
-			const auto sideSkip = st::historyPollMediaSideSkip;
+			const auto sideSkip = countMediaSideSkip();
 			_attachedMediaAttach->setBubbleRounding(
 				topMediaRounding());
 			p.translate(sideSkip, tshift);
@@ -1632,7 +1634,7 @@ TextState Poll::Header::textState(
 
 	if (const auto mediaHeight = countTopMediaHeight()) {
 		if (_attachedMediaAttach) {
-			const auto sideSkip = st::historyPollMediaSideSkip;
+			const auto sideSkip = countMediaSideSkip();
 			if (QRect(
 					sideSkip,
 					tshift,
@@ -1724,24 +1726,8 @@ TextState Poll::Header::textState(
 					const auto mediaTop = textTop
 						+ textHeight
 						+ st::historyPollExplanationMediaSkip;
-					const auto isDocument = _solutionMedia
-						&& (_solutionMedia->kind
-								== PollThumbnailKind::Document
-							|| _solutionMedia->kind
-								== PollThumbnailKind::Audio);
-					const auto isThumbed = isDocument
-						&& _owner->_poll->solutionMedia.document
-						&& _owner->_poll->solutionMedia.document
-							->hasThumbnail()
-						&& !_owner->_poll->solutionMedia.document
-							->isSong();
-					const auto &fileSt = isThumbed
-						? st::msgFileThumbLayout
-						: st::msgFileLayout;
-					const auto shift = isDocument
-						? fileSt.padding.left()
-						: 0;
-					const auto mediaLeft = innerLeft - shift;
+					const auto mediaLeft = innerLeft
+						- countSolutionMediaShift();
 					if (QRect(
 							mediaLeft,
 							mediaTop,
@@ -2239,7 +2225,7 @@ Poll::Poll(
 QSize Poll::countOptimalSize() {
 	updateTexts();
 
-	const auto paddings = st::msgPadding.left() + st::msgPadding.right();
+	const auto paddings = rect::m::sum::h(_parent->bubblePadding());
 
 	auto maxWidth = st::msgFileMinWidth;
 	accumulate_max(maxWidth, paddings + _headerPart->_description.maxWidth());
@@ -2278,7 +2264,8 @@ bool Poll::showVotes() const {
 		return true;
 	}
 	if (_flags & PollData::Flag::HideResultsUntilClose) {
-		return (_flags & PollData::Flag::Closed) || _poll->creator();
+		return (_flags & PollData::Flag::Closed)
+			|| (_voted && _poll->creator());
 	}
 	return _voted
 		|| (_flags & PollData::Flag::Closed)
@@ -2320,16 +2307,11 @@ PollData::VoteRestriction Poll::knownVoteRestriction() const {
 }
 
 bool Poll::voteRestricted() const {
-	if (knownVoteRestriction() == PollData::VoteRestriction::None) {
-		return false;
-	} else if (_voted
-		|| _adminShowResults
-		|| !_parent->data()->isRegular()) {
-		return false;
-	} else if (_flags & PollData::Flag::HideResultsUntilClose) {
-		return !(_flags & PollData::Flag::Closed) && !_poll->creator();
-	}
-	return !(_flags & PollData::Flag::Closed);
+	return !_voted
+		&& !_adminShowResults
+		&& !(_flags & PollData::Flag::Closed)
+		&& _parent->data()->isRegular()
+		&& (knownVoteRestriction() != PollData::VoteRestriction::None);
 }
 
 void Poll::showVoteRestrictionToast() const {
@@ -2353,9 +2335,11 @@ void Poll::showVoteRestrictionToast() const {
 }
 
 bool Poll::isAuthorNotVoted() const {
-	return _parent->data()->out()
-		&& !_voted
-		&& !(_flags & PollData::Flag::Closed);
+	return !_voted
+		&& !(_flags & PollData::Flag::Closed)
+		&& ((_flags & PollData::Flag::HideResultsUntilClose)
+			? _poll->creator()
+			: _parent->data()->out());
 }
 
 bool Poll::canVote() const {
@@ -2417,7 +2401,7 @@ QRect Poll::addOptionRect(int innerWidth) const {
 		+ (st::historyPollChoiceRight.height()
 			- st::historyPollFillingHeight) / 2;
 	return QRect(
-		st::msgPadding.left(),
+		_parent->bubblePadding().left(),
 		top,
 		innerWidth,
 		_addOptionPart->countHeight(innerWidth));
@@ -2529,15 +2513,17 @@ int Poll::Options::countAnswerHeight(
 
 QSize Poll::countCurrentSize(int newWidth) {
 	accumulate_min(newWidth, maxWidth());
-	const auto innerWidth = newWidth
-		- st::msgPadding.left()
-		- st::msgPadding.right();
+	const auto innerWidth = countInnerWidth(newWidth);
 
 	auto newHeight = _headerPart->countHeight(innerWidth)
 		+ _optionsPart->countHeight(innerWidth)
 		+ _addOptionPart->countHeight(innerWidth)
 		+ _footerPart->countHeight(innerWidth);
 	return { newWidth, newHeight };
+}
+
+int Poll::countInnerWidth(int outerWidth) const {
+	return outerWidth - rect::m::sum::h(_parent->bubblePadding());
 }
 
 void Poll::updateTexts() {
@@ -2797,7 +2783,9 @@ void Poll::Header::updateAttachedMedia() {
 }
 
 int Poll::Header::countTopContentSkip(int pollWidth) const {
-	return countTopMediaHeight(pollWidth)
+	return _owner->_parent->bubbleless()
+		? 0
+		: countTopMediaHeight(pollWidth)
 		? st::historyPollMediaTopSkip
 		: _owner->isBubbleTop()
 		? st::historyPollQuestionTop
@@ -2814,7 +2802,7 @@ int Poll::Header::countTopMediaHeight(int pollWidth) const {
 	if (_attachedMedia->kind == PollThumbnailKind::Photo
 		&& !_attachedMedia->photoSize.isEmpty()) {
 		const auto w = pollWidth > 0 ? pollWidth : _owner->width();
-		const auto sideSkip = st::historyPollMediaSideSkip;
+		const auto sideSkip = countMediaSideSkip();
 		const auto availableWidth = w - 2 * sideSkip;
 		const auto &original = _attachedMedia->photoSize;
 		return std::max(
@@ -2830,14 +2818,20 @@ int Poll::Header::countAttachHeight(int pollWidth) const {
 	}
 	_attachedMediaAttach->initDimensions();
 	const auto w = pollWidth > 0 ? pollWidth : _owner->width();
-	const auto sideSkip = st::historyPollMediaSideSkip;
+	const auto sideSkip = countMediaSideSkip();
 	const auto innerWidth = w - 2 * sideSkip;
 	return _attachedMediaAttach->resizeGetHeight(
 		std::max(1, innerWidth));
 }
 
+int Poll::Header::countMediaSideSkip() const {
+	return _owner->_parent->bubbleless()
+		? 0
+		: st::historyPollMediaSideSkip;
+}
+
 QRect Poll::Header::countTopMediaRect(int top) const {
-	const auto sideSkip = st::historyPollMediaSideSkip;
+	const auto sideSkip = countMediaSideSkip();
 	const auto mediaHeight = countTopMediaHeight();
 	return mediaHeight
 		? QRect(
@@ -2852,6 +2846,9 @@ Ui::BubbleRounding Poll::Header::topMediaRounding() const {
 	using Corner = Ui::BubbleCornerRounding;
 	auto result = _owner->adjustedBubbleRounding(
 		RectPart::BottomLeft | RectPart::BottomRight);
+	if (_owner->_parent->bubbleless()) {
+		return result;
+	}
 	const auto normalize = [](Corner value) {
 		return (value == Corner::Large)
 			? Corner::Large
@@ -2940,6 +2937,20 @@ int Poll::Header::countSolutionMediaHeight(int mediaWidth) const {
 	}
 	_solutionAttach->initDimensions();
 	return _solutionAttach->resizeGetHeight(mediaWidth);
+}
+
+int Poll::Header::countSolutionMediaShift() const {
+	const auto isDocument = _solutionMedia
+		&& (_solutionMedia->kind == PollThumbnailKind::Document
+			|| _solutionMedia->kind == PollThumbnailKind::Audio);
+	if (!isDocument) {
+		return 0;
+	}
+	const auto document = _owner->_poll->solutionMedia.document;
+	const auto thumbed = document
+		&& document->hasThumbnail()
+		&& !document->isSong();
+	return DocumentFileLayout(_owner->_parent, thumbed).padding.left();
 }
 
 int Poll::Header::countSolutionBlockHeight(int innerWidth) const {
@@ -3336,6 +3347,7 @@ void Poll::updateVotes() {
 		if (_voted) {
 			_optionsPart->clearSelected();
 			if (_optionsPart->_votedFromHere
+				&& !_poll->creator()
 				&& (_flags & PollData::Flag::HideResultsUntilClose)
 				&& !(_flags & PollData::Flag::Closed)) {
 				Ui::Toast::Show({
@@ -3488,15 +3500,14 @@ void Poll::Options::updateAnswerVotes() {
 }
 
 void Poll::draw(QPainter &p, const PaintContext &context) const {
-	if (width() < st::msgPadding.left() + st::msgPadding.right() + 1) return;
-	auto paintw = width();
+	if (tooNarrowToPaint()) return;
 
 	if (_poll->checkResultsReload(context.now)) {
 		history()->session().api().polls().reloadResults(_parent->data());
 	}
 
-	const auto padding = st::msgPadding;
-	paintw -= padding.left() + padding.right();
+	const auto &padding = _parent->bubblePadding();
+	const auto paintw = countInnerWidth(width());
 
 	const Part *parts[] = {
 		_headerPart.get(),
@@ -3708,17 +3719,7 @@ void Poll::Header::paintSolutionBlock(
 	if (countSolutionMediaHeight(textWidth)) {
 		yshift += _solutionText.countHeight(textWidth)
 			+ st::historyPollExplanationMediaSkip;
-		const auto isDocument = _solutionMedia
-			&& (_solutionMedia->kind == PollThumbnailKind::Document
-				|| _solutionMedia->kind == PollThumbnailKind::Audio);
-		const auto isThumbed = isDocument
-			&& _owner->_poll->solutionMedia.document
-			&& _owner->_poll->solutionMedia.document->hasThumbnail()
-			&& !_owner->_poll->solutionMedia.document->isSong();
-		const auto &fileSt = isThumbed
-			? st::msgFileThumbLayout
-			: st::msgFileLayout;
-		const auto shift = isDocument ? fileSt.padding.left() : 0;
+		const auto shift = countSolutionMediaShift();
 		const auto attachLeft = rtl()
 			? (_owner->width() - innerLeft + shift - _solutionAttach->width())
 			: (innerLeft - shift);
@@ -3799,7 +3800,7 @@ void Poll::Options::paintAnswer(
 		p.setOpacity(st::historyPollRippleOpacity);
 		answer.ripple->paint(
 			p,
-			left - st::msgPadding.left(),
+			left - _owner->_parent->bubblePadding().left(),
 			top,
 			outerWidth,
 			&stm->msgWaveformInactive->c);
@@ -4421,8 +4422,8 @@ TextState Poll::textState(QPoint point, StateRequest request) const {
 		return result;
 	}
 
-	const auto padding = st::msgPadding;
-	auto paintw = width() - padding.left() - padding.right();
+	const auto &padding = _parent->bubblePadding();
+	const auto paintw = countInnerWidth(width());
 
 	const Part *parts[] = {
 		_headerPart.get(),
@@ -4548,9 +4549,7 @@ bool Poll::hasHeavyPart() const {
 void Poll::Options::toggleRipple(Answer &answer, bool pressed) {
 	if (pressed) {
 		const auto outerWidth = _owner->width();
-		const auto innerWidth = outerWidth
-			- st::msgPadding.left()
-			- st::msgPadding.right();
+		const auto innerWidth = _owner->countInnerWidth(outerWidth);
 		if (!answer.ripple) {
 			auto mask = Ui::RippleAnimation::RectMask(QSize(
 				outerWidth,
@@ -4607,7 +4606,8 @@ QString Poll::Footer::closeTimerText() const {
 		_closeTimer.callEach(1000);
 	}
 	const auto hideResults = (_owner->_flags
-		& PollData::Flag::HideResultsUntilClose);
+		& PollData::Flag::HideResultsUntilClose)
+		&& !_owner->_poll->creator();
 	if (left >= 86400) {
 		const auto days = left / 86400;
 		return hideResults

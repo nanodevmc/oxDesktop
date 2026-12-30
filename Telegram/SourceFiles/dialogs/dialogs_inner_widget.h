@@ -201,6 +201,7 @@ public:
 		return _st;
 	}
 	[[nodiscard]] bool hasFilteredResults() const;
+	[[nodiscard]] bool searchResultsDropped() const;
 
 	void searchRequested(bool loading);
 	void applySearchState(SearchState state);
@@ -607,6 +608,8 @@ private:
 
 	[[nodiscard]] QBrush currentBg() const;
 	[[nodiscard]] RowDescriptor computeChatPreviewRow() const;
+	void updateHoverChatPreview();
+	void showHoverChatPreview();
 
 	[[nodiscard]] const std::vector<Key> &pinnedChatsOrder() const;
 	void checkReorderPinnedStart(QPoint localPosition);
@@ -836,6 +839,7 @@ private:
 	std::vector<QuickActionPtr> _inactiveQuickActions;
 
 	RowDescriptor _chatPreviewRow;
+	RowDescriptor _chatPreviewHoverRow;
 	bool _chatPreviewScheduled = false;
 	std::optional<QPoint> _chatPreviewTouchGlobal;
 	base::Timer _touchDragPinnedTimer;
@@ -845,6 +849,7 @@ private:
 
 	rpl::variable<ChildListShown> _childListShown;
 	base::Timer _freezeTimer;
+	base::Timer _chatPreviewHoverTimer;
 	const std::unique_ptr<ListViews> _listViews;
 	float64 _narrowRatio = 0.;
 	bool _geometryInited = false;
@@ -853,6 +858,7 @@ private:
 
 	bool _searchLoading = false;
 	bool _searchWaiting = false;
+	bool _searchResultsDropped = false;
 
 	base::unique_qptr<Ui::PopupMenu> _menu;
 

@@ -41,6 +41,7 @@
 #include "lang/lang_keys.h"
 
 #ifdef Q_OS_WIN
+#include "platform/win/launcher_win.h"
 #pragma comment(lib, "dnsapi.lib")
 #endif
 
@@ -481,8 +482,20 @@ void ShowSdkUpdateBox(not_null<Window::SessionController*> controller) {
 		button->setClickedCallback([=] {
 			const auto state = read().value(u"state"_q).toString();
 			if (state == u"ready"_q) {
+#ifdef Q_OS_WIN
+				if (Core::App().preventsQuit(Core::QuitReason::Default)) {
+					return;
+				}
+				if (!Platform::ScheduleRestart()) {
+					label->setText(tr::lng_settings_update_fail(tr::now));
+					return;
+				}
+				box->closeBox();
+				Core::Quit();
+#else
 				box->closeBox();
 				Core::Restart();
+#endif
 			} else if (state == u"available"_q) {
 				Plugins::Call(u"sdk_update_install"_q);
 			} else if (state != u"checking"_q && state != u"downloading"_q) {

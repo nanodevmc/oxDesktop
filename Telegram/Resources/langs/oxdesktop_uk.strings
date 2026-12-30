@@ -974,6 +974,7 @@
 "lng_oxd_panel_radius" = "Заокруглення панелей";
 
 "lng_oxd_message_animations" = "Анімація повідомлень";
+"lng_oxd_message_animations_about" = "Анімувати появу нових повідомлень у чаті та виліт тексту або стікера з поля введення.";
 "lng_oxd_gifts_total" = "Порахувати вартість подарунків";
 "lng_oxd_gifts_unpriced" = "Подарунків без ціни в зірках";
 "lng_oxd_gifts_total_failed" = "Не вдалося порахувати вартість подарунків";
@@ -989,3 +990,10 @@
 "lng_oxd_msg_view" = "Вигляд";
 "lng_oxd_msg_actions" = "Дії";
 "lng_oxd_msg_other" = "Інше";
+
+"lng_oxd_folder_keywords" = "Локальні слова";
+"lng_oxd_folder_keywords_placeholder" = "Слова через кому";
+"lng_oxd_folder_keywords_about" = "Шукає слова в назві, імені користувача й останньому повідомленні на цьому пристрої. Явні винятки мають пріоритет. До 32 слів.";
+"lng_extera_import_no_changes" = "Змін у налаштуваннях немає.";
+"lng_oxd_topics_switch" = "Змінити тему";
+"lng_oxd_topics_search" = "Пошук тем";

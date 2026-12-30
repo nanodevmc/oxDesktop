@@ -5,6 +5,8 @@
 #include "ui/painter.h"
 
 #include <QtCore/QFile>
+#include <QtCore/QJsonArray>
+#include <QtCore/QJsonDocument>
 #include <QtCore/QPointer>
 #include <QtCore/QRegularExpression>
 #include <QtCore/QTimer>
@@ -2389,7 +2391,12 @@ void PartAppearance4(SectionBuilder &builder) {
 					.confirmText = tr::lng_extera_restart(),
 				}));
 			});
-		AddToggle(builder, u"message_animations"_q, tr::lng_oxd_message_animations());
+		AddToggle(
+			builder,
+			u"message_animations"_q,
+			tr::lng_oxd_message_animations(),
+			{},
+			tr::lng_oxd_message_animations_about());
 		AddAppearanceGroup(builder, u"material"_q, tr::lng_extera_material, [&] {
 			AddSwitchGroup(
 				builder,
@@ -2602,6 +2609,12 @@ void PartChats3(SectionBuilder &builder) {
 	builder.addSkip();
 	builder.addSubsectionTitle(tr::lng_extera_gestures());
 	builder.card([&] {
+		AddToggle(
+			builder,
+			u"chat_preview_hover"_q,
+			tr::lng_oxd_chat_preview_hover(),
+			{},
+			tr::lng_oxd_chat_preview_hover_about());
 		AddChoice(
 			builder,
 			u"double_click_incoming"_q,
@@ -2981,21 +2994,59 @@ void PartOther3(SectionBuilder &builder) {
 							weak->showToast(tr::lng_extera_import_failed(tr::now));
 							return;
 						}
-						weak->show(Ui::MakeConfirmBox({
-							.text = tr::lng_extera_import_confirm(),
-							.confirmed = [=](const Fn<void()>& close) {
-								close();
-								if (!weak) {
-									return;
+						const auto changes = Config().importChanges(data);
+						if (changes.isEmpty()) {
+							weak->showToast(tr::lng_extera_import_no_changes(tr::now));
+							return;
+						}
+						weak->show(Box([=](not_null<Ui::GenericBox*> box) {
+							box->setTitle(tr::lng_extera_import());
+							const auto choices = std::make_shared<
+								std::vector<std::pair<QString, Ui::Checkbox*>>>();
+							const auto describe = [](const QJsonValue &value) {
+								if (value.isBool()) {
+									return value.toBool() ? u"✓"_q : u"—"_q;
 								}
-								const auto saved = Config().importJson(data);
-								if (weak) {
-									weak->showToast(saved
-										? tr::lng_extera_imported(tr::now)
-										: tr::lng_extera_backup_write_failed(tr::now));
+								if (value.isString()) {
+									return value.toString().left(40);
 								}
-							},
-							.confirmText = tr::lng_extera_import(),
+								return QString::fromUtf8(QJsonDocument(
+									QJsonArray{ value }).toJson(QJsonDocument::Compact))
+									.mid(1).chopped(1).left(40);
+							};
+							for (auto i = changes.constBegin(); i != changes.constEnd(); ++i) {
+								const auto diff = i.value().toObject();
+								auto name = i.key();
+								name.replace(u'_', u' ');
+								if (!name.isEmpty()) name[0] = name[0].toUpper();
+								const auto label = name + u"\n"_q
+									+ describe(diff.value(u"before"_q)) + u" → "_q
+									+ describe(diff.value(u"after"_q));
+								const auto check = box->addRow(object_ptr<Ui::Checkbox>(
+									box, label, true, st::defaultBoxCheckbox));
+								choices->emplace_back(i.key(), check);
+							}
+							box->addButton(tr::lng_extera_import(), [=] {
+								auto selected = QJsonObject();
+								for (const auto &[key, check] : *choices) {
+									if (check->checked()) {
+										selected.insert(key, changes.value(key)
+											.toObject().value(u"after"_q));
+									}
+								}
+								const auto filtered = QJsonDocument(QJsonObject{
+									{ u"format"_q, u"oxDesktop-settings"_q },
+									{ u"version"_q, 1 },
+									{ u"settings"_q, selected },
+								}).toJson(QJsonDocument::Compact);
+								const auto saved = selected.isEmpty()
+									|| Config().importJson(filtered);
+								box->closeBox();
+								if (weak) weak->showToast(saved
+									? tr::lng_extera_imported(tr::now)
+									: tr::lng_extera_backup_write_failed(tr::now));
+							});
+							box->addButton(tr::lng_cancel(), [=] { box->closeBox(); });
 						}));
 					});
 			},
@@ -4695,6 +4746,7 @@ Type MessageSectionId(int index) {
 	case 15: return ExteraMessageView::Id();
 	case 16: return ExteraMessageActions::Id();
 	case 17: return ExteraMessageOther::Id();
+	default: break;
 	}
 	Unexpected("Message settings section");
 }

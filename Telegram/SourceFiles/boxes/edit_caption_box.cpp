@@ -34,6 +34,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "editor/editor_layer_widget.h"
 #include "editor/photo_editor.h"
 #include "editor/photo_editor_layer_widget.h"
+#include "editor/video_cover.h"
 #include "extera/extera_plugins.h"
 #include "history/view/controls/history_view_compose_ai_button.h"
 #include "history/history.h"
@@ -72,12 +73,10 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "styles/style_menu_icons.h"
 
 #include <QtCore/QMimeData>
-#include <atomic>
 
 namespace {
 
 constexpr auto kChangesDebounceTimeout = crl::time(1000);
-std::atomic<int64> CaptionId = 0;
 
 [[nodiscard]] Ui::PreparedList ListFromMimeData(
 		not_null<const QMimeData*> data,
@@ -281,12 +280,7 @@ EditCaptionBox::EditCaptionBox(
 	}, lifetime());
 }
 
-EditCaptionBox::~EditCaptionBox() {
-	if (_pluginCaptionId) {
-		Extera::Plugins::NotifyChatInput(_pluginCaptionId, u"captionDestroy"_q, u"before"_q);
-		Extera::Plugins::NotifyChatInput(_pluginCaptionId, u"captionDestroy"_q, u"after"_q);
-	}
-}
+EditCaptionBox::~EditCaptionBox() = default;
 
 void EditCaptionBox::StartMediaReplace(
 		not_null<Window::SessionController*> controller,
@@ -416,8 +410,6 @@ void EditCaptionBox::StartMediaEdit(
 }
 
 void EditCaptionBox::showFinished() {
-	Extera::Plugins::NotifyChatInput(_pluginCaptionId, u"captionResume"_q, u"before"_q);
-	Extera::Plugins::NotifyChatInput(_pluginCaptionId, u"captionResume"_q, u"after"_q);
 	if (const auto raw = _autocomplete.get()) {
 		InvokeQueued(raw, [=] {
 			raw->raise();
@@ -473,9 +465,6 @@ void EditCaptionBox::prepare() {
 	updateBoxSize();
 
 	setupField();
-	_pluginCaptionId = ++CaptionId;
-	Extera::Plugins::NotifyChatInput(_pluginCaptionId, u"captionCreate"_q, u"before"_q);
-	Extera::Plugins::NotifyChatInput(_pluginCaptionId, u"captionCreate"_q, u"after"_q);
 	setupEmojiPanel();
 	setInitialText();
 
@@ -707,24 +696,17 @@ void EditCaptionBox::setupFieldAutocomplete() {
 }
 
 void EditCaptionBox::setInitialText() {
-	const auto result = Extera::Plugins::NotifyChatInput(
-		_pluginCaptionId, u"captionSetFieldText"_q, u"before"_q, _initialText.text);
-	const auto text = result.value(u"text"_q);
-	if (!result.value(u"skip"_q).toBool()) {
-		_field->setTextWithTags(
-			(text.isString() && text.toString() != _initialText.text)
-				? TextWithTags{ text.toString() }
-				: _initialText,
-			Ui::InputField::HistoryAction::Clear);
-	}
-	Extera::Plugins::NotifyChatInput(_pluginCaptionId, u"captionSetFieldText"_q, u"after"_q);
+	_field->setTextWithTags(
+		_initialText,
+		Ui::InputField::HistoryAction::Clear);
 	auto cursor = _field->textCursor();
 	cursor.movePosition(QTextCursor::End);
 	_field->setTextCursor(cursor);
 
 	_checkChangedTimer.setCallback([=] {
-		if (_field->getTextWithAppliedMarkdown() == _initialText
-			&& _preparedList.files.empty()) {
+		if (_preparedList.files.empty()
+			&& _field->getTextWithAppliedMarkdown(_initialText.text)
+				== _initialText) {
 			setCloseByOutsideClick(true);
 		}
 	});
@@ -736,22 +718,21 @@ void EditCaptionBox::setInitialText() {
 }
 
 void EditCaptionBox::setupControls() {
-	auto hintLabelToggleOn = _previewRebuilds.events_starting_with(
-		{}
-	) | rpl::map([=] {
-		return _isPhoto
-			&& !_asFile
-			&& _controller->session().settings().photoEditorHintShown();
-	});
-
-	_controls->add(object_ptr<Ui::SlideWrap<Ui::FlatLabel>>(
-		this,
-		object_ptr<Ui::FlatLabel>(
+	const auto hint = _controls->add(
+		object_ptr<Ui::SlideWrap<Ui::FlatLabel>>(
 			this,
-			tr::lng_edit_photo_editor_hint(tr::now),
-			st::editMediaHintLabel),
-		st::editMediaLabelMargins)
-	)->toggleOn(std::move(hintLabelToggleOn), anim::type::instant);
+			object_ptr<Ui::FlatLabel>(this, st::editMediaHintLabel),
+			st::editMediaLabelMargins));
+	_previewRebuilds.events_starting_with({}) | rpl::on_next([=] {
+		const auto session = &_controller->session();
+		const auto text = _asFile
+			? QString()
+			: (_isPhoto && session->settings().photoEditorHintShown())
+			? tr::lng_edit_photo_editor_hint(tr::now)
+			: _videoEditorHint.text(session, _preparedList);
+		hint->entity()->setText(text);
+		hint->toggle(!text.isEmpty(), anim::type::instant);
+	}, hint->lifetime());
 
 	_controls->add(object_ptr<Ui::SlideWrap<Ui::Checkbox>>(
 		this,
@@ -853,9 +834,16 @@ void EditCaptionBox::showMenu(QPoint globalPos, bool forceTopRight) {
 				spoilered);
 		}
 		if (_isVideo && !_preparedList.files.empty()) {
-			_previewMenu->addAction(tr::lng_context_edit_cover(tr::now), [=] {
-				setupEditCoverHandler();
-			}, &st::menuIconEdit);
+			const auto edit = [=](Editor::CoverSource source) {
+				Editor::EditPreparedVideoCover(
+					this,
+					_controller->uiShow(),
+					source,
+					&_preparedList,
+					0,
+					[=] { rebuildPreview(); });
+			};
+			SendMenu::AddEditCoverAction(_previewMenu.get(), edit);
 			if (_preparedList.files.front().videoCover != nullptr) {
 				_previewMenu->addAction(
 					tr::lng_context_clear_cover(tr::now),
@@ -904,6 +892,7 @@ void EditCaptionBox::setupPhotoEditorEventHandler() {
 		}
 		if (!_preparedList.files.empty()
 			&& _preparedList.files.front().canEditVideo()) {
+			_videoEditorHint.opened(&controller->session());
 			Editor::OpenWithPreparedVideoFile(
 				this,
 				controller->uiShow(),
@@ -950,81 +939,6 @@ void EditCaptionBox::setupPhotoEditorEventHandler() {
 				});
 		}
 	}, lifetime());
-}
-
-void EditCaptionBox::setupEditCoverHandler() {
-	if (_preparedList.files.empty()) {
-		return;
-	}
-	const auto &file = _preparedList.files.front();
-	if (!file.isVideoFile()) {
-		return;
-	}
-	const auto show = _controller->uiShow();
-	const auto replace = [=](Ui::PreparedList list) {
-		if (list.files.empty()) {
-			return;
-		}
-		auto &entry = _preparedList.files.front();
-		const auto video = entry.information
-			? std::get_if<Ui::PreparedFileInformation::Video>(
-				&entry.information->media)
-			: nullptr;
-		if (!video) {
-			return;
-		}
-		auto old = std::shared_ptr<Ui::PreparedFile>(
-			std::move(entry.videoCover));
-		entry.videoCover = std::make_unique<Ui::PreparedFile>(
-			std::move(list.files.front()));
-		Editor::OpenWithPreparedFile(
-			this,
-			show,
-			entry.videoCover.get(),
-			st::sendMediaPreviewSize,
-			crl::guard(this, [=](bool ok) {
-				if (!ok) {
-					_preparedList.files.front().videoCover = old
-						? std::make_unique<Ui::PreparedFile>(
-							std::move(*old))
-						: nullptr;
-				}
-				rebuildPreview();
-			}),
-			PhotoSideLimit(true),
-			video->thumbnail.size());
-	};
-	const auto checkResult = [=](const Ui::PreparedList &list) {
-		if (list.files.empty()) {
-			return true;
-		}
-		if (list.files.front().type != Ui::PreparedFile::Type::Photo) {
-			show->showToast(tr::lng_choose_cover_bad(tr::now));
-			return false;
-		}
-		return true;
-	};
-	const auto callback = [=](FileDialog::OpenResult &&result) {
-		const auto premium = show->session().premium();
-		const auto showError = [=](tr::phrase<> t) {
-			show->showToast(t(tr::now));
-		};
-		auto list = Storage::PreparedFileFromFilesDialog(
-			std::move(result),
-			checkResult,
-			showError,
-			st::sendMediaPreviewSize,
-			premium);
-		if (list) {
-			replace(std::move(*list));
-		}
-	};
-
-	FileDialog::GetOpenPath(
-		this,
-		tr::lng_choose_cover(tr::now),
-		FileDialog::ImagesFilter(),
-		crl::guard(this, callback));
 }
 
 void EditCaptionBox::setupClearCoverHandler() {
@@ -1299,12 +1213,7 @@ void EditCaptionBox::resizeEvent(QResizeEvent *e) {
 }
 
 void EditCaptionBox::setInnerFocus() {
-	const auto result = Extera::Plugins::NotifyChatInput(
-		_pluginCaptionId, u"captionOpenKeyboard"_q, u"before"_q);
-	if (!result.value(u"skip"_q).toBool()) {
-		_field->setFocusFast();
-	}
-	Extera::Plugins::NotifyChatInput(_pluginCaptionId, u"captionOpenKeyboard"_q, u"after"_q);
+	_field->setFocusFast();
 }
 
 bool EditCaptionBox::validateLength(const QString &text) const {
@@ -1339,7 +1248,8 @@ void EditCaptionBox::save(int starsApproved) {
 		return;
 	}
 
-	const auto textWithTags = _field->getTextWithAppliedMarkdown();
+	auto textWithTags = _field->getTextWithAppliedMarkdown(
+		item->originalText().text);
 	if (!validateLength(textWithTags.text)) {
 		return;
 	}
@@ -1391,7 +1301,7 @@ void EditCaptionBox::save(int starsApproved) {
 		_controller->session().api().editMedia(
 			std::move(_preparedList),
 			(compressed ? SendMediaType::Photo : SendMediaType::File),
-			_field->getTextWithAppliedMarkdown(),
+			std::move(textWithTags),
 			action);
 		closeAfterSave();
 		return;

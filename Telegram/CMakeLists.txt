@@ -169,8 +169,18 @@ if (WIN32)
     target_link_libraries(Telegram PRIVATE Dnsapi)
 endif()
 
-if (NOT DESKTOP_APP_DISABLE_SWIFT6)
-    telegram_add_apple_swift_runtime(Telegram)
+if (build_macstore)
+    include(cmake/telegram_apple_swift_runtime.cmake)
+    if (NOT DESKTOP_APP_DISABLE_SWIFT6)
+        telegram_add_apple_swift_runtime(Telegram)
+    endif()
+    nice_target_sources(Telegram ${src_loc} PRIVATE
+        platform/mac/translate_provider_mac.mm
+    )
+elseif (APPLE)
+    nice_target_sources(Telegram ${src_loc} PRIVATE
+        platform/mac/translate_provider_standalone_mac.mm
+    )
 endif()
 
 target_precompile_headers(Telegram PRIVATE $<$<COMPILE_LANGUAGE:CXX,OBJCXX>:${src_loc}/stdafx.h>)
