@@ -1280,6 +1280,7 @@ void ShowAppIconDateEditor(
 			ShowAppIconScheduleBox(controller);
 		};
 		const auto save = [=] {
+			auto edited = value;
 			const auto parts = date->getLastText().trimmed().split('.');
 			if (parts.size() != 2 || !parts[0].toInt() || !parts[1].toInt()
 				|| !QDate(2000, parts[1].toInt(), parts[0].toInt()).isValid()
@@ -1287,20 +1288,20 @@ void ShowAppIconDateEditor(
 				date->showError();
 				return;
 			}
-			value.insert(u"name"_q, name->getLastText().trimmed());
-			value.insert(u"day"_q, parts[0].toInt());
-			value.insert(u"month"_q, parts[1].toInt());
-			value.insert(u"icon"_q, *icon);
-			value.insert(u"enabled"_q, true);
+			edited.insert(u"name"_q, name->getLastText().trimmed());
+			edited.insert(u"day"_q, parts[0].toInt());
+			edited.insert(u"month"_q, parts[1].toInt());
+			edited.insert(u"icon"_q, *icon);
+			edited.insert(u"enabled"_q, true);
 			auto dates = AppIconScheduleDates();
 			if (index >= 0 && index < dates.size()) {
-				dates.replace(index, value);
+				dates.replace(index, edited);
 			} else {
 				if (dates.size() >= 128) {
 					controller->showToast(tr::lng_oxd_app_icon_schedule_limit(tr::now));
 					return;
 				}
-				dates.push_back(value);
+				dates.push_back(edited);
 			}
 			SaveAppIconScheduleDates(dates);
 			box->closeBox();
@@ -1308,7 +1309,7 @@ void ShowAppIconDateEditor(
 		};
 		box->addButton(tr::lng_settings_save(), save);
 		if (index >= 0) {
-			box->addButton(tr::lng_settings_delete(), [=] {
+			box->addButton(tr::lng_box_delete(), [=] {
 				auto dates = AppIconScheduleDates();
 				if (index < dates.size()) {
 					dates.removeAt(index);
@@ -1371,7 +1372,8 @@ void ShowAppIconScheduleBox(not_null<Window::SessionController*> controller) {
 			const auto row = box->addRow(object_ptr<Ui::SettingsButton>(
 				box, rpl::single(text), st::defaultSettingsButton));
 			row->setClickedCallback([=] {
-				ShowAppIconDateEditor(controller, value, i, box);
+				ShowAppIconDateEditor(
+					controller, value, i, QPointer<Ui::GenericBox>(box.get()));
 			});
 		}
 		const auto add = box->addRow(object_ptr<Ui::SettingsButton>(
@@ -1379,7 +1381,9 @@ void ShowAppIconScheduleBox(not_null<Window::SessionController*> controller) {
 			tr::lng_oxd_app_icon_schedule_add_date(),
 			st::defaultSettingsButton));
 		add->setClickedCallback([=] {
-			ShowAppIconDateEditor(controller, QJsonObject(), -1, box);
+			ShowAppIconDateEditor(
+				controller, QJsonObject(), -1,
+				QPointer<Ui::GenericBox>(box.get()));
 		});
 		box->addButton(tr::lng_close(), [=] { box->closeBox(); });
 	}));
@@ -4971,17 +4975,17 @@ void BuildPrivacy(SectionBuilder &builder) {
 			builder.addSectionButton({
 				.title = tr::lng_extera_streamer_mode(),
 				.targetSection = PrivacySectionId(22),
-				.icon = { &st::menuIconPrivacy },
+				.icon = { &st::menuIconLock },
 			});
 			builder.addSectionButton({
 				.title = tr::lng_oxd_ghost_mode(),
 				.targetSection = PrivacySectionId(23),
-				.icon = { &st::menuIconEyeOff },
+				.icon = { &st::menuIconUserHide },
 			});
 			builder.addSectionButton({
 				.title = tr::lng_extera_profile(),
 				.targetSection = PrivacySectionId(24),
-				.icon = { &st::menuIconUser },
+				.icon = { &st::menuIconUserShow },
 			});
 			builder.addSectionButton({
 				.title = tr::lng_extera_archive(),
@@ -5099,7 +5103,7 @@ public:
 			if (_profilePreview) {
 				update();
 			}
-		}, lifetime());
+		}, this->lifetime());
 	}
 
 	[[nodiscard]] bool prepare(
@@ -5120,7 +5124,7 @@ public:
 		}
 		_title->setText(result.title);
 		_description->setText(result.description.isEmpty()
-			? tr::lng_oxd_settings_preview_generic_about()
+			? tr::lng_oxd_settings_preview_generic_about(tr::now)
 			: result.description);
 		_description->setVisible(true);
 		for (auto widget = result.widget;
@@ -5424,19 +5428,19 @@ Type PrivacySectionId(int index) {
 		.id = ExteraPrivacyStreamer::Id(),
 		.parentId = ExteraPrivacy::Id(),
 		.title = &tr::lng_extera_streamer_mode,
-		.icon = &st::menuIconPrivacy,
+		.icon = &st::menuIconLock,
 	}, BuildPrivacyStreamer);
 	static const auto kPrivacyGhostMeta = BuildHelper({
 		.id = ExteraPrivacyGhost::Id(),
 		.parentId = ExteraPrivacy::Id(),
 		.title = &tr::lng_oxd_ghost_mode,
-		.icon = &st::menuIconEyeOff,
+		.icon = &st::menuIconUserHide,
 	}, BuildPrivacyGhost);
 	static const auto kPrivacyProfileMeta = BuildHelper({
 		.id = ExteraPrivacyProfile::Id(),
 		.parentId = ExteraPrivacy::Id(),
 		.title = &tr::lng_extera_profile,
-		.icon = &st::menuIconUser,
+		.icon = &st::menuIconUserShow,
 	}, BuildPrivacyProfile);
 	static const auto kPrivacyArchiveMeta = BuildHelper({
 		.id = ExteraPrivacyArchive::Id(),
@@ -5586,7 +5590,7 @@ ExteraSection<Index>::ExteraSection(
 		if (_settingsPreview) {
 			_settingsPreview->toggleAnimated(false);
 		}
-	}, lifetime());
+	}, this->lifetime());
 	const auto install = [&](QWidget *root) {
 		if (root->objectName().startsWith(u"extera/"_q)) {
 			root->installEventFilter(this);
@@ -5652,10 +5656,10 @@ void ExteraSection<Index>::showSettingsPreview(
 	if (!id.startsWith(u"extera/"_q)) {
 		return;
 	}
-	const auto source = controller()->widget()->sessionContent();
+	const auto source = this->controller()->widget()->sessionContent();
 	if (!_settingsPreviewContent->prepare(
 			&Meta(Index),
-			controller(),
+			this->controller(),
 			id,
 			source)) {
 		_settingsPreview->toggleAnimated(false);
@@ -5672,8 +5676,8 @@ void ExteraSection<Index>::showSettingsPreview(
 			[=](QSize size) {
 				const auto local = this->mapFromGlobal(globalPosition);
 				return QPoint(
-					std::clamp(local.x() + 18, 8, std::max(8, width() - size.width() - 8)),
-					std::clamp(local.y() + 18, 8, std::max(8, height() - size.height() - 8)));
+					std::clamp(local.x() + 18, 8, std::max(8, this->width() - size.width() - 8)),
+					std::clamp(local.y() + 18, 8, std::max(8, this->height() - size.height() - 8)));
 			});
 	} else {
 		_settingsPreview->pointAt(anchor, RectPart::Right | RectPart::Top);

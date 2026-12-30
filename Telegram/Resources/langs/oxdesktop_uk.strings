@@ -1,158 +1,156 @@
-"lng_extera_plugins_compact" = "Компактний вигляд";
-"lng_extera_plugins_compact_about" = "Приховує описи плагінів у списку, залишаючи їхні назви та інші відомості.";
-"lng_extera_plugins_unknown" = "Невідомі джерела";
-"lng_extera_plugins_safe" = "Безпечний режим";
-"lng_extera_backup" = "Резервна копія";
-"lng_extera_export" = "Експорт налаштувань";
-"lng_extera_import" = "Імпорт налаштувань";
-"lng_extera_reset" = "Скинути налаштування";
-"lng_extera_reset_sure" = "Усі налаштування oxDesktop повернуться до початкових значень.";
-"lng_extera_exported" = "Налаштування експортовано.";
-"lng_extera_imported" = "Налаштування імпортовано.";
-"lng_extera_import_failed" = "Файл не містить коректних налаштувань oxDesktop.";
-"lng_extera_backup_about" = "Переносяться налаштування вигляду, чатів і відтворення. Облікові записи, ключі API, налаштування проксі та плагінів залишаються на пристрої.";
-"lng_extera_import_confirm" = "Застосувати налаштування з файлу? Відповідні параметри буде замінено. Для деяких змін потрібно перезапустити oxDesktop.";
-"lng_extera_backup_write_failed" = "Не вдалося зберегти налаштування. Перевірте права на запис і вільне місце.";
-"lng_oxd_bot_block_delete" = "Заблокувати й видалити чат";
-"lng_oxd_plugin_show_file" = "Показати розташування файлу";
-"lng_oxd_plugin_danger_title" = "Небезпечний плагін";
-"lng_oxd_plugin_danger_text" = "Код цього плагіна зашифровано або заплутано, тому перевірити його вміст неможливо. Такий плагін небезпечний, його встановлення заблоковано. Зверніться до розробника плагіна або oxDesktop.";
-"lng_oxd_force_anyway" = "Усе одно встановити";
-"lng_oxd_force_anyway_wait" = "Усе одно встановити ({seconds})";
-"lng_oxd_force_confirm_title" = "Встановити на власний ризик?";
-"lng_oxd_force_danger_text" = "Код цього плагіна зашифровано або заплутано, тому oxDesktop не може перевірити, що він робить. Встановлюйте його на власний ризик: він отримає доступ до вашого облікового запису й пристрою та може викрасти дані або сесію. Натискайте «ВСТАНОВИТИ», лише якщо довіряєте автору й розумієте наслідки.";
-"lng_oxd_force_unknown_text" = "Цей плагін не знайдено в довірених джерелах, тому oxDesktop не може підтвердити його справжність. Встановлюйте його на власний ризик: він отримає доступ до вашого облікового запису й пристрою та може викрасти дані або сесію. Натискайте «ВСТАНОВИТИ», лише якщо довіряєте автору й розумієте наслідки.";
-"lng_oxd_force_install" = "ВСТАНОВИТИ";
-"lng_oxd_force_install_wait" = "ВСТАНОВИТИ ({seconds})";
-"lng_oxd_force_cancel" = "Передумати";
-"lng_oxd_plugin_unknown_blocked" = "Цей плагін не знайдено в довірених джерелах. Встановлення плагінів із невідомих джерел вимкнено в налаштуваннях плагінів.";
-"lng_oxd_safe_mode_blocked" = "Плагіни не можна ввімкнути, поки ввімкнено безпечний режим.";
-"lng_oxd_plugin_safe_install_info" = "Плагін встановиться, але залишиться вимкненим, доки ввімкнено безпечний режим.";
-"lng_oxd_plugin_os_isolation_unavailable" = "Плагіни виконуються всередині процесу клієнта. Обмеження Python не є системною межею безпеки; ізоляція в окремому процесі поки недоступна.";
-"lng_oxd_badge_status_label" = "Статус";
-"lng_oxd_badge_status_api_error" = "Помилка запиту API";
-"lng_oxd_badge_status_active" = "Активний";
-"lng_oxd_badge_status_team" = "Команда oxDesktop активна";
-"lng_oxd_badge_status_inactive" = "Неактивний";
-"lng_oxd_badge_now_playing" = "Зараз відтворюється";
-"lng_oxd_ws_proxy" = "Built-in bypass (TgWsProxy v1.11.4)";
-"lng_oxd_ocr_extract" = "Розпізнати текст";
-"lng_oxd_auto_update_download" = "Завантажити, потім запитати";
-"lng_oxd_quote_deleted_author" = "Додавати ім’я автора";
-"lng_oxd_quote_deleted_author_about" = "Додає ім’я відправника перед локально збереженим текстом видаленого повідомлення.";
-"lng_oxd_quote_deleted_text" = "Цитувати видалений текст";
-"lng_oxd_quote_deleted_text_about" = "Додає до 128 символів локально збереженого тексту як цитату у відповіді на видалене повідомлення. Вимкніть, щоб надіслати без цитати.";
-"lng_oxd_quote_deleted_quoted" = "Текст видаленого повідомлення додано як цитату; посилання на оригінал не надіслано.";
 
-"lng_oxd_md3_chats" = "Інтерфейс чатів";
-"lng_oxd_md3_glow" = "Світіння та напівпрозорість";
-"lng_oxd_md3_glow_blur_percent" = "Сила розмиття скла";
-"lng_ox_md3_chats" = "Інтерфейс чатів";
-"lng_ox_md3_glow" = "Світіння та напівпрозорість";
-"lng_oxd_ocr_title" = "Розпізнавання тексту";
-"lng_oxd_ocr_recognizing_local" = "Розпізнавання...";
-"lng_oxd_ocr_recognizing" = "Розпізнавання тексту...";
-"lng_oxd_ocr_mode_cyrillic" = "Кирилиця + EN";
-"lng_oxd_ocr_mode_latin" = "Латиниця (ES / DE / FR)";
-"lng_oxd_ocr_ready_local" = "Готово (офлайн)";
-"lng_oxd_ocr_ready" = "Готово";
-"lng_oxd_ocr_empty" = "Текст на зображенні не знайдено";
-"lng_oxd_ocr_error_prefix" = "Помилка: ";
-"lng_oxd_ocr_no_text_translate" = "Немає тексту для перекладу";
-"lng_oxd_ocr_no_text_copy" = "Немає тексту для копіювання";
-"lng_oxd_ocr_text_copied" = "Текст скопійовано";
-"lng_oxd_ocr_translation_copied" = "Переклад скопійовано";
-"lng_oxd_ocr_translate" = "Перекласти";
-"lng_oxd_ocr_copy" = "Копіювати";
-"lng_oxd_ocr_copy_translation" = "Копіювати переклад";
-"lng_oxd_ocr_close" = "Закрити";
-"lng_oxd_ocr_translation_header" = "Переклад";
-"lng_oxd_ocr_translating" = "Виконується переклад...";
-"lng_oxd_ocr_translation_error" = "Помилка перекладу";
-"lng_oxd_ocr_placeholder" = "Розпізнаний текст...";
-"lng_oxd_ocr_no_image_error" = "Зображення відсутнє.";
-"lng_oxd_ocr_invalid_image_error" = "Не вдалося підготувати зображення.";
-"lng_oxd_ocr_bad_translator_reply" = "Некоректна відповідь перекладача";
-"lng_oxd_ocr_translate_failed" = "Не вдалося перекласти текст";
-"lng_oxd_ws_proxy_auto" = "Автоматично вмикати обхід";
-"lng_oxd_ws_proxy_auto_about" = "Вмикати вбудований обхід, якщо пряме з’єднання не встановлено протягом вибраного часу очікування.";
-"lng_oxd_plugins_sort" = "Сортування плагінів";
-"lng_oxd_plugins_sort_pinned" = "Спочатку закріплені";
-"lng_oxd_plugins_sort_name" = "За назвою (А–Я)";
-"lng_oxd_plugins_sort_enabled" = "Спочатку ввімкнені";
-"lng_oxd_plugin_unsupported_title" = "Деякі API плагінів не підтримуються";
-"lng_oxd_plugin_unsupported" = "Ці виклики API не реалізовані в настільній версії oxDesktop:";
-"lng_oxd_plugin_preflight_title" = "Можливо недоступні API";
-"lng_oxd_plugin_preflight" = "У вихідному коді знайдено API без реалізації для комп’ютера. Деякі можуть використовуватися лише в необов’язкових функціях:";
-"lng_oxd_plugin_isolated" = "Ізольований: немає доступу до акаунта й файлів";
-"lng_oxd_plugin_isolated_about" = "Плагін працює в окремому процесі-пісочниці (AppContainer у Windows, простори імен у Linux). Він не може читати ваші чати, файли й сесію та не має доступу до мережі. Він отримує лише те, що передає oxDesktop: повідомлення, які перехоплює, свої налаштування, сповіщення та надсилання тексту в чати, які йому показали (не більше 20 повідомлень на хвилину).";
-"lng_oxd_plugin_not_isolated" = "Працює без ізоляції";
-"lng_oxd_plugin_not_isolated_about" = "Плагіну потрібні API, яких пісочниця не може надати, тому він працює всередині oxDesktop з тими ж правами, що й клієнт: може читати ваші чати, файли й сесію. Залишайте його, лише якщо довіряєте автору.
-Чому він не ізольований:";
-"lng_oxd_plugins_auto_isolation" = "Ізолювати сумісні плагіни";
-"lng_oxd_plugins_auto_isolation_about" = "Після ввімкнення oxDesktop намагається запускати сумісні плагіни в системній пісочниці. Поки перевірки безпеки платформи не пройдені, такі плагіни не запускаються замість переходу до роботи всередині клієнта. Несумісні плагіни залишаються без ізоляції. Зміна діє після перезапуску плагіна або клієнта.";
-"lng_oxd_plugin_request_button" = "Запросити підтримку";
-"lng_oxd_plugin_request_sent" = "Запит надіслано до @oxsup_bot.";
-"lng_oxd_plugin_request_failed" = "Не вдалося надіслати запит до @oxsup_bot.";
-"lng_oxd_plugin_dependencies" = "Буде встановлено під час увімкнення плагіна:";
-"lng_oxd_plugin_critical_threat" = "У цьому плагіні виявлено критичну загрозу безпеці. Його заблоковано. Перевірте вихідний код і звіт безпеки, перш ніж увімкнути його.";
-"lng_oxd_icon_packs" = "Набори іконок";
-"lng_oxd_icon_packs_import" = "Імпорт .icons-файлу";
-"lng_oxd_icon_packs_manage" = "Керування встановленими наборами";
-"lng_oxd_icon_packs_empty" = "Набори іконок не встановлено.";
-"lng_oxd_icon_packs_install_confirm" = "Встановити «{name}» від {author} (версія {version}) і активувати набір?";
-"lng_oxd_icon_packs_install_failed" = "Не вдалося встановити набір іконок: {error}";
-"lng_oxd_icon_packs_remove" = "Видалити {name}";
-"lng_oxd_icon_packs_remove_confirm" = "Видалити набір іконок «{name}»?";
-"lng_oxd_icon_packs_coverage" = "Набори застосовуються до вкладок і значків папок, панелі введення, шапок і профілів, дій у переглядачі медіа та деяких пунктів меню чату. Багато інших значків клієнта ще не замінюються.";
-"lng_extera_material" = "Material Design 3";
-"lng_extera_md3_containers" = "Контейнери налаштувань";
-"lng_extera_md3_surfaces" = "Поверхні MD3";
-"lng_extera_monet" = "Кольори Material You";
-"lng_extera_monet_theme_accent" = "Акцент поточної теми";
-"lng_extera_md3_settings_catalog" = "Налаштування й каталог";
-"lng_extera_md3_chat_list" = "Список чатів і пошук";
-"lng_extera_md3_profile_gifts" = "Профілі й подарунки";
-"lng_extera_md3_menus_media" = "Меню й медіа";
-"lng_extera_md3_switches" = "Стиль перемикачів";
-"lng_extera_md3_sliders" = "Стиль повзунків";
-"lng_oxd_md3_glass_headers" = "Заголовки";
-"lng_oxd_md3_glass_media" = "Елементи медіа";
-"lng_oxd_md3_glass_player" = "Керування плеєром";
-"lng_oxd_md3_glass_profiles" = "Картки профілів";
-"lng_oxd_md3_motion" = "Плавні переходи";
-"lng_oxd_monet_choose_image" = "Вибрати зображення для Material You";
-"lng_oxd_monet_image" = "Зображення";
-"lng_oxd_monet_image_error" = "Не вдалося вибрати колір із зображення";
-"lng_oxd_monet_system" = "Система";
-"lng_oxd_monet_theme" = "Тема";
-"lng_oxd_auto_update_install" = "Завантажити й установити";
-"lng_oxd_auto_update_off" = "Вимкнено";
-"lng_oxd_auto_update_confirm" = "Запитувати перед завантаженням";
-"lng_oxd_md3_glass_surfaces" = "Області скла";
-"lng_oxd_update_latest_release" = "Останній випуск {version}";
-"lng_oxd_sdk_update_available" = "Доступна версія {version}.";
-"lng_oxd_sdk_update_ready" = "Версію {version} встановлено. Перезапустіть oxDesktop для її активації.";
-"lng_oxd_sdk_update_incompatible" = "Для версії {version} потрібен новіший oxDesktop.";
-"lng_oxd_sdk_update_downloading" = "Завантаження й установлення SDK...";
-"lng_oxd_badge_mine" = "Мій бейдж";
-"lng_oxd_companion_mine" = "Мій улюбленець";
-"lng_oxd_app_icon_ocean" = "Океан";
-"lng_oxd_app_icon_forest" = "Ліс";
-"lng_oxd_app_icon_violet" = "Фіолетовий";
-"lng_oxd_app_icon_sunset" = "Захід";
-"lng_oxd_app_icon_rose" = "Троянда";
-"lng_oxd_app_icon_custom" = "Власний колір";
-"lng_oxd_app_icon_radius" = "Радіус кутів квадрата";
-"lng_oxd_project_information" = "Про проєкт";
-"lng_oxd_project_information_about" = "oxDesktop — неофіційний відкритий клієнт Telegram із налаштуванням тем, плагінами, перекладом, розпізнаванням тексту й інструментами підключення.";
-"lng_oxd_about_api" = "Працює на основі {api_link}.";
-"lng_oxd_about_license" = "Ліцензія {gpl_link} версії 3.";
-"lng_oxd_about_links" = "Сайт: {site_link}
-Новини: {channel_link}, чат: {chat_link}";
-"lng_oxd_rounded_menu_panels" = "Заокруглені панелі меню";
-"lng_oxd_edit_history" = "Історія змін";
-"lng_oxd_edit_history_current" = "Поточна версія";
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 /* oxDesktop Custom Strings */
 
 "lng_extera_title" = "Налаштування oxDesktop";
@@ -1076,10 +1074,8 @@
 "lng_oxd_companion_small" = "Малий";
 "lng_oxd_companion_medium" = "Середній";
 "lng_oxd_companion_large" = "Великий";
-"lng_about_text1" = "Неофіційний клієнт Telegram на основі {api_link}
-з додатковими функціями для комп’ютера.";
-"lng_about_text2" = "Це ПЗ поширюється за ліцензією {gpl_link} версії 3.
-Вихідний код доступний на {github_link}.";
+
+
 
 "lng_about_text1" = "Неофіційний клієнт Telegram на основі {api_link}\nз додатковими функціями для комп’ютера.";
 "lng_oxd_about_api" = "Працює на основі {api_link}.";

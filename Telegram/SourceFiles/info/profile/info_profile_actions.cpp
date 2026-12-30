@@ -1794,7 +1794,7 @@ BlockPart DetailsFiller::makeInfo() {
 		};
 		updatePhoneRow(Extera::Bool(u"profile_show_phone"_q, true));
 		Extera::Config::Instance().boolChanges(u"profile_show_phone"_q)
-			| rpl::on_next(updatePhoneRow, phoneRow->lifetime());
+			| rpl::on_next(updatePhoneRow, phoneLine.wrap->lifetime());
 		{
 			const auto phoneLabel = phoneLine.text;
 			const auto hook = [=](Ui::FlatLabel::ContextMenuRequest request) {
@@ -1849,7 +1849,7 @@ BlockPart DetailsFiller::makeInfo() {
 		};
 		updateUsernameRow(Extera::Bool(u"profile_show_username"_q, true));
 		Extera::Config::Instance().boolChanges(u"profile_show_username"_q)
-			| rpl::on_next(updateUsernameRow, usernameRow->lifetime());
+			| rpl::on_next(updateUsernameRow, usernameLine.wrap->lifetime());
 		const auto callback = UsernamesLinkCallback(
 			_peer,
 			controller,
@@ -2092,7 +2092,7 @@ BlockPart DetailsFiller::makePersonalChannel(not_null<UserData*> user) {
 
 	result->toggleOn(rpl::combine(
 		PersonalChannelValue(user),
-		Extera::Config::Instance().boolValue(
+		Extera::Config::Instance().boolChanges(
 			u"profile_show_personal_channel"_q)
 	) | rpl::map([](ChannelData *channel, bool shown) {
 		return shown && channel;

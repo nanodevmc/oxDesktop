@@ -109,7 +109,7 @@ void ThanosEffect::ensureSurface() {
 			.renderer = std::move(renderer),
 			.backend = GL::Backend::QRhi,
 		});
-	_devicePixelRatio = _surface->dprValue();
+	_devicePixelRatio = _surface->rpWidget()->devicePixelRatioF();
 
 	if (const auto w = surfaceWidget()) {
 		w->setAttribute(Qt::WA_TransparentForMouseEvents);

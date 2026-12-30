@@ -7,6 +7,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "core/application.h"
 #include "platform/platform_integration.h"
+#include "platform/platform_specific.h"
 #include "window/window_controller.h"
 #include "window/main_window.h"
 #include "api/api_common.h"
