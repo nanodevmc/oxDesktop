@@ -1148,6 +1148,7 @@ ChatPreview MakeChatPreview(
 		not_null<Dialogs::Entry*> entry) {
 	const auto thread = entry->asThread();
 	if (!thread) {
+		LOG(("Chat preview unavailable: dialog entry has no thread."));
 		return {};
 	}
 
