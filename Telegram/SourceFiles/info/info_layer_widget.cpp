@@ -8,6 +8,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "info/info_layer_widget.h"
 
 #include "core/application.h"
+#include "oxdesk/oxdesk_config.h"
 #include "info/info_content_widget.h"
 #include "info/info_controller.h"
 #include "info/info_memento.h"
@@ -85,6 +86,10 @@ void LayerWidget::floatPlayerDoubleClickEvent(
 
 void LayerWidget::setupHeightConsumers() {
 	Expects(_contentWrap != nullptr);
+	Extera::Config::Instance().intChanges(u"settings_preview_mode"_q
+	) | rpl::skip(1) | rpl::on_next([=](int) {
+		parentResized();
+	}, lifetime());
 
 	_contentWrap->scrollTillBottomChanges(
 	) | rpl::filter([this] {
@@ -203,11 +208,21 @@ void LayerWidget::parentResized() {
 		const auto settings = _contentWrap->controller()->section().type()
 			== Section::Type::Settings;
 		const auto desired = settings
-			? st::infoSettingsDesiredWidth
+			? (st::infoSettingsDesiredWidth
+				+ (Extera::Config::Instance().intValue(
+					u"settings_preview_mode"_q) == 2
+					? st::infoSettingsPreviewWidth : 0))
 			: st::infoDesiredWidth;
-		resizeToWidth(std::min(
+		const auto targetWidth = std::min(
 			parentSize.width() - 2 * st::infoMinimalLayerMargin,
-			desired));
+			desired);
+		if (settings && width() && width() != targetWidth) {
+			_widthAnimation.start([=] {
+				resizeToWidth(_widthAnimation.value(targetWidth));
+			}, width(), targetWidth, st::slideDuration);
+		} else {
+			resizeToWidth(targetWidth);
+		}
 	}
 }
 

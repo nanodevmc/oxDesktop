@@ -12,6 +12,7 @@
 #include <QtCore/QPointer>
 #include <QtCore/QRegularExpression>
 #include <QtCore/QTimer>
+#include <QtCore/QPropertyAnimation>
 #include <QtGui/QFontDatabase>
 #include <QtGui/QFontMetrics>
 
@@ -68,6 +69,7 @@
 #include <QtGui/QClipboard>
 #include <QtGui/QGuiApplication>
 #include <QtGui/QPixmap>
+#include <QtWidgets/QGraphicsOpacityEffect>
 #include <QtSvg/QSvgRenderer>
 #include "ui/widgets/fields/input_field.h"
 #include "ui/wrap/vertical_layout_reorder.h"
@@ -5102,6 +5104,7 @@ public:
 			not_null<Window::SessionController*> controller,
 			const QString &id) {
 		_control->clear();
+		_control->show();
 		const auto result = helper->buildPreview(
 			_control,
 			controller,
@@ -5118,20 +5121,12 @@ public:
 				result.title)
 			: result.description);
 		_description->setVisible(true);
-		for (auto widget = result.widget;
-				widget && widget != _control.get();
-				widget = widget->parentWidget()) {
-			if (const auto parent = widget->parentWidget()) {
-				for (const auto child : parent->children()) {
-					if (const auto other = qobject_cast<QWidget*>(child);
-						other && other != widget) {
-						other->hide();
-					}
-				}
-			}
-		}
-		resizeToWidth(320);
-		Ui::SendPendingMoveResizeEvents(this);
+		_control->resizeToWidth(st::infoSettingsDesiredWidth);
+		Ui::SendPendingMoveResizeEvents(_control);
+		_snapshot = result.widget->grab();
+		_control->clear();
+		_control->hide();
+		resizeToWidth(st::infoSettingsDesiredWidth);
 		update();
 		return true;
 	}
@@ -5143,12 +5138,11 @@ protected:
 		const auto inner = std::max(1, width - 2 * kInset);
 		_title->resizeToWidth(inner);
 		_title->moveToLeft(kInset, kInset);
-		_control->resizeToWidth(inner);
-		_control->moveToLeft(kInset, _title->y() + _title->height() + kGap);
+		const auto previewTop = _title->y() + _title->height() + kGap;
 		_description->resizeToWidth(inner);
 		_description->moveToLeft(
 			kInset,
-			_control->y() + _control->height() + kGap);
+			previewTop + _snapshot.height() + kGap);
 		return _description->y() + _description->height() + kInset;
 	}
 
@@ -5158,12 +5152,14 @@ protected:
 		p.setPen(Qt::NoPen);
 		p.setBrush(st::boxBg);
 		p.drawRoundedRect(rect(), st::exteraCardRadius, st::exteraCardRadius);
+		p.drawPixmap(12, _title->y() + _title->height() + 8, _snapshot);
 	}
 
 private:
 	object_ptr<Ui::FlatLabel> _title;
 	object_ptr<Ui::FlatLabel> _description;
 	object_ptr<Ui::VerticalLayout> _control;
+	QPixmap _snapshot;
 
 };
 
@@ -5181,8 +5177,12 @@ protected:
 
 private:
 	bool showSettingsPreview(QWidget *row, QPoint globalPosition);
+	void showInitialSettingsPreview();
 	void refreshSettingsPreview();
+	int resizeGetHeight(int width) override;
 
+	QPointer<Ui::VerticalLayout> _content;
+	QPointer<SettingsPreviewContent> _sidePreview;
 	QPointer<Ui::ImportantTooltip> _settingsPreview;
 	QPointer<SettingsPreviewContent> _settingsPreviewContent;
 	QPointer<QWidget> _previewHover;
@@ -5495,8 +5495,13 @@ ExteraSection<Index>::ExteraSection(
 	not_null<Window::SessionController*> controller)
 : Section<ExteraSection<Index>>(parent, controller) {
 	const auto content = Ui::CreateChild<Ui::VerticalLayout>(this);
+	_content = content;
 	this->build(content, Meta(Index).build);
-	Ui::ResizeFitChild(this, content);
+	_sidePreview = Ui::CreateChild<SettingsPreviewContent>(this);
+	_sidePreview->hide();
+	content->heightValue() | rpl::on_next([=](int) {
+		resizeToWidth(width());
+	}, this->lifetime());
 	auto previewContent = object_ptr<SettingsPreviewContent>(this);
 	_settingsPreviewContent = previewContent.data();
 	_settingsPreview = Ui::CreateChild<Ui::ImportantTooltip>(
@@ -5510,6 +5515,8 @@ ExteraSection<Index>::ExteraSection(
 	QObject::connect(&_previewShowTimer, &QTimer::timeout, this, [=] {
 		if (const auto row = _previewHover.data()) {
 			showSettingsPreview(row, QCursor::pos());
+		} else if (Config().intValue(u"settings_preview_mode"_q) == 2) {
+			showInitialSettingsPreview();
 		}
 	});
 	QObject::connect(&_previewHideTimer, &QTimer::timeout, this, [=] {
@@ -5521,7 +5528,8 @@ ExteraSection<Index>::ExteraSection(
 		refreshSettingsPreview();
 	});
 	Config().changes() | rpl::filter([=](const QString &) {
-		return _settingsPreview && !_settingsPreview->isHidden();
+		return (_settingsPreview && !_settingsPreview->isHidden())
+			|| (_sidePreview && !_sidePreview->isHidden());
 	}) | rpl::on_next([=](const QString &) {
 		_previewRefreshTimer.start(80);
 	}, this->lifetime());
@@ -5531,6 +5539,13 @@ ExteraSection<Index>::ExteraSection(
 		_previewHideTimer.stop();
 		if (_settingsPreview) {
 			_settingsPreview->toggleAnimated(false);
+		}
+		if (_sidePreview) {
+			_sidePreview->hide();
+		}
+		resizeToWidth(width());
+		if (const auto row = _previewHover.data()) {
+			showSettingsPreview(row, QCursor::pos());
 		}
 	}, this->lifetime());
 	const auto install = [&](QWidget *root) {
@@ -5544,6 +5559,20 @@ ExteraSection<Index>::ExteraSection(
 		}
 	};
 	install(content);
+	if (Config().intValue(u"settings_preview_mode"_q) == 2) {
+		showInitialSettingsPreview();
+	}
+}
+
+template <int Index>
+void ExteraSection<Index>::showInitialSettingsPreview() {
+	for (const auto row : findChildren<QWidget*>()) {
+		if (row->objectName().startsWith(u"extera/"_q)
+			&& showSettingsPreview(row, row->mapToGlobal(QPoint()))) {
+			_previewHover = row;
+			break;
+		}
+	}
 }
 
 template <int Index>
@@ -5575,9 +5604,7 @@ bool ExteraSection<Index>::eventFilter(QObject *watched, QEvent *event) {
 	} else if (event->type() == QEvent::MouseButtonPress && mode == 2) {
 		_previewHover = row;
 		_previewShowTimer.stop();
-		if (showSettingsPreview(row, QCursor::pos())) {
-			return true;
-		}
+		showSettingsPreview(row, QCursor::pos());
 	} else if (event->type() == QEvent::Leave && _previewHover == row
 		&& mode != 2) {
 		_previewShowTimer.stop();
@@ -5590,14 +5617,20 @@ template <int Index>
 void ExteraSection<Index>::refreshSettingsPreview() {
 	const auto row = _previewHover.data();
 	if (!row || !_settingsPreview || !_settingsPreviewContent
-		|| _settingsPreview->isHidden()) {
+		|| (_settingsPreview->isHidden()
+			&& (!_sidePreview || _sidePreview->isHidden()))) {
 		return;
 	}
-	if (!_settingsPreviewContent->prepare(
+	const auto content = Config().intValue(u"settings_preview_mode"_q) == 2
+		? _sidePreview.data() : _settingsPreviewContent.data();
+	if (!content->prepare(
 				&Meta(Index),
 				this->controller(),
 				row->objectName())) {
 		_settingsPreview->toggleAnimated(false);
+		_sidePreview->hide();
+	} else if (content == _sidePreview.data()) {
+		resizeToWidth(width());
 	}
 }
 
@@ -5612,15 +5645,34 @@ bool ExteraSection<Index>::showSettingsPreview(
 	if (!id.startsWith(u"extera/"_q)) {
 		return false;
 	}
-	_settingsPreview->toggleFast(false);
-	if (!_settingsPreviewContent->prepare(
+	const auto mode = Config().intValue(u"settings_preview_mode"_q);
+	const auto preview = (mode == 2)
+		? _sidePreview.data() : _settingsPreviewContent.data();
+	if (mode != 2) {
+		_settingsPreview->toggleFast(false);
+	}
+	if (!preview->prepare(
 			&Meta(Index),
 			this->controller(),
 			id)) {
 		_settingsPreview->toggleAnimated(false);
 		return false;
 	}
-	const auto mode = Config().intValue(u"settings_preview_mode"_q);
+	if (mode == 2) {
+		resizeToWidth(width());
+		if (_sidePreview->isHidden()) {
+			_sidePreview->show();
+			resizeToWidth(width());
+			auto effect = new QGraphicsOpacityEffect(_sidePreview);
+			_sidePreview->setGraphicsEffect(effect);
+			auto animation = new QPropertyAnimation(effect, "opacity", effect);
+			animation->setDuration(180);
+			animation->setStartValue(0.0);
+			animation->setEndValue(1.0);
+			animation->start(QAbstractAnimation::DeleteWhenStopped);
+		}
+		return true;
+	}
 	const auto anchor = (mode == 1)
 		? QRect(this->mapFromGlobal(globalPosition), QSize(1, 1))
 		: QRect(row->mapTo(this, QPoint()), row->size());
@@ -5639,6 +5691,19 @@ bool ExteraSection<Index>::showSettingsPreview(
 	}
 	_settingsPreview->toggleAnimated(true);
 	return true;
+}
+
+template <int Index>
+int ExteraSection<Index>::resizeGetHeight(int width) {
+	const auto left = std::min(width, st::infoSettingsDesiredWidth);
+	_content->resizeToWidth(left);
+	if (_sidePreview && width > left) {
+		_sidePreview->resizeToWidth(width - left);
+		_sidePreview->move(left, 0);
+	}
+	return std::max(_content->height(),
+		(_sidePreview && !_sidePreview->isHidden())
+			? _sidePreview->height() : 0);
 }
 
 template <int Index>
