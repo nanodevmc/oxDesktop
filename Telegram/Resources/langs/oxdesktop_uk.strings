@@ -1171,3 +1171,6 @@
 "lng_oxd_settings_preview_hover_cursor" = "Під час наведення біля курсора";
 "lng_oxd_settings_preview_click_right" = "Після натискання справа";
 "lng_oxd_settings_preview_generic_about" = "Тут показано діючий елемент налаштування.";
+"lng_oxd_message_animations_about" = "Анімувати появу нових повідомлень у чаті, зокрема виліт тексту або стікера з поля введення.";
+"lng_oxd_chat_preview_hover" = "Попередній перегляд чатів при наведенні";
+"lng_oxd_chat_preview_hover_about" = "Відкривати попередній перегляд чату після наведення на 2 секунди.";

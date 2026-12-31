@@ -1046,3 +1046,6 @@ Por qué no está aislado:";
 "lng_oxd_settings_preview_hover_cursor" = "Al pasar, junto al cursor";
 "lng_oxd_settings_preview_click_right" = "Al hacer clic, a la derecha";
 "lng_oxd_settings_preview_generic_about" = "Aquí se muestra el control real de la opción.";
+"lng_oxd_message_animations_about" = "Animar la aparición de mensajes nuevos en el chat, incluido el vuelo del texto o del sticker desde el campo de entrada.";
+"lng_oxd_chat_preview_hover" = "Vista previa de chats al pasar el cursor";
+"lng_oxd_chat_preview_hover_about" = "Abrir la vista previa del chat después de mantener el cursor encima durante 2 segundos.";

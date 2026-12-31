@@ -1049,3 +1049,6 @@
 "lng_oxd_profile_show_music_about" = "Показывать кнопку сохранённой музыки в шапке профиля.";
 "lng_oxd_profile_show_balance" = "Показывать баланс кошелька";
 "lng_oxd_profile_show_balance_about" = "Показывать баланс кошелька в шапке профиля.";
+"lng_oxd_message_animations_about" = "Анимировать появление новых сообщений в чате, включая вылет текста или стикера из поля ввода.";
+"lng_oxd_chat_preview_hover" = "Предпросмотр чатов при наведении";
+"lng_oxd_chat_preview_hover_about" = "Открывать предпросмотр чата после наведения на 2 секунды.";
