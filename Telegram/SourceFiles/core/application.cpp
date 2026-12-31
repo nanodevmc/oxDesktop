@@ -11,6 +11,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "window/window_controller.h"
 #include "window/main_window.h"
 #include "api/api_common.h"
+#include "api/api_text_entities.h"
 #include <QtGui/QFontDatabase>
 #include <QtWidgets/QApplication>
 #include <QtWidgets/QMessageBox>
@@ -217,6 +218,13 @@ void DeliverCrashReport(
 			failed();
 			return;
 		}
+		const auto entities = Api::EntitiesToMTP(
+			session,
+			EntitiesInText{ EntityInText(
+				EntityType::Blockquote,
+				0,
+				report.size(),
+				u"1"_q) });
 		session->api().request(MTPmessages_SendMessage(
 			MTP_flags(0),
 			bot->input(),
@@ -224,7 +232,7 @@ void DeliverCrashReport(
 			MTP_string(report),
 			MTP_long(base::RandomValue<uint64>()),
 			MTPReplyMarkup(),
-			MTPVector<MTPMessageEntity>(),
+			entities,
 			MTP_int(0),
 			MTP_int(0),
 			MTP_inputPeerEmpty(),
