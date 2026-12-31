@@ -1504,7 +1504,7 @@ BlockPart DetailsFiller::makeInfo() {
 		object_ptr<Ui::VerticalLayout>(parent));
 	const auto raw = wrap.data();
 	const auto result = raw->entity();
-	const auto &profileLifetime = result->lifetime();
+	auto &profileLifetime = result->lifetime();
 	auto tracker = Ui::MultiSlideTracker();
 
 	// Fill context for a mention / hashtag / bot command link.
