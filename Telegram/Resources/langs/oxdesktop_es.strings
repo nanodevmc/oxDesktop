@@ -207,7 +207,7 @@
 "lng_oxd_threat_dex_about" = "Contiene código que no se ejecuta en una computadora";
 "lng_oxd_description_more" = "Mostrar más";
 "lng_oxd_badge_trusted" = "{name} es una fuente de confianza de complementos de oxDesktop.";
-"lng_oxd_plugins_sdk" = "Plugin SDK";
+"lng_oxd_plugins_sdk" = "SDK de complementos";
 "lng_oxd_plugins_sdk_version" = "SDK de oxDesktop";
 "lng_oxd_plugins_engine" = "Motor de plugins de oxDesktop";
 "lng_oxd_changelog_title" = "Registro de cambios";
@@ -441,7 +441,7 @@ Un plugin tiene acceso completo a su cuenta y dispositivo. Un plugin malicioso p
 "lng_oxd_send_from" = "Enviar desde {name}";
 "lng_oxd_emoji_favorite" = "Añadir a favoritos";
 "lng_oxd_emoji_unfavorite" = "Eliminar de favoritos";
-"lng_oxd_gif_bot" = "GIF Search Bot";
+"lng_oxd_gif_bot" = "Bot de búsqueda de GIF";
 "lng_oxd_gif_bot_about" = "Bot inline usado para buscar GIFs. Dejar en blanco para @gif por defecto.";
 "lng_oxd_select_service" = "Seleccionar mensajes de servicio";
 "lng_oxd_select_service_about" = "Los mensajes de servicio como las entradas de usuarios pueden ser seleccionados y borrados junto con otros mensajes.";
@@ -505,7 +505,7 @@ Un plugin tiene acceso completo a su cuenta y dispositivo. Un plugin malicioso p
 "lng_extera_streamer_by_type" = "Por tipo de chat";
 "lng_extera_streamer_always_show" = "Siempre mostrar";
 "lng_extera_streamer_always_hide" = "Siempre ocultar";
-"lng_extera_wide_feed" = "Feed";
+"lng_extera_wide_feed" = "Publicaciones de ancho completo";
 "lng_extera_wide_channels" = "Canales";
 "lng_extera_ai_settings_about" = "Chat con IA mediante el servicio, modelo y ajustes elegidos.";
 "lng_extera_ai_header_about" = "Genera texto con el servicio de IA elegido.";
@@ -544,7 +544,7 @@ Un plugin tiene acceso completo a su cuenta y dispositivo. Un plugin malicioso p
 "lng_extera_nav_add_divider" = "Añadir separador";
 "lng_extera_plugins_engine_title" = "Motor de complementos";
 "lng_extera_plugins_runtime" = "Python";
-"lng_extera_plugins_runtime_python" = "Python 3.11 Runtime";
+"lng_extera_plugins_runtime_python" = "Entorno de ejecución de Python 3.11";
 "lng_extera_plugins_runtime_running" = "En ejecución";
 "lng_extera_plugins_runtime_stopped" = "Detenido";
 "lng_extera_plugins_runtime_about" = "Los plugins de oxDesktop se ejecutan en el ordenador a través del motor oxDesktop, compatible con oxDesktop SDK.";
@@ -786,7 +786,7 @@ Un plugin malicioso puede tomar el control de tu cuenta.";
 "lng_oxd_ocr_recognizing_local" = "Reconociendo...";
 "lng_oxd_ocr_recognizing" = "Extrayendo texto...";
 "lng_oxd_ocr_mode_cyrillic" = "Cirílico + EN";
-"lng_oxd_ocr_mode_latin" = "Latin (ES / DE / FR)";
+"lng_oxd_ocr_mode_latin" = "Latín (ES / DE / FR)";
 "lng_oxd_ocr_ready_local" = "Listo";
 "lng_oxd_ocr_ready" = "Listo";
 "lng_oxd_ocr_empty" = "No se encontró texto en la imagen";
