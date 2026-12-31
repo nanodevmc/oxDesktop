@@ -1,18 +1,57 @@
 name: oxDesktop C++ quality
 
 on:
-  workflow_call:
   push:
-    branches-ignore: [main, new/badge-companions]
+    paths:
+      - '**/*.c'
+      - '**/*.cc'
+      - '**/*.c++'
+      - '**/*.cpp'
+      - '**/*.cxx'
+      - '**/*.h'
+      - '**/*.h++'
+      - '**/*.hh'
+      - '**/*.hpp'
+      - '**/*.hxx'
+      - '**/*.ipp'
+      - '**/*.inl'
+      - '**/*.tpp'
+      - 'tests/cpp/**'
+      - '**/CMakeLists.txt'
+      - '**/*.cmake'
+      - 'tools/ci_cpp_quality.py'
+      - '.github/workflows/ci.yml'
+      - '.github/workflows/windows-build.yml'
+      - '.github/workflows/oxdesktop-cpp-quality.yml'
+  pull_request:
+    paths:
+      - '**/*.c'
+      - '**/*.cc'
+      - '**/*.c++'
+      - '**/*.cpp'
+      - '**/*.cxx'
+      - '**/*.h'
+      - '**/*.h++'
+      - '**/*.hh'
+      - '**/*.hpp'
+      - '**/*.hxx'
+      - '**/*.ipp'
+      - '**/*.inl'
+      - '**/*.tpp'
+      - 'tests/cpp/**'
+      - '**/CMakeLists.txt'
+      - '**/*.cmake'
+      - 'tools/ci_cpp_quality.py'
+      - '.github/workflows/ci.yml'
+      - '.github/workflows/windows-build.yml'
+      - '.github/workflows/oxdesktop-cpp-quality.yml'
   workflow_dispatch:
-  schedule:
-    - cron: '17 3 * * 1'
 
 permissions:
   contents: read
 
 concurrency:
-  group: cpp-quality-${{ github.event.pull_request.number || github.ref }}-${{ github.event_name }}-${{ github.run_id }}
+  group: cpp-quality-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
