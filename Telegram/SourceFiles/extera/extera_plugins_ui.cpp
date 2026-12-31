@@ -252,12 +252,13 @@ void ShowPluginCatalog(
 		not_null<Window::SessionController*> controller) {
 	controller->show(Box([=](not_null<Ui::GenericBox*> box) {
 		box->setTitle(tr::lng_oxd_plugin_catalog());
-		box->setWidth(st::boxWideWidth);
+		box->setWidth(st::boxWideWidth * 3 / 2);
 		const auto content = box->verticalLayout();
 		content->add(object_ptr<Ui::FlatLabel>(
 			content,
 			tr::lng_oxd_plugin_catalog_about(),
-			st::exteraAbout), st::exteraAboutPadding);
+			st::exteraAbout),
+			st::exteraAboutPadding + style::margins(0, 4, 0, 8));
 		const auto status = content->add(object_ptr<Ui::FlatLabel>(
 			content,
 			tr::lng_oxd_plugin_catalog_loading(),
@@ -319,7 +320,8 @@ void ShowPluginCatalog(
 						object_ptr<Ui::SettingsButton>(
 							sources,
 							rpl::single(peer->name()),
-							st::exteraPluginNameButton));
+							st::exteraPluginNameButton),
+						st::exteraPluginCardMargin);
 					const auto avatar = Ui::CreateChild<Ui::UserpicButton>(
 						row,
 						peer,
@@ -347,7 +349,6 @@ void ShowPluginCatalog(
 							strongController->showPeerHistory(peer);
 						}
 					});
-					Ui::AddSkip(sources, st::exteraPluginCardSkip);
 				}
 				status->setText(
 					tr::lng_oxd_plugin_catalog_loading_done(tr::now));
@@ -376,7 +377,7 @@ void ShowPluginRepository(
 		not_null<PeerData*> peer) {
 	controller->show(Box([=](not_null<Ui::GenericBox*> box) {
 		box->setTitle(rpl::single(peer->name()));
-		box->setWidth(st::boxWideWidth);
+		box->setWidth(st::boxWideWidth * 3 / 2);
 		const auto content = box->verticalLayout();
 		const auto search = content->add(
 			object_ptr<Ui::InputField>(
