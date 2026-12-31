@@ -14,6 +14,14 @@ class Attributes:
 
 
 class WindowsStagingLimitsTests(unittest.TestCase):
+    def test_worker_temp_is_separate_from_read_only_stage(self):
+        stage = os.path.join("C:\\Users\\test\\AppData\\Local\\Temp", "oxd-worker-test")
+        self.assertEqual(
+            launcher._worker_temp_path(stage),
+            os.path.join(stage, "tmp"),
+        )
+        self.assertNotEqual(launcher._worker_temp_path(stage), stage)
+
     def test_scanning_rejects_excessive_copied_file_sizes(self):
         with tempfile.TemporaryDirectory() as root:
             with open(os.path.join(root, "first"), "wb") as target:
