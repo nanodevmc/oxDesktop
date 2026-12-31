@@ -12,6 +12,7 @@ import os
 import queue
 import re
 import sys
+import tempfile
 import threading
 import traceback
 
@@ -88,6 +89,32 @@ def _prepare_plugin_entry():
     if names[-1] == "__init__":
         names.pop()
     PLUGIN_MODULE = ".".join(["oxd_isolated_tree", *names])
+
+
+def _configure_worker_temp():
+    """Use the staged worker's explicitly writable scratch directory on Windows.
+
+    TEMP can be missing or resolve to a drive root in packaged runtimes.  The
+    launcher creates and ACLs ``<staged executable dir>/tmp`` for this worker,
+    so use that path directly rather than trusting tempfile's environment
+    discovery (which also caches its first result).
+    """
+    if os.name != "nt":
+        return
+    root = os.path.join(os.path.dirname(os.path.abspath(sys.executable)), "tmp")
+    _set_worker_temp(root)
+
+
+def _set_worker_temp(root):
+    root = os.path.abspath(root)
+    if not os.path.isdir(root):
+        raise PermissionError("private worker temporary directory is unavailable")
+    tempfile.tempdir = root
+    # Fail during worker startup with a useful cause if the AppContainer ACL is
+    # wrong, instead of letting plugin SDK cache setup attempt to write to C:\\.
+    descriptor, probe = tempfile.mkstemp(prefix="oxd-worker-probe-")
+    os.close(descriptor)
+    os.unlink(probe)
 
 
 def _read_frame():
@@ -566,6 +593,7 @@ def main(argv=None):
         return 64
     try:
         _verify_os_boundary()
+        _configure_worker_temp()
         init = _read_frame()
         plugin_id, capabilities, mode = _validate_init(init)
         if mode == "compat":
