@@ -836,6 +836,12 @@ void ChatFilters::finishRemoval(
 		if (restoreAt) {
 			applyInsert(*filter, std::min(*restoreAt, int(_list.size())));
 			_listChanged.fire({});
+		} else {
+			RemoveFilterRoleFlags(filter->id());
+			loadLocalKeywords();
+			if (_localKeywords.find(filter->id()) != end(_localKeywords)) {
+				(void)setLocalKeywords(filter->id(), QString());
+			}
 		}
 	}
 }
