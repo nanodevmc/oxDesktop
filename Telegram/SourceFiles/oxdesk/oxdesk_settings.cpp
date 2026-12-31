@@ -3723,6 +3723,7 @@ void FillSearchResults(
 		ExteraChatsId(),
 		ExteraPluginsId(),
 		ExteraPluginsEngineId(),
+		ExteraPluginCatalogId(),
 		ExteraNavigationId(),
 		ExteraAiChatId(),
 		ExteraPrivacyId(),
@@ -4807,6 +4808,13 @@ void BuildPlugins(SectionBuilder &builder) {
 	});
 	const auto controller = builder.controller();
 	builder.addSkip();
+	builder.card([&] {
+		builder.addSectionButton({
+			.title = tr::lng_oxd_plugin_catalog(),
+			.targetSection = ExteraPluginCatalogId(),
+			.icon = { &st::exteraIconPlugins },
+		});
+	});
 	builder.addSubsectionTitle(tr::lng_oxd_plugins_sdk());
 	builder.card([&] {
 		builder.addButton({
@@ -5218,6 +5226,7 @@ using ExteraPrivacyStreamer = ExteraSection<22>;
 using ExteraPrivacyGhost = ExteraSection<23>;
 using ExteraPrivacyProfile = ExteraSection<24>;
 using ExteraPrivacyArchive = ExteraSection<25>;
+using ExteraPluginCatalog = ExteraSection<26>;
 
 Type MessageSectionId(int index) {
 	switch (index) {
@@ -5373,6 +5382,21 @@ Type PrivacySectionId(int index) {
 		.title = &tr::lng_extera_archive,
 		.icon = &st::menuIconArchive,
 	}, BuildPrivacyArchive);
+	static const auto kPluginCatalogMeta = BuildHelper({
+		.id = ExteraPluginCatalog::Id(),
+		.parentId = ExteraPlugins::Id(),
+		.title = &tr::lng_oxd_plugin_catalog,
+		.icon = &st::exteraIconPlugins,
+	}, [](SectionBuilder &builder) {
+		const auto controller = builder.controller();
+		builder.addSkip();
+		builder.addSubsectionTitle(tr::lng_oxd_plugin_catalog());
+		builder.add([=](const WidgetContext &ctx) {
+			auto list = object_ptr<Ui::VerticalLayout>(ctx.container);
+			Extera::Plugins::FillPluginCatalog(list.data(), controller);
+			return SectionBuilder::WidgetToAdd{ .widget = std::move(list) };
+		});
+	});
 
 	static const auto kNetworkMeta = BuildHelper({
 		.id = ExteraNetwork::Id(),
@@ -5453,6 +5477,7 @@ Type PrivacySectionId(int index) {
 	case 23: return kPrivacyGhostMeta;
 	case 24: return kPrivacyProfileMeta;
 	case 25: return kPrivacyArchiveMeta;
+	case 26: return kPluginCatalogMeta;
 	default: Unexpected("Index in Extera Meta.");
 	}
 }
@@ -5485,6 +5510,7 @@ Type PrivacySectionId(int index) {
 	case 23: return tr::lng_oxd_ghost_mode();
 	case 24: return tr::lng_extera_profile();
 	case 25: return tr::lng_extera_archive();
+	case 26: return tr::lng_oxd_plugin_catalog();
 	default: Unexpected("Index in Extera Title.");
 	}
 }
@@ -5747,6 +5773,10 @@ Type ExteraOtherId() {
 
 Type ExteraPluginsEngineId() {
 	return ExteraPluginsEngine::Id();
+}
+
+Type ExteraPluginCatalogId() {
+	return ExteraPluginCatalog::Id();
 }
 
 Type ExteraNavigationId() {

@@ -57,6 +57,7 @@
 #include "ui/wrap/vertical_layout.h"
 #include "window/window_session_controller.h"
 #include "oxdesk/oxdesk_plugin_trust.h"
+#include "oxdesk/oxdesk_settings.h"
 #include "boxes/translate_box.h"
 #include "data/data_user.h"
 #include "ui/wrap/slide_wrap.h"
@@ -67,6 +68,7 @@
 #include <QtWidgets/QTextEdit>
 #include <QtWidgets/QLayout>
 #include <QtCore/QRegularExpression>
+#include <QtCore/QPointer>
 #include "ui/effects/animations.h"
 #include "ui/boxes/confirm_box.h"
 #include "styles/style_layers.h"
@@ -250,120 +252,7 @@ void ShowInput(
 
 void ShowPluginCatalog(
 		not_null<Window::SessionController*> controller) {
-	controller->show(Box([=](not_null<Ui::GenericBox*> box) {
-		box->setTitle(tr::lng_oxd_plugin_catalog());
-		box->setWidth(st::boxWideWidth * 3 / 2);
-		const auto content = box->verticalLayout();
-		content->add(object_ptr<Ui::FlatLabel>(
-			content,
-			tr::lng_oxd_plugin_catalog_about(),
-			st::exteraAbout),
-			st::exteraAboutPadding + style::margins(0, 4, 0, 8));
-		const auto status = content->add(object_ptr<Ui::FlatLabel>(
-			content,
-			tr::lng_oxd_plugin_catalog_loading(),
-			st::exteraAbout), st::exteraAboutPadding);
-		const auto sources = content->add(
-			object_ptr<Ui::VerticalLayout>(content));
-		const auto weakBox = base::make_weak(box);
-		const auto weakController = base::make_weak(controller);
-		controller->session().api().request(
-			MTPchatlists_CheckChatlistInvite(MTP_string(
-				Extera::PluginTrust::VerifiedCatalogInvite())))
-		.done(
-			[=](const MTPchatlists_ChatlistInvite &result) {
-				const auto strongBox = weakBox.get();
-				const auto strongController = weakController.get();
-				if (!strongBox || !strongController) {
-					return;
-				}
-				auto &owner = strongController->session().data();
-				auto peerList = std::vector<MTPPeer>();
-				result.match([&](const MTPDchatlists_chatlistInvite &data) {
-					owner.processUsers(data.vusers());
-					owner.processChats(data.vchats());
-					peerList.assign(
-						data.vpeers().v.begin(),
-						data.vpeers().v.end());
-				}, [&](const MTPDchatlists_chatlistInviteAlready &data) {
-					owner.processUsers(data.vusers());
-					owner.processChats(data.vchats());
-					peerList.assign(
-						data.valready_peers().v.begin(),
-						data.valready_peers().v.end());
-					peerList.insert(
-						peerList.end(),
-						data.vmissing_peers().v.begin(),
-						data.vmissing_peers().v.end());
-				});
-				if (peerList.empty()) {
-					status->setText(
-						tr::lng_oxd_plugin_catalog_failed(tr::now));
-					return;
-				}
-				sources->clear();
-				sources->add(object_ptr<Ui::FlatLabel>(
-					sources,
-					tr::lng_oxd_plugin_catalog_verified(),
-					st::exteraAbout), st::exteraAboutPadding);
-				auto trustedChannels = std::vector<uint64>();
-				auto shown = 0;
-				for (const auto &mtpPeer : peerList) {
-					const auto peer = owner.peer(peerFromMTP(mtpPeer));
-					if (!peer->isChannel()) {
-						continue;
-					}
-					trustedChannels.push_back(uint64(
-						peerToChannel(peer->asChannel()->id).bare));
-					++shown;
-					const auto row = sources->add(
-						object_ptr<Ui::SettingsButton>(
-							sources,
-							rpl::single(peer->name()),
-							st::exteraPluginNameButton),
-						st::exteraPluginCardMargin);
-					const auto avatar = Ui::CreateChild<Ui::UserpicButton>(
-						row,
-						peer,
-						st::websiteBigUserpic,
-						Ui::PeerUserpicShape::Forum);
-					avatar->setAttribute(Qt::WA_TransparentForMouseEvents);
-					avatar->resize(st::exteraPluginIcon, st::exteraPluginIcon);
-					auto padding = st::exteraPluginNameButton.padding;
-					padding.setLeft(padding.left()
-						+ st::exteraPluginIcon
-						+ st::exteraPluginIconSkip);
-					row->setPaddingOverride(padding);
-					row->geometryValue() | rpl::on_next(
-						[=](QRect geometry) {
-							avatar->moveToLeft(
-								st::settingsButtonNoIcon.padding.left(),
-								(geometry.height() - avatar->height()) / 2);
-							avatar->raise();
-						},
-						avatar->lifetime());
-					row->setClickedCallback([=] {
-						if (peer->isChannel()) {
-							ShowPluginRepository(strongController, peer);
-						} else {
-							strongController->showPeerHistory(peer);
-						}
-					});
-				}
-				status->setText(
-					tr::lng_oxd_plugin_catalog_loading_done(tr::now));
-				if (!shown) {
-					status->setText(
-						tr::lng_oxd_plugin_catalog_failed(tr::now));
-				}
-				Extera::PluginTrust::SetCatalogTrustedChannels(
-					trustedChannels);
-			}).fail([=](const MTP::Error &) {
-				if (const auto strong = weakBox.get()) {
-					status->setText(tr::lng_oxd_plugin_catalog_failed(tr::now));
-				}
-			}).send();
-	}));
+	controller->showSettings(Settings::ExteraPluginCatalogId());
 }
 
 struct CatalogPost final {
@@ -2988,6 +2877,148 @@ not_null<Ui::RoundButton*> AddCooldownButton(
 }
 
 } // namespace
+
+void FillPluginCatalog(
+		not_null<Ui::VerticalLayout*> container,
+		not_null<Window::SessionController*> controller) {
+	container->add(
+		object_ptr<Ui::FlatLabel>(
+			container,
+			tr::lng_oxd_plugin_catalog_about(),
+			st::exteraAbout),
+		st::exteraAboutPadding);
+	const auto search = container->add(
+		object_ptr<Ui::InputField>(
+			container,
+			st::defaultInputField,
+			Ui::InputField::Mode::SingleLine,
+			rpl::single(QString()),
+			QString()));
+	search->setAccessibleName(tr::lng_settings_search(tr::now));
+	const auto status = container->add(
+		object_ptr<Ui::FlatLabel>(
+			container,
+			tr::lng_oxd_plugin_catalog_loading(),
+			st::exteraAbout),
+		st::exteraAboutPadding);
+	const auto refresh = container->add(
+		object_ptr<Ui::SettingsButton>(
+			container,
+			tr::lng_oxd_plugins_refresh(),
+			st::settingsButtonNoIcon));
+	const auto list = container->add(
+		object_ptr<Ui::VerticalLayout>(container));
+	const auto weakController = base::make_weak(controller);
+	const auto weakContainer = QPointer<Ui::VerticalLayout>(container.get());
+	const auto peers = std::make_shared<std::vector<not_null<PeerData*>>>();
+	const auto trusted = std::make_shared<std::vector<uint64>>();
+	const auto loaded = std::make_shared<bool>(false);
+	const auto render = [=](QString query) {
+		if (!weakController || !weakContainer || !*loaded) {
+			return;
+		}
+		list->clear();
+		query = query.trimmed();
+		auto shown = 0;
+		for (const auto peer : *peers) {
+			if (!query.isEmpty()
+				&& !peer->name().contains(query, Qt::CaseInsensitive)) {
+				continue;
+			}
+			++shown;
+			const auto row = list->add(
+				object_ptr<Ui::SettingsButton>(
+					list,
+					rpl::single(peer->name()),
+					st::exteraPluginNameButton),
+				st::exteraPluginCardMargin);
+			const auto avatar = Ui::CreateChild<Ui::UserpicButton>(
+				row,
+				peer,
+				st::websiteBigUserpic,
+				Ui::PeerUserpicShape::Forum);
+			avatar->setAttribute(Qt::WA_TransparentForMouseEvents);
+			avatar->resize(st::exteraPluginIcon, st::exteraPluginIcon);
+			auto padding = st::exteraPluginNameButton.padding;
+			padding.setLeft(padding.left()
+				+ st::exteraPluginIcon
+				+ st::exteraPluginIconSkip);
+			row->setPaddingOverride(padding);
+			row->geometryValue() | rpl::on_next(
+				[=](QRect geometry) {
+					avatar->moveToLeft(
+						st::settingsButtonNoIcon.padding.left(),
+						(geometry.height() - avatar->height()) / 2);
+					avatar->raise();
+				},
+				avatar->lifetime());
+			row->setClickedCallback([=] {
+				if (const auto owner = weakController.get()) {
+					ShowPluginRepository(owner, peer);
+				}
+			});
+		}
+		status->setText(tr::lng_oxd_plugin_catalog_loading_done(tr::now));
+	};
+	search->changes() | rpl::on_next([=] {
+		render(search->getLastText());
+	}, search->lifetime());
+	const auto load = [=] {
+		*loaded = false;
+		status->setText(tr::lng_oxd_plugin_catalog_loading());
+		peers->clear();
+		trusted->clear();
+		list->clear();
+		controller->session().api().request(
+			MTPchatlists_CheckChatlistInvite(MTP_string(
+				Extera::PluginTrust::VerifiedCatalogInvite())))
+		.done([=](const MTPchatlists_ChatlistInvite &result) {
+			if (!weakContainer || !weakController) {
+				return;
+			}
+			auto &owner = controller->session().data();
+			auto peerList = std::vector<MTPPeer>();
+			result.match([&](const MTPDchatlists_chatlistInvite &data) {
+				owner.processUsers(data.vusers());
+				owner.processChats(data.vchats());
+				peerList.assign(data.vpeers().v.begin(), data.vpeers().v.end());
+			}, [&](const MTPDchatlists_chatlistInviteAlready &data) {
+				owner.processUsers(data.vusers());
+				owner.processChats(data.vchats());
+				peerList.assign(
+					data.valready_peers().v.begin(),
+					data.valready_peers().v.end());
+				peerList.insert(
+					peerList.end(),
+					data.vmissing_peers().v.begin(),
+					data.vmissing_peers().v.end());
+			});
+			auto seen = base::flat_set<PeerId>();
+			for (const auto &mtpPeer : peerList) {
+				const auto id = peerFromMTP(mtpPeer);
+				if (!seen.emplace(id).second) {
+					continue;
+				}
+				const auto peer = owner.peer(id);
+				if (!peer->isChannel()) {
+					continue;
+				}
+				peers->push_back(peer);
+				trusted->push_back(uint64(
+					peerToChannel(peer->asChannel()->id).bare));
+			}
+			Extera::PluginTrust::SetCatalogTrustedChannels(*trusted);
+			*loaded = true;
+			render(search->getLastText());
+		}).fail([=](const MTP::Error &) {
+			if (weakContainer) {
+				status->setText(tr::lng_oxd_plugin_catalog_failed(tr::now));
+			}
+		}).send();
+	};
+	refresh->setClickedCallback(load);
+	load();
+}
 
 void AddSourcePill(
 		not_null<Ui::GenericBox*> box,

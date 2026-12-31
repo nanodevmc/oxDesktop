@@ -15,6 +15,7 @@ namespace Settings {
 [[nodiscard]] Type ExteraPluginsId();
 [[nodiscard]] Type ExteraOtherId();
 [[nodiscard]] Type ExteraPluginsEngineId();
+[[nodiscard]] Type ExteraPluginCatalogId();
 [[nodiscard]] Type ExteraNavigationId();
 [[nodiscard]] Type ExteraAiChatId();
 [[nodiscard]] Type ExteraPrivacyId();

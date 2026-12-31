@@ -17,6 +17,9 @@ namespace Extera::Plugins {
 void FillPluginsList(
 	not_null<Ui::VerticalLayout*> container,
 	not_null<Window::SessionController*> controller);
+void FillPluginCatalog(
+	not_null<Ui::VerticalLayout*> container,
+	not_null<Window::SessionController*> controller);
 
 void ShowPluginSettings(
 	not_null<Window::SessionController*> controller,
