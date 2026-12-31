@@ -390,12 +390,24 @@ jobs:
         working-directory: tdesktop/tools/go-utils
         env:
           GOTOOLCHAIN: local
+          GOPROXY: https://proxy.golang.org|direct
           GOMODCACHE: ${{ github.workspace }}\.go-mod-cache
         run: |
           go version
           if ($LASTEXITCODE -ne 0) { throw 'Go is unavailable' }
-          go mod download
-          if ($LASTEXITCODE -ne 0) { throw 'Go dependency download failed' }
+          $downloaded = $false
+          for ($attempt = 1; $attempt -le 3; $attempt++) {
+            Write-Host "Downloading Go modules (attempt $attempt of 3)"
+            go mod download
+            if ($LASTEXITCODE -eq 0) {
+              $downloaded = $true
+              break
+            }
+            if ($attempt -lt 3) {
+              Start-Sleep -Seconds (10 * $attempt)
+            }
+          }
+          if (!$downloaded) { throw 'Go dependency download failed after 3 attempts' }
 
       - name: Wait for ThirdParty libraries
         wait: libs_release
