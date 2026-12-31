@@ -432,14 +432,13 @@ PeerData *readPeer(
 	return result;
 }
 
-QString peekUserPhone(int streamAppVersion, QDataStream &stream) {
+PeekedUser peekUser(int streamAppVersion, QDataStream &stream) {
 	quint64 peerIdSerialized = 0, versionTag = 0, photoId = 0;
 	qint32 version = 0, photoHasVideo = 0;
 	stream >> peerIdSerialized >> versionTag;
 	const auto peerId = DeserializePeerId(peerIdSerialized);
-	DEBUG_LOG(("peekUserPhone.id: %1").arg(peerId.value));
 	if (!peerId || !peerIsUser(peerId)) {
-		return nullptr;
+		return {};
 	}
 	if (versionTag == kVersionTag) {
 		stream >> version >> photoId;
@@ -448,17 +447,27 @@ QString peekUserPhone(int streamAppVersion, QDataStream &stream) {
 	}
 
 	if (!readImageLocation(streamAppVersion, stream)) {
-		return nullptr;
+		return {};
 	}
 	if (version > 0) {
 		stream >> photoHasVideo;
 	}
 
-	QString first, last, phone;
-	stream >> first >> last >> phone;
-	DEBUG_LOG(("peekUserPhone.data: %1 %2 %3"
-		).arg(first, last, phone));
-	return phone;
+	QString first, last, phone, username, inlinePlaceholder;
+	quint64 access = 0;
+	qint32 flags = 0, contact = 0, botInfoVersion = -1;
+	quint32 lastseen = 0;
+	stream >> first >> last >> phone >> username >> access;
+	if (streamAppVersion >= 9012) {
+		stream >> flags;
+	}
+	if (streamAppVersion >= 9016) {
+		stream >> inlinePlaceholder;
+	}
+	stream >> lastseen >> contact >> botInfoVersion;
+	return (stream.status() == QDataStream::Ok)
+		? PeekedUser{ std::move(phone), botInfoVersion >= 0 }
+		: PeekedUser{};
 }
 
 } // namespace Serialize

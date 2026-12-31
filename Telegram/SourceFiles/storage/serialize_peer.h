@@ -28,6 +28,10 @@ PeerData *readPeer(
 	not_null<Main::Session*> session,
 	int streamAppVersion,
 	QDataStream &stream);
-QString peekUserPhone(int streamAppVersion, QDataStream &stream);
+struct PeekedUser {
+	QString phone;
+	bool isBot = false;
+};
+PeekedUser peekUser(int streamAppVersion, QDataStream &stream);
 
 } // namespace Serialize
