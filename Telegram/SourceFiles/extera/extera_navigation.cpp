@@ -169,6 +169,9 @@ void ApplyMenuLayout(
 		const auto i = tagged.find(id);
 		if (i != end(tagged)) {
 			i->second->hide();
+			// The row remains in VerticalLayout until deleteLater() runs. Set
+			// its height to zero now so the first layout pass has no stale gap.
+			i->second->setFixedHeight(0);
 			i->second->deleteLater();
 			tagged.erase(i);
 		}
