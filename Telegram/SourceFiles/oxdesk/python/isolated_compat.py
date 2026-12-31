@@ -599,6 +599,17 @@ def _make_modules():
     modules["java"].jclass = find_class
     modules["hook_utils"].find_class = find_class
     class LocaleController:
+        class LocaleInfo:
+            def __init__(self, language):
+                self.shortName = str(language or "en")
+                self.baseLangCode = self.shortName
+
+            def hasBaseLang(self):
+                return False
+
+            def getLangCode(self):
+                return self.shortName
+
         @staticmethod
         def getInstance():
             return LocaleController()
@@ -606,6 +617,11 @@ def _make_modules():
         @staticmethod
         def getCurrentLocale():
             return modules["java.util"].Locale.getDefault()
+
+        @staticmethod
+        def getCurrentLocaleInfo():
+            locale = LocaleController.getCurrentLocale()
+            return LocaleController.LocaleInfo(locale.getLanguage())
 
         @staticmethod
         def getLanguageOverride():

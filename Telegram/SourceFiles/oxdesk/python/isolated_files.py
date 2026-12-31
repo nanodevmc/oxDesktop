@@ -1,6 +1,7 @@
 import base64
 import os
 import pathlib
+import tempfile
 import types
 
 
@@ -19,6 +20,7 @@ def _read_bytes(call, path):
 
 def module(plugin_id, call):
     result = types.ModuleType("file_utils")
+    cache_root = None
 
     def invoke(capability, **args):
         try:
@@ -31,10 +33,21 @@ def module(plugin_id, call):
             return None
         return invoke("files.path", kind=kind)
 
+    def private_cache(owner=None):
+        nonlocal cache_root
+        if owner is not None and owner != plugin_id:
+            return None
+        if cache_root is None:
+            cache_root = tempfile.mkdtemp(prefix="oxd-plugin-cache-")
+        return cache_root
+
     result.get_plugins_dir = lambda: directory("plugins")
     result.get_plugin_dir = lambda plugin_id=None: directory("data", plugin_id)
-    result.get_plugin_cache_dir = lambda plugin_id=None: directory("cache", plugin_id)
-    result.get_cache_dir = lambda: directory("cache")
+    # Isolated workers cannot create directories in the host's plugin tree.
+    # Keep cache paths inside the worker's private temporary area; durable
+    # plugin data continues to use the brokered file API below.
+    result.get_plugin_cache_dir = private_cache
+    result.get_cache_dir = private_cache
     result.get_files_dir = lambda: directory("files")
 
     def mkdir(path):
