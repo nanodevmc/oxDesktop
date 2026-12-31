@@ -395,6 +395,7 @@ void ShowPluginRepository(
 		const auto list = content->add(
 			object_ptr<Ui::VerticalLayout>(content));
 		const auto items = std::make_shared<std::vector<CatalogPost>>();
+		const auto seenFiles = std::make_shared<base::flat_set<QString>>();
 		const auto weakBox = base::make_weak(box);
 		const auto weakController = base::make_weak(controller);
 		const auto render = [=](QString query) {
@@ -448,7 +449,6 @@ void ShowPluginRepository(
 		box->addButton(tr::lng_close(), [=] { box->closeBox(); });
 		const auto loadPage = std::make_shared<std::function<void(MsgId)>>();
 		const auto weakLoadPage = std::weak_ptr(loadPage);
-		const auto messagesLoaded = std::make_shared<int>(0);
 		*loadPage = [=](MsgId offsetId) {
 			if (!weakBox.get() || !weakController.get()) {
 				return;
@@ -471,7 +471,6 @@ void ShowPluginRepository(
 					owner.processUsers(data.vusers());
 					owner.processChats(data.vchats());
 					pageSize = int(data.vmessages().v.size());
-					*messagesLoaded += pageSize;
 					for (const auto &message : data.vmessages().v) {
 						message.match([&](const MTPDmessage &messageFields) {
 							oldestMessageId = messageFields.vid().v;
@@ -501,6 +500,10 @@ void ShowPluginRepository(
 									&& !lowerName.endsWith(u".eaf.zip"_q)) {
 									return;
 								}
+								const auto key = filename.toCaseFolded();
+								if (!seenFiles->emplace(key).second) {
+									return;
+								}
 								const auto caption = qs(messageFields.vmessage()).trimmed();
 								items->push_back({
 									.messageId = messageFields.vid().v,
@@ -516,8 +519,7 @@ void ShowPluginRepository(
 				render(search->getLastText());
 				if (pageSize == 100
 					&& oldestMessageId > 0
-					&& oldestMessageId != offsetId
-					&& *messagesLoaded < 2000) {
+					&& (!offsetId || oldestMessageId < offsetId)) {
 					(*keepAlive)(oldestMessageId);
 				}
 			};
