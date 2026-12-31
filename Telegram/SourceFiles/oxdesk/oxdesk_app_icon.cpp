@@ -78,7 +78,7 @@ namespace {
 }
 
 [[nodiscard]] QString ScheduledVariantIdAt(const QDateTime &now) {
-	const auto fallback = BaseVariantId();
+	auto fallback = BaseVariantId();
 	if (!Extera::Bool(u"app_icon_schedule_enabled"_q)) {
 		return fallback;
 	}

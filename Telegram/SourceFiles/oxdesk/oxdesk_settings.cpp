@@ -201,7 +201,7 @@ void AddToggle(
 			Config().setBool(key, value);
 		}, button->lifetime());
 	}
-}
+} // NOLINT(clang-analyzer-cplusplus.NewDeleteLeaks): widgets are owned by SectionBuilder and their Qt parents.
 
 void AddChoice(
 		SectionBuilder &builder,
@@ -1204,17 +1204,17 @@ namespace {
 void ChooseScheduledIcon(
 		not_null<Window::SessionController*> controller,
 		const QString &title,
-		Fn<void(QString)> chosen) {
+		const Fn<void(QString)> &chosen) {
 	const auto variants = Extera::AppIcon::Variants();
 	auto names = std::vector<QString>();
 	for (const auto &variant : variants) {
 		names.push_back(variant.title);
 	}
-	controller->show(Box([=](not_null<Ui::GenericBox*> box) {
+	controller->show(Box([=](not_null<Ui::GenericBox*> box) noexcept {
 		SingleChoiceBox(box, {
 			.title = rpl::single(title),
 			.options = names,
-			.callback = [=](int index) {
+			.callback = [=](int index) noexcept {
 				if (index >= 0 && index < int(variants.size())) {
 					chosen(variants[index].id);
 				}
@@ -1240,9 +1240,9 @@ void ShowAppIconScheduleBox(not_null<Window::SessionController*> controller);
 
 void ShowAppIconDateEditor(
 		not_null<Window::SessionController*> controller,
-		QJsonObject value,
+		const QJsonObject &value,
 		int index,
-		QPointer<Ui::GenericBox> parent) {
+		const QPointer<Ui::GenericBox> &parent) {
 	controller->show(Box([=](not_null<Ui::GenericBox*> box) {
 		box->setTitle(tr::lng_oxd_app_icon_schedule_date());
 		const auto name = box->addRow(object_ptr<Ui::InputField>(
@@ -1354,7 +1354,7 @@ void ShowAppIconScheduleBox(not_null<Window::SessionController*> controller) {
 				rpl::single(title + u" — "_q + AppIconVariantTitle(Config().stringValue(key))),
 				st::defaultSettingsButton));
 			row->setClickedCallback([=] {
-				ChooseScheduledIcon(controller, title, [=](QString selected) {
+				ChooseScheduledIcon(controller, title, [=](const QString &selected) {
 					Config().setString(key, selected);
 					Extera::AppIcon::Apply();
 					box->closeBox();
@@ -5072,7 +5072,7 @@ void BuildMain(SectionBuilder &builder) {
 				.icon = { &st::exteraIconOther },
 			});
 		});
-	});
+	}); // NOLINT(clang-analyzer-cplusplus.NewDeleteLeaks): SectionBuilder owns the registered widgets.
 }
 
 class SettingsPreviewContent final : public Ui::RpWidget {
@@ -5119,7 +5119,7 @@ public:
 			_control,
 			controller,
 			id,
-			[=](Type target) { controller->showSettings(target); });
+			[=](const Type &target) { controller->showSettings(target); });
 		if (!result.widget) {
 			return false;
 		}
@@ -5192,11 +5192,11 @@ protected:
 			p.drawRoundedRect(petRect, st::roundRadiusSmall, st::roundRadiusSmall);
 			p.setPen(st::windowFg->c);
 			p.setFont(st::semiboldFont);
-			p.drawText(petRect.adjusted(10, 4, -petRect.width() * .28, -petHeight / 2),
+			p.drawText(petRect.adjusted(10, 4, -(petRect.width() * 28 / 100), -petHeight / 2),
 				Qt::AlignLeft | Qt::AlignVCenter, tr::lng_oxd_companion_title(tr::now));
 			p.setPen(st::windowSubTextFg->c);
 			p.setFont(st::normalFont);
-			p.drawText(petRect.adjusted(10, petHeight / 2, -petRect.width() * .28, -4),
+			p.drawText(petRect.adjusted(10, petHeight / 2, -(petRect.width() * 28 / 100), -4),
 				Qt::AlignLeft | Qt::AlignVCenter, u"Companion"_q);
 			const auto rowHeight = 24;
 			auto y = petRect.bottom() + 6;
