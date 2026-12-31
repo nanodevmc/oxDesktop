@@ -57,11 +57,11 @@ namespace Extera::Ocr {
 namespace {
 
 constexpr auto kMaxUploadBytes = qsizetype(1024 * 1024);
-constexpr auto kPreviewMaxHeight = 160;
-constexpr auto kPreviewMinHeight = 96;
-constexpr auto kPreviewPadding = 8;
-constexpr auto kCardRadius = 14.;
-constexpr auto kPreviewRadius = 10.;
+constexpr auto kPreviewMaxHeight = 136;
+constexpr auto kPreviewMinHeight = 80;
+constexpr auto kPreviewPadding = 7;
+constexpr auto kCardRadius = 16.;
+constexpr auto kPreviewRadius = 11.;
 constexpr auto kPromptOcr = "Extract all text from this image accurately, "
 	"preserving line breaks and structure. Reply with the extracted text "
 	"only, without explanations or markdown formatting.";
@@ -93,7 +93,6 @@ struct UiTexts {
 	QString translate;
 	QString copy;
 	QString copyTranslation;
-	QString close;
 	QString translationHeader;
 	QString translating;
 	QString translationError;
@@ -170,7 +169,6 @@ struct State {
 		.translate = tr("lng_oxd_ocr_translate", u"Translate"_q),
 		.copy = tr("lng_oxd_ocr_copy", u"Copy"_q),
 		.copyTranslation = tr("lng_oxd_ocr_copy_translation", u"Copy translation"_q),
-		.close = tr("lng_oxd_ocr_close", u"Close"_q),
 		.translationHeader = tr("lng_oxd_ocr_translation_header", u"Translation"_q),
 		.translating = tr("lng_oxd_ocr_translating", u"Translating..."_q),
 		.translationError = tr("lng_oxd_ocr_translation_error", u"Translation error"_q),
@@ -810,7 +808,7 @@ void ExtractAndShowBox(
 		if (!image.isNull()) {
 			const auto previewWidth = std::max(
 				1,
-				st::boxWideWidth * 3 / 2 - 48);
+				st::boxWideWidth * 3 / 2 - 64);
 			const auto fittedHeight = image.width() > 0
 				? int(std::clamp<qint64>(
 					(qint64(image.height()) * previewWidth) / image.width(),
@@ -823,7 +821,7 @@ void ExtractAndShowBox(
 				kPreviewMaxHeight);
 			const auto preview = content->add(
 				object_ptr<Ui::RpWidget>(content),
-				style::margins(20, 8, 20, 12));
+				style::margins(20, 8, 20, 10));
 			preview->resize(preview->width(), previewHeight);
 			preview->paintRequest() | rpl::on_next([=] {
 				auto p = QPainter(preview);
@@ -866,7 +864,7 @@ void ExtractAndShowBox(
 			OcrStatus::Recognizing);
 		const auto statusCard = content->add(
 			object_ptr<Ui::VerticalLayout>(content),
-			style::margins(20, 0, 20, 12));
+			style::margins(20, 0, 20, 10));
 		statusCard->paintRequest() | rpl::on_next([=] {
 			auto p = QPainter(statusCard);
 			auto hq = PainterHighQualityEnabler(p);
@@ -896,7 +894,7 @@ void ExtractAndShowBox(
 
 		const auto textCard = content->add(
 			object_ptr<Ui::VerticalLayout>(content),
-			style::margins(20, 0, 20, 12));
+			style::margins(20, 0, 20, 10));
 		PaintSurfaceCard(textCard);
 		textCard->add(
 			object_ptr<Ui::FlatLabel>(
@@ -913,8 +911,8 @@ void ExtractAndShowBox(
 				rpl::single(QString())),
 			style::margins(12, 0, 12, 12));
 		field->setAccessibleName(strings.placeholder);
-		field->setMinHeight(108);
-		field->setMaxHeight(260);
+		field->setMinHeight(120);
+		field->setMaxHeight(220);
 
 		const auto translationWrap = content->add(
 			object_ptr<Ui::SlideWrap<Ui::VerticalLayout>>(
@@ -1055,8 +1053,6 @@ void ExtractAndShowBox(
 			QGuiApplication::clipboard()->setText(text);
 			controller->showToast(strings.textCopied);
 		});
-
-		box->addButton(rpl::single(strings.close), [=] { box->closeBox(); });
 
 		runOcr(*activeProfile);
 	}));
