@@ -168,6 +168,7 @@ void ApplyMenuLayout(
 		}
 		const auto i = tagged.find(id);
 		if (i != end(tagged)) {
+			i->second->hide();
 			i->second->deleteLater();
 			tagged.erase(i);
 		}
