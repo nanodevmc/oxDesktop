@@ -3724,6 +3724,7 @@ void FillSearchResults(
 		ExteraPluginsId(),
 		ExteraPluginsEngineId(),
 		ExteraPluginCatalogId(),
+		ExteraAiChatWindowId(),
 		ExteraNavigationId(),
 		ExteraAiChatId(),
 		ExteraPrivacyId(),
@@ -4364,6 +4365,19 @@ void BuildNavigation(SectionBuilder &builder) {
 		auto list = object_ptr<Ui::VerticalLayout>(ctx.container);
 		Extera::Navigation::FillSettings(list.data());
 		return SectionBuilder::WidgetToAdd{ .widget = std::move(list) };
+	});
+}
+
+void BuildAiChatWindow(SectionBuilder &builder) {
+	const auto controller = builder.controller();
+	if (!controller) {
+		return;
+	}
+	builder.addSkip();
+	builder.add([=](const WidgetContext &ctx) {
+		auto content = object_ptr<Ui::VerticalLayout>(ctx.container);
+		Extera::FillAiChat(content.data(), controller);
+		return SectionBuilder::WidgetToAdd{ .widget = std::move(content) };
 	});
 }
 
@@ -5213,6 +5227,7 @@ using ExteraPrivacyGhost = ExteraSection<23>;
 using ExteraPrivacyProfile = ExteraSection<24>;
 using ExteraPrivacyArchive = ExteraSection<25>;
 using ExteraPluginCatalog = ExteraSection<26>;
+using ExteraAiChatWindow = ExteraSection<27>;
 
 Type MessageSectionId(int index) {
 	switch (index) {
@@ -5383,6 +5398,12 @@ Type PrivacySectionId(int index) {
 			return SectionBuilder::WidgetToAdd{ .widget = std::move(list) };
 		});
 	});
+	static const auto kAiChatWindowMeta = BuildHelper({
+		.id = ExteraAiChatWindow::Id(),
+		.parentId = ExteraAiChat::Id(),
+		.title = &tr::lng_extera_ai_open,
+		.icon = &st::menuIconBotCommands,
+	}, BuildAiChatWindow);
 
 	static const auto kNetworkMeta = BuildHelper({
 		.id = ExteraNetwork::Id(),
@@ -5464,6 +5485,7 @@ Type PrivacySectionId(int index) {
 	case 24: return kPrivacyProfileMeta;
 	case 25: return kPrivacyArchiveMeta;
 	case 26: return kPluginCatalogMeta;
+	case 27: return kAiChatWindowMeta;
 	default: Unexpected("Index in Extera Meta.");
 	}
 }
@@ -5497,6 +5519,7 @@ Type PrivacySectionId(int index) {
 	case 24: return tr::lng_extera_profile();
 	case 25: return tr::lng_extera_archive();
 	case 26: return tr::lng_oxd_plugin_catalog();
+	case 27: return tr::lng_extera_ai_open();
 	default: Unexpected("Index in Extera Title.");
 	}
 }
@@ -5763,6 +5786,10 @@ Type ExteraPluginsEngineId() {
 
 Type ExteraPluginCatalogId() {
 	return ExteraPluginCatalog::Id();
+}
+
+Type ExteraAiChatWindowId() {
+	return ExteraAiChatWindow::Id();
 }
 
 Type ExteraNavigationId() {

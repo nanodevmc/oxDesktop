@@ -10559,6 +10559,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 "lng_oxd_ai_test_button" = "Test Connection";
 "lng_oxd_ai_test_success" = "Success! API is working properly.";
 "lng_oxd_ai_test_error" = "API verification failed! Check your key, URL, and model.";
+"lng_oxd_ai_timeout" = "The request timed out. Check your connection or proxy and try again.";
 
 "lng_tgw_stopped" = "Widget stopped";
 "lng_tgw_log" = "Widget log";

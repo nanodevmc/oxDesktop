@@ -1,6 +1,7 @@
 #include "extera/extera_ai_chat.h"
 
 #include "oxdesk/oxdesk_config.h"
+#include "oxdesk/oxdesk_settings.h"
 #include "oxdesk/oxdesk_ws_proxy.h"
 #include "lang/lang_keys.h"
 #include "main/main_session.h"
@@ -48,6 +49,7 @@ struct State {
 	std::vector<Message> history;
 	rpl::event_stream<> updates;
 	QString partial;
+	QString error;
 	bool waiting = false;
 	uint64 generation = 0;
 };
@@ -160,11 +162,17 @@ struct State {
 		const QByteArray &headerName,
 		const QByteArray &headerValue) {
 	auto request = QNetworkRequest(QUrl(url));
-	request.setTransferTimeout(30000);
+	request.setTransferTimeout(120000);
 	request.setHeader(QNetworkRequest::ContentTypeHeader, u"application/json"_q);
 	request.setRawHeader(headerName, headerValue);
 	Extera::WsProxy::PrepareFrontedRequest(request);
 	return request;
+}
+
+[[nodiscard]] QString NetworkError(const QNetworkReply *reply) {
+	return (reply->error() == QNetworkReply::TimeoutError)
+		? tr::lng_oxd_ai_timeout(tr::now)
+		: reply->errorString();
 }
 
 [[nodiscard]] QNetworkRequest MakeOpenAiRequest(
@@ -188,7 +196,7 @@ struct State {
 		const QNetworkReply *reply) {
 	const auto err = obj.value(u"error"_q).toObject()
 		.value(u"message"_q).toString().trimmed();
-	return err.isEmpty() ? reply->errorString() : err;
+	return err.isEmpty() ? NetworkError(reply) : err;
 }
 
 [[nodiscard]] QString ParseOpenAiText(const QJsonObject &obj) {
@@ -364,7 +372,7 @@ void Request(
 			buffer->append('\n');
 			parse();
 			if (reply->error() != QNetworkReply::NoError) {
-				done(error->isEmpty() ? reply->errorString() : *error, false);
+				done(error->isEmpty() ? NetworkError(reply) : *error, false);
 			} else if (!text->isEmpty()) {
 				done(text->trimmed(), true);
 			} else if (!error->isEmpty()) {
@@ -433,6 +441,14 @@ void FillMessages(not_null<Ui::VerticalLayout*> list, const State &chat) {
 				st::exteraAiMessagePadding);
 		}
 	}
+	if (!chat.error.isEmpty()) {
+		list->add(
+			object_ptr<Ui::FlatLabel>(
+				list,
+				rpl::single(chat.error),
+				st::exteraUnknownLabel),
+			st::exteraAiMessagePadding);
+	}
 }
 
 } // namespace
@@ -491,7 +507,7 @@ void TestAiConnectionValues(
 				toast(tr::lng_oxd_ai_test_success(tr::now));
 			} else {
 				const auto err = doc.object().value(u"error"_q).toObject().value(u"message"_q).toString();
-				toast(tr::lng_oxd_ai_test_error(tr::now) + u"\n"_q + (text.isEmpty() ? (err.isEmpty() ? reply->errorString() : err) : text));
+				toast(tr::lng_oxd_ai_test_error(tr::now) + u"\n"_q + (text.isEmpty() ? (err.isEmpty() ? NetworkError(reply) : err) : text));
 			}
 		});
 		return;
@@ -530,7 +546,7 @@ void TestAiConnectionValues(
 			toast(tr::lng_oxd_ai_test_success(tr::now));
 		} else {
 			const auto err = doc.object().value(u"error"_q).toObject().value(u"message"_q).toString();
-			toast(tr::lng_oxd_ai_test_error(tr::now) + u"\n"_q + (text.isEmpty() ? (err.isEmpty() ? reply->errorString() : err) : text));
+			toast(tr::lng_oxd_ai_test_error(tr::now) + u"\n"_q + (text.isEmpty() ? (err.isEmpty() ? NetworkError(reply) : err) : text));
 		}
 	});
 }
@@ -596,7 +612,7 @@ void ShowModelBox(not_null<Window::SessionController*> controller) {
 				auto request = QNetworkRequest(QUrl(
 					u"https://generativelanguage.googleapis.com/v1beta/models?pageSize=1000"_q));
 				request.setRawHeader("x-goog-api-key", key.toUtf8());
-				request.setTransferTimeout(30000);
+				request.setTransferTimeout(120000);
 				Extera::WsProxy::PrepareFrontedRequest(request);
 				const auto weak = base::make_weak(controller);
 				const auto reply = EnsureManager()->get(request);
@@ -712,88 +728,107 @@ void ShowKeyBox(not_null<Window::SessionController*> controller) {
 }
 
 void ShowAiChat(not_null<Window::SessionController*> controller) {
-	controller->show(Box([=](not_null<Ui::GenericBox*> box) {
-		box->setTitle(tr::lng_extera_ai_chat());
-		box->setWidth(st::boxWideWidth);
-		const auto key = box->addRow(
-			object_ptr<Ui::SettingsButton>(
-				box,
-				tr::lng_extera_ai_key(),
-				st::settingsButtonLightNoIcon),
-			style::margins());
-		key->setClickedCallback([=] { ShowKeyBox(controller); });
-		const auto list = box->addRow(
-			object_ptr<Ui::VerticalLayout>(box),
-			style::margins());
-		const auto session = &controller->session();
-		const auto field = box->addRow(object_ptr<Ui::InputField>(
-			box,
-			st::defaultInputField,
-			Ui::InputField::Mode::MultiLine,
-			tr::lng_extera_ai_placeholder()));
-		box->setFocusCallback([=] { field->setFocusFast(); });
-		rpl::combine(
-			Config::Instance().intChanges(u"ai_chat_provider"_q),
-			Config::Instance().stringChanges(u"ai_chat_custom_url"_q)
-		) | rpl::map([=](int, const QString &) {
-			return Chat(session)->updates.events_starting_with({});
-		}) | rpl::flatten_latest() | rpl::on_next([=] {
-			FillMessages(list, *Chat(session));
-			list->resizeToWidth(list->width());
-		}, list->lifetime());
-		const auto send = [=] {
-			const auto chat = Chat(session);
-			const auto text = field->getLastText().trimmed();
-			if (text.isEmpty() || chat->waiting) {
+	controller->showSettings(Settings::ExteraAiChatWindowId());
+}
+
+void FillAiChat(
+		not_null<Ui::VerticalLayout*> container,
+		not_null<Window::SessionController*> controller) {
+	container->add(
+		object_ptr<Ui::FlatLabel>(
+			container,
+			tr::lng_extera_ai_about(),
+			st::exteraAbout),
+		st::exteraAboutPadding);
+	const auto key = container->add(
+		object_ptr<Ui::SettingsButton>(
+			container,
+			tr::lng_extera_ai_key(),
+			st::settingsButtonNoIcon),
+		st::exteraPluginCardMargin);
+	key->setClickedCallback([=] { ShowKeyBox(controller); });
+	Ui::AddSkip(container);
+	const auto list = container->add(
+		object_ptr<Ui::VerticalLayout>(container));
+	const auto session = &controller->session();
+	const auto field = container->add(object_ptr<Ui::InputField>(
+		container,
+		st::defaultInputField,
+		Ui::InputField::Mode::MultiLine,
+		tr::lng_extera_ai_placeholder()),
+		st::exteraPluginCardMargin);
+	rpl::combine(
+		Config::Instance().intChanges(u"ai_chat_provider"_q),
+		Config::Instance().stringChanges(u"ai_chat_custom_url"_q)
+	) | rpl::map([=](int, const QString &) {
+		return Chat(session)->updates.events_starting_with({});
+	}) | rpl::flatten_latest() | rpl::on_next([=] {
+		FillMessages(list, *Chat(session));
+		list->resizeToWidth(list->width());
+	}, list->lifetime());
+	const auto send = [=] {
+		const auto chat = Chat(session);
+		const auto text = field->getLastText().trimmed();
+		if (text.isEmpty() || chat->waiting) {
+			return;
+		}
+		if (String(u"ai_chat_key"_q).trimmed().isEmpty()) {
+			ShowKeyBox(controller);
+			return;
+		}
+		field->clear();
+		chat->history.push_back({ .user = true, .text = text });
+		chat->waiting = true;
+		chat->updates.fire({});
+		chat->partial = QString();
+		chat->error = QString();
+		const auto generation = ++chat->generation;
+		Request(*chat, [=](const QString& answer, bool ok) {
+			if (generation != chat->generation) {
 				return;
 			}
-			if (String(u"ai_chat_key"_q).trimmed().isEmpty()) {
-				ShowKeyBox(controller);
-				return;
-			}
-			field->clear();
-			chat->history.push_back({ .user = true, .text = text });
-			chat->waiting = true;
-			chat->updates.fire({});
-			const auto weakController = base::make_weak(controller);
-			chat->partial = QString();
-			const auto generation = ++chat->generation;
-			Request(*chat, [=](const QString& answer, bool ok) {
-				if (generation != chat->generation) {
-					return;
-				}
-				chat->waiting = false;
-				chat->partial = QString();
-				if (ok) {
-					chat->history.push_back({ .text = answer });
-				} else {
-					if (!chat->history.empty()) {
-						chat->history.pop_back();
-					}
-					if (const auto strong = weakController.get()) {
-						strong->showToast(answer);
-					}
-				}
-				chat->updates.fire({});
-			}, [=](QString partial) {
-				if (generation != chat->generation) {
-					return;
-				}
-				chat->partial = std::move(partial);
-				chat->updates.fire({});
-			});
-		};
-		field->submits() | rpl::on_next(send, field->lifetime());
-		box->addButton(tr::lng_extera_ai_send(), send);
-		box->addLeftButton(tr::lng_extera_ai_clear(), [=] {
-			const auto chat = Chat(session);
-			++chat->generation;
 			chat->waiting = false;
 			chat->partial = QString();
-			chat->history.clear();
+			if (ok) {
+				chat->history.push_back({ .text = answer });
+			} else {
+				if (!chat->history.empty()) {
+					chat->history.pop_back();
+				}
+				chat->error = answer;
+			}
+			chat->updates.fire({});
+		}, [=](QString partial) {
+			if (generation != chat->generation) {
+				return;
+			}
+			chat->partial = std::move(partial);
 			chat->updates.fire({});
 		});
-	}));
+	};
+	field->submits() | rpl::on_next(send, field->lifetime());
+	const auto sendButton = container->add(
+		object_ptr<Ui::SettingsButton>(
+			container,
+			tr::lng_extera_ai_send(),
+			st::settingsButtonNoIcon),
+		st::exteraPluginCardMargin);
+	sendButton->setClickedCallback(send);
+	const auto clearButton = container->add(
+		object_ptr<Ui::SettingsButton>(
+			container,
+			tr::lng_extera_ai_clear(),
+			st::settingsButtonNoIcon),
+		st::exteraPluginCardMargin);
+	clearButton->setClickedCallback([=] {
+		const auto chat = Chat(session);
+		++chat->generation;
+		chat->waiting = false;
+		chat->partial = QString();
+		chat->error = QString();
+		chat->history.clear();
+		chat->updates.fire({});
+	});
 }
 
 void SendPrompt(
