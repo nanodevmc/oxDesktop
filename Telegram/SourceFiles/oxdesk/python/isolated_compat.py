@@ -252,6 +252,10 @@ class BasePlugin:
     def log(self, msg):
         _log("[%s] %s" % (_plugin_id, msg))
 
+    def toast(self, message):
+        """Show a short client notification through the isolated UI API."""
+        _toast(message)
+
     @property
     def logger(self):
         if "_oxd_logger" not in self.__dict__:

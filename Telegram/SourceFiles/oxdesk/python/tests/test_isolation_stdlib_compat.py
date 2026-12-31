@@ -4,6 +4,7 @@ import sys
 import unittest
 import tempfile
 import subprocess
+import types
 from pathlib import Path
 from unittest.mock import patch
 
@@ -12,6 +13,16 @@ import isolation_classifier
 
 
 class StandardLibraryCompatibilityTests(unittest.TestCase):
+    def test_isolated_base_plugin_toast_uses_ui_capability(self):
+        import isolated_compat
+
+        calls = []
+        transport = types.SimpleNamespace(
+            call=lambda capability, args: calls.append((capability, args)))
+        with patch.object(isolated_compat, "_transport", transport):
+            isolated_compat.BasePlugin().toast("Плагин загружен")
+        self.assertEqual(calls, [("ui.toast", {"text": "Плагин загружен"})])
+
     def test_worker_byte_array_output_stream_is_bounded(self):
         import isolated_compat
 
