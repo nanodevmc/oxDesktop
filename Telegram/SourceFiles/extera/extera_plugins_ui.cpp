@@ -495,6 +495,7 @@ void ShowPluginRepository(
 									u"eaf"_q,
 									u"py"_q,
 									u"icon"_q,
+									u"icons"_q,
 								}.contains(suffix)
 									&& !lowerName.endsWith(u".elyx.zip"_q)
 									&& !lowerName.endsWith(u".eaf.zip"_q)) {
