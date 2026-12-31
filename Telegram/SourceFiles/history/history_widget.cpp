@@ -4116,6 +4116,16 @@ void HistoryWidget::showHistory(
 
 		_list = _scroll->setOwnedWidget(
 			object_ptr<HistoryInner>(this, _scroll, controller(), _history));
+		base::install_event_filter(_list.data(), [=](not_null<QEvent*> event) {
+			if (event->type() == QEvent::Paint
+				&& !Extera::RenderingSeeThroughBand
+				&& seeThroughBars()) {
+				const auto viewport = _scroll->geometry();
+				const auto bottom = viewport.y() + viewport.height();
+				update(0, bottom, width(), height() - bottom);
+			}
+			return base::EventFilterResult::Continue;
+		}, _list->lifetime());
 		_joinChannel->bindVisit(_list.data());
 		_pullToNext->reset(anim::type::instant);
 		_list->sendIntroSticker(
