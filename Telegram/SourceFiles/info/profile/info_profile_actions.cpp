@@ -129,6 +129,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "styles/style_settings.h" // settingsButtonRightSkip.
 #include "styles/style_window.h" // mainMenuToggleFourStrokes.
 
+#include <QtCore/QPointer>
 #include <QtGui/QGuiApplication>
 #include <QtGui/QClipboard>
 
@@ -1503,6 +1504,7 @@ BlockPart DetailsFiller::makeInfo() {
 		object_ptr<Ui::VerticalLayout>(parent));
 	const auto raw = wrap.data();
 	const auto result = raw->entity();
+	const auto &profileLifetime = result->lifetime();
 	auto tracker = Ui::MultiSlideTracker();
 
 	// Fill context for a mention / hashtag / bot command link.
@@ -1788,13 +1790,16 @@ BlockPart DetailsFiller::makeInfo() {
 			phoneLine.wrap,
 			st::menuIconPhone,
 			QPoint(18, 12));
-		const auto phoneRow = phoneLine.text->parentWidget();
+		const auto phoneRow = QPointer<QWidget>(
+			phoneLine.text->parentWidget());
 		const auto updatePhoneRow = [=](bool shown) {
-			phoneRow->setVisible(shown);
+			if (phoneRow) {
+				phoneRow->setVisible(shown);
+			}
 		};
 		updatePhoneRow(Extera::Bool(u"profile_show_phone"_q, true));
 		Extera::Config::Instance().boolChanges(u"profile_show_phone"_q)
-			| rpl::on_next(updatePhoneRow, phoneLine.wrap->lifetime());
+			| rpl::on_next(updatePhoneRow, profileLifetime);
 		{
 			const auto phoneLabel = phoneLine.text;
 			const auto hook = [=](Ui::FlatLabel::ContextMenuRequest request) {
@@ -1843,13 +1848,16 @@ BlockPart DetailsFiller::makeInfo() {
 			usernameLine.wrap,
 			st::menuIconUsername,
 			QPoint(18, 12));
-		const auto usernameRow = usernameLine.text->parentWidget();
+		const auto usernameRow = QPointer<QWidget>(
+			usernameLine.text->parentWidget());
 		const auto updateUsernameRow = [=](bool shown) {
-			usernameRow->setVisible(shown);
+			if (usernameRow) {
+				usernameRow->setVisible(shown);
+			}
 		};
 		updateUsernameRow(Extera::Bool(u"profile_show_username"_q, true));
 		Extera::Config::Instance().boolChanges(u"profile_show_username"_q)
-			| rpl::on_next(updateUsernameRow, usernameLine.wrap->lifetime());
+			| rpl::on_next(updateUsernameRow, profileLifetime);
 		const auto callback = UsernamesLinkCallback(
 			_peer,
 			controller,
@@ -1909,13 +1917,16 @@ BlockPart DetailsFiller::makeInfo() {
 		if (!user->isBot()
 			&& (!user->isSelf() || !Extera::Streamer::HideProfile())) {
 			auto birthday = CreateBirthday(result, controller, user);
-			const auto birthdayRow = birthday.data();
+			const auto birthdayWidget = birthday.data();
+			const auto birthdayRow = QPointer<QWidget>(birthdayWidget);
 			birthdayRow->setVisible(Extera::Bool(
 				u"profile_show_birthday"_q, true));
 			Extera::Config::Instance().boolChanges(u"profile_show_birthday"_q)
 				| rpl::on_next([=](bool shown) {
-					birthdayRow->setVisible(shown);
-				}, birthdayRow->lifetime());
+					if (birthdayRow) {
+						birthdayRow->setVisible(shown);
+					}
+				}, profileLifetime);
 			tracker.track(result->add(
 				std::move(birthday), {}, style::al_justify));
 			tracker.track(result->add(
