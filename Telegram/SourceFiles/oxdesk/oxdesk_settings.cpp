@@ -5552,6 +5552,14 @@ Type PrivacySectionId(int index) {
 	case 15: return tr::lng_oxd_msg_view();
 	case 16: return tr::lng_oxd_msg_actions();
 	case 17: return tr::lng_oxd_msg_other();
+	case 18: return tr::lng_extera_appearance();
+	case 19: return tr::lng_extera_chat_list();
+	case 20: return tr::lng_oxd_msg_view();
+	case 21: return tr::lng_oxd_icon_packs();
+	case 22: return tr::lng_extera_streamer_mode();
+	case 23: return tr::lng_oxd_ghost_mode();
+	case 24: return tr::lng_extera_profile();
+	case 25: return tr::lng_extera_archive();
 	default: Unexpected("Index in Extera Title.");
 	}
 }
