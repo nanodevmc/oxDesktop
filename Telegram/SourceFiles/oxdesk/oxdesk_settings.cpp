@@ -1210,11 +1210,11 @@ void ChooseScheduledIcon(
 	for (const auto &variant : variants) {
 		names.push_back(variant.title);
 	}
-	controller->show(Box([=](not_null<Ui::GenericBox*> box) noexcept {
+	controller->show(Box([=](not_null<Ui::GenericBox*> box) noexcept { // NOLINT(bugprone-exception-escape)
 		SingleChoiceBox(box, {
 			.title = rpl::single(title),
 			.options = names,
-			.callback = [=](int index) noexcept {
+			.callback = [=](int index) noexcept { // NOLINT(bugprone-exception-escape)
 				if (index >= 0 && index < int(variants.size())) {
 					chosen(variants[index].id);
 				}
@@ -5070,9 +5070,9 @@ void BuildMain(SectionBuilder &builder) {
 				.title = tr::lng_oxd_project_information(),
 				.targetSection = ExteraOtherId(),
 				.icon = { &st::exteraIconOther },
-			});
+			}); // NOLINT(clang-analyzer-cplusplus.NewDeleteLeaks): registered through SectionBuilder.
 		});
-	}); // NOLINT(clang-analyzer-cplusplus.NewDeleteLeaks): SectionBuilder owns the registered widgets.
+	});
 }
 
 class SettingsPreviewContent final : public Ui::RpWidget {
@@ -5092,29 +5092,13 @@ public:
 		_title->show();
 		_description->show();
 		_control->show();
-		rpl::merge(
-			Config().boolChanges(u"profile_compact_pet"_q) | rpl::to_empty,
-			Config().boolChanges(u"profile_show_personal_channel"_q) | rpl::to_empty,
-			Config().boolChanges(u"profile_show_phone"_q) | rpl::to_empty,
-			Config().boolChanges(u"profile_show_username"_q) | rpl::to_empty,
-			Config().boolChanges(u"profile_show_birthday"_q) | rpl::to_empty,
-			Config().boolChanges(u"profile_show_music"_q) | rpl::to_empty,
-			Config().boolChanges(u"profile_show_balance"_q) | rpl::to_empty
-		) | rpl::on_next([=] {
-			if (_profilePreview) {
-				update();
-			}
-		}, this->lifetime());
 	}
 
 	[[nodiscard]] bool prepare(
 			not_null<const BuildHelper*> helper,
 			not_null<Window::SessionController*> controller,
-			const QString &id,
-			QWidget *source) {
+			const QString &id) {
 		_control->clear();
-		_sourceSnapshot = source ? source->grab() : QPixmap();
-		_profilePreview = id.startsWith(u"extera/profile_"_q);
 		const auto result = helper->buildPreview(
 			_control,
 			controller,
@@ -5154,10 +5138,8 @@ protected:
 		const auto inner = std::max(1, width - 2 * kInset);
 		_title->resizeToWidth(inner);
 		_title->moveToLeft(kInset, kInset);
-		const auto screenTop = _title->y() + _title->height() + kGap;
-		_screenRect = QRect(kInset, screenTop, inner, 156);
 		_control->resizeToWidth(inner);
-		_control->moveToLeft(kInset, _screenRect.bottom() + kGap);
+		_control->moveToLeft(kInset, _title->y() + _title->height() + kGap);
 		_description->resizeToWidth(inner);
 		_description->moveToLeft(
 			kInset,
@@ -5171,69 +5153,12 @@ protected:
 		p.setPen(Qt::NoPen);
 		p.setBrush(st::boxBg);
 		p.drawRoundedRect(rect(), st::exteraCardRadius, st::exteraCardRadius);
-		p.setBrush(st::windowBg);
-		p.drawRoundedRect(_screenRect, st::roundRadiusSmall, st::roundRadiusSmall);
-		if (!_sourceSnapshot.isNull()) {
-			p.save();
-			p.setClipRect(_screenRect.adjusted(1, 1, -1, -1));
-			p.drawPixmap(_screenRect, _sourceSnapshot);
-			p.restore();
-		}
-		if (_profilePreview) {
-			p.save();
-			p.setClipRect(_screenRect.adjusted(1, 1, -1, -1));
-			const auto inset = 10;
-			const auto compact = Extera::Bool(u"profile_compact_pet"_q);
-			const auto petHeight = compact ? 42 : 62;
-			const auto pet = _screenRect.adjusted(inset, inset, -inset, 0);
-			const auto petRect = QRect(pet.left(), pet.top(), pet.width(), petHeight);
-			p.setPen(Qt::NoPen);
-			p.setBrush(st::boxBg);
-			p.drawRoundedRect(petRect, st::roundRadiusSmall, st::roundRadiusSmall);
-			p.setPen(st::windowFg->c);
-			p.setFont(st::semiboldFont);
-			p.drawText(petRect.adjusted(10, 4, -(petRect.width() * 28 / 100), -petHeight / 2),
-				Qt::AlignLeft | Qt::AlignVCenter, tr::lng_oxd_companion_title(tr::now));
-			p.setPen(st::windowSubTextFg->c);
-			p.setFont(st::normalFont);
-			p.drawText(petRect.adjusted(10, petHeight / 2, -(petRect.width() * 28 / 100), -4),
-				Qt::AlignLeft | Qt::AlignVCenter, u"Companion"_q);
-			const auto rowHeight = 24;
-			auto y = petRect.bottom() + 6;
-			const auto rows = std::vector<std::pair<QString, bool>>{
-				{ tr::lng_info_mobile_label(tr::now), Extera::Bool(u"profile_show_phone"_q) },
-				{ tr::lng_info_username_label(tr::now), Extera::Bool(u"profile_show_username"_q) },
-				{ tr::lng_info_birthday_label(tr::now), Extera::Bool(u"profile_show_birthday"_q) },
-				{ tr::lng_info_personal_channel_label(tr::now), Extera::Bool(u"profile_show_personal_channel"_q) },
-				{ tr::lng_wallet_profile_balance(tr::now), Extera::Bool(u"profile_show_balance"_q) },
-				{ tr::lng_media_saved_music_title(tr::now), Extera::Bool(u"profile_show_music"_q) },
-			};
-			for (const auto &[label, visible] : rows) {
-				if (!visible || y + rowHeight > _screenRect.bottom() - 2) {
-					continue;
-				}
-				p.setPen(st::windowFg->c);
-				p.setFont(st::semiboldFont);
-				p.drawText(QRect(_screenRect.left() + inset, y, pet.width() / 2, rowHeight),
-					Qt::AlignLeft | Qt::AlignVCenter, label);
-				p.setPen(st::windowSubTextFg->c);
-				p.setFont(st::normalFont);
-				p.drawText(QRect(_screenRect.left() + inset + pet.width() / 2, y,
-					pet.width() / 2, rowHeight),
-					Qt::AlignLeft | Qt::AlignVCenter, u"•••"_q);
-				y += rowHeight;
-			}
-			p.restore();
-		}
 	}
 
 private:
-	QPixmap _sourceSnapshot;
-	bool _profilePreview = false;
 	object_ptr<Ui::FlatLabel> _title;
 	object_ptr<Ui::FlatLabel> _description;
 	object_ptr<Ui::VerticalLayout> _control;
-	QRect _screenRect;
 
 };
 
@@ -5657,13 +5582,11 @@ void ExteraSection<Index>::showSettingsPreview(
 	if (!id.startsWith(u"extera/"_q)) {
 		return;
 	}
-	const auto source = this->controller()->widget()->sessionContent();
 	_settingsPreview->toggleFast(false);
 	if (!_settingsPreviewContent->prepare(
 			&Meta(Index),
 			this->controller(),
-			id,
-			source)) {
+			id)) {
 		_settingsPreview->toggleAnimated(false);
 		return;
 	}
