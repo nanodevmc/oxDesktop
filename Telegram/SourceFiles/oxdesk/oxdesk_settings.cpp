@@ -5092,7 +5092,6 @@ public:
 		rpl::single(QString()),
 		st::defaultFlatLabel))
 	, _control(Ui::CreateChild<Ui::VerticalLayout>(this)) {
-		setAttribute(Qt::WA_TransparentForMouseEvents);
 		_title->show();
 		_description->show();
 		_control->show();
@@ -5131,7 +5130,6 @@ public:
 				}
 			}
 		}
-		result.widget->setAttribute(Qt::WA_TransparentForMouseEvents);
 		resizeToWidth(320);
 		Ui::SendPendingMoveResizeEvents(this);
 		update();
@@ -5182,8 +5180,8 @@ protected:
 	bool eventFilter(QObject *watched, QEvent *event) override;
 
 private:
-	void showSettingsPreview(QWidget *row, QPoint globalPosition);
-		void refreshSettingsPreview();
+	bool showSettingsPreview(QWidget *row, QPoint globalPosition);
+	void refreshSettingsPreview();
 
 	QPointer<Ui::ImportantTooltip> _settingsPreview;
 	QPointer<SettingsPreviewContent> _settingsPreviewContent;
@@ -5577,7 +5575,9 @@ bool ExteraSection<Index>::eventFilter(QObject *watched, QEvent *event) {
 	} else if (event->type() == QEvent::MouseButtonPress && mode == 2) {
 		_previewHover = row;
 		_previewShowTimer.stop();
-		showSettingsPreview(row, QCursor::pos());
+		if (showSettingsPreview(row, QCursor::pos())) {
+			return true;
+		}
 	} else if (event->type() == QEvent::Leave && _previewHover == row
 		&& mode != 2) {
 		_previewShowTimer.stop();
@@ -5602,15 +5602,15 @@ void ExteraSection<Index>::refreshSettingsPreview() {
 }
 
 template <int Index>
-void ExteraSection<Index>::showSettingsPreview(
+bool ExteraSection<Index>::showSettingsPreview(
 		QWidget *row,
 		QPoint globalPosition) {
 	if (!row || !_settingsPreview || !_settingsPreviewContent) {
-		return;
+		return false;
 	}
 	const auto id = row->objectName();
 	if (!id.startsWith(u"extera/"_q)) {
-		return;
+		return false;
 	}
 	_settingsPreview->toggleFast(false);
 	if (!_settingsPreviewContent->prepare(
@@ -5618,7 +5618,7 @@ void ExteraSection<Index>::showSettingsPreview(
 			this->controller(),
 			id)) {
 		_settingsPreview->toggleAnimated(false);
-		return;
+		return false;
 	}
 	const auto mode = Config().intValue(u"settings_preview_mode"_q);
 	const auto anchor = (mode == 1)
@@ -5635,9 +5635,10 @@ void ExteraSection<Index>::showSettingsPreview(
 					std::clamp(local.y() + 18, 8, std::max(8, this->height() - size.height() - 8)));
 			});
 	} else {
-		_settingsPreview->pointAt(anchor, RectPart::Right | RectPart::Top);
+		_settingsPreview->pointAt(anchor, RectPart::Left | RectPart::Top);
 	}
 	_settingsPreview->toggleAnimated(true);
+	return true;
 }
 
 template <int Index>
