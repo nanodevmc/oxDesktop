@@ -4,6 +4,8 @@ import io
 import re
 import zipfile
 
+from _compat import ClassNotFoundException
+
 _file_call = None
 
 
@@ -169,7 +171,7 @@ class InMemoryDexClassLoader(ClassLoader):
         if self.parent is not None:
             try:
                 return self.parent.loadClass(name, resolve)
-            except LookupError:
+            except (LookupError, ClassNotFoundException):
                 pass
         for module in self.modules:
             found = module.load_class(str(name))
