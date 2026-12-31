@@ -129,7 +129,6 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "styles/style_settings.h" // settingsButtonRightSkip.
 #include "styles/style_window.h" // mainMenuToggleFourStrokes.
 
-#include <QtCore/QPointer>
 #include <QtGui/QGuiApplication>
 #include <QtGui/QClipboard>
 
@@ -997,7 +996,8 @@ void DeleteContactNote(
 [[nodiscard]] object_ptr<Ui::SlideWrap<>> CreateBirthday(
 		not_null<QWidget*> parent,
 		not_null<Window::SessionController*> controller,
-		not_null<UserData*> user) {
+		not_null<UserData*> user,
+		rpl::producer<bool> shown = nullptr) {
 	using namespace Data;
 
 	auto result = object_ptr<Ui::SlideWrap<Ui::RoundButton>>(
@@ -1060,22 +1060,17 @@ void DeleteContactNote(
 			tr::lng_info_birthday_label(tr::now) + ": " + accessibleText);
 	}, button->lifetime());
 
-	auto nonEmptyText = std::move(
-		text
-	) | rpl::before_next([slide = result.data()](
-			const TextWithEntities &value) {
-		if (value.text.isEmpty()) {
-			slide->hide(anim::type::normal);
-		}
-	}) | rpl::filter([](const TextWithEntities &value) {
-		return !value.text.isEmpty();
-	}) | rpl::after_next([slide = result.data()](
-			const TextWithEntities &value) {
-		slide->show(anim::type::normal);
-	});
+	result->toggleOn(rpl::combine(
+		rpl::duplicate(text) | rpl::map([](const TextWithEntities &value) {
+			return !value.text.isEmpty();
+		}),
+		shown ? std::move(shown) : rpl::single(true)
+	) | rpl::map([](bool hasText, bool enabled) {
+		return hasText && enabled;
+	}));
 	layout->add(object_ptr<Ui::FlatLabel>(
 		layout,
-		std::move(nonEmptyText),
+		std::move(text),
 		st::birthdayLabeled,
 		st::defaultPopupMenu,
 		Ui::Text::MarkedContext{
@@ -1504,7 +1499,6 @@ BlockPart DetailsFiller::makeInfo() {
 		object_ptr<Ui::VerticalLayout>(parent));
 	const auto raw = wrap.data();
 	const auto result = raw->entity();
-	auto &profileLifetime = result->lifetime();
 	auto tracker = Ui::MultiSlideTracker();
 
 	// Fill context for a mention / hashtag / bot command link.
@@ -1631,7 +1625,8 @@ BlockPart DetailsFiller::makeInfo() {
 			rpl::producer<TextWithEntities> &&text,
 			const style::FlatLabel &textSt = st::infoLabeled,
 			const style::margins &padding = st::infoProfileLabeledPadding,
-			const style::PopupMenu &stMenu = st::defaultPopupMenu) {
+			const style::PopupMenu &stMenu = st::defaultPopupMenu,
+			rpl::producer<bool> shown = nullptr) {
 		auto line = CreateTextWithLabel(
 			result,
 			v::text::take_marked(std::move(label)),
@@ -1639,7 +1634,8 @@ BlockPart DetailsFiller::makeInfo() {
 			st::infoLabel,
 			textSt,
 			padding,
-			stMenu);
+			stMenu,
+			std::move(shown));
 		tracker.track(result->add(std::move(line.wrap)));
 
 		const auto colors = Extera::Plugins::ProfileRowStyle(
@@ -1660,26 +1656,30 @@ BlockPart DetailsFiller::makeInfo() {
 			rpl::producer<TextWithEntities> &&text,
 			const style::FlatLabel &textSt = st::infoLabeled,
 			const style::margins &padding = st::infoProfileLabeledPadding,
-			const style::PopupMenu &stMenu = st::defaultPopupMenu) {
+			const style::PopupMenu &stMenu = st::defaultPopupMenu,
+			rpl::producer<bool> shown = nullptr) {
 		return addInfoLineGeneric(
 			std::move(label),
 			std::move(text),
 			textSt,
 			padding,
-			stMenu);
+			stMenu,
+			std::move(shown));
 	};
 	const auto addInfoOneLine = [&](
 			v::text::data &&label,
 			rpl::producer<TextWithEntities> &&text,
 			const QString &contextCopyText,
 			const style::margins &padding = st::infoProfileLabeledPadding,
-			const style::PopupMenu &stMenu = st::defaultPopupMenu) {
+			const style::PopupMenu &stMenu = st::defaultPopupMenu,
+			rpl::producer<bool> shown = nullptr) {
 		auto result = addInfoLine(
 			std::move(label),
 			std::move(text),
 			st::infoLabeledOneLine,
 			padding,
-			stMenu);
+			stMenu,
+			std::move(shown));
 		result.text->setDoubleClickSelectsParagraph(true);
 		result.text->setContextCopyText(contextCopyText);
 		return result;
@@ -1785,21 +1785,13 @@ BlockPart DetailsFiller::makeInfo() {
 			PhoneWithSpoilerValue(user, PhoneOrHiddenValue(user)),
 			tr::lng_profile_copy_phone(tr::now),
 			st::infoProfileLabeledIconPadding,
-			st::popupMenuWithIcons);
+			st::popupMenuWithIcons,
+			Extera::Config::Instance().boolChanges(
+				u"profile_show_phone"_q));
 		object_ptr<Profile::FloatingIcon>(
 			phoneLine.wrap,
 			st::menuIconPhone,
 			QPoint(18, 12));
-		const auto phoneRow = QPointer<QWidget>(
-			phoneLine.text->parentWidget()->parentWidget());
-		const auto updatePhoneRow = [=](bool shown) {
-			if (phoneRow) {
-				phoneRow->setVisible(shown);
-			}
-		};
-		updatePhoneRow(Extera::Bool(u"profile_show_phone"_q, true));
-		Extera::Config::Instance().boolChanges(u"profile_show_phone"_q)
-			| rpl::on_next(updatePhoneRow, profileLifetime);
 		{
 			const auto phoneLabel = phoneLine.text;
 			const auto hook = [=](Ui::FlatLabel::ContextMenuRequest request) {
@@ -1843,21 +1835,14 @@ BlockPart DetailsFiller::makeInfo() {
 					: tr::link(u, UsernameUrl(user, u.text.mid(1)));
 			}),
 			QString(),
-			st::infoProfileLabeledIconPadding);
+			st::infoProfileLabeledIconPadding,
+			st::defaultPopupMenu,
+			Extera::Config::Instance().boolChanges(
+				u"profile_show_username"_q));
 		object_ptr<Profile::FloatingIcon>(
 			usernameLine.wrap,
 			st::menuIconUsername,
 			QPoint(18, 12));
-		const auto usernameRow = QPointer<QWidget>(
-			usernameLine.text->parentWidget()->parentWidget());
-		const auto updateUsernameRow = [=](bool shown) {
-			if (usernameRow) {
-				usernameRow->setVisible(shown);
-			}
-		};
-		updateUsernameRow(Extera::Bool(u"profile_show_username"_q, true));
-		Extera::Config::Instance().boolChanges(u"profile_show_username"_q)
-			| rpl::on_next(updateUsernameRow, profileLifetime);
 		const auto callback = UsernamesLinkCallback(
 			_peer,
 			controller,
@@ -1916,17 +1901,12 @@ BlockPart DetailsFiller::makeInfo() {
 
 		if (!user->isBot()
 			&& (!user->isSelf() || !Extera::Streamer::HideProfile())) {
-			auto birthday = CreateBirthday(result, controller, user);
-			const auto birthdayWidget = birthday.data();
-			const auto birthdayRow = QPointer<QWidget>(birthdayWidget);
-			birthdayRow->setVisible(Extera::Bool(
-				u"profile_show_birthday"_q, true));
-			Extera::Config::Instance().boolChanges(u"profile_show_birthday"_q)
-				| rpl::on_next([=](bool shown) {
-					if (birthdayRow) {
-						birthdayRow->setVisible(shown);
-					}
-				}, profileLifetime);
+			auto birthday = CreateBirthday(
+				result,
+				controller,
+				user,
+				Extera::Config::Instance().boolChanges(
+					u"profile_show_birthday"_q));
 			tracker.track(result->add(
 				std::move(birthday), {}, style::al_justify));
 			tracker.track(result->add(

@@ -40,7 +40,8 @@ TextWithLabel CreateTextWithLabel(
 	const style::FlatLabel &labelSt,
 	const style::FlatLabel &textSt,
 	const style::margins &padding,
-	const style::PopupMenu &stMenu = st::defaultPopupMenu);
+	const style::PopupMenu &stMenu = st::defaultPopupMenu,
+	rpl::producer<bool> shown = nullptr);
 
 } // namespace Profile
 } // namespace Info
