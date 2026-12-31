@@ -67,6 +67,7 @@
 #include "ui/painter.h"
 #include <QtGui/QClipboard>
 #include <QtGui/QGuiApplication>
+#include <QtGui/QPixmap>
 #include <QtSvg/QSvgRenderer>
 #include "ui/widgets/fields/input_field.h"
 #include "ui/wrap/vertical_layout_reorder.h"
@@ -5112,7 +5113,7 @@ public:
 			const QString &id,
 			QWidget *source) {
 		_control->clear();
-		_source = source;
+		_sourceSnapshot = source ? source->grab() : QPixmap();
 		_profilePreview = id.startsWith(u"extera/profile_"_q);
 		const auto result = helper->buildPreview(
 			_control,
@@ -5172,18 +5173,10 @@ protected:
 		p.drawRoundedRect(rect(), st::exteraCardRadius, st::exteraCardRadius);
 		p.setBrush(st::windowBg);
 		p.drawRoundedRect(_screenRect, st::roundRadiusSmall, st::roundRadiusSmall);
-		if (const auto source = _source.data(); source && source->width() > 0) {
+		if (!_sourceSnapshot.isNull()) {
 			p.save();
 			p.setClipRect(_screenRect.adjusted(1, 1, -1, -1));
-			p.translate(_screenRect.topLeft());
-			p.scale(
-				_screenRect.width() / qreal(source->width()),
-				_screenRect.height() / qreal(std::max(source->height(), 1)));
-			source->render(
-				&p,
-				QPoint(),
-				QRegion(source->rect()),
-				QWidget::DrawWindowBackground | QWidget::DrawChildren);
+			p.drawPixmap(_screenRect, _sourceSnapshot);
 			p.restore();
 		}
 		if (_profilePreview) {
@@ -5235,7 +5228,7 @@ protected:
 	}
 
 private:
-	QPointer<QWidget> _source;
+	QPixmap _sourceSnapshot;
 	bool _profilePreview = false;
 	object_ptr<Ui::FlatLabel> _title;
 	object_ptr<Ui::FlatLabel> _description;
@@ -5665,6 +5658,7 @@ void ExteraSection<Index>::showSettingsPreview(
 		return;
 	}
 	const auto source = this->controller()->widget()->sessionContent();
+	_settingsPreview->toggleFast(false);
 	if (!_settingsPreviewContent->prepare(
 			&Meta(Index),
 			this->controller(),
