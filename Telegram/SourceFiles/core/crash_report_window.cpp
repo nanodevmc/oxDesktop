@@ -548,13 +548,23 @@ LastCrashedWindow::LastCrashedWindow(
 			const auto prompt = ru
 				? u"Отчёт будет отправлен боту @oxsup_bot от текущего аккаунта.\n\n"_q
 				: u"A short report will be sent to @oxsup_bot from the current account.\n\n"_q;
+			const auto firstLine = clean.section('\n', 0, 0).trimmed();
 			auto confirm = QMessageBox(
 				QMessageBox::Question,
 				u"oxDesktop"_q,
-				prompt + clean,
+				prompt + firstLine,
 				QMessageBox::Yes | QMessageBox::No,
 				this);
 			confirm.setTextFormat(Qt::PlainText);
+			confirm.setDetailedText(clean);
+			if (const auto currentScreen = screen()
+					? screen()
+					: QGuiApplication::primaryScreen()) {
+				const auto available = currentScreen->availableGeometry();
+				confirm.setMaximumSize(
+					qMax(320, available.width() - 32),
+					qMax(240, available.height() - 64));
+			}
 			confirm.button(QMessageBox::Yes)->setText(
 				ru ? u"Отправить"_q : u"Send"_q);
 			confirm.button(QMessageBox::No)->setText(
