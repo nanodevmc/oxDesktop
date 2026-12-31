@@ -4222,20 +4222,6 @@ void BuildAiChat(SectionBuilder &builder) {
 			| rpl::map(rpl::mappers::_1 == 0);
 	};
 
-	builder.add([=](const WidgetContext &ctx) {
-		auto header = object_ptr<Ui::VerticalLayout>(ctx.container);
-		const auto raw = header.data();
-		raw->add(
-			object_ptr<Ui::FlatLabel>(
-				raw,
-				tr::lng_extera_ai_chat(),
-				st::exteraInstallName),
-			st::exteraAiHeaderTitlePadding,
-			style::al_top);
-		return SectionBuilder::WidgetToAdd{ .widget = std::move(header) };
-	});
-	builder.addDivider();
-
 	builder.addSkip();
 	builder.addSubsectionTitle(tr::lng_extera_ai_general());
 	builder.card([&] {

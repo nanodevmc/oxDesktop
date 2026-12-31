@@ -1144,8 +1144,6 @@ exteraAppIconCellHeight: 98px;
 exteraAppIconSize: 60px;
 exteraAppIconCaptionSkip: 6px;
 exteraAppIconCaptionFont: font(12px);
-exteraAiHeaderTitlePadding: margins(22px, 18px, 22px, 0px);
-exteraAiHeaderAboutPadding: margins(22px, 6px, 22px, 4px);
 exteraPluginNameButton: SettingsButton(settingsButtonNoIcon) {
 	textBg: transparent;
 	textBgOver: transparent;
