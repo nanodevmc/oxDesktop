@@ -332,7 +332,7 @@ def main(argv):
                for name, entry in db.items()}
     payload = json.dumps({"version": 2, "classes": classes}, separators=(",", ":"),
                          ensure_ascii=False, sort_keys=True).encode("utf-8")
-    with gzip.open(argv[1], "wb", compresslevel=9) as out:
+    with gzip.open(argv[1], "wb", compresslevel=6) as out:
         out.write(payload)
     methods = sum(len(e.get("m", [])) for e in db.values())
     print("classes %d, methods %d, raw %d KB, gz %d KB" % (
