@@ -408,6 +408,16 @@ def _worker_temp_path(stage):
     return os.path.join(stage, "tmp")
 
 
+def _worker_temp_sddl(user_sid, app_sid):
+    # AppContainer gets full control only inside its private scratch folder.
+    # The folder lives under the protected runtime stage, whose parent grants
+    # the AppContainer read/execute access only.
+    return (
+        "D:P(A;OICI;GA;;;SY)(A;OICI;GA;;;BA)(A;OICI;GA;;;OW)"
+        "(A;OICI;GRGX;;;%s)(A;OICI;GA;;;%s)" % (user_sid, app_sid)
+    )
+
+
 def _handle_value(handle):
     """HANDLE objects and raw ints (ctypes restype HANDLE returns int) alike."""
     return getattr(handle, "value", handle)
@@ -714,11 +724,7 @@ def _stage_runtime(app_exe, plugin_source, appcontainer_sid, kernel32, advapi32)
         # The protected DACL prevents broader inherited permissions from the
         # host's temporary directory from reaching the worker.
         temp_descriptor = ctypes.c_void_p()
-        temp_sddl = (
-            "D:P(A;OICI;GA;;;SY)(A;OICI;GA;;;BA)(A;OICI;GA;;;OW)"
-            "(A;OICI;GRGX;;;%s)(A;OICI;M;;;%s)"
-            % (user_sid, app_sid)
-        )
+        temp_sddl = _worker_temp_sddl(user_sid, app_sid)
         try:
             if not advapi32.ConvertStringSecurityDescriptorToSecurityDescriptorW(
                 temp_sddl, 1, ctypes.byref(temp_descriptor), None
