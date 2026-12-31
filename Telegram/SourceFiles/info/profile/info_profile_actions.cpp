@@ -1791,7 +1791,7 @@ BlockPart DetailsFiller::makeInfo() {
 			st::menuIconPhone,
 			QPoint(18, 12));
 		const auto phoneRow = QPointer<QWidget>(
-			phoneLine.text->parentWidget());
+			phoneLine.text->parentWidget()->parentWidget());
 		const auto updatePhoneRow = [=](bool shown) {
 			if (phoneRow) {
 				phoneRow->setVisible(shown);
@@ -1849,7 +1849,7 @@ BlockPart DetailsFiller::makeInfo() {
 			st::menuIconUsername,
 			QPoint(18, 12));
 		const auto usernameRow = QPointer<QWidget>(
-			usernameLine.text->parentWidget());
+			usernameLine.text->parentWidget()->parentWidget());
 		const auto updateUsernameRow = [=](bool shown) {
 			if (usernameRow) {
 				usernameRow->setVisible(shown);
