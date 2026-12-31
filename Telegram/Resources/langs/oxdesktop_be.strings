@@ -1169,8 +1169,9 @@
 "lng_oxd_settings_preview_mode" = "Папярэдні прагляд налад";
 "lng_oxd_settings_preview_hover_right" = "Пры навядзенні справа";
 "lng_oxd_settings_preview_hover_cursor" = "Пры навядзенні каля курсора";
-"lng_oxd_settings_preview_click_right" = "Пры націску справа";
-"lng_oxd_settings_preview_generic_about" = "Тут паказаны сапраўдны элемент налады.";
+"lng_oxd_settings_preview_click_right" = "У раскрытым меню справа";
+"lng_oxd_settings_preview_mode_about" = "Выберыце папярэдні прагляд пры навядзенні або замацоўвайце падрабязны прагляд справа пасля націску на наладу.";
+"lng_oxd_settings_preview_generic_about" = "Ніжэй паказана бягучае значэнне налады «{title}».";
 "lng_oxd_message_animations_about" = "Анімаваць з’яўленне новых паведамленняў у чаце, у тым ліку вылет тэксту або стыкера з поля ўводу.";
 "lng_oxd_chat_preview_hover" = "Папярэдні прагляд чатаў пры навядзенні";
 "lng_oxd_chat_preview_hover_about" = "Адкрываць папярэдні прагляд чата пасля навядзення на 2 секунды.";

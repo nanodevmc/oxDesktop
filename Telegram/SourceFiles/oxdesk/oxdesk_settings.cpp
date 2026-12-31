@@ -208,7 +208,8 @@ void AddChoice(
 		const QString &key,
 		const Phrase &title,
 		const std::vector<const Phrase*>& options,
-		QStringList keywords = {}) {
+		QStringList keywords = {},
+		const Phrase *about = nullptr) {
 	const auto controller = base::make_weak(builder.controller());
 	const auto optionText = [options = options](int index) {
 		return (index >= 0 && index < int(options.size()))
@@ -218,6 +219,7 @@ void AddChoice(
 	const auto button = builder.addButton({
 		.id = u"extera/"_q + key,
 		.title = title(),
+		.description = about ? (*about)() : rpl::producer<QString>(),
 		.st = &st::settingsButtonNoIcon,
 		.label = Config().intChanges(key) | rpl::map(optionText),
 		.onClick = [=, options = options, optionText = optionText, title = title,
@@ -2561,7 +2563,9 @@ void PartAppearance4(SectionBuilder &builder) {
 				&tr::lng_oxd_settings_preview_hover_right,
 				&tr::lng_oxd_settings_preview_hover_cursor,
 				&tr::lng_oxd_settings_preview_click_right,
-			});
+			},
+			{},
+			&tr::lng_oxd_settings_preview_mode_about);
 	});
 	builder.card([&] {
 		AddToggle(
@@ -5109,7 +5113,10 @@ public:
 		}
 		_title->setText(result.title);
 		_description->setText(result.description.isEmpty()
-			? tr::lng_oxd_settings_preview_generic_about(tr::now)
+			? tr::lng_oxd_settings_preview_generic_about(
+				tr::now,
+				lt_title,
+				result.title)
 			: result.description);
 		_description->setVisible(true);
 		for (auto widget = result.widget;
@@ -5176,12 +5183,14 @@ protected:
 
 private:
 	void showSettingsPreview(QWidget *row, QPoint globalPosition);
+		void refreshSettingsPreview();
 
 	QPointer<Ui::ImportantTooltip> _settingsPreview;
 	QPointer<SettingsPreviewContent> _settingsPreviewContent;
 	QPointer<QWidget> _previewHover;
 	QTimer _previewShowTimer;
 	QTimer _previewHideTimer;
+	QTimer _previewRefreshTimer;
 
 };
 
@@ -5499,6 +5508,7 @@ ExteraSection<Index>::ExteraSection(
 	_settingsPreview->installEventFilter(this);
 	_previewShowTimer.setSingleShot(true);
 	_previewHideTimer.setSingleShot(true);
+	_previewRefreshTimer.setSingleShot(true);
 	QObject::connect(&_previewShowTimer, &QTimer::timeout, this, [=] {
 		if (const auto row = _previewHover.data()) {
 			showSettingsPreview(row, QCursor::pos());
@@ -5509,6 +5519,14 @@ ExteraSection<Index>::ExteraSection(
 			_settingsPreview->toggleAnimated(false);
 		}
 	});
+	QObject::connect(&_previewRefreshTimer, &QTimer::timeout, this, [=] {
+		refreshSettingsPreview();
+	});
+	Config().changes() | rpl::filter([=](const QString &) {
+		return _settingsPreview && !_settingsPreview->isHidden();
+	}) | rpl::on_next([=](const QString &) {
+		_previewRefreshTimer.start(80);
+	}, this->lifetime());
 	Config().intChanges(u"settings_preview_mode"_q
 	) | rpl::skip(1) | rpl::on_next([=](int) {
 		_previewShowTimer.stop();
@@ -5556,9 +5574,6 @@ bool ExteraSection<Index>::eventFilter(QObject *watched, QEvent *event) {
 		if (mode != 2) {
 			_previewShowTimer.start(250);
 		}
-	} else if (event->type() == QEvent::MouseMove && mode == 1
-		&& _settingsPreview && !_settingsPreview->isHidden()) {
-		showSettingsPreview(row, QCursor::pos());
 	} else if (event->type() == QEvent::MouseButtonPress && mode == 2) {
 		_previewHover = row;
 		_previewShowTimer.stop();
@@ -5569,6 +5584,21 @@ bool ExteraSection<Index>::eventFilter(QObject *watched, QEvent *event) {
 		_previewHideTimer.start(450);
 	}
 	return Section<ExteraSection<Index>>::eventFilter(watched, event);
+}
+
+template <int Index>
+void ExteraSection<Index>::refreshSettingsPreview() {
+	const auto row = _previewHover.data();
+	if (!row || !_settingsPreview || !_settingsPreviewContent
+		|| _settingsPreview->isHidden()) {
+		return;
+	}
+	if (!_settingsPreviewContent->prepare(
+				&Meta(Index),
+				this->controller(),
+				row->objectName())) {
+		_settingsPreview->toggleAnimated(false);
+	}
 }
 
 template <int Index>
