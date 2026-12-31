@@ -7,8 +7,7 @@ class VerticalLayout;
 namespace Extera::Navigation {
 
 void ApplyMenuLayout(
-	not_null<Ui::VerticalLayout*> menu,
-	not_null<QWidget*> holder);
+		not_null<Ui::VerticalLayout*> menu);
 void FillSettings(not_null<Ui::VerticalLayout*> container);
 
 } // namespace Extera::Navigation

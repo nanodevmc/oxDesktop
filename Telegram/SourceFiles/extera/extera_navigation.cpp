@@ -146,8 +146,7 @@ void AddDragHandle(not_null<Ui::SettingsButton*> button) {
 } // namespace
 
 void ApplyMenuLayout(
-		not_null<Ui::VerticalLayout*> menu,
-		not_null<QWidget*> holder) {
+		not_null<Ui::VerticalLayout*> menu) {
 	auto tagged = base::flat_map<QString, Ui::RpWidget*>();
 	auto first = -1;
 	for (auto i = 0; i != menu->count(); ++i) {
@@ -169,8 +168,7 @@ void ApplyMenuLayout(
 		}
 		const auto i = tagged.find(id);
 		if (i != end(tagged)) {
-			i->second->hide();
-			i->second->setParent(holder);
+			i->second->deleteLater();
 			tagged.erase(i);
 		}
 	}
