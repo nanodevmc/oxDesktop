@@ -1,9 +1,6 @@
 #!/usr/bin/env python3
 
-<<<<<<< HEAD
-=======
 import base64
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 import contextlib
 import ctypes
 import datetime
@@ -13,17 +10,11 @@ import json
 import os
 from pathlib import Path, PurePosixPath
 import plistlib
-<<<<<<< HEAD
-import shlex
-import shutil
-import signal
-=======
 import re
 import shlex
 import shutil
 import signal
 import stat
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 import subprocess
 import sys
 import tempfile
@@ -44,13 +35,9 @@ def setUpModule():
 	global ISOLATED_AI_MAIN
 	previous = {
 		key: os.environ.get(key)
-<<<<<<< HEAD
-		for key in ("AI_TDESKTOP_ROOT", "TDESKTOP_WINDOWS_BUILD_WAIT")
-=======
 		for key in (
 			"AI_TDESKTOP_ROOT", "TDESKTOP_TEST_WINDOW", "TDESKTOP_WINDOWS_BUILD_WAIT",
 		)
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 	}
 	root = Path(tempfile.mkdtemp(prefix="workspace-test-")).resolve()
 
@@ -66,10 +53,7 @@ def setUpModule():
 
 	unittest.addModuleCleanup(restore)
 	os.environ["AI_TDESKTOP_ROOT"] = str(root)
-<<<<<<< HEAD
-=======
 	os.environ.pop("TDESKTOP_TEST_WINDOW", None)
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 	os.environ.pop("TDESKTOP_WINDOWS_BUILD_WAIT", None)
 	state = workspace.build_reservation_path()
 	if root not in state.parents:
@@ -2049,14 +2033,9 @@ def write_fake_exe(path, script, windows_script):
 	return path
 
 
-<<<<<<< HEAD
-def write_complete_markers_exe(path):
-	return write_fake_exe(path, (
-=======
 def write_complete_markers_exe(path, started=None):
 	start = f'echo started>"{started}"\n' if started else ""
 	return write_fake_exe(path, start + (
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 		'LOG="$TDESKTOP_TEST_EVIDENCE_DIR/test_log.txt"\n'
 		'echo "TEST_STEP: open settings" >> "$LOG"\n'
 		'echo "TEST_RESULT: PASS: row painted" >> "$LOG"\n'
@@ -2064,11 +2043,7 @@ def write_complete_markers_exe(path, started=None):
 		"echo 'SCREENSHOT: \"screenshots/fake shot.png\"' >> \"$LOG\"\n"
 		'echo "TEST_COMPLETE" >> "$LOG"\n'
 		"exit 0\n"
-<<<<<<< HEAD
-	), (
-=======
 	), start + (
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 		'set "LOG=%TDESKTOP_TEST_EVIDENCE_DIR%\\test_log.txt"\n'
 		'echo TEST_STEP: open settings>>"%LOG%"\n'
 		'echo TEST_RESULT: PASS: row painted>>"%LOG%"\n'
@@ -2167,8 +2142,6 @@ def make_portable_root(root):
 	return debug
 
 
-<<<<<<< HEAD
-=======
 def write_app_version(checkout, version):
 	header = checkout / "Telegram" / "SourceFiles" / "core" / "version.h"
 	header.parent.mkdir(parents=True)
@@ -2206,7 +2179,6 @@ def folder_contents(root):
 	}
 
 
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 def plant_leftover_crash_state(live):
 	dumps_dir = live / "tdata" / "dumps"
 	dumps_dir.mkdir(parents=True, exist_ok=True)
@@ -2317,10 +2289,7 @@ def run_test_run(exe, run_dir, **overrides):
 		"host_load_max": workspace.HOST_LOAD_MAX_DEFAULT,
 		"host_load_interval": workspace.HOST_LOAD_INTERVAL_DEFAULT,
 		"activate": False,
-<<<<<<< HEAD
-=======
 		"window": None,
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 		"env": None,
 		"keep_relaunched": None,
 	}
@@ -2334,12 +2303,9 @@ def patched_background_launch(bundle, launcher):
 		mock.patch.object(
 			workspace, "background_launch_bundle", return_value=bundle,
 		),
-<<<<<<< HEAD
-=======
 		mock.patch.object(
 			workspace, "hidden_launch_bundle", side_effect=lambda bundle: bundle,
 		),
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 		mock.patch.object(workspace, "MACOS_OPEN_TOOL", str(launcher)),
 	):
 		yield
@@ -2606,8 +2572,6 @@ def compile_background_client(bundle):
 	return exe
 
 
-<<<<<<< HEAD
-=======
 def sign_fixture(path, *options):
 	subprocess.run(
 		["/usr/bin/codesign", "--force", "--sign", "-", *options, str(path)],
@@ -2654,7 +2618,6 @@ def bundle_files(bundle):
 	}
 
 
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 def background_client_env(script, seconds, record, announced):
 	return [
 		f"HOST_LOAD_CLIENT_PID_FILE={announced}",
@@ -2886,13 +2849,10 @@ class FakeClock:
 		self.now += seconds
 
 
-<<<<<<< HEAD
-=======
 def unix_filetime(seconds):
 	return workspace.FILETIME_UNIX_EPOCH_SECONDS * 10**7 + round(seconds * 10**7)
 
 
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 def fake_host_load_monitor(hold=2.0, bound=30.0, background_exe=None):
 	with (
 		mock.patch.object(
@@ -4469,12 +4429,8 @@ class MechanicsTest(unittest.TestCase):
 
 		def run(argv, **kwargs):
 			events.append(argv[0])
-<<<<<<< HEAD
-			return subprocess.CompletedProcess(argv, 0, json.dumps(rows), "")
-=======
 			output = base64.b64encode(json.dumps(rows).encode("utf-8")).decode()
 			return subprocess.CompletedProcess(argv, 0, output, "")
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 
 		with (
 			mock.patch.object(workspace.sys, "platform", "win32"),
@@ -4600,8 +4556,6 @@ class MechanicsTest(unittest.TestCase):
 			with self.assertRaisesRegex(workspace.WorkspaceError, "unmarked"):
 				workspace.reset_broken_test_account(root)
 
-<<<<<<< HEAD
-=======
 	def test_reset_without_golden_folder_keeps_live_copy(self):
 		with tempfile.TemporaryDirectory() as temporary:
 			root = Path(temporary)
@@ -4627,7 +4581,6 @@ class MechanicsTest(unittest.TestCase):
 				for path in live.rglob("*") if path.is_file()
 			}, files)
 
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 	def test_test_run_reports_complete_markers(self):
 		with tempfile.TemporaryDirectory() as temporary:
 			root = Path(temporary)
@@ -4720,8 +4673,6 @@ class MechanicsTest(unittest.TestCase):
 				self.assertEqual(result["launch_activation"], "suppressed")
 				self.assertEqual(result["verdict_hint"], "complete")
 
-<<<<<<< HEAD
-=======
 	def test_test_run_window_selection(self):
 		variable = "TDESKTOP_TEST_WINDOW"
 		for options, expected in (
@@ -4745,7 +4696,6 @@ class MechanicsTest(unittest.TestCase):
 					),
 				})
 
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 	def test_test_run_activate_lets_the_launch_activate_the_client(self):
 		variable = workspace.LAUNCH_ACTIVATION_VARIABLE
 		for inherited in (None, "1"):
@@ -4892,8 +4842,6 @@ class MechanicsTest(unittest.TestCase):
 				self.assertEqual(stderr_path.read_bytes(), b"")
 				self.assertTrue((run_dir / "launcher_output.txt").is_file())
 
-<<<<<<< HEAD
-=======
 	@needs_macos
 	def test_test_run_launches_a_signed_copy_without_a_dock_icon(self):
 		with tempfile.TemporaryDirectory() as temporary:
@@ -5080,7 +5028,6 @@ class MechanicsTest(unittest.TestCase):
 				{"Telegram.app", "Telegram-hidden.app", "fixture.entitlements"},
 			)
 
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 	def test_test_run_activate_keeps_the_direct_launch_for_a_macos_bundle(self):
 		variable = workspace.LAUNCH_ACTIVATION_VARIABLE
 		with (
@@ -5249,11 +5196,7 @@ class MechanicsTest(unittest.TestCase):
 		clock.now = 1010.0
 		reads = []
 
-<<<<<<< HEAD
-		def starts(path):
-=======
 		def identities(path):
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 			reads.append(path)
 			listed = {}
 			if clock.now <= 1010.5:
@@ -5262,17 +5205,6 @@ class MechanicsTest(unittest.TestCase):
 				listed[21] = 1009.8
 			if clock.now >= 1011.0:
 				listed[22] = 1010.6
-<<<<<<< HEAD
-			return listed
-
-		with (
-			mock.patch.object(
-				workspace, "executable_process_starts", side_effect=starts,
-			),
-			mock.patch.object(
-				workspace, "kill_process_ids", side_effect=list,
-			) as kill_ids,
-=======
 			return [
 				{
 					"pid": pid,
@@ -5294,7 +5226,6 @@ class MechanicsTest(unittest.TestCase):
 					for process in processes
 				],
 			) as terminate,
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 			mock.patch.object(
 				workspace, "kill_processes_with_executable", return_value=[22],
 			) as kill,
@@ -5303,9 +5234,6 @@ class MechanicsTest(unittest.TestCase):
 				exe, 1000.0, 1010.0, 3.0, clock=clock, sleep=clock.sleep,
 			)
 		self.assertEqual(stragglers, [11])
-<<<<<<< HEAD
-		self.assertEqual(kill_ids.call_args_list, [mock.call([11])])
-=======
 		self.assertEqual(
 			[
 				[process["pid"] for process in call.args[0]]
@@ -5313,7 +5241,6 @@ class MechanicsTest(unittest.TestCase):
 			],
 			[[11]],
 		)
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 		self.assertEqual(kill.call_args_list, [mock.call(exe)])
 		self.assertEqual(report, {
 			"bound_seconds": 3.0,
@@ -5326,8 +5253,6 @@ class MechanicsTest(unittest.TestCase):
 		self.assertEqual(reads, [exe] * 7)
 		self.assertEqual(clock.sleeps, [workspace.RELAUNCH_POLL_INTERVAL] * 6)
 
-<<<<<<< HEAD
-=======
 	def test_test_run_and_test_cleanup_stop_no_reused_pid(self):
 		exe = Path("/synthetic/out/Debug/Telegram.exe")
 
@@ -5423,7 +5348,6 @@ class MechanicsTest(unittest.TestCase):
 			[mock.call(101, 1), mock.call(303, 1)],
 		)
 
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 	def test_test_run_refuses_a_bad_or_unsupported_keep_relaunched(self):
 		self.assertIsNone(workspace.relaunch_unsupported_reason(platform="win32"))
 		for platform in ("darwin", "linux"):
@@ -5495,11 +5419,7 @@ class MechanicsTest(unittest.TestCase):
 						workspace, "kill_processes_with_executable", side_effect=kill,
 					),
 					mock.patch.object(
-<<<<<<< HEAD
-						workspace, "executable_process_starts", side_effect=starts,
-=======
 						workspace, "executable_process_identities", side_effect=starts,
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 					),
 					self.assertRaises(expected) as raised,
 				):
@@ -6120,8 +6040,6 @@ class MechanicsTest(unittest.TestCase):
 			self.assertTrue(dump.is_file())
 			self.assertFalse((run_dir / "app_stdout.txt").exists())
 
-<<<<<<< HEAD
-=======
 	def test_test_run_refuses_a_test_copy_a_newer_client_wrote(self):
 		with tempfile.TemporaryDirectory() as temporary:
 			root = Path(temporary).resolve()
@@ -6259,7 +6177,6 @@ class MechanicsTest(unittest.TestCase):
 				self.assertEqual(result["account"], "reused-marked-live")
 				self.assertIs(result["test_complete"], True)
 
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 	def test_test_run_reports_a_dump_that_could_not_be_moved(self):
 		with tempfile.TemporaryDirectory() as temporary:
 			root = Path(temporary).resolve()
@@ -6941,13 +6858,10 @@ class MechanicsTest(unittest.TestCase):
 						for entry in excluded["client_processes"]
 					}
 					self.assertEqual(result["launch_method"], "background")
-<<<<<<< HEAD
-=======
 					self.assertEqual(
 						result["launched_exe"],
 						str(workspace.client_executables(exe)[1]),
 					)
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 					self.assertLessEqual(
 						{marks["launcher"], client, helper["pid"]}, set(scope.seen),
 					)
@@ -10290,12 +10204,8 @@ class ProjectBranchTest(unittest.TestCase):
 				write_project(slot, slug)
 		return slot
 
-<<<<<<< HEAD
-	def switch(self, source, slot, project, tag="xps-first", task=None):
-=======
 	def switch(
 			self, source, slot, project, tag="xps-first", task=None, landed=()):
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 		config = {
 			"source_root": str(source),
 			"slot_worktree": str(slot),
@@ -10305,11 +10215,7 @@ class ProjectBranchTest(unittest.TestCase):
 		with mock.patch.object(workspace, "worktree_config", return_value=config):
 			return run_command(
 				workspace.command_project_switch,
-<<<<<<< HEAD
-				project=project, task=task, require=[],
-=======
 				project=project, task=task, require=[], landed=list(landed),
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 			)
 
 	def public_init(self):
@@ -10966,8 +10872,6 @@ class ProjectBranchTest(unittest.TestCase):
 		self.assertEqual(git(second, "branch", "--show-current"), "alpha")
 		self.assertEqual(self.shared_tip("alpha"), rewritten)
 
-<<<<<<< HEAD
-=======
 	def test_switch_resets_a_local_branch_whose_work_landed_under_new_hashes(self):
 		first = self.clone("first")
 		second = self.clone("second")
@@ -11115,7 +11019,6 @@ class ProjectBranchTest(unittest.TestCase):
 		self.assertEqual(result["replayed"], 0)
 		self.assertEqual(git(second, "rev-parse", "HEAD"), self.shared_tip())
 
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 	def test_switch_keeps_submodule_commits_of_other_branches_off_their_remotes(self):
 		first = self.clone("first")
 		slot = self.switch_slot()
@@ -13590,8 +13493,6 @@ class BuildReservationTest(unittest.TestCase):
 		)
 
 
-<<<<<<< HEAD
-=======
 ACCOUNT_KEY_NAMES = ("D877F783D5D3EF8Cs", "A7FDF864FBC10B77s", "F8806DD0C461824Fs")
 HOLD_CLIENT_SCRIPT = """\
 import os, sys, time
@@ -14480,6 +14381,5 @@ class AccountKeysTest(unittest.TestCase):
 		self.assertEqual(workdirs("darwin"), {})
 
 
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 if __name__ == "__main__":
 	unittest.main()

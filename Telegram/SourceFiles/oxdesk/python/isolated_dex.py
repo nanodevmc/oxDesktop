@@ -1,11 +1,6 @@
 """DEX loading within the isolated worker, without client bindings."""
 
 import io
-<<<<<<< HEAD
-import re
-import zipfile
-
-=======
 import os
 import re
 import stat
@@ -14,7 +9,6 @@ import zipfile
 
 from _compat import ClassNotFoundException
 
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 _file_call = None
 
 
@@ -180,11 +174,7 @@ class InMemoryDexClassLoader(ClassLoader):
         if self.parent is not None:
             try:
                 return self.parent.loadClass(name, resolve)
-<<<<<<< HEAD
-            except LookupError:
-=======
             except (LookupError, ClassNotFoundException):
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
                 pass
         for module in self.modules:
             found = module.load_class(str(name))
@@ -198,16 +188,6 @@ class DexClassLoader(InMemoryDexClassLoader):
         from dex_bridge import _MAX_DEX
         from isolated_files import _read_bytes
 
-<<<<<<< HEAD
-        if _file_call is None:
-            raise PermissionError("Plugin file access is unavailable")
-        try:
-            data = _read_bytes(_file_call, dexPath)
-        except Exception as error:
-            raise PermissionError("DEX file is outside the plugin's permitted files") from error
-        if data is None:
-            raise PermissionError("DEX file is outside the plugin's permitted files")
-=======
         error = None
         data = None
         if _file_call is not None:
@@ -219,7 +199,6 @@ class DexClassLoader(InMemoryDexClassLoader):
             data = _read_worker_cache_file(dexPath)
             if data is None:
                 raise PermissionError("DEX file is outside the plugin's permitted files") from error
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
         if len(data) > _MAX_DEX:
             raise ValueError("Oversized DEX file")
         stream = io.BytesIO(data)
@@ -241,8 +220,6 @@ class DexClassLoader(InMemoryDexClassLoader):
 
 
 PathClassLoader = DexClassLoader
-<<<<<<< HEAD
-=======
 
 
 def _read_worker_cache_file(path):
@@ -275,4 +252,3 @@ def _read_worker_cache_file(path):
         return data
     except OSError:
         return None
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d

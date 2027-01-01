@@ -12,10 +12,7 @@ import os
 import queue
 import re
 import sys
-<<<<<<< HEAD
-=======
 import tempfile
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 import threading
 import traceback
 
@@ -94,8 +91,6 @@ def _prepare_plugin_entry():
     PLUGIN_MODULE = ".".join(["oxd_isolated_tree", *names])
 
 
-<<<<<<< HEAD
-=======
 def _configure_worker_temp():
     """Use the staged worker's explicitly writable scratch directory on Windows.
 
@@ -122,7 +117,6 @@ def _set_worker_temp(root):
     os.unlink(probe)
 
 
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 def _read_frame():
     raw = sys.stdin.buffer.readline(protocol.MAX_FRAME_BYTES + 2)
     if not raw:
@@ -599,10 +593,7 @@ def main(argv=None):
         return 64
     try:
         _verify_os_boundary()
-<<<<<<< HEAD
-=======
         _configure_worker_temp()
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
         init = _read_frame()
         plugin_id, capabilities, mode = _validate_init(init)
         if mode == "compat":

@@ -404,8 +404,6 @@ def _reject_reparse_ancestors(kernel32, path):
         current = parent
 
 
-<<<<<<< HEAD
-=======
 def _worker_temp_path(stage):
     return os.path.join(stage, "tmp")
 
@@ -420,7 +418,6 @@ def _worker_temp_sddl(user_sid, app_sid):
     )
 
 
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 def _handle_value(handle):
     """HANDLE objects and raw ints (ctypes restype HANDLE returns int) alike."""
     return getattr(handle, "value", handle)
@@ -647,14 +644,11 @@ def _stage_runtime(app_exe, plugin_source, appcontainer_sid, kernel32, advapi32)
             if name.lower().endswith(".dll"):
                 _copy_bounded_runtime_file(
                     kernel32, path, app_dir, os.path.join(stage, name), budget)
-<<<<<<< HEAD
-=======
         # The staged runtime is read-only to the worker. Give it a separate
         # private scratch directory for tempfile users (including plugin
         # resource caches) instead of pointing TEMP at the read-only stage.
         worker_temp = _worker_temp_path(stage)
         os.mkdir(worker_temp)
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
         python_stage = os.path.join(stage, "python")
         os.mkdir(python_stage)
         for source in source_entries[1:]:
@@ -690,10 +684,7 @@ def _stage_runtime(app_exe, plugin_source, appcontainer_sid, kernel32, advapi32)
             appcontainer_sid, ctypes.byref(app_sid_string)
         ):
             raise _win_error("ConvertSidToStringSidW")
-<<<<<<< HEAD
-=======
         app_sid = app_sid_string.value
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
         descriptor = ctypes.c_void_p()
         # The worker runs with a LUA token in which Administrators is
         # deny-only, and files created by an elevated client are owned by
@@ -728,8 +719,6 @@ def _stage_runtime(app_exe, plugin_source, appcontainer_sid, kernel32, advapi32)
             if result:
                 raise WindowsIsolationUnavailable(
                     "SetNamedSecurityInfoW failed with Windows error %d" % result)
-<<<<<<< HEAD
-=======
         # Keep the runtime ACL read/execute only, but permit this unique
         # AppContainer to create and remove files inside its own TEMP folder.
         # The protected DACL prevents broader inherited permissions from the
@@ -760,7 +749,6 @@ def _stage_runtime(app_exe, plugin_source, appcontainer_sid, kernel32, advapi32)
         finally:
             if temp_descriptor:
                 kernel32.LocalFree(temp_descriptor)
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
         kernel32.LocalFree(descriptor)
         return stage, staged_exe
     except Exception:
@@ -995,13 +983,8 @@ def launch(app_exe, plugin_source):
             # (203) when they are absent. Seed them with the private stage so
             # no host profile path is ever placed in the block.
             "LOCALAPPDATA": stage,
-<<<<<<< HEAD
-            "TEMP": stage,
-            "TMP": stage,
-=======
             "TEMP": _worker_temp_path(stage),
             "TMP": _worker_temp_path(stage),
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
         }
         env = "\0".join(
             "%s=%s" % (key, environment[key])

@@ -4,10 +4,7 @@ import sys
 import unittest
 import tempfile
 import subprocess
-<<<<<<< HEAD
-=======
 import types
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 from pathlib import Path
 from unittest.mock import patch
 
@@ -16,8 +13,6 @@ import isolation_classifier
 
 
 class StandardLibraryCompatibilityTests(unittest.TestCase):
-<<<<<<< HEAD
-=======
     def test_isolated_base_plugin_toast_uses_ui_capability(self):
         import isolated_compat
 
@@ -28,7 +23,6 @@ class StandardLibraryCompatibilityTests(unittest.TestCase):
             isolated_compat.BasePlugin().toast("Плагин загружен")
         self.assertEqual(calls, [("ui.toast", {"text": "Плагин загружен"})])
 
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
     def test_worker_byte_array_output_stream_is_bounded(self):
         import isolated_compat
 

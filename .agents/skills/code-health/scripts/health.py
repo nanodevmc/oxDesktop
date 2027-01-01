@@ -343,8 +343,6 @@ def command_check(args):
             else:
                 tree.files[path] = sources.git(
                     tree.repo, 'show', f':{path}').decode('utf-8', 'replace')
-<<<<<<< HEAD
-=======
 
         def overlaid(path):
             return sources.wanted(path) and not path.startswith(sources.LIB_PREFIX)
@@ -363,7 +361,6 @@ def command_check(args):
         for path in [path for path in tree.files if overlaid(path)]:
             del tree.files[path]
         tree.files.update(sources.read_blobs(tree.repo, blobs))
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
     errors, warnings = review.check(tree, args.base, args.staged, args.strict)
     for title, items in (('Errors', errors), ('Warnings', warnings)):
         if items:

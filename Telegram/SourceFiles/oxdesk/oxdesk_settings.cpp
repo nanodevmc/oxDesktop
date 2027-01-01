@@ -1,8 +1,5 @@
 #include "oxdesk/oxdesk_settings.h"
-<<<<<<< HEAD
-=======
 #include "oxdesk/oxdesk_settings_profile_preview.h"
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 #include "base/weak_ptr.h"
 #include "ui/new_badges.h"
 #include "ui/unread_badge.h"
@@ -259,12 +256,8 @@ void AddChoice(
 		const QString &key,
 		const Phrase &title,
 		const std::vector<const Phrase*>& options,
-<<<<<<< HEAD
-		QStringList keywords = {}) {
-=======
 		QStringList keywords = {},
 		const Phrase *about = nullptr) {
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 	const auto controller = base::make_weak(builder.controller());
 	const auto optionText = [options = options](int index) {
 		return (index >= 0 && index < int(options.size()))
@@ -980,11 +973,7 @@ void ShowBadgeInfoBox(
 					? tr::lng_oxd_badge_status_active(tr::now)
 					: tr::lng_oxd_badge_status_inactive(tr::now)));
 
-<<<<<<< HEAD
-		constexpr auto kHeaderHeight = 108;
-=======
 		const auto kHeaderHeight = personal ? 264 : 108;
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 		const auto header = box->addRow(
 			object_ptr<Ui::FixedHeightWidget>(box, kHeaderHeight),
 			style::margins(personal ? 12 : 16, personal ? 4 : 2,
@@ -1041,29 +1030,6 @@ void ShowBadgeInfoBox(
 			auto hq = PainterHighQualityEnabler(p);
 			const auto w = header->width();
 			const auto h = header->height();
-<<<<<<< HEAD
-			const auto textX = 112;
-			const auto centerY = h / 2;
-			p.setFont(st::semiboldFont);
-			p.setPen(st::windowActiveTextFg->c);
-			p.drawText(textX, centerY - 6, personal
-				? tr::lng_oxd_badge_mine(tr::now)
-				: tr::lng_oxd_badge_get(tr::now));
-
-			p.setFont(st::normalFont);
-			p.setPen(apiError
-				? st::boxTextFgError->c
-				: (isPurchased
-					? st::boxTextFgGood->c
-					: st::attentionButtonFg->c));
-			if (personal) {
-				p.drawText(
-					textX,
-					centerY + 18,
-					tr::lng_oxd_badge_status_label(tr::now)
-						+ u": "_q
-						+ badgeStatusStr);
-=======
 			if (personal) {
 				auto start = st::activeButtonBg->c;
 				auto end = st::windowBgOver->c;
@@ -1122,7 +1088,6 @@ void ShowBadgeInfoBox(
 				p.setFont(st::semiboldFont);
 				p.setPen(st::windowActiveTextFg->c);
 				p.drawText(textX, centerY - 6, tr::lng_oxd_badge_get(tr::now));
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 			}
 		}, header->lifetime());
 
@@ -1238,9 +1203,6 @@ void ShowBadgeInfoBox(
 				const auto rect = QRectF(preview->rect()).adjusted(
 					0.5, 0.5, -0.5, -0.5);
 				p.setPen(QPen(st::windowBgRipple->c, 1));
-<<<<<<< HEAD
-				p.setBrush(st::windowBgOver->c);
-=======
 				auto tint = st::activeButtonBg->c;
 				tint.setAlphaF(0.22);
 				auto base = st::windowBgOver->c;
@@ -1248,7 +1210,6 @@ void ShowBadgeInfoBox(
 				gradient.setColorAt(0., tint);
 				gradient.setColorAt(1., base);
 				p.setBrush(gradient);
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 				p.drawRoundedRect(rect, st::bubbleRadiusLarge, st::bubbleRadiusLarge);
 				const auto skip = st::exteraPreviewSkip;
 				const auto name = st::semiboldFont->elided(
@@ -1367,29 +1328,17 @@ namespace {
 void ChooseScheduledIcon(
 		not_null<Window::SessionController*> controller,
 		const QString &title,
-<<<<<<< HEAD
-		Fn<void(QString)> chosen) {
-=======
 		const Fn<void(QString)> &chosen) {
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 	const auto variants = Extera::AppIcon::Variants();
 	auto names = std::vector<QString>();
 	for (const auto &variant : variants) {
 		names.push_back(variant.title);
 	}
-<<<<<<< HEAD
-	controller->show(Box([=](not_null<Ui::GenericBox*> box) {
-		SingleChoiceBox(box, {
-			.title = rpl::single(title),
-			.options = names,
-			.callback = [=](int index) {
-=======
 	controller->show(Box([=](not_null<Ui::GenericBox*> box) noexcept { // NOLINT(bugprone-exception-escape)
 		SingleChoiceBox(box, {
 			.title = rpl::single(title),
 			.options = names,
 			.callback = [=](int index) noexcept { // NOLINT(bugprone-exception-escape)
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 				if (index >= 0 && index < int(variants.size())) {
 					chosen(variants[index].id);
 				}
@@ -1415,15 +1364,9 @@ void ShowAppIconScheduleBox(not_null<Window::SessionController*> controller);
 
 void ShowAppIconDateEditor(
 		not_null<Window::SessionController*> controller,
-<<<<<<< HEAD
-		QJsonObject value,
-		int index,
-		QPointer<Ui::GenericBox> parent) {
-=======
 		const QJsonObject &value,
 		int index,
 		const QPointer<Ui::GenericBox> &parent) {
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 	controller->show(Box([=](not_null<Ui::GenericBox*> box) {
 		box->setTitle(tr::lng_oxd_app_icon_schedule_date());
 		const auto name = box->addRow(object_ptr<Ui::InputField>(
@@ -1535,11 +1478,7 @@ void ShowAppIconScheduleBox(not_null<Window::SessionController*> controller) {
 				rpl::single(title + u" — "_q + AppIconVariantTitle(Config().stringValue(key))),
 				st::defaultSettingsButton));
 			row->setClickedCallback([=] {
-<<<<<<< HEAD
-				ChooseScheduledIcon(controller, title, [=](QString selected) {
-=======
 				ChooseScheduledIcon(controller, title, [=](const QString &selected) {
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 					Config().setString(key, selected);
 					Extera::AppIcon::Apply();
 					box->closeBox();
@@ -2746,13 +2685,9 @@ void PartAppearance4(SectionBuilder &builder) {
 				&tr::lng_oxd_settings_preview_hover_right,
 				&tr::lng_oxd_settings_preview_hover_cursor,
 				&tr::lng_oxd_settings_preview_click_right,
-<<<<<<< HEAD
-			});
-=======
 			},
 			{},
 			&tr::lng_oxd_settings_preview_mode_about);
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 	});
 	builder.card([&] {
 		AddToggle(
@@ -4407,23 +4342,6 @@ void BuildAiChat(SectionBuilder &builder) {
 		return Config().intChanges(u"ai_chat_provider"_q)
 			| rpl::map(rpl::mappers::_1 == 0);
 	};
-<<<<<<< HEAD
-
-	builder.add([=](const WidgetContext &ctx) {
-		auto header = object_ptr<Ui::VerticalLayout>(ctx.container);
-		const auto raw = header.data();
-		raw->add(
-			object_ptr<Ui::FlatLabel>(
-				raw,
-				tr::lng_extera_ai_chat(),
-				st::exteraInstallName),
-			st::exteraAiHeaderTitlePadding,
-			style::al_top);
-		return SectionBuilder::WidgetToAdd{ .widget = std::move(header) };
-	});
-	builder.addDivider();
-=======
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 
 	builder.addSkip();
 	builder.addSubsectionTitle(tr::lng_extera_ai_general());
@@ -5010,8 +4928,6 @@ void BuildPlugins(SectionBuilder &builder) {
 	});
 	const auto controller = builder.controller();
 	builder.addSkip();
-<<<<<<< HEAD
-=======
 	builder.card([&] {
 		builder.addSectionButton({
 			.title = tr::lng_oxd_plugin_catalog(),
@@ -5019,7 +4935,6 @@ void BuildPlugins(SectionBuilder &builder) {
 			.icon = { &st::exteraIconPlugins },
 		});
 	});
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 	builder.addSubsectionTitle(tr::lng_oxd_plugins_sdk());
 	builder.card([&] {
 		builder.addButton({
@@ -5307,41 +5222,14 @@ public:
 		rpl::single(QString()),
 		st::defaultFlatLabel))
 	, _control(Ui::CreateChild<Ui::VerticalLayout>(this)) {
-<<<<<<< HEAD
-		setAttribute(Qt::WA_TransparentForMouseEvents);
 		_title->show();
 		_description->show();
 		_control->show();
-		rpl::merge(
-			Config().boolChanges(u"profile_compact_pet"_q) | rpl::to_empty,
-			Config().boolChanges(u"profile_show_personal_channel"_q) | rpl::to_empty,
-			Config().boolChanges(u"profile_show_phone"_q) | rpl::to_empty,
-			Config().boolChanges(u"profile_show_username"_q) | rpl::to_empty,
-			Config().boolChanges(u"profile_show_birthday"_q) | rpl::to_empty,
-			Config().boolChanges(u"profile_show_music"_q) | rpl::to_empty,
-			Config().boolChanges(u"profile_show_balance"_q) | rpl::to_empty
-		) | rpl::on_next([=] {
-			if (_profilePreview) {
-				update();
-			}
-		}, this->lifetime());
-=======
-		_title->show();
-		_description->show();
-		_control->show();
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 	}
 
 	[[nodiscard]] bool prepare(
 			not_null<const BuildHelper*> helper,
 			not_null<Window::SessionController*> controller,
-<<<<<<< HEAD
-			const QString &id,
-			QWidget *source) {
-		_control->clear();
-		_source = source;
-		_profilePreview = id.startsWith(u"extera/profile_"_q);
-=======
 			const QString &id) {
 		_control->clear();
 		_control->show();
@@ -5362,41 +5250,16 @@ public:
 			update();
 			return true;
 		}
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 		const auto result = helper->buildPreview(
 			_control,
 			controller,
 			id,
-<<<<<<< HEAD
-			[=](Type target) { controller->showSettings(target); });
-=======
 			[=](const Type &target) { controller->showSettings(target); });
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 		if (!result.widget) {
 			return false;
 		}
 		_title->setText(result.title);
 		_description->setText(result.description.isEmpty()
-<<<<<<< HEAD
-			? tr::lng_oxd_settings_preview_generic_about(tr::now)
-			: result.description);
-		_description->setVisible(true);
-		for (auto widget = result.widget;
-				widget && widget != _control.get();
-				widget = widget->parentWidget()) {
-			if (const auto parent = widget->parentWidget()) {
-				for (const auto child : parent->children()) {
-					if (const auto other = qobject_cast<QWidget*>(child);
-						other && other != widget) {
-						other->hide();
-					}
-				}
-			}
-		}
-		result.widget->setAttribute(Qt::WA_TransparentForMouseEvents);
-		resizeToWidth(320);
-		Ui::SendPendingMoveResizeEvents(this);
-=======
 			? tr::lng_oxd_settings_preview_generic_about(
 				tr::now,
 				lt_title,
@@ -5412,7 +5275,6 @@ public:
 		_control->clear();
 		_control->hide();
 		resizeToWidth(st::infoSettingsDesiredWidth);
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 		update();
 		return true;
 	}
@@ -5424,22 +5286,11 @@ protected:
 		const auto inner = std::max(1, width - 2 * kInset);
 		_title->resizeToWidth(inner);
 		_title->moveToLeft(kInset, kInset);
-<<<<<<< HEAD
-		const auto screenTop = _title->y() + _title->height() + kGap;
-		_screenRect = QRect(kInset, screenTop, inner, 156);
-		_control->resizeToWidth(inner);
-		_control->moveToLeft(kInset, _screenRect.bottom() + kGap);
-		_description->resizeToWidth(inner);
-		_description->moveToLeft(
-			kInset,
-			_control->y() + _control->height() + kGap);
-=======
 		const auto previewTop = _title->y() + _title->height() + kGap;
 		_description->resizeToWidth(inner);
 		_description->moveToLeft(
 			kInset,
 			previewTop + _snapshot.height() + kGap);
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 		return _description->y() + _description->height() + kInset;
 	}
 
@@ -5449,79 +5300,6 @@ protected:
 		p.setPen(Qt::NoPen);
 		p.setBrush(st::boxBg);
 		p.drawRoundedRect(rect(), st::exteraCardRadius, st::exteraCardRadius);
-<<<<<<< HEAD
-		p.setBrush(st::windowBg);
-		p.drawRoundedRect(_screenRect, st::roundRadiusSmall, st::roundRadiusSmall);
-		if (const auto source = _source.data(); source && source->width() > 0) {
-			p.save();
-			p.setClipRect(_screenRect.adjusted(1, 1, -1, -1));
-			p.translate(_screenRect.topLeft());
-			p.scale(
-				_screenRect.width() / qreal(source->width()),
-				_screenRect.height() / qreal(std::max(source->height(), 1)));
-			source->render(
-				&p,
-				QPoint(),
-				QRegion(source->rect()),
-				QWidget::DrawWindowBackground | QWidget::DrawChildren);
-			p.restore();
-		}
-		if (_profilePreview) {
-			p.save();
-			p.setClipRect(_screenRect.adjusted(1, 1, -1, -1));
-			const auto inset = 10;
-			const auto compact = Extera::Bool(u"profile_compact_pet"_q);
-			const auto petHeight = compact ? 42 : 62;
-			const auto pet = _screenRect.adjusted(inset, inset, -inset, 0);
-			const auto petRect = QRect(pet.left(), pet.top(), pet.width(), petHeight);
-			p.setPen(Qt::NoPen);
-			p.setBrush(st::boxBg);
-			p.drawRoundedRect(petRect, st::roundRadiusSmall, st::roundRadiusSmall);
-			p.setPen(st::windowFg->c);
-			p.setFont(st::semiboldFont);
-			p.drawText(petRect.adjusted(10, 4, -petRect.width() * .28, -petHeight / 2),
-				Qt::AlignLeft | Qt::AlignVCenter, tr::lng_oxd_companion_title(tr::now));
-			p.setPen(st::windowSubTextFg->c);
-			p.setFont(st::normalFont);
-			p.drawText(petRect.adjusted(10, petHeight / 2, -petRect.width() * .28, -4),
-				Qt::AlignLeft | Qt::AlignVCenter, u"Companion"_q);
-			const auto rowHeight = 24;
-			auto y = petRect.bottom() + 6;
-			const auto rows = std::vector<std::pair<QString, bool>>{
-				{ tr::lng_info_mobile_label(tr::now), Extera::Bool(u"profile_show_phone"_q) },
-				{ tr::lng_info_username_label(tr::now), Extera::Bool(u"profile_show_username"_q) },
-				{ tr::lng_info_birthday_label(tr::now), Extera::Bool(u"profile_show_birthday"_q) },
-				{ tr::lng_info_personal_channel_label(tr::now), Extera::Bool(u"profile_show_personal_channel"_q) },
-				{ tr::lng_wallet_profile_balance(tr::now), Extera::Bool(u"profile_show_balance"_q) },
-				{ tr::lng_media_saved_music_title(tr::now), Extera::Bool(u"profile_show_music"_q) },
-			};
-			for (const auto &[label, visible] : rows) {
-				if (!visible || y + rowHeight > _screenRect.bottom() - 2) {
-					continue;
-				}
-				p.setPen(st::windowFg->c);
-				p.setFont(st::semiboldFont);
-				p.drawText(QRect(_screenRect.left() + inset, y, pet.width() / 2, rowHeight),
-					Qt::AlignLeft | Qt::AlignVCenter, label);
-				p.setPen(st::windowSubTextFg->c);
-				p.setFont(st::normalFont);
-				p.drawText(QRect(_screenRect.left() + inset + pet.width() / 2, y,
-					pet.width() / 2, rowHeight),
-					Qt::AlignLeft | Qt::AlignVCenter, u"•••"_q);
-				y += rowHeight;
-			}
-			p.restore();
-		}
-	}
-
-private:
-	QPointer<QWidget> _source;
-	bool _profilePreview = false;
-	object_ptr<Ui::FlatLabel> _title;
-	object_ptr<Ui::FlatLabel> _description;
-	object_ptr<Ui::VerticalLayout> _control;
-	QRect _screenRect;
-=======
 		p.drawPixmap(12, _title->y() + _title->height() + 8, _snapshot);
 	}
 
@@ -5530,7 +5308,6 @@ private:
 	object_ptr<Ui::FlatLabel> _description;
 	object_ptr<Ui::VerticalLayout> _control;
 	QPixmap _snapshot;
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 
 };
 
@@ -5545,12 +5322,6 @@ public:
 
 protected:
 	bool eventFilter(QObject *watched, QEvent *event) override;
-<<<<<<< HEAD
-
-private:
-	void showSettingsPreview(QWidget *row, QPoint globalPosition);
-
-=======
 	void hideEvent(QHideEvent *event) override;
 	void showEvent(QShowEvent *event) override;
 
@@ -5561,16 +5332,12 @@ private:
 
 	QPointer<Ui::VerticalLayout> _content;
 	QPointer<SettingsPreviewContent> _sidePreview;
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 	QPointer<Ui::ImportantTooltip> _settingsPreview;
 	QPointer<SettingsPreviewContent> _settingsPreviewContent;
 	QPointer<QWidget> _previewHover;
 	QTimer _previewShowTimer;
 	QTimer _previewHideTimer;
-<<<<<<< HEAD
-=======
 	QTimer _previewRefreshTimer;
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 
 };
 
@@ -5600,12 +5367,9 @@ using ExteraPrivacyStreamer = ExteraSection<22>;
 using ExteraPrivacyGhost = ExteraSection<23>;
 using ExteraPrivacyProfile = ExteraSection<24>;
 using ExteraPrivacyArchive = ExteraSection<25>;
-<<<<<<< HEAD
-=======
 using ExteraPluginCatalog = ExteraSection<26>;
 using ExteraAiChatWindow = ExteraSection<27>;
 using ExteraPluginRepository = ExteraSection<28>;
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 
 Type MessageSectionId(int index) {
 	switch (index) {
@@ -5761,8 +5525,6 @@ Type PrivacySectionId(int index) {
 		.title = &tr::lng_extera_archive,
 		.icon = &st::menuIconArchive,
 	}, BuildPrivacyArchive);
-<<<<<<< HEAD
-=======
 	static const auto kPluginCatalogMeta = BuildHelper({
 		.id = ExteraPluginCatalog::Id(),
 		.parentId = ExteraPlugins::Id(),
@@ -5798,7 +5560,6 @@ Type PrivacySectionId(int index) {
 		.title = &tr::lng_extera_ai_open,
 		.icon = &st::menuIconBotCommands,
 	}, BuildAiChatWindow);
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 
 	static const auto kNetworkMeta = BuildHelper({
 		.id = ExteraNetwork::Id(),
@@ -5879,12 +5640,9 @@ Type PrivacySectionId(int index) {
 	case 23: return kPrivacyGhostMeta;
 	case 24: return kPrivacyProfileMeta;
 	case 25: return kPrivacyArchiveMeta;
-<<<<<<< HEAD
-=======
 	case 26: return kPluginCatalogMeta;
 	case 27: return kAiChatWindowMeta;
 	case 28: return kPluginRepositoryMeta;
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 	default: Unexpected("Index in Extera Meta.");
 	}
 }
@@ -5909,8 +5667,6 @@ Type PrivacySectionId(int index) {
 	case 15: return tr::lng_oxd_msg_view();
 	case 16: return tr::lng_oxd_msg_actions();
 	case 17: return tr::lng_oxd_msg_other();
-<<<<<<< HEAD
-=======
 	case 18: return tr::lng_extera_appearance();
 	case 19: return tr::lng_extera_chat_list();
 	case 20: return tr::lng_oxd_msg_view();
@@ -5922,7 +5678,6 @@ Type PrivacySectionId(int index) {
 	case 26: return tr::lng_oxd_plugin_catalog();
 	case 27: return tr::lng_extera_ai_open();
 	case 28: return tr::lng_oxd_plugin_catalog();
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 	default: Unexpected("Index in Extera Title.");
 	}
 }
@@ -5935,15 +5690,11 @@ ExteraSection<Index>::ExteraSection(
 	const auto content = Ui::CreateChild<Ui::VerticalLayout>(this);
 	_content = content;
 	this->build(content, Meta(Index).build);
-<<<<<<< HEAD
-	Ui::ResizeFitChild(this, content);
-=======
 	_sidePreview = Ui::CreateChild<SettingsPreviewContent>(this);
 	_sidePreview->hide();
 	content->heightValue() | rpl::on_next([=](int) {
 		this->resizeToWidth(this->width());
 	}, this->lifetime());
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 	auto previewContent = object_ptr<SettingsPreviewContent>(this);
 	_settingsPreviewContent = previewContent.data();
 	_settingsPreview = Ui::CreateChild<Ui::ImportantTooltip>(
@@ -5953,10 +5704,7 @@ ExteraSection<Index>::ExteraSection(
 	_settingsPreview->installEventFilter(this);
 	_previewShowTimer.setSingleShot(true);
 	_previewHideTimer.setSingleShot(true);
-<<<<<<< HEAD
-=======
 	_previewRefreshTimer.setSingleShot(true);
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 	QObject::connect(&_previewShowTimer, &QTimer::timeout, this, [=] {
 		if (const auto row = _previewHover.data()) {
 			showSettingsPreview(row, QCursor::pos());
@@ -5967,8 +5715,6 @@ ExteraSection<Index>::ExteraSection(
 			_settingsPreview->toggleAnimated(false);
 		}
 	});
-<<<<<<< HEAD
-=======
 	QObject::connect(&_previewRefreshTimer, &QTimer::timeout, this, [=] {
 		refreshSettingsPreview();
 	});
@@ -5978,7 +5724,6 @@ ExteraSection<Index>::ExteraSection(
 	}) | rpl::on_next([=](const QString &) {
 		_previewRefreshTimer.start(80);
 	}, this->lifetime());
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 	Config().intChanges(u"settings_preview_mode"_q
 	) | rpl::skip(1) | rpl::on_next([=](int) {
 		_previewShowTimer.stop();
@@ -5986,8 +5731,6 @@ ExteraSection<Index>::ExteraSection(
 		if (_settingsPreview) {
 			_settingsPreview->toggleAnimated(false);
 		}
-<<<<<<< HEAD
-=======
 		if (_sidePreview) {
 			_sidePreview->hide();
 		}
@@ -5996,7 +5739,6 @@ ExteraSection<Index>::ExteraSection(
 		if (const auto row = _previewHover.data()) {
 			showSettingsPreview(row, QCursor::pos());
 		}
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 	}, this->lifetime());
 	const auto install = [&](QWidget *root) {
 		if (root->objectName().startsWith(u"extera/"_q)) {
@@ -6012,8 +5754,6 @@ ExteraSection<Index>::ExteraSection(
 }
 
 template <int Index>
-<<<<<<< HEAD
-=======
 void ExteraSection<Index>::showEvent(QShowEvent *event) {
 	if constexpr (Index == 26 || Index == 28) {
 		SetPluginCatalogExpanded(true);
@@ -6042,7 +5782,6 @@ void ExteraSection<Index>::hideEvent(QHideEvent *event) {
 }
 
 template <int Index>
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 bool ExteraSection<Index>::eventFilter(QObject *watched, QEvent *event) {
 	if (watched == _settingsPreview) {
 		if (event->type() == QEvent::Enter) {
@@ -6068,15 +5807,6 @@ bool ExteraSection<Index>::eventFilter(QObject *watched, QEvent *event) {
 		if (mode != 2) {
 			_previewShowTimer.start(250);
 		}
-<<<<<<< HEAD
-	} else if (event->type() == QEvent::MouseMove && mode == 1
-		&& _settingsPreview && !_settingsPreview->isHidden()) {
-		showSettingsPreview(row, QCursor::pos());
-	} else if (event->type() == QEvent::MouseButtonPress && mode == 2) {
-		_previewHover = row;
-		_previewShowTimer.stop();
-		showSettingsPreview(row, QCursor::pos());
-=======
 	} else if (event->type() == QEvent::MouseButtonPress && mode == 2) {
 		_previewHover = row;
 		_previewShowTimer.stop();
@@ -6088,7 +5818,6 @@ bool ExteraSection<Index>::eventFilter(QObject *watched, QEvent *event) {
 				showSettingsPreview(row, position);
 			}
 		});
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 	} else if (event->type() == QEvent::Leave && _previewHover == row
 		&& mode != 2) {
 		_previewShowTimer.stop();
@@ -6098,28 +5827,6 @@ bool ExteraSection<Index>::eventFilter(QObject *watched, QEvent *event) {
 }
 
 template <int Index>
-<<<<<<< HEAD
-void ExteraSection<Index>::showSettingsPreview(
-		QWidget *row,
-		QPoint globalPosition) {
-	if (!row || !_settingsPreview || !_settingsPreviewContent) {
-		return;
-	}
-	const auto id = row->objectName();
-	if (!id.startsWith(u"extera/"_q)) {
-		return;
-	}
-	const auto source = this->controller()->widget()->sessionContent();
-	if (!_settingsPreviewContent->prepare(
-			&Meta(Index),
-			this->controller(),
-			id,
-			source)) {
-		_settingsPreview->toggleAnimated(false);
-		return;
-	}
-	const auto mode = Config().intValue(u"settings_preview_mode"_q);
-=======
 void ExteraSection<Index>::refreshSettingsPreview() {
 	const auto row = _previewHover.data();
 	if (!row || !_settingsPreview || !_settingsPreviewContent
@@ -6186,7 +5893,6 @@ bool ExteraSection<Index>::showSettingsPreview(
 		SetPreviewExpanded(true);
 		return true;
 	}
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 	const auto anchor = (mode == 1)
 		? QRect(this->mapFromGlobal(globalPosition), QSize(1, 1))
 		: QRect(row->mapTo(this, QPoint()), row->size());
@@ -6201,11 +5907,6 @@ bool ExteraSection<Index>::showSettingsPreview(
 					std::clamp(local.y() + 18, 8, std::max(8, this->height() - size.height() - 8)));
 			});
 	} else {
-<<<<<<< HEAD
-		_settingsPreview->pointAt(anchor, RectPart::Right | RectPart::Top);
-	}
-	_settingsPreview->toggleAnimated(true);
-=======
 		_settingsPreview->pointAt(anchor, RectPart::Left | RectPart::Top);
 	}
 	_settingsPreview->toggleAnimated(true);
@@ -6225,7 +5926,6 @@ int ExteraSection<Index>::resizeGetHeight(int width) {
 	return std::max(_content->height(),
 		(_sidePreview && !_sidePreview->isHidden())
 			? _sidePreview->height() : 0);
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 }
 
 template <int Index>
@@ -6235,8 +5935,6 @@ rpl::producer<QString> ExteraSection<Index>::title() {
 
 } // namespace
 
-<<<<<<< HEAD
-=======
 bool ExteraSettingsPreviewExpanded() {
 	return PreviewExpandedState();
 }
@@ -6253,7 +5951,6 @@ rpl::producer<bool> ExteraPluginCatalogExpandedChanges() {
 	return PluginCatalogExpandedChanges().events();
 }
 
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 void ShowExteraSupportBox(not_null<Window::SessionController*> controller) {
 	ShowBadgeInfoBox(controller);
 }

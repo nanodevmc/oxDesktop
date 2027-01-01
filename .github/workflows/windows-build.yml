@@ -123,10 +123,7 @@ jobs:
       - name: Upload proxy
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
-<<<<<<< HEAD
-=======
           compression-level: 8
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
           name: oxWsProxy-windows-build
           path: proxy-output/oxWsProxy.exe
           if-no-files-found: error
@@ -394,18 +391,11 @@ jobs:
         working-directory: tdesktop/tools/go-utils
         env:
           GOTOOLCHAIN: local
-<<<<<<< HEAD
-=======
           GOPROXY: https://proxy.golang.org|direct
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
           GOMODCACHE: ${{ github.workspace }}\.go-mod-cache
         run: |
           go version
           if ($LASTEXITCODE -ne 0) { throw 'Go is unavailable' }
-<<<<<<< HEAD
-          go mod download
-          if ($LASTEXITCODE -ne 0) { throw 'Go dependency download failed' }
-=======
           $downloaded = $false
           for ($attempt = 1; $attempt -le 3; $attempt++) {
             Write-Host "Downloading Go modules (attempt $attempt of 3)"
@@ -419,7 +409,6 @@ jobs:
             }
           }
           if (!$downloaded) { throw 'Go dependency download failed after 3 attempts' }
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 
       - name: Wait for ThirdParty libraries
         wait: libs_release
@@ -716,28 +705,9 @@ jobs:
           name: oxDesktop-windows-native
           path: native-client/
           if-no-files-found: error
-<<<<<<< HEAD
-          compression-level: 1
-          retention-days: 7
-
-      - name: Analyze oxDesktop C++ modules
-        if: always() && !cancelled() && steps.build.outcome == 'success'
-        id: cpp_analysis
-        background: true
-        shell: cmd
-        run: |
-          call "%VCVARS64%" -vcvars_ver=14.44
-          if errorlevel 1 exit /b 1
-          set "TIDY=C:\Program Files\LLVM\bin\clang-tidy.exe"
-          if not exist "%TIDY%" exit /b 1
-          python -B tdesktop/tools/strict_cpp_analysis.py tdesktop/out/compile_commands.json --tool "%TIDY%" --report "%RUNNER_TEMP%\oxdesktop-clang-tidy.txt"
-          if errorlevel 1 exit /b 1
-
-=======
           compression-level: 8
           retention-days: 7
 
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
       - name: Remove superseded ThirdParty cache volumes
         if: steps.diff_check.outputs.skip_cpp_build != 'true' && steps.build.outcome == 'success' && success()
         continue-on-error: true
@@ -948,11 +918,7 @@ jobs:
           $timer = [Diagnostics.Stopwatch]::StartNew()
           $destZip = Join-Path $env:GITHUB_WORKSPACE $portableZip
           if (Get-Command 7z -ErrorAction SilentlyContinue) {
-<<<<<<< HEAD
-            7z a -mx4 $destZip (Join-Path $portable '*')
-=======
             7z a -mx6 $destZip (Join-Path $portable '*')
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
           } else {
             Compress-Archive -Path (Join-Path $portable '*') -DestinationPath $destZip -Force
           }
@@ -1002,10 +968,7 @@ jobs:
         if: steps.diff_check.outputs.skip_cpp_build != 'true'
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
-<<<<<<< HEAD
-=======
           compression-level: 8
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
           name: oxDesktop-windows-linker-map
           path: tdesktop/out/Release/Telegram.map
           if-no-files-found: warn
@@ -1019,11 +982,7 @@ jobs:
             package-build/oxDesktop-setup-x64.${{ env.BUILD_VERSION }}.exe
             package-build/oxDesktop-setup-x64.${{ env.BUILD_VERSION }}.exe.sha256
           if-no-files-found: error
-<<<<<<< HEAD
-          compression-level: 0
-=======
           compression-level: 8
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 
       - name: Upload portable artifact
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
@@ -1037,11 +996,7 @@ jobs:
         with:
           name: oxWsProxy-windows-x64
           path: package-build/oxWsProxy.exe
-<<<<<<< HEAD
-          compression-level: 9
-=======
           compression-level: 8
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 
       - name: Attach to release
         if: github.event_name == 'release' && !startsWith(github.event.release.tag_name, 'ci-cache') && !contains(github.event.release.tag_name, 'cache')
@@ -1053,16 +1008,4 @@ jobs:
         run: gh release upload "$env:RELEASE_TAG" "oxDesktop-portable-x64.$env:BUILD_VERSION.zip" "package-build\oxDesktop-setup-x64.$env:BUILD_VERSION.exe" "package-build\oxDesktop-setup-x64.$env:BUILD_VERSION.exe.sha256" -R "$env:GH_REPO" --clobber
 
       - name: Wait for incremental cache saves
-<<<<<<< HEAD
-        wait: [save_tree, save_sccache, cpp_analysis]
-
-      - name: Upload C++ analysis diagnostics
-        if: always() && !cancelled()
-        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
-        with:
-          name: oxdesktop-windows-clang-tidy
-          path: ${{ runner.temp }}/oxdesktop-clang-tidy.txt
-          if-no-files-found: ignore
-=======
         wait: [save_tree, save_sccache]
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d

@@ -706,11 +706,7 @@ void ShowCropBox(
 						VoiceWaveform(),
 						result.duration,
 						true,
-<<<<<<< HEAD
-						nullptr, // Already encoded.
-=======
 						Api::RoundVideoSource(), // Already encoded.
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 						rpl::single(HistoryTranscription()),
 						action);
 				});

@@ -1,10 +1,7 @@
 import os
 import sys
-<<<<<<< HEAD
-=======
 import threading
 import time
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 import types
 import unittest
 
@@ -19,15 +16,6 @@ class DeferredActivationTests(unittest.TestCase):
         self.host = extera_host
         self.activated = []
         self._orig = (extera_host._activate, extera_host.is_enabled,
-<<<<<<< HEAD
-                      dict(extera_host._records))
-        extera_host._activate = lambda r: self.activated.append(r.id)
-        extera_host.is_enabled = lambda plugin_id: plugin_id != "off"
-        extera_host._records.clear()
-        for name in ("a", "off", "b", "c"):
-            extera_host._records[name] = types.SimpleNamespace(
-                id=name, instance=None, worker=None, library=False, error=None)
-=======
                       extera_host._preflight_activation,
                       dict(extera_host._records))
         extera_host._stop_activation_executor()
@@ -39,27 +27,10 @@ class DeferredActivationTests(unittest.TestCase):
             extera_host._records[name] = types.SimpleNamespace(
                 id=name, instance=None, worker=None, worker_starting=False,
                 library=False, error=None)
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
         extera_host._pending_activation[:] = list(extera_host._records)
 
     def tearDown(self):
         h = self.host
-<<<<<<< HEAD
-        h._activate, h.is_enabled = self._orig[0], self._orig[1]
-        h._records.clear()
-        h._records.update(self._orig[2])
-        h._pending_activation[:] = []
-
-    def test_one_plugin_per_call_and_disabled_skipped(self):
-        remaining = []
-        while True:
-            left = self.host._activate_next()
-            remaining.append(left)
-            if not left:
-                break
-        self.assertEqual(self.activated, ["a", "b", "c"])
-        self.assertEqual(remaining, [3, 1, 0])
-=======
         h._stop_activation_executor()
         h._activate, h.is_enabled = self._orig[0], self._orig[1]
         h._preflight_activation = self._orig[2]
@@ -108,7 +79,6 @@ class DeferredActivationTests(unittest.TestCase):
         self.host._records[self.activated[0]].worker_starting = False
         self._drain()
         self.assertEqual(len(self.activated), 3)
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 
     def test_empty_queue_is_zero(self):
         self.host._pending_activation[:] = []

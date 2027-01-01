@@ -186,8 +186,6 @@ class TextTests(unittest.TestCase):
         text = 'base::options::toggle OptionFoo({\n\t.id = kOptionFoo,\n});\n'
         self.assertEqual(cpp_text.functions(text), [])
 
-<<<<<<< HEAD
-=======
     def test_template_arguments_do_not_name_a_function(self):
         for head, name in (
             ('Fn<void()> Make()', 'Make'),
@@ -207,7 +205,6 @@ class TextTests(unittest.TestCase):
                 [found] = cpp_text.functions(head + ' {\n\treturn {};\n}\n')
                 self.assertEqual(found.name.split('::')[-1], name)
 
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
     def test_class_members_are_counted(self):
         text = dedent('''
             class Foo final : public Bar {
@@ -266,8 +263,6 @@ class GraphTests(unittest.TestCase):
         found = graph.layering()
         self.assertEqual([(v['from'], v['to']) for v in found], [('td_low', 'Telegram')])
 
-<<<<<<< HEAD
-=======
     def test_wrapper_links_use_platform_union(self):
         src = 'Telegram/SourceFiles/'
         self.repo.write({
@@ -306,7 +301,6 @@ class GraphTests(unittest.TestCase):
         with self.subTest('not linked'):
             self.assertIn('td_low', crossed)
 
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
     def test_reach_and_weight(self):
         tree, _, graph = self.model_and_graph()
         costs = graph.costs()
@@ -359,8 +353,6 @@ class UnusedTests(unittest.TestCase):
         names = {item['name'] for item in metrics.unused_candidates(tree)}
         self.assertNotIn('Label', names)
 
-<<<<<<< HEAD
-=======
     def test_function_types_and_conversions_keep_the_scan_running(self):
         idle = 'Fn<void()> Idle() {\n\treturn nullptr;\n}\n\n'
         conversion = 'Range::operator std::pair<int, int>() const {\n\treturn { 0, 1 };\n}\n'
@@ -372,7 +364,6 @@ class UnusedTests(unittest.TestCase):
         names = {item['name'] for item in metrics.unused_candidates(tree)}
         self.assertIn('Idle', names)
 
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 
 class MapTests(unittest.TestCase):
     def test_map_naming_a_missing_file_is_stale(self):
@@ -394,12 +385,9 @@ class CheckTests(unittest.TestCase):
     WITHOUT_DEFAULTS = ('Fn<void()> done', 'QSize size')
     TEST_APP = 'Telegram/SourceFiles/tests/test_app.cpp'
     APP_HEADER = 'Telegram/SourceFiles/app/app.h'
-<<<<<<< HEAD
-=======
     LOW_SOURCE = 'Telegram/SourceFiles/low/low.cpp'
     LOW_CROSSING = (f'{LOW_SOURCE}:1: includes {APP_HEADER} of target Telegram, '
                     'which td_low does not link')
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 
     def setUp(self):
         self.repo = Repo(fixture())
@@ -409,8 +397,6 @@ class CheckTests(unittest.TestCase):
         tree = sources.from_worktree(self.repo.root)
         return review.check(tree, 'HEAD', False, strict)
 
-<<<<<<< HEAD
-=======
     def run_staged_check(self):
         result = subprocess.run(
             [sys.executable, health.__file__, '--repo', str(self.repo.root),
@@ -418,7 +404,6 @@ class CheckTests(unittest.TestCase):
             capture_output=True, text=True)
         return result.returncode, result.stderr, result.stdout
 
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
     def test_clean_change(self):
         self.repo.write({'Telegram/SourceFiles/app/app.cpp': APP + '\n'})
         self.assertEqual(self.run_check(), ([], []))
@@ -429,8 +414,6 @@ class CheckTests(unittest.TestCase):
         self.assertEqual(len(errors), 1)
         self.assertIn('does not link', errors[0])
 
-<<<<<<< HEAD
-=======
     def test_staged_check_reads_cmake_from_index(self):
         low = self.LOW_SOURCE
         cmake = 'Telegram/CMakeLists.txt'
@@ -467,7 +450,6 @@ class CheckTests(unittest.TestCase):
             warning = f'{self.LOW_CROSSING} (1 such includes already exist).'
             self.assertEqual(self.run_staged_check(), (0, '', f'## Warnings\n\n- {warning}\n\n'))
 
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
     def test_oversized_file_may_not_grow(self):
         big = 'Telegram/SourceFiles/app/app.cpp'
         filler = ''.join(f'int Value{i}() {{\n\treturn {i};\n}}\n\n' for i in range(1100))
@@ -702,8 +684,6 @@ class CheckTests(unittest.TestCase):
         self.assertIn(platform, stranded[0])
         self.assertIn('low/low.h', stranded[0])
 
-<<<<<<< HEAD
-=======
     def test_function_returning_a_function_type_is_known_by_its_name(self):
         src = 'Telegram/SourceFiles/'
         make = 'Fn<void()> Make(int value) {\n\treturn nullptr;\n}\n'
@@ -834,7 +814,6 @@ class CheckTests(unittest.TestCase):
                 self.assertEqual(review.stranded(tree, 'HEAD', False), [
                     (name, [(path, 1), (path, 2)])])
 
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
     def test_untracked_new_file_is_checked(self):
         filler = ''.join(f'int Value{i}() {{\n\treturn {i};\n}}\n\n' for i in range(1100))
         self.repo.write({'Telegram/SourceFiles/app/big.cpp': filler})
@@ -917,8 +896,6 @@ class CheckTests(unittest.TestCase):
         self.assertIn('app/user.cpp', stranded[0])
         self.assertNotIn('app/other.cpp', stranded[0])
 
-<<<<<<< HEAD
-=======
     def test_local_variables_are_not_mentions_of_a_removed_method(self):
         src = 'Telegram/SourceFiles/'
         path = src + 'app/paint.cpp'
@@ -1008,7 +985,6 @@ class CheckTests(unittest.TestCase):
             'lng_low: the change removed its last use; only its definition remains at '
             f'{sources.LANG_FILE}:5, {sources.LANG_FILE}:6; remove it too.']))
 
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
     def test_removed_last_use_reports_orphaned_helper(self):
         src = 'Telegram/SourceFiles/'
         helper = 'int Helper(int value) {\n\treturn value + 1;\n}\n\n'

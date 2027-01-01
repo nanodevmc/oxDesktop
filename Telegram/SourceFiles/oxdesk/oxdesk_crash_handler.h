@@ -1,12 +1,9 @@
 #pragma once
 
 #include <QtCore/QString>
-<<<<<<< HEAD
-=======
 #include <QtCore/QPointer>
 
 class QWidget;
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 
 namespace Extera::CrashHandler {
 
@@ -22,9 +19,6 @@ void Install(const QString &workingDir);
 // available for a bug report.
 [[nodiscard]] QString TakeLastCrashSummary(const QString &workingDir);
 
-<<<<<<< HEAD
-=======
 void SendReport(const QString &report, QPointer<QWidget> window);
 
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 } // namespace Extera::CrashHandler

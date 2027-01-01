@@ -252,13 +252,10 @@ class BasePlugin:
     def log(self, msg):
         _log("[%s] %s" % (_plugin_id, msg))
 
-<<<<<<< HEAD
-=======
     def toast(self, message):
         """Show a short client notification through the isolated UI API."""
         _toast(message)
 
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
     @property
     def logger(self):
         if "_oxd_logger" not in self.__dict__:
@@ -606,8 +603,6 @@ def _make_modules():
     modules["java"].jclass = find_class
     modules["hook_utils"].find_class = find_class
     class LocaleController:
-<<<<<<< HEAD
-=======
         class LocaleInfo:
             def __init__(self, language):
                 self.shortName = str(language or "en")
@@ -619,7 +614,6 @@ def _make_modules():
             def getLangCode(self):
                 return self.shortName
 
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
         @staticmethod
         def getInstance():
             return LocaleController()
@@ -629,14 +623,11 @@ def _make_modules():
             return modules["java.util"].Locale.getDefault()
 
         @staticmethod
-<<<<<<< HEAD
-=======
         def getCurrentLocaleInfo():
             locale = LocaleController.getCurrentLocale()
             return LocaleController.LocaleInfo(locale.getLanguage())
 
         @staticmethod
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
         def getLanguageOverride():
             return LocaleController.getCurrentLocale().getLanguage()
 

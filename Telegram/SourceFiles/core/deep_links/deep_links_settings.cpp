@@ -21,10 +21,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "core/application.h"
 #include "core/click_handler_types.h"
 #include "core/core_cloud_password.h"
-<<<<<<< HEAD
-=======
 #include "extera/extera_deep_links.h"
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 #include "data/components/passkeys.h"
 #include "data/notify/data_notify_settings.h"
 #include "data/data_user.h"
@@ -58,10 +55,6 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "settings/sections/settings_local_storage.h"
 #include "settings/sections/settings_main.h"
 #include "oxdesk/oxdesk_settings.h"
-<<<<<<< HEAD
-#include "oxdesk/oxdesk_config.h"
-=======
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 #include "settings/cloud_password/settings_cloud_password_email_confirm.h"
 #include "settings/cloud_password/settings_cloud_password_input.h"
 #include "settings/cloud_password/settings_cloud_password_start.h"
@@ -585,130 +578,8 @@ void RegisterSettingsHandlers(Router &router) {
 		.action = SettingsSection{ ::Settings::FoldersId() },
 	});
 
-<<<<<<< HEAD
-	const auto applyExteraSettings = [](
-			const Context &ctx,
-			::Settings::Type sectionId) -> Result {
-		if (!ctx.controller) {
-			return Result::NeedsAuth;
-		}
-		for (auto i = ctx.params.cbegin(); i != ctx.params.cend(); ++i) {
-			const auto &key = i.key();
-			const auto &val = i.value();
-			if (key == u"highlight"_q || key == u"param"_q || key == u"id"_q) {
-				continue;
-			}
-			if (!Extera::HasKey(key)) {
-				continue;
-			}
-			const auto valLower = val.trimmed().toLower();
-			if (Extera::IsBoolKey(key)) {
-				if (valLower == u"true"_q
-					|| valLower == u"1"_q
-					|| valLower == u"yes"_q
-					|| valLower == u"on"_q) {
-					Extera::Config::Instance().setBool(key, true);
-				} else if (valLower == u"false"_q
-					|| valLower == u"0"_q
-					|| valLower == u"no"_q
-					|| valLower == u"off"_q) {
-					Extera::Config::Instance().setBool(key, false);
-				}
-			} else {
-				bool ok = false;
-				const auto intVal = val.toInt(&ok);
-				if (ok) {
-					Extera::Config::Instance().setInt(key, intVal);
-				} else {
-					Extera::Config::Instance().setString(key, val);
-				}
-			}
-		}
-		Extera::Config::Instance().saveNow();
-		const auto highlight = ctx.params.value(u"highlight"_q);
-		if (!highlight.isEmpty()) {
-			ctx.controller->setHighlightControlId(highlight);
-		}
-		ctx.controller->showSettings(sectionId);
-		return Result::Handled;
-	};
-
-	router.add(u"settings"_q, {
-		.path = u"extera"_q,
-		.action = CodeBlock{ [=](const Context &ctx) {
-			return applyExteraSettings(ctx, ::Settings::ExteraId());
-		}},
-	});
-	router.add(u"settings"_q, {
-		.path = u"extera/general"_q,
-		.action = CodeBlock{ [=](const Context &ctx) {
-			return applyExteraSettings(ctx, ::Settings::ExteraGeneralId());
-		}},
-	});
-	router.add(u"settings"_q, {
-		.path = u"extera/appearance"_q,
-		.action = CodeBlock{ [=](const Context &ctx) {
-			return applyExteraSettings(ctx, ::Settings::ExteraAppearanceId());
-		}},
-	});
-	router.add(u"settings"_q, {
-		.path = u"extera/chats"_q,
-		.action = CodeBlock{ [=](const Context &ctx) {
-			return applyExteraSettings(ctx, ::Settings::ExteraChatsId());
-		}},
-	});
-	router.add(u"settings"_q, {
-		.path = u"extera/network"_q,
-		.action = CodeBlock{ [=](const Context &ctx) {
-			return applyExteraSettings(ctx, ::Settings::ExteraNetworkId());
-		}},
-	});
-	router.add(u"settings"_q, {
-		.path = u"chats"_q,
-		.action = CodeBlock{ [=](const Context &ctx) {
-			return applyExteraSettings(ctx, ::Settings::ExteraChatsId());
-		}},
-	});
-	router.add(u"settings"_q, {
-		.path = u"chat"_q,
-		.action = CodeBlock{ [=](const Context &ctx) {
-			return applyExteraSettings(ctx, ::Settings::ExteraChatsId());
-		}},
-	});
-	router.add(u"settings"_q, {
-		.path = u"extera/plugins"_q,
-		.action = CodeBlock{ [=](const Context &ctx) {
-			return applyExteraSettings(ctx, ::Settings::ExteraPluginsId());
-		}},
-	});
-	router.add(u"settings"_q, {
-		.path = u"extera/plugins/engine"_q,
-		.action = CodeBlock{ [=](const Context &ctx) {
-			return applyExteraSettings(ctx, ::Settings::ExteraPluginsEngineId());
-		}},
-	});
-	router.add(u"settings"_q, {
-		.path = u"extera/navigation"_q,
-		.action = CodeBlock{ [=](const Context &ctx) {
-			return applyExteraSettings(ctx, ::Settings::ExteraNavigationId());
-		}},
-	});
-	router.add(u"settings"_q, {
-		.path = u"extera/aichat"_q,
-		.action = CodeBlock{ [=](const Context &ctx) {
-			return applyExteraSettings(ctx, ::Settings::ExteraAiChatId());
-		}},
-	});
-	router.add(u"settings"_q, {
-		.path = u"extera/other"_q,
-		.action = CodeBlock{ [=](const Context &ctx) {
-			return applyExteraSettings(ctx, ::Settings::ExteraOtherId());
-		}},
-	});
-=======
 	Extera::DeepLinks::RegisterSettingsHandlers(router);
 	Extera::DeepLinks::RegisterSupportHandlers(router);
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 
 	router.add(u"settings"_q, {
 		.path = u"notifications"_q,
@@ -1948,51 +1819,6 @@ void RegisterSettingsHandlers(Router &router) {
 		}},
 	});
 
-<<<<<<< HEAD
-	router.add(u"support"_q, {
-		.action = CodeBlock{ [](const Context &ctx) {
-			if (!ctx.controller) {
-				return Result::NeedsAuth;
-			}
-			::Settings::ShowExteraSupportBox(ctx.controller);
-			return Result::Handled;
-		}},
-	});
-
-	router.add(u"donate"_q, {
-		.action = CodeBlock{ [](const Context &ctx) {
-			if (!ctx.controller) {
-				return Result::NeedsAuth;
-			}
-			::Settings::ShowExteraSupportBox(ctx.controller);
-			return Result::Handled;
-		}},
-	});
-
-	router.add(u"settings"_q, {
-		.path = u"support"_q,
-		.action = CodeBlock{ [](const Context &ctx) {
-			if (!ctx.controller) {
-				return Result::NeedsAuth;
-			}
-			::Settings::ShowExteraSupportBox(ctx.controller);
-			return Result::Handled;
-		}},
-	});
-
-	router.add(u"settings"_q, {
-		.path = u"donate"_q,
-		.action = CodeBlock{ [](const Context &ctx) {
-			if (!ctx.controller) {
-				return Result::NeedsAuth;
-			}
-			::Settings::ShowExteraSupportBox(ctx.controller);
-			return Result::Handled;
-		}},
-	});
-
-=======
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 	router.add(u"settings"_q, {
 		.path = u"features"_q,
 		.action = CodeBlock{ [](const Context &ctx) {
@@ -2418,31 +2244,8 @@ QString SettingsDeepLink(
 		const QString &controlId) {
 	const auto &router = Router::Instance();
 	const auto sectionPath = [&]() -> std::optional<QString> {
-<<<<<<< HEAD
-		if (section == ::Settings::ExteraId()) {
-			return u"extera"_q;
-		} else if (section == ::Settings::ExteraGeneralId()) {
-			return u"extera/general"_q;
-		} else if (section == ::Settings::ExteraAppearanceId()) {
-			return u"extera/appearance"_q;
-		} else if (section == ::Settings::ExteraChatsId()) {
-			return u"extera/chats"_q;
-		} else if (section == ::Settings::ExteraNetworkId()) {
-			return u"extera/network"_q;
-		} else if (section == ::Settings::ExteraPluginsId()) {
-			return u"extera/plugins"_q;
-		} else if (section == ::Settings::ExteraPluginsEngineId()) {
-			return u"extera/plugins/engine"_q;
-		} else if (section == ::Settings::ExteraNavigationId()) {
-			return u"extera/navigation"_q;
-		} else if (section == ::Settings::ExteraAiChatId()) {
-			return u"extera/aichat"_q;
-		} else if (section == ::Settings::ExteraOtherId()) {
-			return u"extera/other"_q;
-=======
 		if (const auto path = Extera::DeepLinks::SettingsPath(section)) {
 			return path;
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 		}
 		return router.findPath(u"settings"_q, [&](const Action &action) {
 			const auto target = std::get_if<SettingsSection>(&action);

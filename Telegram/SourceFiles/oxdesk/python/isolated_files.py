@@ -1,10 +1,7 @@
 import base64
 import os
 import pathlib
-<<<<<<< HEAD
-=======
 import tempfile
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 import types
 
 
@@ -23,10 +20,7 @@ def _read_bytes(call, path):
 
 def module(plugin_id, call):
     result = types.ModuleType("file_utils")
-<<<<<<< HEAD
-=======
     cache_root = None
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 
     def invoke(capability, **args):
         try:
@@ -39,12 +33,6 @@ def module(plugin_id, call):
             return None
         return invoke("files.path", kind=kind)
 
-<<<<<<< HEAD
-    result.get_plugins_dir = lambda: directory("plugins")
-    result.get_plugin_dir = lambda plugin_id=None: directory("data", plugin_id)
-    result.get_plugin_cache_dir = lambda plugin_id=None: directory("cache", plugin_id)
-    result.get_cache_dir = lambda: directory("cache")
-=======
     def private_cache(owner=None):
         nonlocal cache_root
         if owner is not None and owner != plugin_id:
@@ -60,7 +48,6 @@ def module(plugin_id, call):
     # plugin data continues to use the brokered file API below.
     result.get_plugin_cache_dir = private_cache
     result.get_cache_dir = private_cache
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
     result.get_files_dir = lambda: directory("files")
 
     def mkdir(path):

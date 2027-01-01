@@ -233,10 +233,7 @@ _install_environment_shield()
 
 # Best-effort in-process plugin guards (not OS-enforced isolation).
 import builtins
-<<<<<<< HEAD
-=======
 import concurrent.futures
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 import subprocess
 
 _orig_builtins_open = builtins.open
@@ -679,15 +676,9 @@ def _add_trusted(digest):
         log(f"trusted save failed: {e}")
 
 
-<<<<<<< HEAD
-def is_trusted_file(path):
-    try:
-        return file_sha256(path) in _trusted_hashes()
-=======
 def is_trusted_file(path, digest=None):
     try:
         return (digest or file_sha256(path)) in _trusted_hashes()
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
     except Exception:
         return False
 
@@ -742,11 +733,7 @@ def _is_obfuscated(record):
     return bool(caps.get("obfuscation"))
 
 
-<<<<<<< HEAD
-def _blocked_reason(record):
-=======
 def _blocked_reason(record, digest=None):
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
     try:
         obfuscated = _is_obfuscated(record)
     except Exception:
@@ -761,11 +748,7 @@ def _blocked_reason(record, digest=None):
             return f"CRITICAL_SECURITY_THREAT ({threat})"
     except Exception:
         return "SECURITY_SCAN_FAILED"
-<<<<<<< HEAD
-    if not _unknown_allowed and not is_trusted_file(record.path):
-=======
     if not _unknown_allowed and not is_trusted_file(record.path, digest):
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
         return "UNKNOWN_SOURCE"
     return None
 
@@ -822,25 +805,17 @@ def _activate(record):
     record.diagnostic = None
     record.isolation_blocked = False
     record.isolation_reasons = None
-<<<<<<< HEAD
-    blocked = _blocked_reason(record)
-=======
     preflight = getattr(record, "_activation_preflight", None)
     if preflight is not None:
         del record._activation_preflight
     else:
         preflight = _preflight_activation(record)
     blocked, compatible, reasons, expected_hash = preflight
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
     if blocked:
         record.error = blocked
         _set_enabled_state(record.id, False)
         log(f"plugin {record.id} blocked: {blocked}")
         return
-<<<<<<< HEAD
-    if _auto_isolation_compatible(record):
-        _activate_isolated_worker(record, mode="compat")
-=======
     if not _unknown_allowed and not is_trusted_file(record.path, expected_hash):
         record.error = "UNKNOWN_SOURCE"
         record.isolation_blocked = True
@@ -852,7 +827,6 @@ def _activate(record):
         record.worker_source_hash = expected_hash
         _activate_isolated_worker(
             record, mode="compat", expected_hash=expected_hash)
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
         return
     record.isolation_blocked = True
     record.isolation_reasons = record.isolation_reasons or [
@@ -865,8 +839,6 @@ def _activate(record):
         pass
 
 
-<<<<<<< HEAD
-=======
 def _preflight_activation(record):
     """Run file hashing and source analysis off the UI thread."""
     try:
@@ -887,7 +859,6 @@ def _preflight_activation(record):
     return None, compatible, reasons, digest
 
 
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 # Messages an isolated plugin may send, per minute.
 WORKER_SEND_LIMIT_PER_MINUTE = 20
 
@@ -1054,11 +1025,7 @@ def _observe_request(stage, name, account, args):
         record.worker.post_event(hook, data)
 
 
-<<<<<<< HEAD
-def _activate_isolated_worker(record, mode="v1"):
-=======
 def _activate_isolated_worker(record, mode="v1", expected_hash=None):
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
     def reject(error):
         if mode == "compat":
             record.isolation_blocked = True
@@ -1234,10 +1201,7 @@ def _activate_isolated_worker(record, mode="v1", expected_hash=None):
                 mode=mode,
                 archive_layout=archive_layout,
                 dependency_dir=getattr(record, "isolated_dependency_dir", None),
-<<<<<<< HEAD
-=======
                 expected_hash=expected_hash,
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
             )
             import isolated_http_host
             import isolated_http_server_host
@@ -1373,10 +1337,7 @@ def _worker_finished(record, worker, failure, clean_exit, stop):
     record.worker_thread = None
     record.worker_stop = None
     record.worker_starting = False
-<<<<<<< HEAD
-=======
     record.worker_source_hash = None
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
     import chat_input_compat
     chat_input_compat.update_hook_events()
     if failure and not was_stopping:
@@ -1394,11 +1355,7 @@ def _worker_finished(record, worker, failure, clean_exit, stop):
         # clean_exit as a plugin-requested exit.
         if is_enabled(record.id) and not _safe_mode:
             # Start a replacement only after the prior worker has closed.
-<<<<<<< HEAD
-            _activate(record)
-=======
             _enqueue_activation(record)
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
         elif is_enabled(record.id):
             record.error = "OXD_PLUGIN_SAFE_MODE"
     elif clean_exit:
@@ -1505,11 +1462,7 @@ def _install_isolated_requirements(record, requirements, token):
                 record.isolated_dependency_dir = target
                 record.isolated_dependency_token = token
                 record.error = None
-<<<<<<< HEAD
-                _activate(record)
-=======
                 _enqueue_activation(record)
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
             try:
                 _extera.plugins_changed()
             except Exception:
@@ -1556,11 +1509,7 @@ def _install_requirements(record, requirements):
             record.requirements_done = True
             record.error = None
             if _records.get(record.id) is record and is_enabled(record.id) and not _safe_mode:
-<<<<<<< HEAD
-                _activate(record)
-=======
                 _enqueue_activation(record)
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
             try:
                 _extera.plugins_changed()
             except Exception:
@@ -1591,10 +1540,7 @@ def _deactivate(record):
         record.worker_thread = None
         record.worker_stop = None
         record.worker_starting = False
-<<<<<<< HEAD
-=======
         record.worker_source_hash = None
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
     if record.instance is not None:
         try:
             with _plugin_context(record.id):
@@ -1620,10 +1566,7 @@ def _deactivate(record):
 
 def load_all(defer=False):
     import oxd_elyx
-<<<<<<< HEAD
-=======
     _stop_activation_executor()
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
     for name in sorted(os.listdir(PLUGINS_DIR)) if os.path.isdir(PLUGINS_DIR) else []:
         if (not name.lower().endswith((".plugin", ".py"))
                 and not oxd_elyx.is_elyx(name)):
@@ -1639,28 +1582,6 @@ def load_all(defer=False):
     _install_plugin_importer()
     _pending_activation[:] = [r.id for r in _records.values()]
     if not defer:
-<<<<<<< HEAD
-        while _activate_next():
-            pass
-
-
-# Plugins still waiting for activation when the client starts them one by one
-# (the UI thread gets to repaint between two plugins).
-_pending_activation = []
-
-
-def _activate_next():
-    """Activate one pending plugin. Returns how many are still waiting."""
-    while _pending_activation:
-        record = _records.get(_pending_activation.pop(0))
-        if record is None or not is_enabled(record.id):
-            continue
-        if record.instance is not None or record.worker is not None or record.library:
-            continue
-        if _safe_mode:
-            record.error = "OXD_PLUGIN_SAFE_MODE"
-            continue
-=======
         _activate_next()
 
 
@@ -1751,20 +1672,10 @@ def _activate_next():
 
         record._activation_preflight = _activation_ready.pop(plugin_id)
         _pending_activation.remove(plugin_id)
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
         started = time.monotonic()
         _activate(record)
         took = time.monotonic() - started
         if took >= 1.0:
-<<<<<<< HEAD
-            # Name the slow ones so a "blocked the interface" report points
-            # at the culprit.
-            log("plugin %s took %.1f s to load" % (record.id, took))
-        break
-    return len(_pending_activation)
-
-
-=======
             log("plugin %s activation took %.1f s" % (record.id, took))
 
     if not _pending_activation:
@@ -1796,7 +1707,6 @@ def _enqueue_activation(record):
         future.add_done_callback(resume)
 
 
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 # Dispatch
 
 def _entity_to_wire(entity):
@@ -2657,11 +2567,7 @@ def _install(args):
     if _safe_mode:
         record.error = "OXD_PLUGIN_SAFE_MODE"
     else:
-<<<<<<< HEAD
-        _activate(record)
-=======
         _enqueue_activation(record)
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
     return record.info()
 
 
@@ -2690,11 +2596,7 @@ def _set_enabled(args):
         return info
     _set_enabled_state(record.id, args["enabled"])
     if args["enabled"] and not _safe_mode:
-<<<<<<< HEAD
-        _activate(record)
-=======
         _enqueue_activation(record)
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
     else:
         _deactivate(record)
         record.isolation_blocked = False
@@ -2829,13 +2731,6 @@ def _set_unknown_sources(args):
     for record in list(_records.values()):
         if not is_enabled(record.id) or _safe_mode:
             continue
-<<<<<<< HEAD
-        if record.instance is None and not record.library:
-            _activate(record)
-        elif _blocked_reason(record):
-            _deactivate(record)
-            record.error = _blocked_reason(record)
-=======
         if record.worker is not None or record.worker_thread is not None:
             if (not _unknown_allowed
                     and not is_trusted_file(
@@ -2848,7 +2743,6 @@ def _set_unknown_sources(args):
         elif not _unknown_allowed and _blocked_reason(record):
             _deactivate(record)
             record.error = "UNKNOWN_SOURCE"
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
     return [r.info() for r in _records.values()]
 
 
@@ -2963,11 +2857,7 @@ def _set_safe_mode(args):
             if is_enabled(record.id):
                 record.error = "OXD_PLUGIN_SAFE_MODE"
         elif is_enabled(record.id):
-<<<<<<< HEAD
-            _activate(record)
-=======
             _enqueue_activation(record)
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
     return [r.info() for r in _records.values()]
 
 
@@ -3022,11 +2912,7 @@ def _refresh(args):
         if old is None or old.id != record.id:
             _set_enabled_state(record.id, False)
         elif is_enabled(record.id) and not _safe_mode:
-<<<<<<< HEAD
-            _activate(record)
-=======
             _enqueue_activation(record)
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
         elif is_enabled(record.id):
             record.error = "OXD_PLUGIN_SAFE_MODE"
     for key, record in existing.items():
@@ -3054,11 +2940,7 @@ def _reload(args):
         return record.info()
     record.diagnostic = None
     if is_enabled(record.id) and not _safe_mode:
-<<<<<<< HEAD
-        _activate(record)
-=======
         _enqueue_activation(record)
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
     return record.info()
 
 

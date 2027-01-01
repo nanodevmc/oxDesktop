@@ -2271,11 +2271,8 @@ PRIVATE
     oxdesk/oxdesk_badge_kind.h
     oxdesk/oxdesk_badges.cpp
     oxdesk/oxdesk_badges.h
-<<<<<<< HEAD
-=======
     oxdesk/oxdesk_badge_dialog.cpp
     oxdesk/oxdesk_badge_dialog.h
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
     oxdesk/oxdesk_companion_profile.cpp
     oxdesk/oxdesk_companion_profile.h
     oxdesk/oxdesk_companion.cpp
@@ -2328,10 +2325,7 @@ PRIVATE
     extera/extera_plugins_ui.cpp
     extera/extera_plugin_marketplace.cpp
     extera/extera_plugins_ui.h
-<<<<<<< HEAD
-=======
     extera/extera_plugin_marketplace.h
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
     oxdesk/oxdesk_views.cpp
     oxdesk/oxdesk_views.h
     oxdesk/oxdesk_welcome.cpp
@@ -2358,11 +2352,8 @@ PRIVATE
     oxdesk/oxdesk_demo.h
     oxdesk/oxdesk_settings.cpp
     oxdesk/oxdesk_settings.h
-<<<<<<< HEAD
-=======
     oxdesk/oxdesk_settings_profile_preview.cpp
     oxdesk/oxdesk_settings_profile_preview.h
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
     settings/sections/settings_advanced.cpp
     settings/sections/settings_advanced.h
     settings/sections/settings_chat.cpp

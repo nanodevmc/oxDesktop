@@ -1,10 +1,7 @@
 #!/usr/bin/env python3
 
 import argparse
-<<<<<<< HEAD
-=======
 import base64
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 import contextlib
 import datetime
 import hashlib
@@ -15,10 +12,7 @@ import plistlib
 import re
 import shutil
 import signal
-<<<<<<< HEAD
-=======
 import stat
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 import subprocess
 import sys
 import tempfile
@@ -97,11 +91,8 @@ LSAPPINFO_ASN_PATTERN = re.compile(r"ASN:0x[0-9a-fA-F]+-0x[0-9a-fA-F]+:")
 LSAPPINFO_NAME_PATTERN = re.compile(r'"(.*)"\s+ASN:')
 LAUNCH_ACTIVATION_VARIABLE = "QT_MAC_DISABLE_FOREGROUND_APPLICATION_TRANSFORM"
 MACOS_OPEN_TOOL = "/usr/bin/open"
-<<<<<<< HEAD
-=======
 MACOS_CODESIGN_TOOL = "/usr/bin/codesign"
 HIDDEN_COPY_SOURCE = "TestRunHiddenCopySource"
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 BUILD_LOCK_PROCESS_NAMES = {
 	"cl.exe",
 	"cmake.exe",
@@ -160,8 +151,6 @@ PROCESS_TELEMETRY_BUFFER_SIZE = 1 << 18
 BUILD_RESERVATION_FILE = "build-reservation.json"
 BUILD_RESERVATION_MAX_SECONDS = 1200.0
 BUILD_RESERVATION_POLL_INTERVAL = 1.0
-<<<<<<< HEAD
-=======
 # ToFilePart(ComputeDataNameKey()) of data, data#2 ... data#6 in storage_account.cpp
 ACCOUNT_KEY_STEMS = (
 	"D877F783D5D3EF8C",
@@ -184,7 +173,6 @@ LAUNCHER_ARGUMENTS = re.compile(
 )
 NETWORK_PATH_PREFIXES = ("\\\\", "//")
 WINDOWS_LOCAL_DRIVES = (2, 3, 5, 6)
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 
 
 class WorkspaceError(RuntimeError):
@@ -3070,22 +3058,14 @@ def live_branch_tip(repo, remote, branch):
 	return listed[0] if listed else None
 
 
-<<<<<<< HEAD
-def patch_ids(repo, revisions):
-=======
 def patch_ids(repo, *revisions):
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 	"""The patch id of each non-merge commit of revisions that has a diff.
 
 	Unlike git cherry, these ids keep whitespace, so two changes that differ
 	only in spaces, even inside a string, do not match.
 	"""
 	log = run_git_binary(
-<<<<<<< HEAD
-		repo, "log", "-p", "--no-merges", "--no-color", "--format=commit %H", revisions,
-=======
 		repo, "log", "-p", "--no-merges", "--no-color", "--format=commit %H", *revisions,
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 	)
 	listed = run_git_process(
 		["git", "-C", str(repo), "patch-id", "--verbatim"],
@@ -3332,9 +3312,6 @@ def checked_out_elsewhere(source, branch):
 	return result
 
 
-<<<<<<< HEAD
-def local_branch_work(source, revision, onto, refs):
-=======
 def unlanded_commits(source, revision, bases):
 	"""The commits of revision whose change no commit of bases makes.
 
@@ -3352,22 +3329,16 @@ def unlanded_commits(source, revision, bases):
 
 
 def local_branch_work(source, revision, onto, refs, landed=()):
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 	"""The commits of revision that onto lacks, oldest first.
 
 	They start where revision last left one of the remote-tracking refs, the
 	branch's own first and then the base it was created from, as their reflogs
 	record it, so a remote branch rewritten or rewound since then does not
-<<<<<<< HEAD
-	bring its old commits back as local work. Without such a record the local
-	commits are known only when onto is an ancestor of revision.
-=======
 	bring its old commits back as local work. Of a diverged revision, those
 	that landed on onto, private/alpha or origin/dev are left out too, as
 	unlanded_commits tests or as the caller, having compared a commit with
 	them, says by naming it in landed. When some are left and no record tells
 	the fork, nothing tells which of them are local.
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 	"""
 	fork = None
 	for ref in refs:
@@ -3376,22 +3347,6 @@ def local_branch_work(source, revision, onto, refs, landed=()):
 		).stdout.strip() or None
 		if fork is not None:
 			break
-<<<<<<< HEAD
-	if fork is None:
-		if not is_ancestor(source, onto, revision):
-			raise WorkspaceError(
-				f"Cannot tell which commits of {revision} are local: no reflog of "
-				+ " or ".join(refs)
-				+ " records where it forked; ask the owner what to do with them"
-			)
-		fork = onto
-	span = [f"{fork}..{revision}", "--not", onto]
-	if run_git(source, "rev-list", "--merges", *span).stdout.strip():
-		raise WorkspaceError(
-			f"{revision} has local merge commits; project branches stay linear"
-		)
-	return run_git(source, "rev-list", "--reverse", *span).stdout.split()
-=======
 	diverged = not is_ancestor(source, onto, revision)
 	if fork is None and not diverged:
 		fork = onto
@@ -3427,7 +3382,6 @@ def local_branch_work(source, revision, onto, refs, landed=()):
 			).stdout.rstrip()
 		)
 	return missing
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 
 
 def publish_module_pins(source, head, branch, project):
@@ -3463,11 +3417,7 @@ def publish_module_pins(source, head, branch, project):
 	return pushed
 
 
-<<<<<<< HEAD
-def publish_checked_out_branch(source, branch, base, reset):
-=======
 def publish_checked_out_branch(source, branch, base, reset, landed=()):
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 	"""Line branch, checked out in source, up with private/<branch>.
 
 	Local commits private/<branch> lacks are replayed on top of it, or on
@@ -3507,11 +3457,7 @@ def publish_checked_out_branch(source, branch, base, reset, landed=()):
 	if project and base != name:
 		refs.append(f"refs/remotes/{MIRROR_REMOTE}/{base}")
 	commits = [] if is_ancestor(source, "HEAD", onto) else local_branch_work(
-<<<<<<< HEAD
-		source, "HEAD", onto, refs,
-=======
 		source, "HEAD", onto, refs, landed,
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 	)
 	if not commits:
 		if reset and head != onto:
@@ -3540,11 +3486,7 @@ def publish_checked_out_branch(source, branch, base, reset, landed=()):
 	return result
 
 
-<<<<<<< HEAD
-def enter_project_branch(source, slug):
-=======
 def enter_project_branch(source, slug, landed=()):
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 	"""Check out slug at what other checkouts published, keeping local work."""
 	remote_tip = remote_branch_tip(source, MIRROR_REMOTE, slug)
 	name = slug if remote_tip is not None else PROJECT_BASE_BRANCH
@@ -3558,11 +3500,7 @@ def enter_project_branch(source, slug, landed=()):
 	moved = False
 	if current_branch(source) != slug:
 		keep = local is not None and not is_ancestor(source, local, onto) and bool(
-<<<<<<< HEAD
-			local_branch_work(source, local, onto, refs)
-=======
 			local_branch_work(source, local, onto, refs, landed)
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 		)
 		target = local if keep else onto
 		protect_worktrees_from_submodule_target(source, target)
@@ -3572,13 +3510,9 @@ def enter_project_branch(source, slug, landed=()):
 			run_git(source, "switch", "--quiet", "--no-track", "-C", slug, onto)
 			moved = local is not None and local != onto
 		update_source_submodules(source)
-<<<<<<< HEAD
-	result = publish_checked_out_branch(source, slug, PROJECT_BASE_BRANCH, reset=True)
-=======
 	result = publish_checked_out_branch(
 		source, slug, PROJECT_BASE_BRANCH, reset=True, landed=landed,
 	)
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 	result["created"] = local is None
 	result["reset"] = result["reset"] or moved
 	return result
@@ -3886,10 +3820,7 @@ def command_project_switch(args):
 	source = Path(config["source_root"]).resolve()
 	slot = Path(config["slot_worktree"])
 	slug = args.project
-<<<<<<< HEAD
-=======
 	landed = getattr(args, "landed", None) or []
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 	live = live_project_slugs(config["ai_main"]) | live_project_slugs(slot)
 	if slug not in live:
 		raise WorkspaceError(f"{slug!r} is not a live project")
@@ -3955,10 +3886,7 @@ def command_project_switch(args):
 			previous,
 			PROJECT_BASE_BRANCH if previous in live else None,
 			reset=False,
-<<<<<<< HEAD
-=======
 			landed=landed,
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 		)
 	# The alpha fallback cannot place a deleted branch on a release, so refresh first.
 	deleted = (
@@ -3976,11 +3904,7 @@ def command_project_switch(args):
 		refresh = deleted and refresh_project_base(config, slot, source, slug, task_id, requires)
 		if refresh and "error" in refresh:
 			raise WorkspaceError(refresh["error"])
-<<<<<<< HEAD
-		result.update(enter_project_branch(source, slug))
-=======
 		result.update(enter_project_branch(source, slug, landed))
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 		if not refresh or refresh["onto"] is None:
 			entered = resolved_ref(source, "HEAD")
 			refresh = refresh_project_base(config, slot, source, slug, task_id, requires)
@@ -4254,11 +4178,7 @@ def portable_root_for(exe, override):
 	return bundle.parent if bundle is not None else exe.parent
 
 
-<<<<<<< HEAD
-def background_launch_bundle(exe, platform=None):
-=======
 def macos_bundle_of(exe, platform=None):
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 	platform = sys.platform if platform is None else platform
 	bundle = app_bundle_of(exe)
 	if (
@@ -4267,13 +4187,6 @@ def macos_bundle_of(exe, platform=None):
 		or exe.parent != bundle / "Contents" / "MacOS"
 	):
 		return None
-<<<<<<< HEAD
-	try:
-		info = plistlib.loads((bundle / "Contents" / "Info.plist").read_bytes())
-	except (OSError, ValueError, xml.parsers.expat.ExpatError):
-		return None
-	if isinstance(info, dict) and info.get("CFBundleExecutable") == exe.name:
-=======
 	return bundle
 
 
@@ -4288,13 +4201,10 @@ def bundle_info(bundle):
 def background_launch_bundle(exe, platform=None):
 	bundle = macos_bundle_of(exe, platform)
 	if bundle and bundle_info(bundle).get("CFBundleExecutable") == exe.name:
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 		return bundle
 	return None
 
 
-<<<<<<< HEAD
-=======
 def hidden_copy_of(bundle):
 	return bundle.with_name(f"{bundle.stem}-test-run-hidden.app")
 
@@ -4377,7 +4287,6 @@ def hidden_launch_bundle(bundle):
 	return copy
 
 
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 def unique_destination(directory, name):
 	candidate = directory / name
 	index = 2
@@ -4466,16 +4375,11 @@ def reset_broken_test_account(root):
 		raise WorkspaceError(
 			f"Refusing to reset an unmarked live folder: {live}"
 		)
-<<<<<<< HEAD
-=======
 	golden_test_account(root)
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 	shutil.rmtree(live)
 	return setup_test_account(root)
 
 
-<<<<<<< HEAD
-=======
 def written_version(folder):
 	try:
 		with (folder / "tdata" / "key_datas").open("rb", buffering=0) as file:
@@ -4543,7 +4447,6 @@ def refuse_newer_copy(portable, exe):
 	)
 
 
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 def processes_with_executable(exe):
 	value = str(exe)
 	pids = []
@@ -4571,29 +4474,18 @@ def processes_with_executable(exe):
 		stderr=subprocess.PIPE,
 		text=True,
 	)
-<<<<<<< HEAD
-=======
 	values = [str(path) for path in client_executables(exe)]
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 	for line in result.stdout.splitlines():
 		parts = line.strip().split(None, 1)
 		if len(parts) != 2 or not parts[0].isdigit():
 			continue
 		pid, comm = int(parts[0]), parts[1]
-<<<<<<< HEAD
-		if comm == value:
-=======
 		if comm in values:
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 			pids.append(pid)
 			continue
 		if sys.platform.startswith("linux"):
 			try:
-<<<<<<< HEAD
-				if os.readlink(f"/proc/{pid}/exe") == value:
-=======
 				if os.readlink(f"/proc/{pid}/exe") in values:
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 					pids.append(pid)
 			except OSError:
 				continue
@@ -4604,30 +4496,14 @@ def kill_process_ids(pids):
 	killed = []
 	for pid in pids:
 		try:
-<<<<<<< HEAD
-			if sys.platform == "win32":
-				subprocess.run(
-					["taskkill", "/PID", str(pid), "/F"],
-					stdout=subprocess.PIPE,
-					stderr=subprocess.PIPE,
-				)
-			else:
-				os.kill(pid, signal.SIGKILL)
-			killed.append(pid)
-		except (OSError, subprocess.SubprocessError):
-=======
 			os.kill(pid, signal.SIGKILL)
 			killed.append(pid)
 		except OSError:
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 			continue
 	return killed
 
 
 def kill_processes_with_executable(exe):
-<<<<<<< HEAD
-	return kill_process_ids(processes_with_executable(exe))
-=======
 	if sys.platform != "win32":
 		return kill_process_ids(processes_with_executable(exe))
 	identities, _ = executable_process_identities(exe)
@@ -4636,7 +4512,6 @@ def kill_processes_with_executable(exe):
 		for process in terminate_process_ids(identities)
 		if process["stopped"]
 	]
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 
 
 @contextlib.contextmanager
@@ -4716,44 +4591,26 @@ def windows_process_records():
 	if sys.platform != "win32":
 		return []
 	script = (
-<<<<<<< HEAD
-		"Get-CimInstance Win32_Process | "
-		"Select-Object ProcessId,ParentProcessId,Name,ExecutablePath,CommandLine | "
-		"ConvertTo-Json -Compress"
-=======
 		"$json = Get-CimInstance Win32_Process | "
 		"Select-Object ProcessId,ParentProcessId,Name,ExecutablePath,CommandLine | "
 		"ConvertTo-Json -Compress; "
 		"[Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($json))"
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 	)
 	try:
 		result, creations = stable_process_creations(lambda: subprocess.run(
 			["powershell", "-NoProfile", "-Command", script],
 			stdout=subprocess.PIPE,
-<<<<<<< HEAD
-			stderr=subprocess.PIPE,
-			text=True,
-		))
-	except OSError:
-=======
 			stderr=subprocess.DEVNULL,
 			text=True,
 			timeout=PROCESS_TABLE_TIMEOUT,
 		))
 	except (OSError, subprocess.TimeoutExpired):
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 		return []
 	if result.returncode or not result.stdout.strip():
 		return []
 	try:
-<<<<<<< HEAD
-		rows = json.loads(result.stdout)
-	except json.JSONDecodeError:
-=======
 		rows = json.loads(base64.b64decode(result.stdout).decode("utf-8"))
 	except ValueError:
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 		return []
 	if isinstance(rows, dict):
 		rows = [rows]
@@ -4797,8 +4654,6 @@ def executable_process_identities(exe):
 	], seen
 
 
-<<<<<<< HEAD
-=======
 def windows_arguments(command_line):
 	if not command_line.strip():
 		return []
@@ -4878,7 +4733,6 @@ def process_records():
 	return records
 
 
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 def windows_process_snapshot(size):
 	if sys.platform != "win32":
 		raise OSError(f"process snapshots need Windows, this host is {sys.platform}")
@@ -4974,19 +4828,6 @@ def windows_process_snapshot(size):
 	return size, records
 
 
-<<<<<<< HEAD
-def executable_process_starts(exe):
-	pids = processes_with_executable(exe)
-	_, records = windows_process_snapshot(HOST_LOAD_SNAPSHOT_SIZE)
-	return {
-		pid: records[pid]["created"] / 10**7 - FILETIME_UNIX_EPOCH_SECONDS
-		for pid in pids
-		if pid in records
-	}
-
-
-=======
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 def macos_system_library():
 	if sys.platform != "darwin":
 		raise OSError(f"process snapshots need macOS, this host is {sys.platform}")
@@ -6741,15 +6582,6 @@ def keep_relaunched_clients(
 	stragglers = []
 	while True:
 		old = []
-<<<<<<< HEAD
-		for pid, started in executable_process_starts(exe).items():
-			if started > launched_at:
-				kept.add((pid, started))
-			elif pid not in stragglers:
-				old.append(pid)
-		if old:
-			stragglers.extend(kill_process_ids(old))
-=======
 		identities, _ = executable_process_identities(exe)
 		for process in identities:
 			started = process["created"] / 10**7 - FILETIME_UNIX_EPOCH_SECONDS
@@ -6763,7 +6595,6 @@ def keep_relaunched_clients(
 				for process in terminate_process_ids(old)
 				if process["stopped"]
 			)
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 		remaining = exited_at + bound - clock()
 		if remaining <= 0:
 			break
@@ -6784,8 +6615,6 @@ def keep_relaunched_clients(
 	return stragglers, report
 
 
-<<<<<<< HEAD
-=======
 def same_path(first, second):
 	return (
 		os.path.normcase(os.path.abspath(first))
@@ -7142,7 +6971,6 @@ def account_keys_turn(portable, exe):
 	}
 
 
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 def command_test_run(args):
 	extra_environment = parse_env_values(args.env)
 	if LAUNCH_ACTIVATION_VARIABLE in extra_environment:
@@ -7164,11 +6992,6 @@ def command_test_run(args):
 	host_load = host_load_parameters(args)
 	exe = resolved_exe(args.exe)
 	run_dir = Path(args.run_dir).expanduser().resolve()
-<<<<<<< HEAD
-	run_dir.mkdir(parents=True, exist_ok=True)
-	(run_dir / "screenshots").mkdir(exist_ok=True)
-=======
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 	portable = portable_root_for(exe, args.portable_root)
 	if args.wait_idle is not None:
 		golden_test_account(portable)
@@ -7177,10 +7000,6 @@ def command_test_run(args):
 		if args.wait_idle is not None
 		else None
 	)
-<<<<<<< HEAD
-	account = setup_test_account(portable)
-	stragglers = kill_processes_with_executable(exe)
-=======
 	claim, account_keys_wait = account_keys_turn(portable, exe)
 	with claim or contextlib.nullcontext():
 		if claim is not None:
@@ -7210,7 +7029,6 @@ def launch_test_run(
 	stragglers = kill_processes_with_executable(exe)
 	# an ended straggler may have written the copy after the first look
 	refuse_newer_copy(portable, exe)
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 
 	log_path = run_dir / TEST_LOG_FILE
 	if log_path.exists():
@@ -7223,11 +7041,8 @@ def launch_test_run(
 	else:
 		environment[LAUNCH_ACTIVATION_VARIABLE] = "1"
 	environment.update(extra_environment)
-<<<<<<< HEAD
-=======
 	if args.activate or args.window:
 		environment["TDESKTOP_TEST_WINDOW"] = "native" if args.activate else args.window
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 
 	cleared = (
 		clear_stale_crash_state(
@@ -7250,15 +7065,11 @@ def launch_test_run(
 	launch_args = ["-testagent", "-noupdate"]
 	if workdir is not None:
 		launch_args += ["-workdir", str(workdir)]
-<<<<<<< HEAD
-	bundle = None if args.activate else background_launch_bundle(exe)
-=======
 	launched_exe = exe
 	bundle = None if args.activate else background_launch_bundle(exe)
 	if bundle is not None and environment.get("TDESKTOP_TEST_WINDOW") != "native":
 		bundle = hidden_launch_bundle(bundle)
 		launched_exe = bundle / "Contents" / "MacOS" / exe.name
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 	if bundle is None:
 		launch = [str(exe), *launch_args]
 	else:
@@ -7272,11 +7083,7 @@ def launch_test_run(
 		]
 
 	monitor = (
-<<<<<<< HEAD
-		HostLoadMonitor(host_load, None if bundle is None else exe)
-=======
 		HostLoadMonitor(host_load, None if bundle is None else launched_exe)
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 		if host_load is not None
 		else None
 	)
@@ -7406,10 +7213,7 @@ def launch_test_run(
 
 	report = {
 		"account": account,
-<<<<<<< HEAD
-=======
 		"account_keys_wait": account_keys_wait,
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 		"crash_report": str(working) if working.is_file() else None,
 		"crash_report_excerpt": (
 			working.read_text(encoding="utf-8", errors="replace")[:4000]
@@ -7430,10 +7234,7 @@ def launch_test_run(
 		"input_during_run": input_during_run,
 		"launch_activation": "allowed" if args.activate else "suppressed",
 		"launch_method": "exec" if bundle is None else "background",
-<<<<<<< HEAD
-=======
 		"launched_exe": str(launched_exe),
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 		"launcher_exit_code": launcher_exit_code,
 		"log_path": str(log_path) if log_path.is_file() else None,
 		"markers": parse_test_log(log_text, run_dir),
@@ -7463,13 +7264,9 @@ def command_test_cleanup(args):
 	if args.delete_exe and exe.is_file():
 		exe.unlink()
 		deleted = True
-<<<<<<< HEAD
-	print(json.dumps({
-=======
 	bundle = macos_bundle_of(exe) if args.delete_exe else None
 	print(json.dumps({
 		"deleted_copy": bundle is not None and remove_hidden_copy(bundle),
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 		"deleted_exe": deleted,
 		"exe": str(exe),
 		"killed": killed,
@@ -10043,13 +9840,10 @@ def parse_args():
 	project_switch.add_argument("--project", required=True)
 	project_switch.add_argument("--task")
 	project_switch.add_argument("--require", action="append", default=[])
-<<<<<<< HEAD
-=======
 	project_switch.add_argument(
 		"--landed", action="append", default=[], metavar="COMMIT",
 		help="a local commit whose change the remote branches have in another form",
 	)
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 	project_switch.set_defaults(handler=command_project_switch)
 
 	wip_save = subparsers.add_parser("wip-save")
@@ -10115,9 +9909,6 @@ def parse_args():
 	test_run.add_argument(
 		"--host-load-interval", type=float, default=HOST_LOAD_INTERVAL_DEFAULT
 	)
-<<<<<<< HEAD
-	test_run.add_argument("--activate", action="store_true")
-=======
 	window = test_run.add_mutually_exclusive_group()
 	window.add_argument("--activate", action="store_true")
 	window.add_argument(
@@ -10125,7 +9916,6 @@ def parse_args():
 		help="Keep main windows off screen and an app bundle out of the Dock (macOS "
 		"default) or show native windows. Use --activate for actual OS focus.",
 	)
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 	test_run.add_argument("--env", action="append")
 	test_run.add_argument("--keep-relaunched", type=float)
 	test_run.set_defaults(handler=command_test_run)

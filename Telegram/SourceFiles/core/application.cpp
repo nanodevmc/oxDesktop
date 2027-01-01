@@ -6,10 +6,7 @@ For license and copyright information please follow this link:
 https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "core/application.h"
-<<<<<<< HEAD
-=======
 #include "oxdesk/oxdesk_crash_handler.h"
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 #include "platform/platform_integration.h"
 #include "platform/platform_specific.h"
 #include "window/window_controller.h"
@@ -17,11 +14,6 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "api/api_common.h"
 #include <QtGui/QFontDatabase>
 #include <QtWidgets/QApplication>
-<<<<<<< HEAD
-#include <QtWidgets/QMessageBox>
-#include <QtCore/QLocale>
-=======
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 #include <QtCore/QPointer>
 #include <functional>
 #include "oxdesk/oxdesk_demo.h"
@@ -174,106 +166,6 @@ constexpr auto kEnterGuardWaitFocus = 10 * crl::time(1000);
 constexpr auto kClearEmojiImageSourceTimeout = 10 * crl::time(1000);
 constexpr auto kAppearanceRefreshDelay = 16;
 
-<<<<<<< HEAD
-QString CrashText(const QString &english, const QString &russian) {
-	return (QLocale::system().language() == QLocale::Russian)
-		? russian
-		: english;
-}
-
-void DeliverCrashReport(
-		const QString &report,
-		QPointer<QWidget> window) {
-	const auto finish = [window](const QString &result) {
-		if (!window) {
-			return;
-		}
-		QMessageBox::information(window, u"oxDesktop"_q, result);
-	};
-	const auto current = []() -> Main::Session* {
-		auto &domain = App().domain();
-		return (domain.started() && !App().passcodeLocked())
-			? domain.active().maybeSession()
-			: nullptr;
-	};
-	const auto session = current();
-	if (!session) {
-		finish(CrashText(
-			u"No signed-in account is available. The report was not sent."_q,
-			u"Нет авторизованного аккаунта. Отчёт не отправлен."_q));
-		return;
-	}
-	const auto finished = std::make_shared<bool>(false);
-	const auto complete = [finished, finish](const QString &result) {
-		if (std::exchange(*finished, true)) {
-			return;
-		}
-		finish(result);
-	};
-	const auto failed = [complete] {
-		complete(CrashText(
-			u"Could not send the report."_q,
-			u"Не удалось отправить отчёт."_q));
-	};
-	const auto send = [=] {
-		if (*finished || current() != session) {
-			failed();
-			return;
-		}
-		const auto bot = session->data().peerByUsername(u"oxsup_bot"_q);
-		if (!bot || !bot->asUser() || !bot->asUser()->isBot()) {
-			failed();
-			return;
-		}
-		session->api().request(MTPmessages_SendMessage(
-			MTP_flags(0),
-			bot->input(),
-			MTPInputReplyTo(),
-			MTP_string(report),
-			MTP_long(base::RandomValue<uint64>()),
-			MTPReplyMarkup(),
-			MTPVector<MTPMessageEntity>(),
-			MTP_int(0),
-			MTP_int(0),
-			MTP_inputPeerEmpty(),
-			MTPInputQuickReplyShortcut(),
-			MTP_long(0),
-			MTP_long(0),
-			Api::SuggestToMTP({}),
-			MTPInputRichMessage()
-		)).done([=](const MTPUpdates &updates) {
-			if (!*finished && current() == session) {
-				session->api().applyUpdates(updates);
-				complete(CrashText(
-					u"Report sent to @oxsup_bot."_q,
-					u"Отчёт отправлен боту @oxsup_bot."_q));
-			}
-		}).fail([=] { failed(); }).send();
-	};
-	if (session->data().peerByUsername(u"oxsup_bot"_q)) {
-		send();
-	} else {
-		session->api().request(MTPcontacts_ResolveUsername(
-			MTP_flags(0),
-			MTP_string("oxsup_bot"),
-			MTP_string()
-		)).done([=](const MTPcontacts_ResolvedPeer &result) {
-			if (!*finished && current() == session) {
-				session->data().processUsers(result.data().vusers());
-				session->data().processChats(result.data().vchats());
-				send();
-			}
-		}).fail([=] { failed(); }).send();
-	}
-	QTimer::singleShot(20000, qApp, [=] {
-		complete(CrashText(
-			u"Delivery could not be confirmed. Check your connection."_q,
-			u"Не удалось подтвердить доставку. Проверьте соединение."_q));
-	});
-}
-
-=======
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 void ScheduleAppearanceUpdate() {
 	static auto pending = false;
 	if (pending) {
@@ -889,11 +781,7 @@ void Application::run() {
 			// Launch normally before waiting for a network request. A failed
 			// report must never prevent access to the client.
 			finishStartup();
-<<<<<<< HEAD
-			DeliverCrashReport(crashReport, recoveryWindow);
-=======
 			Extera::CrashHandler::SendReport(crashReport, recoveryWindow);
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 		});
 	}
 }

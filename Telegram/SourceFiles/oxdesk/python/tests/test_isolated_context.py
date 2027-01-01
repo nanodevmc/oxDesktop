@@ -1,9 +1,6 @@
 import os
 import sys
-<<<<<<< HEAD
-=======
 import tempfile
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 import types
 import unittest
 from unittest.mock import patch
@@ -13,11 +10,8 @@ if PARENT not in sys.path:
     sys.path.insert(0, PARENT)
 
 import isolated_ui
-<<<<<<< HEAD
-=======
 import isolated_files
 import isolated_plugin_worker
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 from isolated_dex import ClassLoader
 from dex_bridge import _descriptor
 
@@ -45,8 +39,6 @@ class IsolatedContextTests(unittest.TestCase):
             self.assertEqual(context.getFilesDir().getPath(), "/plugins/.data/test")
             self.assertEqual(context.getCodeCacheDir().getAbsolutePath(), "/plugins/.cache/test")
 
-<<<<<<< HEAD
-=======
     def test_isolated_plugin_cache_is_private_and_writable(self):
         files = isolated_files.module("test", lambda capability, args: None)
         with patch.dict(sys.modules, {"file_utils": files}):
@@ -67,7 +59,6 @@ class IsolatedContextTests(unittest.TestCase):
             with tempfile.NamedTemporaryFile() as probe:
                 self.assertTrue(os.path.isfile(probe.name))
 
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
     def test_startup_diagnostic_reaches_host(self):
         with patch.object(isolated_ui, "_call") as call, \
                 patch("isolated_compat._log"):

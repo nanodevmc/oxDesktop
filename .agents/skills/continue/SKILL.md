@@ -245,15 +245,6 @@ helper never leaves work behind:
    never had is pushed there as it is, or, for a project branch, replayed onto
    `private/alpha` first. Only a project branch pushes submodule commits, to
    the submodule's same-named branch; a non-project branch that pins a
-<<<<<<< HEAD
-   submodule commit no remote has refuses the switch. When the reflogs cannot
-   tell which commits of a diverged branch are local, it refuses rather than
-   guess.
-3. It enters the project branch at `private/<slug>`, or at `private/alpha`
-   when the project has no remote branch yet. A local branch that diverged
-   without commits of its own is reset there. Local commits that never landed
-   are replayed on top and pushed. The submodules follow the new pins.
-=======
    submodule commit no remote has refuses the switch.
 3. It enters the project branch at `private/<slug>`, or at `private/alpha`
    when the project has no remote branch yet. A diverged local branch is
@@ -263,7 +254,6 @@ helper never leaves work behind:
    tell which commits of a diverged branch are local, it refuses and lists
    those whose change it did not find on these remote branches. The
    submodules follow the new pins.
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 4. It refreshes a stale project branch before the task starts
    (`base_refresh`). A branch without the newest `vX.Y.Z` release tag of
    `origin/dev` skipped a release, and moves onto `origin/dev`, or onto
@@ -285,8 +275,6 @@ helper never leaves work behind:
    the branch stays and the source-lineage gate decides. A failed rebase or
    push leaves the branch as it was and reports `error`.
 
-<<<<<<< HEAD
-=======
 When it lists local commits it did not find on the remote branches, decide
 about them yourself, at any point of the run. Read each one and the remote
 code it touches. It is not lost when the remote has its change in another form,
@@ -297,19 +285,13 @@ branch when nothing else is left; the report names them and the old tip, which
 the branch reflog keeps. Only a commit whose work is really missing is a
 question for the owner, with what it does and where you looked.
 
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 When it refuses uncommitted changes before this run has started any task,
 that is the startup question: show the owner the paths and ask whether to save
 them with `workspace.py wip-save --reason "<what they are>"`, commit them to
 the current branch, discard them, or stop, then do what they say. A refusal
-<<<<<<< HEAD
-over unpublished submodule commits or local commits it cannot identify is the
-same startup question, with its own options. Changes
-=======
 over unpublished submodule commits, or over a local commit whose work is
 missing from the remote branches, is the same startup question, with its own
 options; later in the run it leaves that task for a later invocation. Changes
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 that appear later in the run come from its own workers: save them with
 `wip-save`, name the branch in the report, and switch again. A rejected push
 means another checkout published first: rerun `project-switch`. A replay
@@ -323,14 +305,9 @@ project branch entered, created or reset, and each base refresh with its new
 base, reason and `previous_tip`, the undo path for its force push. A base
 refresh `error`, such as a replay conflict, leaves the branch as it was:
 report it, and run the task on the unchanged branch when its source-lineage
-<<<<<<< HEAD
-gate passes, otherwise leave it for the owner. Pass a refresh to the
-performer as
-=======
 gate passes, otherwise
 [bring in the missing prerequisites](#bring-in-missing-prerequisites). Pass a
 refresh to the performer as
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 `Rebased onto: <base>`, so it builds the rebased branch first.
 
 ## Freeze the invocation batch
@@ -381,33 +358,6 @@ fold a prerequisite's commit into later work: when an approved task that
 depends on it still has its own commit on `HEAD`, the gate counts the
 prerequisite as present and names that witness in `witnessed_source_tasks`.
 
-<<<<<<< HEAD
-If any task checked at this startup gate reports `current_satisfies: false`,
-leave it out of the frozen batch and continue with the rest. Report the
-branch, missing source task ids, and unavailable commits in the run's report.
-A project task whose gate still fails after its switch's base refresh needs
-work that neither `origin/dev` nor `private/alpha` has: the prerequisite
-lives on another project branch, and bringing it over is the owner's
-integration of that branch. Never create or route an integration task, and
-never cherry-pick or merge for it. The exception is an already-active task
-whose saved artifacts prove Phase 1 completed: it has crossed the task
-boundary, so resume the performer and let the after-Phase-1 rule publish the
-task-local Block.
-
-An already-active project task that has not completed Phase 1 is the other
-exception. It holds the checkout, so `start` and `retry` refuse every other
-task while it waits. Whether its gate fails at startup or right before its
-resume, or its performer returns a pre-Phase-1 lineage stop, take the
-recoverable hard stop in [Spawn one performer](#spawn-one-performer), with
-the lineage report as its reason. The task stays `in-progress`, any routing
-or consolidation already in flight still lands, and the next invocation runs
-its gate again.
-
-After the batch is frozen, run `project-switch` and then the same gate
-immediately before each Start, Retry, or pre-Phase-1 resume. A mismatch before
-the Start or Retry of a project task leaves it for a later invocation with the
-same report; continue with the rest of the batch. For a legacy task without a
-=======
 A project task that reports `current_satisfies: false` stays in the batch
 while its `unavailable_source_tasks` is empty, because every commit it needs
 already exists: [bring them in](#bring-in-missing-prerequisites) right before
@@ -428,7 +378,6 @@ so `start` and `retry` refuse every other task while it waits: when its
 prerequisites cannot be brought in, take the recoverable hard stop in
 [Spawn one performer](#spawn-one-performer), with the lineage report as its
 reason. For a legacy task without a
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 project, a mismatch is recoverable queue routing: while it has not completed
 Phase 1, switch this checkout to a compatible existing non-project local
 branch from `compatible_local_branches`. Require a clean source checkout and
@@ -440,8 +389,6 @@ cleanliness gate. After `git switch`, refresh `queue`, rerun `source-lineage`,
 safe compatible local branch exists, leave that task for a later invocation,
 report it, and continue with the rest of the batch.
 
-<<<<<<< HEAD
-=======
 ### Bring in missing prerequisites
 
 A project task whose gate still fails after its switch's base refresh needs
@@ -480,7 +427,6 @@ Then put the local branch back, push nothing, and report what is missing and
 what was tried. The run's report names each branch that moved with its
 previous tip, the undo path for its force push.
 
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 ### Mode 1: resume active work, then the specified tasks
 
 If `own_in_progress` contains this checkout's active task, choose `active`
@@ -792,13 +738,6 @@ An interruption or environment stop never becomes a convenience `Block`.
 After a genuine `Block`, add the task id to `attempted_blocked` and continue
 with independent work; the planner pass below routes around it. A
 source-lineage mismatch first proven after Phase 1 is
-<<<<<<< HEAD
-such a genuine task-local Block: continue with batch tasks that do not depend
-on it and whose own lineage gates pass. A pre-Phase-1 lineage stop is not a
-Block or global hard stop: for a legacy task without a project apply the safe
-mid-queue branch-switch rule above and resume the same performer, and for a
-project task take the recoverable hard stop the source-lineage gate names,
-=======
 such a genuine task-local Block. When the missing commits exist,
 [bring them in](#bring-in-missing-prerequisites) and `retry` that task once in
 this run before counting it as attempted; otherwise continue with batch tasks
@@ -807,7 +746,6 @@ Block or global hard stop: for a legacy task without a project apply the safe
 mid-queue branch-switch rule above, for a project task bring the missing
 prerequisites in, and resume the same performer. Only when they cannot be
 brought in, take the recoverable hard stop the source-lineage gate names,
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 without recovering the performer through its saved target. Once this run
 has started a task, dirty source it cannot account for never stops the loop:
 save it with `workspace.py wip-save --reason "<what is
@@ -925,9 +863,6 @@ legacy task without a project, apply the ordinary project-selection rules from
 `process-inbox`. Every discovered task has a project; publication refuses one
 without a live project.
 
-<<<<<<< HEAD
-First apply the scope filter, before any disposition. A coverage follow-up
-=======
 Every follow-up has a generation, and the generation decides what may become a
 task. A follow-up of a task that the owner asked for is generation 1; a
 follow-up of a generation N task is N + 1. Write `Generation: <n>` as the
@@ -961,7 +896,6 @@ and for a choice the options. The daily code-health run collects these items.
 Repeat them in the final reply, so that the scheduler can report them.
 
 Then apply the scope filter, before any disposition. A coverage follow-up
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 exists to prove **the source task's own change**, so run the revert test on each entry: if
 reverting that task's diff could not change the outcome, the entry is about
 pre-existing behavior and no coverage task is created for it.
@@ -1062,12 +996,8 @@ only where the source result concerns them. Beyond discovered routing it may:
   its dependents and the project index. A retired task may be named by a
   split or alias record: it resolves to no successor, and a dependency on it
   counts as met;
-<<<<<<< HEAD
-- add the tasks the result revealed;
-=======
 - add the tasks the result revealed, within the generation rule of "Route
   discovered follow-ups";
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 - route around a `Block`: another approach, a smaller task, or an `improve`
   task (an `## Objective` section) for a threshold the code could not meet;
 - when the project has no open tasks left and its `project.md` states a goal
@@ -1145,10 +1075,7 @@ tasks approved, exceptionally blocked tasks with exact unverified behavior and r
 left queued, unrelated new tasks deferred to the next invocation, routed
 discoveries, split-required sources with ordered replacements and carriers,
 infrastructure-limited coverage gaps recorded but not routed,
-<<<<<<< HEAD
-=======
 follow-ups recorded instead of routed, every choice among them with its options,
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 consolidation no-merge results or receipts, old-to-new mappings, the net
 task-count saving, archived projects, any discarded interrupted-worker leftovers,
 elapsed time, and why the loop stopped. Make any global hard stop or unsafe

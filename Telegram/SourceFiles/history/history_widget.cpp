@@ -4116,8 +4116,6 @@ void HistoryWidget::showHistory(
 
 		_list = _scroll->setOwnedWidget(
 			object_ptr<HistoryInner>(this, _scroll, controller(), _history));
-<<<<<<< HEAD
-=======
 		base::install_event_filter(_list.data(), [=](not_null<QEvent*> event) {
 			if (event->type() == QEvent::Paint
 				&& !Extera::RenderingSeeThroughBand
@@ -4128,7 +4126,6 @@ void HistoryWidget::showHistory(
 			}
 			return base::EventFilterResult::Continue;
 		}, _list->lifetime());
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 		_joinChannel->bindVisit(_list.data());
 		_pullToNext->reset(anim::type::instant);
 		_list->sendIntroSticker(

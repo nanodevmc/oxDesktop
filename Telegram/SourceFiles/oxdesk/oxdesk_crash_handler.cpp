@@ -1,6 +1,4 @@
 #include "oxdesk/oxdesk_crash_handler.h"
-<<<<<<< HEAD
-=======
 #include "api/api_common.h"
 #include "api/api_text_entities.h"
 #include "base/random.h"
@@ -20,7 +18,6 @@
 #include <QtCore/QTimer>
 #include <QtWidgets/QMessageBox>
 #include <QtWidgets/QWidget>
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 
 #include <QtCore/QDir>
 #include <QtCore/QFile>
@@ -243,8 +240,6 @@ QString TakeLastCrashSummary(const QString &workingDir) {
 	return result;
 }
 
-<<<<<<< HEAD
-=======
 QString ReportText(const QString &english, const QString &russian) {
 	return (QLocale::system().language() == QLocale::Russian)
 		? russian
@@ -350,5 +345,4 @@ void SendReport(
 }
 
 
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 } // namespace Extera::CrashHandler

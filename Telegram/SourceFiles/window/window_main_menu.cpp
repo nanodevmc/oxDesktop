@@ -1148,13 +1148,7 @@ void MainMenu::setupMenu() {
 			_nightThemeSwitches.fire_copy(*darkMode);
 		}
 	}, _nightThemeToggle->lifetime());
-<<<<<<< HEAD
-	const auto holder = Ui::CreateChild<Ui::RpWidget>(this);
-	holder->hide();
-	Extera::Navigation::ApplyMenuLayout(_menu, holder);
-=======
 	Extera::Navigation::ApplyMenuLayout(_menu);
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 	DecorateMd3Hierarchy(_menu);
 }
 

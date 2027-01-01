@@ -358,17 +358,6 @@ circumstances.
 **Serialize app runs.** Never have two `Telegram.exe` instances alive against this account at once —
 concurrent reuse of one auth key can trigger a server-side session reset. Before SETUP, launching, or
 rebuilding, kill any straggler **of THIS checkout's binary only** — the one whose full executable
-<<<<<<< HEAD
-path is `EXE` (`out/Debug/Telegram.exe` in this checkout). Match on the full path; do NOT blanket-kill
-every `Telegram.exe` on the machine. The user may be running a system-installed client or another
-checkout's build against unrelated accounts — those use different auth keys, never conflict with this
-account, and MUST be left alive. On Windows, scope the kill by path:
-
-    $exe = (Resolve-Path "$EXE").Path
-    Get-CimInstance Win32_Process -Filter "Name = 'Telegram.exe'" |
-      Where-Object { $_.ExecutablePath -eq $exe } |
-      ForEach-Object { Stop-Process -Id $_.ProcessId -Force }
-=======
 path is `EXE` (`out/Debug/Telegram.exe` in this checkout), or on macOS that of the hidden copy which
 `test-run` makes of its bundle (Launch activation, below). Match on the full path; do NOT blanket-kill
 every `Telegram.exe` on the machine. The user may be running a system-installed client or another
@@ -380,31 +369,22 @@ with the full executable path, quoted if it contains spaces.
 
 On Windows the helper verifies the matched process identity before stopping it. This command
 leaves the executable on disk.
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 
 `taskkill /IM Telegram.exe /F` is forbidden here and anywhere else in this loop — it is image-name-wide
 and takes down the user's unrelated clients. Every "kill stragglers" / "taskkill" step below means
 this path-scoped kill. The workspace helper's `test-run` and `test-cleanup` commands implement it
-<<<<<<< HEAD
-on every platform; prefer them over hand-written kill shell.
-=======
 on every platform. Before that kill and SETUP, `test-run` also waits out, or refuses to launch
 beside, any client on a copy of the same account keys, whatever its executable or portable root,
 and never stops it (**Account keys** under Run).
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 
 **Avoid account-fatal calls; cloud data is otherwise fair game.** The overlay must never trigger
 logout / session-termination / account-deletion, and must not wipe the account wholesale. Tests that
 genuinely need those use a separate burner account, not this one. (If a permanent destructive-call
 fuse is later added to the debug build, this is enforced in code; until then it is the
-<<<<<<< HEAD
-evidence author's responsibility.) Everything short of that is allowed: this is a test-server account,
-=======
 evidence author's responsibility.) An overlay that must end the Test session in process does it only
 through `Test::EndSessionKeepingKeys()` and follows "Ending a Test session in process" in
 `Telegram/SourceFiles/test/docs/account-fixtures.md`, next-launch proof and stop rule included.
 Everything short of that is allowed: this is a test-server account,
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 so freely CREATE content in any chats (messages, drafts, tables, media) and freely DELETE or clear
 content that test runs created — including leftovers from previous runs and sessions (e.g. clear
 the self-chat rich compose cloud draft before a run instead of designing around accumulated junk;
@@ -726,15 +706,6 @@ command, environment, exit-code, log, artifact and control evidence.
     (`2026/10/08/launch-the-testagent-client-without-activating-it`, Runs 2-3). The launched
     process's environment - only it; nothing is exported in the calling shell - carries
     `QT_MAC_DISABLE_FOREGROUND_APPLICATION_TRANSFORM=1`, overwriting an inherited value. The same
-<<<<<<< HEAD
-    variable skips Qt's activation-policy transform (`qcocoaintegration.mm`), which the
-    bundled Debug app does not need: read with the variable set, the client still checks in under
-    its bundle identifier as a regular application (`lsappinfo` `type="Foreground"`, activation
-    policy regular, the policy with a Dock entry), the same as without it, and owns the menu bar
-    whenever it is active. When `EXE` is its `.app` bundle's main executable
-    (`<bundle>/Contents/MacOS/<name>`, with `CFBundleExecutable` `<name>` in
-    `<bundle>/Contents/Info.plist`), `test-run` launches the bundle in the background with
-=======
     variable skips Qt's activation-policy transform (`qcocoaintegration.mm`), so the client keeps
     the type its bundle's `Info.plist` gives it: the bundled Debug app itself checks in under
     its bundle identifier as a regular application (`lsappinfo` `type="Foreground"`, activation
@@ -764,7 +735,6 @@ command, environment, exit-code, log, artifact and control evidence.
     JSON. `--window native`, or `TDESKTOP_TEST_WINDOW=native` in the environment, launches the
     bundle itself. The report's `exe` is the `EXE` that was asked for and `launched_exe` the
     executable that was launched. Both modes launch their bundle in the background with
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
     `/usr/bin/open` as
     `open -g -n -W -a <bundle> --stdout <stdout> --stderr <stderr> --args <arguments>`, with the
     client's streams going to `app_stdout.txt` / `app_stderr.txt` and the arguments those of a
@@ -794,16 +764,6 @@ command, environment, exit-code, log, artifact and control evidence.
     directly with the variable removed from the launched environment, also when the calling shell
     exported it, so Qt and AppKit activate the client at launch as before and the report keeps the
     client's `exit_code` - for a campaign whose subject is genuine OS activation (the real-focus
-<<<<<<< HEAD
-    campaigns) and for control launches. Under `--activate` macOS also checks privacy (TCC)
-    permissions, such as the microphone, against the app that started `test-run` (the terminal app,
-    or the app that runs the agent), not against the Telegram bundle: macOS treats that app as the
-    client's responsible process, so the client reads, requests and uses that app's permission. A
-    background launch makes Telegram its own responsible process, so the client gets Telegram's own
-    permission. A run whose result depends on Telegram's own privacy permission, such as the
-    microphone, must use the default launch, whose report reads `launch_method: "background"`
-    (`Telegram/SourceFiles/test/docs/launch.md`;
-=======
     campaigns) and for control launches. A check that depends on the client's Dock icon or menu bar
     uses `--window native`, or `--activate` when the launch itself has to activate the client.
     Under `--activate` macOS also checks privacy (TCC) permissions, such as the microphone, against
@@ -815,7 +775,6 @@ command, environment, exit-code, log, artifact and control evidence.
     `launch_method: "background"` with `launched_exe` equal to `exe`: the hidden copy has another
     ad hoc signature, so macOS is expected to keep its permissions apart from those of the bundle
     itself and may ask for them again (`Telegram/SourceFiles/test/docs/launch.md`;
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
     `2026/12/02/keep-a-muted-voice-chat-join-from-freezing-while-the-microphone-permission-is-undecided`,
     Run 1). Any other `EXE` - an executable outside a bundle, or one
     that is not its bundle's main executable - is launched directly with the variable set, so
@@ -926,8 +885,6 @@ command, environment, exit-code, log, artifact and control evidence.
     activating the app by `Test::KeepWindowExposed`
     (`Telegram/SourceFiles/test/test_window_exposure.h`) either way; the gate itself cannot prevent
     that occlusion.
-<<<<<<< HEAD
-=======
   - **Account keys.** One auth key used by two clients gets 406 `AUTH_KEY_DUPLICATED`, which logs
     that account out in every copy, so `test-run` takes its turn on the account keys right after
     the idle gate, before SETUP, the straggler kill and the crash snapshots. Its keys are those of
@@ -990,7 +947,6 @@ command, environment, exit-code, log, artifact and control evidence.
     new key missing from the golden `test_gram_account.txt` (the wallet rule in "Test account
     (portable data)"); equal live and golden files prove nothing. If in doubt, use the newer client.
     If the golden folder is newer than the client, resetting copies the same incompatible files.
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
   - **Host load gate.** `--host-load` waits before the launch, within a bound and without
     stopping or otherwise touching any process, until no build-tool process runs (from any checkout
     or user) and the other processes' CPU has stayed below a threshold, then samples their CPU from
@@ -1011,19 +967,11 @@ command, environment, exit-code, log, artifact and control evidence.
     When `--host-load-max` elapses first the client launches anyway with `met: false`; no pause
     runs past the bound, and `--host-load-max 0` takes the baseline only and launches at once. The
     wait runs after the `--wait-idle` gate (both are recorded), the account setup, the straggler
-<<<<<<< HEAD
-    kill, the stale-crash move and the crash snapshots, right before the launch, so its condition is
-    the last one established; it counts toward none of `--deadline`, `--quiet` or
-    `duration_seconds`, and a missing executable, portable root or golden folder fails before any
-    reading. It can add up to `--host-load-max` seconds before the launch: size the command's
-    timeout for that, or run it in the background. `host_load` is `null` without the flag;
-=======
     kill, the stale-crash move, the crash snapshots and the making of the hidden copy, right before
     the launch, so its condition is the last one established; it counts toward none of
     `--deadline`, `--quiet` or `duration_seconds`, and a missing executable, portable root or golden
     folder fails before any reading. It can add up to `--host-load-max` seconds before the launch:
     size the command's timeout for that, or run it in the background. `host_load` is `null` without the flag;
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
     otherwise it echoes `threshold_percent`, `hold_seconds`, `max_seconds` and `interval_seconds`
     and records `logical_processors`, `excluded`, `unsupported`, `wait` (`met`, `waited_seconds`,
     `build_tools_seen` by `name` and `pid`, the last five samples in `last_samples`, `error`),
@@ -1070,13 +1018,8 @@ command, environment, exit-code, log, artifact and control evidence.
     the client's tree by parent as on Windows. On the default background launch (Launch
     activation, above) the client is not `test-run`'s descendant and `client_pid` is `open`'s pid:
     each reading checks, in creation order, every process created after `open` that is not yet a
-<<<<<<< HEAD
-    member, and it joins when its parent is a member, when its executable path is the bundle's main
-    executable, or when its responsible process (`responsibility_get_pid_responsible_for_pid`) is a
-=======
     member, and it joins when its parent is a member, when its executable path is `launched_exe`,
     or when its responsible process (`responsibility_get_pid_responsible_for_pid`) is a
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
     member alive in that reading with the same unique id, which takes in helpers launchd starts for
     the client, such as Crashpad's handler, and a forked helper that exec'd another program and was
     orphaned; a process that does not match yet, for example before it execs the bundle, is checked
@@ -1151,14 +1094,9 @@ command, environment, exit-code, log, artifact and control evidence.
     negative, `inf`, `nan`), or the flag on any other host, is refused before SETUP with nothing
     created, as a malformed `--env` value is. What it reads: the processes whose path is `EXE` (the
     same `Win32_Process` `ExecutablePath` query as the straggler kills), each with its creation
-<<<<<<< HEAD
-    time from one `NtQuerySystemInformation` process snapshot, the host load gate's reader (a pid
-    the query lists but the snapshot no longer does is left out of that reading). The first
-=======
     time from the `NtQuerySystemInformation` process snapshots, the host load gate's reader, taken
     right before and after the query (a pid without the same creation time in both is left out of
     that reading, after the query runs once more). The first
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
     reading comes at the exit, where the post-exit kill runs without the flag; each next one
     follows a pause of at most half a second, and a reading takes about half a second, so they come
     about once a second. A process that started after the launch (its creation time is later
@@ -1325,12 +1263,8 @@ Restoring source does not rewrite the binary. When the loop reaches a TERMINAL v
 BLOCKED, UNRECOVERABLE, or attempt cap), after the final path-scoped kill and exact-path source
 restore, **delete the built `EXE`** so no overlay-laden test binary is left for
 the user to launch by mistake — the workspace helper's `test-cleanup --exe EXE --delete-exe` does
-<<<<<<< HEAD
-the final path-scoped kill and the deletion in one call.
-=======
 the final path-scoped kill and the deletion in one call. On macOS it also deletes the hidden copy of
 the bundle (`deleted_copy` in its report).
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 
 A clean, feature-ready binary is one `BUILD` away on demand. (Delete only on terminal exit — between
 attempts the next round rebuilds the overlay, so the binary is reused there.)

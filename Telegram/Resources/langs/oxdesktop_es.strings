@@ -207,11 +207,7 @@
 "lng_oxd_threat_dex_about" = "Contiene código que no se ejecuta en una computadora";
 "lng_oxd_description_more" = "Mostrar más";
 "lng_oxd_badge_trusted" = "{name} es una fuente de confianza de complementos de oxDesktop.";
-<<<<<<< HEAD
-"lng_oxd_plugins_sdk" = "Plugin SDK";
-=======
 "lng_oxd_plugins_sdk" = "SDK de complementos";
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 "lng_oxd_plugins_sdk_version" = "SDK de oxDesktop";
 "lng_oxd_plugins_engine" = "Motor de plugins de oxDesktop";
 "lng_oxd_changelog_title" = "Registro de cambios";
@@ -445,11 +441,7 @@ Un plugin tiene acceso completo a su cuenta y dispositivo. Un plugin malicioso p
 "lng_oxd_send_from" = "Enviar desde {name}";
 "lng_oxd_emoji_favorite" = "Añadir a favoritos";
 "lng_oxd_emoji_unfavorite" = "Eliminar de favoritos";
-<<<<<<< HEAD
-"lng_oxd_gif_bot" = "GIF Search Bot";
-=======
 "lng_oxd_gif_bot" = "Bot de búsqueda de GIF";
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 "lng_oxd_gif_bot_about" = "Bot inline usado para buscar GIFs. Dejar en blanco para @gif por defecto.";
 "lng_oxd_select_service" = "Seleccionar mensajes de servicio";
 "lng_oxd_select_service_about" = "Los mensajes de servicio como las entradas de usuarios pueden ser seleccionados y borrados junto con otros mensajes.";
@@ -513,11 +505,7 @@ Un plugin tiene acceso completo a su cuenta y dispositivo. Un plugin malicioso p
 "lng_extera_streamer_by_type" = "Por tipo de chat";
 "lng_extera_streamer_always_show" = "Siempre mostrar";
 "lng_extera_streamer_always_hide" = "Siempre ocultar";
-<<<<<<< HEAD
-"lng_extera_wide_feed" = "Feed";
-=======
 "lng_extera_wide_feed" = "Publicaciones de ancho completo";
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 "lng_extera_wide_channels" = "Canales";
 "lng_extera_ai_settings_about" = "Chat con IA mediante el servicio, modelo y ajustes elegidos.";
 "lng_extera_ai_header_about" = "Genera texto con el servicio de IA elegido.";
@@ -556,11 +544,7 @@ Un plugin tiene acceso completo a su cuenta y dispositivo. Un plugin malicioso p
 "lng_extera_nav_add_divider" = "Añadir separador";
 "lng_extera_plugins_engine_title" = "Motor de complementos";
 "lng_extera_plugins_runtime" = "Python";
-<<<<<<< HEAD
-"lng_extera_plugins_runtime_python" = "Python 3.11 Runtime";
-=======
 "lng_extera_plugins_runtime_python" = "Entorno de ejecución de Python 3.11";
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 "lng_extera_plugins_runtime_running" = "En ejecución";
 "lng_extera_plugins_runtime_stopped" = "Detenido";
 "lng_extera_plugins_runtime_about" = "Los plugins de oxDesktop se ejecutan en el ordenador a través del motor oxDesktop, compatible con oxDesktop SDK.";
@@ -802,11 +786,7 @@ Un plugin malicioso puede tomar el control de tu cuenta.";
 "lng_oxd_ocr_recognizing_local" = "Reconociendo...";
 "lng_oxd_ocr_recognizing" = "Extrayendo texto...";
 "lng_oxd_ocr_mode_cyrillic" = "Cirílico + EN";
-<<<<<<< HEAD
-"lng_oxd_ocr_mode_latin" = "Latin (ES / DE / FR)";
-=======
 "lng_oxd_ocr_mode_latin" = "Latín (ES / DE / FR)";
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 "lng_oxd_ocr_ready_local" = "Listo";
 "lng_oxd_ocr_ready" = "Listo";
 "lng_oxd_ocr_empty" = "No se encontró texto en la imagen";
@@ -842,18 +822,12 @@ Un plugin malicioso puede tomar el control de tu cuenta.";
 "lng_oxd_plugins_sort_name" = "Nombre (A–Z)";
 "lng_oxd_plugins_sort_enabled" = "Activados primero";
 "lng_oxd_plugin_catalog" = "Catálogo de complementos";
-<<<<<<< HEAD
-"lng_oxd_plugin_catalog_about" = "Explora repositorios verificados de complementos de Telegram. Los archivos de estos canales pasan por la revisión habitual de instalación de oxDesktop.";
-"lng_oxd_plugin_catalog_loading" = "Cargando repositorios verificados…";
-"lng_oxd_plugin_catalog_loading_done" = "Elige un editor verificado para explorar sus publicaciones de complementos.";
-=======
 "lng_oxd_plugin_catalog_all" = "Todos los elementos";
 "lng_oxd_plugin_catalog_plugins" = "Complementos";
 "lng_oxd_plugin_catalog_about" = "Complementos y paquetes de iconos de canales verificados de Telegram. Elige una fuente y explora los complementos o los paquetes de iconos. oxDesktop revisa cada archivo antes de instalarlo.";
 "lng_oxd_plugin_catalog_loading" = "Cargando repositorios verificados…";
 "lng_oxd_plugin_catalog_search" = "Buscar complementos y paquetes de iconos";
 "lng_oxd_plugin_catalog_loading_done" = "Elige una fuente verificada para explorar sus complementos y paquetes de iconos.";
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 "lng_oxd_plugin_catalog_verified" = "Verificado";
 "lng_oxd_plugin_catalog_failed" = "No se pudo cargar el catálogo. Comprueba la conexión e inténtalo de nuevo.";
 "lng_oxd_plugin_catalog_count#one" = "{count} complemento";
@@ -1073,10 +1047,6 @@ Por qué no está aislado:";
 "lng_oxd_settings_preview_mode" = "Vista previa de ajustes";
 "lng_oxd_settings_preview_hover_right" = "Al pasar, a la derecha";
 "lng_oxd_settings_preview_hover_cursor" = "Al pasar, junto al cursor";
-<<<<<<< HEAD
-"lng_oxd_settings_preview_click_right" = "Al hacer clic, a la derecha";
-"lng_oxd_settings_preview_generic_about" = "Aquí se muestra el control real de la opción.";
-=======
 "lng_oxd_settings_preview_click_right" = "En el menú ampliado, a la derecha";
 "lng_oxd_settings_preview_mode_about" = "Elige la vista previa al pasar el cursor o déjala abierta a la derecha al seleccionar un ajuste.";
 "lng_oxd_settings_preview_generic_about" = "Debajo se muestra el valor actual de «{title}».";
@@ -1085,4 +1055,3 @@ Por qué no está aislado:";
 "lng_oxd_message_animations_about" = "Animar la aparición de mensajes nuevos en el chat, incluido el vuelo del texto o del sticker desde el campo de entrada.";
 "lng_oxd_chat_preview_hover" = "Vista previa de chats al pasar el cursor";
 "lng_oxd_chat_preview_hover_about" = "Abrir la vista previa del chat después de mantener el cursor encima durante 2 segundos.";
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d

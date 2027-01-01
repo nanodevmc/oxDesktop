@@ -8,10 +8,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #pragma once
 
 class QPainter;
-<<<<<<< HEAD
-=======
 class Painter;
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 class QOpenGLFunctions;
 class QRhi;
 class QRhiRenderTarget;

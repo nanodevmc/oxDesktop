@@ -8,10 +8,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "info/info_layer_widget.h"
 
 #include "core/application.h"
-<<<<<<< HEAD
-=======
 #include "oxdesk/oxdesk_settings.h"
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 #include "info/info_content_widget.h"
 #include "info/info_controller.h"
 #include "info/info_memento.h"
@@ -215,13 +212,6 @@ void LayerWidget::parentResized() {
 		const auto settings = _contentWrap->controller()->section().type()
 			== Section::Type::Settings;
 		const auto desired = settings
-<<<<<<< HEAD
-			? st::infoSettingsDesiredWidth
-			: st::infoDesiredWidth;
-		resizeToWidth(std::min(
-			parentSize.width() - 2 * st::infoMinimalLayerMargin,
-			desired));
-=======
 			? (::Settings::ExteraPluginCatalogExpanded()
 				? st::infoSettingsCatalogWidth
 				: st::infoSettingsDesiredWidth
@@ -238,7 +228,6 @@ void LayerWidget::parentResized() {
 		} else {
 			resizeToWidth(targetWidth);
 		}
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 	}
 }
 

@@ -548,15 +548,6 @@ LastCrashedWindow::LastCrashedWindow(
 			const auto prompt = ru
 				? u"Отчёт будет отправлен боту @oxsup_bot от текущего аккаунта.\n\n"_q
 				: u"A short report will be sent to @oxsup_bot from the current account.\n\n"_q;
-<<<<<<< HEAD
-			auto confirm = QMessageBox(
-				QMessageBox::Question,
-				u"oxDesktop"_q,
-				prompt + clean,
-				QMessageBox::Yes | QMessageBox::No,
-				this);
-			confirm.setTextFormat(Qt::PlainText);
-=======
 			const auto firstLine = clean.section('\n', 0, 0).trimmed();
 			auto confirm = QMessageBox(
 				QMessageBox::Question,
@@ -574,7 +565,6 @@ LastCrashedWindow::LastCrashedWindow(
 					qMax(320, available.width() - 32),
 					qMax(240, available.height() - 64));
 			}
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 			confirm.button(QMessageBox::Yes)->setText(
 				ru ? u"Отправить"_q : u"Send"_q);
 			confirm.button(QMessageBox::No)->setText(

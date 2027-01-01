@@ -314,11 +314,7 @@ def publish():
             listing.write_text("\n".join(groups[index]) + "\n", encoding="utf-8")
             result = subprocess.run(
                 [seven_zip(), "a", "-t7z", str(path), "@" + str(listing),
-<<<<<<< HEAD
-                 "-scsUTF-8", "-mx=1", "-ms=64m", "-mmt=1", "-y"],
-=======
                  "-scsUTF-8", "-mx=6", "-ms=64m", "-mmt=1", "-y"],
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
                 cwd=workspace, capture_output=True, timeout=1200)
             if result.returncode:
                 raise ValueError(f"7z packing failed: {result.stderr[-2000:]!r}")

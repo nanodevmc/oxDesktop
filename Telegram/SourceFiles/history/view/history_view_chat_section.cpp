@@ -535,8 +535,6 @@ ChatWidget::ChatWidget(
 		this,
 		&controller->session(),
 		static_cast<ListDelegate*>(this)));
-<<<<<<< HEAD
-=======
 	base::install_event_filter(_inner.data(), [=](not_null<QEvent*> event) {
 		if (event->type() == QEvent::Paint
 			&& !Extera::RenderingSeeThroughBand
@@ -547,7 +545,6 @@ ChatWidget::ChatWidget(
 		}
 		return base::EventFilterResult::Continue;
 	}, _inner->lifetime());
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 	_bottom->setChannelBarVisit(_inner.data());
 	_inner->lower();
 	if (mode() == Mode::History && !_topic) {
@@ -5057,8 +5054,6 @@ bool ChatWidget::contentOverlapped(const QRect &globalRect) {
 	return _composeControls->overlaps(globalRect);
 }
 
-<<<<<<< HEAD
-=======
 bool ChatWidget::seeThroughBars() const {
 	return _inner
 		&& !_inner->isHidden()
@@ -5066,7 +5061,6 @@ bool ChatWidget::seeThroughBars() const {
 		&& Extera::SeeThroughBars();
 }
 
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 QRect ChatWidget::suggestOptionsBarRect() const {
 	if (!_suggestOptions || _bottom->isButtonActive()) {
 		return QRect();

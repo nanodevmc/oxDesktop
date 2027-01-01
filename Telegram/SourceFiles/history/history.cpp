@@ -2399,8 +2399,6 @@ bool History::useMyUnreadInParent() const {
 	return !isForum() && !amMonoforumAdmin();
 }
 
-<<<<<<< HEAD
-=======
 MsgId History::pendingReadTill() const {
 	return _pendingReadTill;
 }
@@ -2418,7 +2416,6 @@ void History::setPendingReadTill(MsgId till) {
 	updateChatListEntry();
 }
 
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 void History::setUnreadCount(int newUnreadCount, MsgId removedId) {
 	Expects(folderKnown());
 

@@ -146,15 +146,6 @@ task, canonical master must already contain its `Start` commit.
 A source-lineage mismatch found before Phase 1 is a pre-phase routing stop, not
 a task `Block`: create no phase artifacts, source edits, retained commit, or
 integration task. Return the lineage report to the `continue` scheduler, which
-<<<<<<< HEAD
-may safely switch an existing local branch and resume. In a direct interactive
-invocation, report it and ask the human. If the mismatch is first discovered
-only after Phase 1 has completed, restore every owned/disposable source change
-to a clean boundary and publish a genuine `blocked` result naming the exact
-missing source task and appropriate branch evidence. Do not cherry-pick,
-rebase, merge, or manufacture the prerequisite. This blocker is task-local;
-the scheduler may continue work that does not depend on it.
-=======
 brings the existing commits to the project branch, or switches a legacy task
 to a compatible local branch, and resumes. In a direct interactive invocation
 do that yourself, as
@@ -167,7 +158,6 @@ missing source task and appropriate branch evidence. Do not cherry-pick,
 rebase, merge, or manufacture the prerequisite inside a started task. This
 blocker is task-local; the scheduler brings in commits that exist and retries
 the task, or continues work that does not depend on it.
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 
 ## Run and publish
 

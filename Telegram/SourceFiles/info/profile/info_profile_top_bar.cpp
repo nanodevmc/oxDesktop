@@ -10,10 +10,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "oxdesk/oxdesk_settings.h"
 
 #include "oxdesk/oxdesk_badges.h"
-<<<<<<< HEAD
-=======
 #include "oxdesk/oxdesk_badge_dialog.h"
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 #include "oxdesk/oxdesk_companion.h"
 #include "oxdesk/oxdesk_config.h"
 #include "oxdesk/oxdesk_icon_pack.h"
@@ -615,191 +612,11 @@ TopBar::TopBar(
 			const auto custom = Extera::BadgeCustomText(peer);
 			const auto name = peer->name();
 			const auto kind = Extera::BadgeKindFor(peer);
-<<<<<<< HEAD
-			// Each role gets its own label and colour, so a developer badge
-			// no longer looks like a plain supporter one.
-			const auto roleLabel = [&]() -> QString {
-				switch (kind) {
-				case Kind::Owner: return tr::lng_oxd_badge_role_owner(tr::now);
-				case Kind::Developer:
-					return tr::lng_oxd_badge_role_developer(tr::now);
-				case Kind::Official:
-					return tr::lng_oxd_badge_role_official(tr::now);
-				case Kind::Extera:
-					return tr::lng_oxd_badge_role_supporter(tr::now);
-				case Kind::Bughelper:
-					return tr::lng_oxd_badge_role_bughunter(tr::now);
-				case Kind::Donor: return tr::lng_oxd_badge_role_donor(tr::now);
-				default: return QString();
-				}
-			}();
-			const auto roleColor = [&] {
-				switch (kind) {
-				case Kind::Owner:
-				case Kind::Developer: return QColor(0x8E, 0x6C, 0xFF);
-				case Kind::Official: return QColor(0x2F, 0x8C, 0xFF);
-				case Kind::Bughelper: return QColor(0x2E, 0xB8, 0x72);
-				case Kind::Donor: return QColor(0xF2, 0xA1, 0x2C);
-				default: return st::windowBgActive->c;
-				}
-			}();
-			const auto oxdToast = [=](const QString &text) {
-				const auto controller = weak.get();
-				if (!controller) {
-					return;
-				}
-				const auto ours = Extera::IsOxDesktopBadge(peer);
-				const auto number = Extera::BadgeNumber(peer);
-				controller->show(Box([=](not_null<Ui::GenericBox*> box) {
-					box->setStyle(st::exteraInstallBox);
-					box->setWidth(st::exteraInstallWidth + 24);
-					box->setNoContentMargin(true);
-					const auto hero = box->addRow(
-						object_ptr<Ui::FixedHeightWidget>(box, 192));
-					const auto model = Ui::CreateChild<Extera::Arrow3DWidget>(hero);
-					if (ours) {
-						model->setModel(Extera::Arrow3DWidget::Model::OxDelta);
-					}
-					model->setSupporterNumber(number);
-					model->setAccentColor({ roleColor, st::boxBg->c });
-					hero->widthValue() | rpl::on_next([=](int width) {
-						model->setGeometry((width - 176) / 2, 8, 176, 176);
-					}, hero->lifetime());
-					model->show();
-
-					box->addRow(
-						object_ptr<Ui::FlatLabel>(
-							box,
-							rpl::single(name),
-							st::exteraInstallName),
-						st::exteraInstallNamePadding,
-						style::al_top);
-					const auto brand = ours
-						? u"oxDesktop"_q
-						: u"exteraGram"_q;
-					const auto subtitle = (number > 0)
-						? (brand + u" · #"_q + QString::number(number))
-						: brand;
-					box->addRow(
-						object_ptr<Ui::FlatLabel>(
-							box,
-							rpl::single(subtitle),
-							st::exteraSubtitle),
-						style::margins(22, 4, 22, 8),
-						style::al_top);
-					if (!roleLabel.isEmpty()) {
-						const auto font = st::semiboldFont;
-						const auto chip = box->addRow(
-							object_ptr<Ui::FixedHeightWidget>(
-								box,
-								font->height + 12),
-							style::margins(22, 0, 22, 10));
-						chip->paintRequest() | rpl::on_next([=] {
-							auto p = QPainter(chip);
-							auto hq = PainterHighQualityEnabler(p);
-							const auto height = chip->height();
-							const auto width = std::min(
-								font->width(roleLabel) + 2 * height / 2 + 8,
-								chip->width());
-							const auto rect = QRect(
-								(chip->width() - width) / 2,
-								0,
-								width,
-								height);
-							auto bg = roleColor;
-							bg.setAlpha(48);
-							p.setPen(Qt::NoPen);
-							p.setBrush(bg);
-							p.drawRoundedRect(rect, height / 2., height / 2.);
-							p.setFont(font);
-							p.setPen(roleColor);
-							p.drawText(rect, roleLabel, style::al_center);
-						}, chip->lifetime());
-					}
-
-					const auto card = box->addRow(
-						object_ptr<Ui::VerticalLayout>(box),
-						st::exteraInstallCardMargin,
-						style::al_justify);
-					card->paintRequest() | rpl::on_next([=] {
-						auto p = QPainter(card);
-						auto hq = PainterHighQualityEnabler(p);
-						p.setPen(Qt::NoPen);
-						p.setBrush(st::windowBgOver);
-						p.drawRoundedRect(
-							card->rect(),
-							st::exteraInstallCardRadius,
-							st::exteraInstallCardRadius);
-					}, card->lifetime());
-					card->add(
-						object_ptr<Ui::FlatLabel>(
-							card,
-							rpl::single(peer->username().compare(
-								u"oxsup_bot"_q, Qt::CaseInsensitive) == 0
-								? tr::lng_oxd_support_bot_badge(tr::now)
-								: text),
-							st::exteraInstallDescription),
-						st::exteraInstallCardPadding,
-						style::al_justify);
-					box->addRow(
-						object_ptr<Ui::FlatLabel>(
-							box,
-							(ours
-								? tr::lng_oxd_badge_notice()
-								: tr::lng_extera_badge_notice()),
-							st::boxDividerLabel),
-						style::margins(22, 10, 22, 0));
-
-					const auto buy = ours && (number == 0);
-					const auto action = box->addRow(
-						object_ptr<Ui::RoundButton>(
-							box,
-							rpl::single(buy
-								? tr::lng_oxd_badge_get(tr::now)
-								: tr::lng_oxd_support_title(tr::now)),
-							st::exteraInstallButton),
-						st::exteraInstallButtonMargin);
-					const auto close = box->addRow(
-						object_ptr<Ui::RoundButton>(
-							box,
-							rpl::single(tr::lng_close(tr::now)),
-							st::exteraInstallCancel),
-						st::exteraInstallCancelMargin);
-					for (const auto button : { action, close }) {
-						button->setFullRadius(true);
-						button->setTextTransform(
-							Ui::RoundButtonTextTransform::NoTransform);
-					}
-					action->setClickedCallback([=] {
-						box->closeBox();
-						UrlClickHandler::Open(ours
-							? (buy
-								? u"https://t.me/oxsup_bot?start=buy"_q
-								: u"https://t.me/oxsup_bot?start=support"_q)
-							: u"https://t.me/exteraAuthBot?start=donate"_q);
-					});
-					close->setClickedCallback([=] { box->closeBox(); });
-					box->widthValue() | rpl::on_next([=](int width) {
-						const auto margin = st::exteraInstallButtonMargin;
-						const auto full = width
-							- margin.left()
-							- margin.right();
-						action->setFullWidth(full);
-						const auto cancelMargin = st::exteraInstallCancelMargin;
-						close->setFullWidth(
-							width - cancelMargin.left() - cancelMargin.right());
-					}, action->lifetime());
-					Ui::AddSkip(
-						box->verticalLayout(),
-						st::exteraInstallCancelMargin.bottom());
-				}));
-=======
 			// The oxDesktop dialog renders role-specific color and layout.
 			const auto oxdToast = [=](const QString &text) {
 				if (const auto active = weak.get()) {
 					Extera::ShowBadgeProfileDialog(active, peer, text);
 				}
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 			};
 			if (Extera::PluginTrust::IsTrustedChannel(peer)) {
 				controller->showToast({
@@ -812,30 +629,7 @@ TopBar::TopBar(
 				return;
 			}
 			if (!custom.isEmpty()) {
-<<<<<<< HEAD
-				const auto num = Extera::BadgeNumber(peer);
-				const auto title = num > 0
-					? (name + u" • #"_q + QString::number(num))
-					: name;
-				const auto ours = Extera::IsOxDesktopBadge(peer);
-				const auto role = (kind == Kind::Official)
-					? (ours
-						? tr::lng_extera_badge_resource(tr::now, lt_name, name)
-						: tr::lng_extera_badge_extera_resource(tr::now, lt_name, name))
-					: (kind == Kind::Developer || kind == Kind::Owner)
-					? (ours
-						? tr::lng_extera_badge_developer(tr::now, lt_name, name)
-						: tr::lng_extera_badge_extera_developer(tr::now, lt_name, name))
-					: (kind == Kind::Extera)
-					? (ours
-						? tr::lng_extera_badge_supporter(tr::now, lt_name, name)
-						: tr::lng_extera_badge_external_supporter(tr::now, lt_name, name))
-					: QString();
-				oxdToast(title + u"\n\n"_q
-					+ (role.isEmpty() ? QString() : role + u"\n\n"_q) + custom);
-=======
 				oxdToast(custom);
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 				return;
 			}
 			switch (kind) {

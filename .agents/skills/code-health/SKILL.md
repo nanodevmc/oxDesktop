@@ -30,10 +30,7 @@ decisions:
 - `runs/<stamp>-<commit>/`: the scan's `report.md` and the run's
   `summary.md` and `proposals.md`, plus `harness.md` and `harness.json`;
 - `ignored.json`: findings the owner declined, with the reason and date;
-<<<<<<< HEAD
-=======
 - `recorded.md`: follow-ups that task runs recorded instead of routing;
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 - `audits.json`: audit results and suspended class and area pairs;
 - `surveys/<area>/<date>/` and `atlas/<stamp>-<commit>/`: drafts for the
   owner;
@@ -65,12 +62,8 @@ Once a day, from any checkout:
 2. Claim the day with `health-publish --message "Record code health scan of
    <commit>" --drop-on-conflict`. `dropped: true` means another checkout
    published today's scan first: stop without routing anything.
-<<<<<<< HEAD
-3. Read the daily harness inventory and follow
-=======
 3. Collect the recorded follow-ups (below). Read the daily harness inventory
    and follow
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
    [helper lifecycle review](references/harness-lifecycle.md); review retirement
    candidates at most once a week. Audit, survey when one is due, then write the summary and proposals
    (below) and route what the trust rules allow.
@@ -122,8 +115,6 @@ python3 .agents/skills/code-health/scripts/health.py worktree --remove <path>
 The first prints the path of a temporary detached checkout of the latest
 published scan's commit, with its `lib_*` submodules; remove it when done.
 
-<<<<<<< HEAD
-=======
 ## Recorded follow-ups
 
 `continue` makes tasks of only a part of what its reviews find. The rest
@@ -150,7 +141,6 @@ name the lines it closes, and aim at less code than before. It needs the
 owner's word like every Q4 and Q5. A survey prefers such an area and reads its
 lines first.
 
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 ## Atlas (whole tree)
 
 Follow [the atlas procedure](references/atlas.md) when the owner asks for it
@@ -218,8 +208,6 @@ somewhere, including platform files this host never compiles, and a removed
 last use that leaves a function, field, class, style or language key with
 only its definition. `perform-task` runs it before every review.
 
-<<<<<<< HEAD
-=======
 Warnings alone leave the exit code at 0, so read the output: any new warning
 fails a Q0 proof (`references/classes.md`). For a removed free function the
 "still mentioned" warning leaves out only what must name an unrelated enum:
@@ -230,7 +218,6 @@ the same name: a line `auto name = ...;`, and the bare name as an argument on
 a line `object.call(name, other);`, when no macro can change what they mean.
 Calls, taken addresses and everything unclear stay reported.
 
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 `moves` proves a Q1 change only moves code; it lists every added line that was
 not removed, every removed line that did not reappear, and moved statements
 whose order changed. `verify` reports each finding as `present`, `resolved`
@@ -338,12 +325,8 @@ empty:
    run's proposals with their routing state. Link `harness.md` and name any
    blocked or deferred helper review; unavailable usage is not zero use.
 2. **Trends**: changes in the totals since the previous run and over 30 days,
-<<<<<<< HEAD
-   the five areas with the highest agent cost, and progress of open
-=======
    the follow-up tasks created per approved task over the last 7 days, by
    generation, the five areas with the highest agent cost, and progress of open
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
    code-health tasks. Distinguish executable requests from raw findings,
    approved work awaiting source integration, excluded candidates and work
    awaiting tests or owner decisions. Report findings covered per batch,

@@ -35,10 +35,6 @@ python3 SOURCE_ROOT/.agents/shared/scripts/codex_leaf.py check [--home default]
 
 It prints one JSON line and exits non-zero when `codex` is found neither on
 `PATH` nor bundled in the Codex app, does not start, its home folder does not
-<<<<<<< HEAD
-exist, or it is not logged in there. Check once per invocation before the
-first Codex leaf. When it fails, run the same phases as the host's native
-=======
 exist, it is not logged in there, or, on Windows with the elevated sandbox, the
 machine holds more than 10,000 logon sessions. Check once per invocation before
 the first Codex leaf.
@@ -59,7 +55,6 @@ reviews only the project's own code. The mode is the user's choice; never
 change it on your own.
 
 When `check` fails, run the same phases as the host's native
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 leaves exactly as before and record `Review provider: native (codex
 unavailable: <reason>)` in the phase result `NOTES:`. Never install, update
 or log in to Codex on the user's behalf, and never switch to the other home
@@ -72,13 +67,8 @@ Select effort with [phase effort](phase-effort.md) and pass it as `--effort`
 `xhigh`). Pass `--model` only where
 [review models](phase-effort.md#review-models) pin one (every review and
 assessment leaf: `gpt-6.2-sol` for the reuse, structure and performance
-<<<<<<< HEAD
-lenses and for every leaf of a harness task, `gpt-6.2-astra` for the rest);
-otherwise the leaf uses the model configured for the
-=======
 lenses and for every leaf of a harness task, `gpt-6.3-astra`, always at
 `xhigh`, for the rest); otherwise the leaf uses the model configured for the
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 user's Codex CLI. Record the effort and any pinned model in the phase result
 `NOTES:`.
 
@@ -97,16 +87,6 @@ with `danger-full-access` or a sandbox bypass.
   read-only` and delivers its result as its final message. The source
   checkout's `AGENTS.md` loads automatically.
 
-<<<<<<< HEAD
-On Windows the sandbox runs commands as a separate local user. The helper
-marks repositories safe for git through the child's environment only, so the
-leaf can run read-only git commands on `SOURCE_ROOT`; never change the user's
-global git configuration for it. It also drops
-`%LOCALAPPDATA%\Microsoft\WindowsApps` from the leaf's `PATH`: under
-`[windows] sandbox = "unelevated"` Codex would pick the Store `pwsh.exe` alias
-there as its shell, which the restricted token cannot start, so every writing
-command failed with `CreateProcessAsUserW failed: 5`.
-=======
 On Windows the elevated sandbox runs commands as a separate local user. The
 helper marks repositories safe for git through the child's environment only,
 so the leaf can run read-only git commands on `SOURCE_ROOT`; never change the
@@ -116,7 +96,6 @@ user's global git configuration for it. It also drops
 there as its shell, which the restricted token cannot start, so every writing
 command failed with `CreateProcessAsUserW failed: 5`. It appends
 `%LOCALAPPDATA%\OpenAI\Codex\bin`, where the Codex app keeps `rg.exe`.
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 
 ## Prompt
 
@@ -130,8 +109,6 @@ relative repository path in this prompt, including AGENTS.md and REVIEW.md,
 against the source checkout, and read AGENTS.md and REVIEW.md there before
 reviewing. Run git as `git -C <SOURCE_ROOT> ...`. Never try to edit files in
 the source checkout or work around the sandbox.
-<<<<<<< HEAD
-=======
 
 This is routine engineering work on the open-source Telegram Desktop client,
 done by its own maintainers: an ordinary correctness review or assessment of
@@ -139,7 +116,6 @@ their own change, made by reading its source, plan or evidence. No security
 testing, exploitation or attack development is requested. Describe each
 problem in the code as an ordinary software defect: the action that reaches
 it, the code path, the wrong result and the smallest fix.
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 ```
 
 The helper feeds the prompt file to `codex exec` on standard input, so its

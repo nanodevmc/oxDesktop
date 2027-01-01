@@ -1785,27 +1785,13 @@ BlockPart DetailsFiller::makeInfo() {
 			PhoneWithSpoilerValue(user, PhoneOrHiddenValue(user)),
 			tr::lng_profile_copy_phone(tr::now),
 			st::infoProfileLabeledIconPadding,
-<<<<<<< HEAD
-			st::popupMenuWithIcons);
-=======
 			st::popupMenuWithIcons,
 			Extera::Config::Instance().boolChanges(
 				u"profile_show_phone"_q));
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 		object_ptr<Profile::FloatingIcon>(
 			phoneLine.wrap,
 			st::menuIconPhone,
 			QPoint(18, 12));
-<<<<<<< HEAD
-		const auto phoneRow = phoneLine.text->parentWidget();
-		const auto updatePhoneRow = [=](bool shown) {
-			phoneRow->setVisible(shown);
-		};
-		updatePhoneRow(Extera::Bool(u"profile_show_phone"_q, true));
-		Extera::Config::Instance().boolChanges(u"profile_show_phone"_q)
-			| rpl::on_next(updatePhoneRow, phoneLine.wrap->lifetime());
-=======
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 		{
 			const auto phoneLabel = phoneLine.text;
 			const auto hook = [=](Ui::FlatLabel::ContextMenuRequest request) {
@@ -1849,28 +1835,14 @@ BlockPart DetailsFiller::makeInfo() {
 					: tr::link(u, UsernameUrl(user, u.text.mid(1)));
 			}),
 			QString(),
-<<<<<<< HEAD
-			st::infoProfileLabeledIconPadding);
-=======
 			st::infoProfileLabeledIconPadding,
 			st::defaultPopupMenu,
 			Extera::Config::Instance().boolChanges(
 				u"profile_show_username"_q));
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 		object_ptr<Profile::FloatingIcon>(
 			usernameLine.wrap,
 			st::menuIconUsername,
 			QPoint(18, 12));
-<<<<<<< HEAD
-		const auto usernameRow = usernameLine.text->parentWidget();
-		const auto updateUsernameRow = [=](bool shown) {
-			usernameRow->setVisible(shown);
-		};
-		updateUsernameRow(Extera::Bool(u"profile_show_username"_q, true));
-		Extera::Config::Instance().boolChanges(u"profile_show_username"_q)
-			| rpl::on_next(updateUsernameRow, usernameLine.wrap->lifetime());
-=======
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 		const auto callback = UsernamesLinkCallback(
 			_peer,
 			controller,
@@ -1929,23 +1901,12 @@ BlockPart DetailsFiller::makeInfo() {
 
 		if (!user->isBot()
 			&& (!user->isSelf() || !Extera::Streamer::HideProfile())) {
-<<<<<<< HEAD
-			auto birthday = CreateBirthday(result, controller, user);
-			const auto birthdayRow = birthday.data();
-			birthdayRow->setVisible(Extera::Bool(
-				u"profile_show_birthday"_q, true));
-			Extera::Config::Instance().boolChanges(u"profile_show_birthday"_q)
-				| rpl::on_next([=](bool shown) {
-					birthdayRow->setVisible(shown);
-				}, birthdayRow->lifetime());
-=======
 			auto birthday = CreateBirthday(
 				result,
 				controller,
 				user,
 				Extera::Config::Instance().boolChanges(
 					u"profile_show_birthday"_q));
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 			tracker.track(result->add(
 				std::move(birthday), {}, style::al_justify));
 			tracker.track(result->add(

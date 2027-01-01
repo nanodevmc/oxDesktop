@@ -21,10 +21,7 @@
 #include <QtCore/QJsonDocument>
 #include <QtCore/QJsonObject>
 #include <QtCore/QSaveFile>
-<<<<<<< HEAD
-=======
 #include <QtCore/QStringList>
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 
 namespace Extera::BotAccount {
 namespace {
@@ -732,8 +729,6 @@ mtpRequestId FetchIds(
 		});
 		const auto failed = crl::guard(session, [=](const MTP::Error &error) {
 			state->result.failed = true;
-<<<<<<< HEAD
-=======
 			auto messageIds = QStringList();
 			for (const auto id : requested) {
 				messageIds.push_back(QString::number(id.bare));
@@ -761,7 +756,6 @@ mtpRequestId FetchIds(
 					error.type(),
 					error.description()));
 			}
->>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 			if (channelPeer && (error.type() == u"CHANNEL_INVALID"_q
 				|| error.type() == u"CHANNEL_PRIVATE"_q
 				|| error.type() == u"PEER_ID_INVALID"_q
