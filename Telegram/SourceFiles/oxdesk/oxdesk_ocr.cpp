@@ -896,22 +896,16 @@ void ExtractAndShowBox(
 			object_ptr<Ui::VerticalLayout>(content),
 			style::margins(20, 0, 20, 10));
 		PaintSurfaceCard(textCard);
-		textCard->add(
-			object_ptr<Ui::FlatLabel>(
-				textCard,
-				strings.placeholder,
-				st::exteraSubtitle),
-			style::margins(16, 12, 16, 4));
-
 		const auto field = textCard->add(
 			object_ptr<Ui::InputField>(
 				textCard,
 				st::defaultInputField,
 				Ui::InputField::Mode::MultiLine,
 				rpl::single(QString())),
-			style::margins(12, 0, 12, 12));
+			style::margins(16, 12, 16, 12));
+		field->setPlaceholder(rpl::single(strings.placeholder));
 		field->setAccessibleName(strings.placeholder);
-		field->setMinHeight(120);
+		field->setMinHeight(132);
 		field->setMaxHeight(220);
 
 		const auto translationWrap = content->add(
@@ -976,7 +970,8 @@ void ExtractAndShowBox(
 						statusCard->update();
 						return;
 					}
-					if (text.isEmpty()) {
+					const auto normalized = text.trimmed();
+					if (normalized.isEmpty()) {
 						*statusState = OcrStatus::Empty;
 						statusLabel->setText(strings.empty);
 						field->setText(QString());
@@ -986,7 +981,7 @@ void ExtractAndShowBox(
 					*statusState = OcrStatus::Done;
 					statusLabel->setText(isLocal ? strings.readyLocal : strings.ready);
 					statusCard->update();
-					field->setText(text);
+					field->setText(normalized);
 					field->setFocusFast();
 				},
 				cancelled);
