@@ -99,7 +99,6 @@
 
 #include <QtGui/QMouseEvent>
 #include <QtGui/QHideEvent>
-#include <QtGui/QShowEvent>
 #include "styles/style_edit_peer_members.h"
 #include "styles/style_boxes.h"
 #include "styles/style_chat.h"
@@ -5273,6 +5272,9 @@ public:
 		_control->resizeToWidth(st::infoSettingsDesiredWidth);
 		Ui::SendPendingMoveResizeEvents(_control);
 		_snapshot = result.widget->grab();
+		if (_snapshot.isNull() || _snapshot.width() < 2 || _snapshot.height() < 2) {
+			return false;
+		}
 		_control->clear();
 		_control->hide();
 		resizeToWidth(st::infoSettingsDesiredWidth);
@@ -5323,12 +5325,10 @@ public:
 
 protected:
 	bool eventFilter(QObject *watched, QEvent *event) override;
-	void showEvent(QShowEvent *event) override;
 	void hideEvent(QHideEvent *event) override;
 
 private:
 	bool showSettingsPreview(QWidget *row, QPoint globalPosition);
-	void showInitialSettingsPreview();
 	void refreshSettingsPreview();
 	int resizeGetHeight(int width) override;
 
@@ -5693,8 +5693,6 @@ ExteraSection<Index>::ExteraSection(
 	QObject::connect(&_previewShowTimer, &QTimer::timeout, this, [=] {
 		if (const auto row = _previewHover.data()) {
 			showSettingsPreview(row, QCursor::pos());
-		} else if (Config().intValue(u"settings_preview_mode"_q) == 2) {
-			showInitialSettingsPreview();
 		}
 	});
 	QObject::connect(&_previewHideTimer, &QTimer::timeout, this, [=] {
@@ -5737,41 +5735,6 @@ ExteraSection<Index>::ExteraSection(
 		}
 	};
 	install(content);
-	if (Config().intValue(u"settings_preview_mode"_q) == 2) {
-		QTimer::singleShot(0, this, [=] {
-			if (isVisible()
-				&& Config().intValue(u"settings_preview_mode"_q) == 2) {
-				showInitialSettingsPreview();
-			}
-		});
-	}
-}
-
-template <int Index>
-void ExteraSection<Index>::showInitialSettingsPreview() {
-	if (!this->isVisible()) {
-		return;
-	}
-	for (const auto row : this->template findChildren<QWidget*>()) {
-		if (row->objectName().startsWith(u"extera/"_q)
-			&& showSettingsPreview(row, row->mapToGlobal(QPoint()))) {
-			_previewHover = row;
-			break;
-		}
-	}
-}
-
-template <int Index>
-void ExteraSection<Index>::showEvent(QShowEvent *event) {
-	Section<ExteraSection<Index>>::showEvent(event);
-	if (Config().intValue(u"settings_preview_mode"_q) == 2) {
-		QTimer::singleShot(0, this, [=] {
-			if (isVisible()
-				&& Config().intValue(u"settings_preview_mode"_q) == 2) {
-				showInitialSettingsPreview();
-			}
-		});
-	}
 }
 
 template <int Index>
@@ -5878,6 +5841,10 @@ bool ExteraSection<Index>::showSettingsPreview(
 			this->controller(),
 			id)) {
 		_settingsPreview->toggleAnimated(false);
+		if (mode == 2 && _sidePreview && !_sidePreview->isHidden()) {
+			_sidePreview->hide();
+			this->resizeToWidth(this->width());
+		}
 		return false;
 	}
 	if (mode == 2) {
