@@ -5777,9 +5777,8 @@ base::weak_qptr<Ui::RpWidget> ExteraSection<Index>::createPinnedToRight(
 
 template <int Index>
 void ExteraSection<Index>::showEvent(QShowEvent *event) {
-	if constexpr (Index == 26 || Index == 27 || Index == 28) {
-		SetFullPageSettingsExpanded(true);
-	}
+	SetFullPageSettingsExpanded(
+		Index == 26 || Index == 27 || Index == 28);
 	Section<ExteraSection<Index>>::showEvent(event);
 }
 
@@ -5797,9 +5796,6 @@ void ExteraSection<Index>::hideEvent(QHideEvent *event) {
 		this->resizeToWidth(this->width());
 	}
 	SetPreviewExpanded(false);
-	if constexpr (Index == 26 || Index == 27 || Index == 28) {
-		SetFullPageSettingsExpanded(false);
-	}
 	Section<ExteraSection<Index>>::hideEvent(event);
 }
 
