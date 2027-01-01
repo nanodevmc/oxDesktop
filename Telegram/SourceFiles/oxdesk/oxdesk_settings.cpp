@@ -5759,7 +5759,7 @@ ExteraSection<Index>::ExteraSection(
 template <int Index>
 base::weak_qptr<Ui::RpWidget> ExteraSection<Index>::createPinnedToRight(
 		not_null<QWidget*> parent) {
-	if constexpr (Index >= 26) {
+	if (Index >= 26) {
 		return nullptr;
 	}
 	_sidePreview = Ui::CreateChild<SettingsPreviewContent>(parent);
