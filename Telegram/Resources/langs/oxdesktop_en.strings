@@ -51,7 +51,7 @@
 "lng_extera_corners_square" = "Square";
 "lng_extera_corners_circle" = "Circle";
 "lng_extera_single_corner" = "Single Corner Radius";
-"lng_extera_single_corner_about" = "Forums will have the same avatar shape as chats.";
+"lng_extera_single_corner_about" = "When enabled, forum avatars use the same corner radius as chat avatars.";
 "lng_extera_chat_list" = "Chat List";
 "lng_extera_hide_status" = "Hide Status";
 "lng_extera_hide_stories" = "Hide Stories";
@@ -1031,3 +1031,13 @@ Source code is available on {github_link}.";
 "lng_oxd_settings_preview_generic_about" = "The current value of “{title}” is shown below.";
 "lng_oxd_profile_preview_music" = "Saved music";
 "lng_oxd_profile_preview_balance" = "Wallet balance";
+"lng_oxd_main_menu_width_about" = "Sets the width of the left chat and folder list. Increase it when long names are clipped.";
+"lng_extera_avatar_corners_about" = "Sets avatar shape from square at the left end to round at the right. Applies across chats and lists.";
+
+"lng_oxd_profile_compact_pet_about" = "Shrinks the pet card at the bottom of the profile, leaving more room for other profile details.";
+"lng_oxd_profile_show_channel_about" = "Adds a link to your personal channel in profile details, when one is set.";
+"lng_oxd_profile_show_phone_about" = "Shows the phone number on your account when Telegram privacy settings allow it.";
+"lng_oxd_profile_show_username_about" = "Shows your @username in profile details. The row is hidden if no username is set.";
+"lng_oxd_profile_show_birthday_about" = "Adds your birthday to profile details when it is set on your account.";
+"lng_oxd_profile_show_music_about" = "Adds a shortcut to your saved music in the profile header.";
+"lng_oxd_profile_show_balance_about" = "Shows your wallet balance in the profile header when wallet data is available.";

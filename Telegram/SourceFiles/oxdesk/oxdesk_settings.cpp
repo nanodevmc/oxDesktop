@@ -386,7 +386,8 @@ void AddSlider(
 		const std::vector<int>& values,
 		const std::vector<const Phrase*>& captions,
 		const Fn<QString(int)>& text,
-		bool withTitle = true) {
+		bool withTitle = true,
+		const Phrase *about = nullptr) {
 	if (withTitle) {
 		builder.add([=](const WidgetContext &ctx) {
 			return SectionBuilder::WidgetToAdd{
@@ -488,6 +489,7 @@ void AddSlider(
 		},
 		.id = u"extera/"_q + key,
 		.title = title(),
+		.description = about ? (*about)() : rpl::producer<QString>(),
 	});
 }
 
@@ -2329,8 +2331,11 @@ void PartAppearance0(SectionBuilder &builder) {
 			tr::lng_oxd_main_menu_width,
 			widths,
 			{},
-			[](int value) { return QString::number(value); });
+			[](int value) { return QString::number(value); },
+			true,
+			&tr::lng_oxd_main_menu_width_about);
 	});
+	AddAbout(builder, tr::lng_oxd_main_menu_width_about());
 
 	[[maybe_unused]] const auto controller = builder.controller();
 
@@ -2346,7 +2351,10 @@ void PartAppearance0(SectionBuilder &builder) {
 			tr::lng_extera_avatar_corners,
 			corners,
 			{ &tr::lng_extera_corners_square, &tr::lng_extera_corners_circle },
-			[](int value) { return QString::number(value); });
+			[](int value) { return QString::number(value); },
+			true,
+			&tr::lng_extera_avatar_corners_about);
+		AddAbout(builder, tr::lng_extera_avatar_corners_about());
 		AddPreview(
 			builder,
 			u"avatar_corners"_q,
@@ -2355,9 +2363,10 @@ void PartAppearance0(SectionBuilder &builder) {
 		AddToggle(
 			builder,
 			u"single_corner_radius"_q,
-			tr::lng_extera_single_corner());
+			tr::lng_extera_single_corner(),
+			{},
+			tr::lng_extera_single_corner_about());
 	});
-	AddAbout(builder, tr::lng_extera_single_corner_about());
 }
 
 void PartAppearance1(SectionBuilder &builder) {
