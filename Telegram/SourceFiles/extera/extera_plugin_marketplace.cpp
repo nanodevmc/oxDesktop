@@ -13,6 +13,7 @@
 #include "oxdesk/oxdesk_plugin_trust.h"
 #include "oxdesk/oxdesk_settings.h"
 #include "styles/style_layers.h"
+#include "styles/style_menu_icons.h"
 #include "styles/style_settings.h"
 #include "ui/controls/userpic_button.h"
 #include "ui/painter.h"

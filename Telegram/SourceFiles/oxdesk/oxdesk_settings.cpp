@@ -5771,7 +5771,7 @@ base::weak_qptr<Ui::RpWidget> ExteraSection<Index>::createPinnedToRight(
 			delete preview;
 		}
 	});
-	return base::make_weak(_sidePreview);
+	return base::make_weak(_sidePreview.data());
 }
 
 template <int Index>
