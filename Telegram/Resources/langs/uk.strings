@@ -9977,4 +9977,10 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 "lng_oxd_ai_test_success" = "Success! API is working properly.";
 "lng_oxd_ai_test_error" = "API verification failed! Check your key, URL, and model.";
 
+"lng_oxd_plugin_catalog_about" = "Плагіни та набори значків із перевірених каналів Telegram. Виберіть джерело, а потім перегляньте плагіни або набори значків. Перед установленням oxDesktop перевірить файл.";
+"lng_oxd_plugin_catalog_search" = "Пошук плагінів і наборів значків";
+"lng_oxd_plugin_catalog_loading_done" = "Виберіть перевірене джерело, щоб переглянути його плагіни та набори значків.";
+"lng_oxd_profile_preview_music" = "Збережена музика";
+"lng_oxd_profile_preview_balance" = "Баланс гаманця";
+
 // Keys finished
