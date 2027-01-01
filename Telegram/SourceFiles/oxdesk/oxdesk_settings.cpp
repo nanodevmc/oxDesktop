@@ -4938,10 +4938,16 @@ void BuildPlugins(SectionBuilder &builder) {
 	const auto controller = builder.controller();
 	builder.addSkip();
 	builder.card([&] {
-		builder.addSectionButton({
+		builder.addButton({
 			.title = tr::lng_oxd_plugin_catalog(),
-			.targetSection = ExteraPluginCatalogId(),
 			.icon = { &st::exteraIconPlugins },
+			.onClick = [=] {
+				if (controller) {
+					controller->showSettings(
+						ExteraPluginCatalogId(),
+						Window::SectionShow::Way::Forward);
+				}
+			},
 		});
 	});
 	builder.addSubsectionTitle(tr::lng_oxd_plugins_sdk());
