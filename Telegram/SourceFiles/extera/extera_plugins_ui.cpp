@@ -67,7 +67,10 @@
 #include "base/timer.h"
 #include "base/call_delayed.h"
 #include "core/click_handler_types.h"
-#include <QtWidgets/QTextEdit>
+#include <QtWidgets/QPlainTextEdit>
+#include <QtGui/QSyntaxHighlighter>
+#include <QtGui/QTextCharFormat>
+#include <QtGui/QTextDocument>
 #include <QtWidgets/QLayout>
 #include <QtCore/QRegularExpression>
 #include <QtCore/QPointer>
@@ -3404,70 +3407,78 @@ void PaintPuzzle(QPainter &p, QRectF rect, QColor color) {
 	p.drawImage(rect.topLeft(), i->second);
 }
 
-QString HighlightPythonCode(const QString &source) {
-	if (source.isEmpty()) {
-		return QString();
+class PythonCodeHighlighter final : public QSyntaxHighlighter {
+public:
+	explicit PythonCodeHighlighter(QTextDocument *document)
+	: QSyntaxHighlighter(document) {
+		refreshPalette();
 	}
-	const auto textColor = st::windowFg->c.name(QColor::HexRgb);
-	const auto mutedColor = st::windowSubTextFg->c.name(QColor::HexRgb);
-	const auto accentColor = st::windowActiveTextFg->c.name(QColor::HexRgb);
-	auto escaped = source.toHtmlEscaped();
-	QStringList lines = escaped.split('\n');
-	static const QRegularExpression commentRegex(u"(#.*$)"_q);
-	static const QRegularExpression stringRegex(u"(&quot;.*?&quot;|&#39;.*?&#39;)"_q);
-	static const QRegularExpression keywordRegex(u"\\b(def|class|import|from|return|if|elif|else|for|while|try|except|finally|with|as|in|is|not|and|or|pass|break|continue|lambda|yield|global|nonlocal|assert|async|await|True|False|None)\\b"_q);
-	static const QRegularExpression numberRegex(u"\\b(\\d+)\\b"_q);
-	static const QRegularExpression decoratorRegex(u"(@[a-zA-Z0-9_]+)"_q);
 
-	QString result = u"<div style=\"font-family: 'Consolas', 'Cascadia Code', 'Fira Code', monospace; font-size: 13px; line-height: 1.5; color: %1; white-space: pre-wrap;\">"_q
-		.arg(textColor);
-	for (auto &line : lines) {
-		auto commentMatch = commentRegex.match(line);
-		QString commentPart;
-		if (commentMatch.hasMatch()) {
-			const auto commentIdx = commentMatch.capturedStart();
-			commentPart = u"<span style=\"color: %1; font-style: italic;\">"_q
-				.arg(mutedColor)
-				+ line.mid(commentIdx)
-				+ u"</span>"_q;
-			line = line.left(commentIdx);
+	void refreshPalette() {
+		_keyword.setForeground(st::windowActiveTextFg->c);
+		_keyword.setFontWeight(QFont::DemiBold);
+		_string.setForeground(st::windowActiveTextFg->c);
+		_number.setForeground(st::windowSubTextFg->c);
+		_comment.setForeground(st::windowSubTextFg->c);
+		_comment.setFontItalic(true);
+		rehighlight();
+	}
+
+protected:
+	void highlightBlock(const QString &text) override {
+		static const auto strings = QRegularExpression(
+			u"(?:\\\"(?:\\\\.|[^\\\"\\\\])*\\\"|'(?:\\\\.|[^'\\\\])*')"_q);
+		static const auto keywords = QRegularExpression(
+			u"\\b(def|class|import|from|return|if|elif|else|for|while|try|except|finally|with|as|in|is|not|and|or|pass|break|continue|lambda|yield|global|nonlocal|assert|async|await|True|False|None)\\b"_q);
+		static const auto numbers = QRegularExpression(u"\\b\\d+(?:\\.\\d+)?\\b"_q);
+		static const auto decorators = QRegularExpression(u"^\\s*@[a-zA-Z_]\\w*"_q);
+		static const auto comments = QRegularExpression(u"#.*$"_q);
+		Apply(text, strings, _string);
+		Apply(text, keywords, _keyword);
+		Apply(text, numbers, _number);
+		Apply(text, decorators, _keyword);
+		Apply(text, comments, _comment);
+	}
+
+private:
+	void Apply(
+			const QString &text,
+			const QRegularExpression &pattern,
+			const QTextCharFormat &format) {
+		auto matches = pattern.globalMatch(text);
+		while (matches.hasNext()) {
+			const auto match = matches.next();
+			setFormat(match.capturedStart(), match.capturedLength(), format);
 		}
-		line.replace(
-			stringRegex,
-			u"<span style=\"color: %1;\">\\1</span>"_q.arg(accentColor));
-		line.replace(
-			keywordRegex,
-			u"<span style=\"color: %1; font-weight: bold;\">\\1</span>"_q
-				.arg(accentColor));
-		line.replace(
-			numberRegex,
-			u"<span style=\"color: %1;\">\\1</span>"_q.arg(mutedColor));
-		line.replace(
-			decoratorRegex,
-			u"<span style=\"color: %1;\">\\1</span>"_q.arg(accentColor));
-
-		result += line + commentPart + u"<br/>"_q;
 	}
-	result += u"</div>"_q;
-	return result;
-}
+
+	QTextCharFormat _keyword;
+	QTextCharFormat _string;
+	QTextCharFormat _number;
+	QTextCharFormat _comment;
+};
 
 class CodeViewWidget final : public Ui::RpWidget {
 public:
 	CodeViewWidget(QWidget *parent, const QString &source) : Ui::RpWidget(parent) {
-		auto edit = new QTextEdit(this);
+		auto edit = new QPlainTextEdit(this);
 		edit->setReadOnly(true);
+		edit->setLineWrapMode(QPlainTextEdit::NoWrap);
+		auto font = QFontDatabase::systemFont(QFontDatabase::FixedFont);
+		font.setPointSize(10);
+		edit->setFont(font);
+		auto highlighter = new PythonCodeHighlighter(edit->document());
 		const auto refreshPalette = [=] {
-			edit->setStyleSheet(u"QTextEdit { background-color: %1; color: %2; border: 1px solid %3; border-radius: 8px; padding: 10px; }"_q
+			edit->setStyleSheet(u"QPlainTextEdit { background-color: %1; color: %2; border: 1px solid %3; border-radius: 8px; padding: 10px; selection-background-color: %4; }"_q
 				.arg(st::boxBg->c.name(QColor::HexRgb))
 				.arg(st::windowFg->c.name(QColor::HexRgb))
-				.arg(st::boxDividerBg->c.name(QColor::HexRgb)));
-			if (source.isEmpty()) {
-				edit->setPlainText(tr::lng_oxd_plugin_code_empty(tr::now));
-			} else {
-				edit->setHtml(HighlightPythonCode(source));
-			}
+				.arg(st::boxDividerBg->c.name(QColor::HexRgb))
+				.arg(st::windowActiveTextFg->c.name(QColor::HexRgb)));
+			highlighter->refreshPalette();
 		};
+		edit->setPlainText(source.isEmpty()
+			? tr::lng_oxd_plugin_code_empty(tr::now)
+			: source);
 		refreshPalette();
 		style::PaletteChanged() | rpl::on_next(refreshPalette, lifetime());
 		resize(st::boxWideWidth * 3 / 2 - st::boxRowPadding.left() - st::boxRowPadding.right(), 360);
