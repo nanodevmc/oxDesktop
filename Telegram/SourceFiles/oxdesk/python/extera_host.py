@@ -17,6 +17,7 @@ import time
 import threading
 import traceback
 import uuid
+import zipfile
 
 import legacy_plugin_api
 # Loads every plugin-runtime string file now, before plugin guards start.
@@ -35,6 +36,7 @@ _request_hooks = {}
 _menu_items = {}
 _safe_mode = False
 _unknown_allowed = False
+_auto_isolation_enabled = False
 _trusted_cache = None
 _observers = {}
 _plugin_context_state = threading.local()
@@ -458,6 +460,9 @@ def _disable_after_crash(record, source):
     _clear_plugin(record.id)
     record.instance = None
     record.module = None
+    record.in_process = False
+    record.in_process_eligible = False
+    record.in_process_digest = None
     sys.modules.pop(record.id, None)
     sys.modules.pop("plugin_" + record.id, None)
     log(f"[crash-isolation] {record.id} disabled after {source}:\n{error}")
@@ -494,6 +499,9 @@ class Record:
         self.worker_thread = None
         self.worker_stop = None
         self.worker_starting = False
+        self.in_process = False
+        self.in_process_eligible = False
+        self.in_process_digest = None
         # "compat" when this ordinary plugin runs in the isolated worker.
         self.worker_mode = None
         self.isolation_reasons = None
@@ -606,7 +614,11 @@ class _PluginSourceLoader(importlib.machinery.SourceFileLoader):
 class _PluginModuleFinder(importlib.abc.MetaPathFinder):
     def find_spec(self, fullname, path=None, target=None):
         if path is None and fullname in _records:
-            raise ImportError("Plugins must run in an isolated worker")
+            record = _records[fullname]
+            if not getattr(record, "in_process", False):
+                raise ImportError("Plugins must run in an isolated worker")
+            loader = _PluginSourceLoader(fullname, record.path)
+            return importlib.util.spec_from_loader(fullname, loader)
         return None
 
 
@@ -754,7 +766,26 @@ def _blocked_reason(record, digest=None):
 
 
 def _instantiate(record):
-    raise ImportError("In-process plugins are disabled for security.")
+    base = _base()
+    module = importlib.import_module(record.id)
+    record.module = module
+    plugin_class = None
+    for value in list(module.__dict__.values()):
+        if (isinstance(value, type)
+                and issubclass(value, base.BasePlugin)
+                and value is not base.BasePlugin
+                and value.__module__ == module.__name__):
+            plugin_class = value
+    if plugin_class is None:
+        record.library = True
+        return
+    instance = plugin_class()
+    instance._extera_attach(record.id)
+    instance.name = record.meta.get("name", record.id)
+    for key in ("version", "author", "description", "icon"):
+        if key not in instance.__dict__ and not hasattr(type(instance), key):
+            setattr(instance, key, record.meta.get(key) or "")
+    record.instance = instance
 
 
 def _file_token(record):
@@ -800,7 +831,7 @@ def _consent(record, kind, token, detail, proceed):
 
 
 def _activate(record):
-    """Run plugins only in an OS worker. No trust or consent bypass."""
+    """Route simple, clean trusted plugins through the light in-process path."""
     record.error = None
     record.diagnostic = None
     record.isolation_blocked = False
@@ -823,6 +854,10 @@ def _activate(record):
         log("plugin %s blocked: source is not trusted" % record.id)
         return
     record.isolation_reasons = reasons
+    if (compatible and not _auto_isolation_enabled and record.in_process_eligible
+            and record.in_process_digest == expected_hash):
+        _activate_in_process(record, expected_hash)
+        return
     if compatible:
         record.worker_source_hash = expected_hash
         _activate_isolated_worker(
@@ -839,8 +874,72 @@ def _activate(record):
         pass
 
 
+def _simple_clean_plugin(record, expected_hash):
+    """Select only clean, explicitly trusted, standalone SDK plugins."""
+    if (not expected_hash or not is_trusted_file(record.path, expected_hash)
+            or record.library or record.elyx or record.meta.get("is_archive")
+            or record.meta.get("requirements") or zipfile.is_zipfile(record.path)):
+        return False
+    capabilities = record.capabilities
+    if not isinstance(capabilities, dict) or any(capabilities.values()):
+        return False
+    try:
+        import plugin_guard
+        if plugin_guard.scan(record.path).get("findings"):
+            return False
+        import isolation_classifier
+        with open(record.path, "rb") as handle:
+            source = handle.read(isolation_classifier.MAX_SOURCE + 1)
+        return isolation_classifier.simple_in_process(source, record.meta)
+    except Exception as error:
+        log("plugin %s in-process classification failed: %s" % (
+            record.id, type(error).__name__))
+        return False
+
+
+def _activate_in_process(record, expected_hash):
+    """Start a clean trusted SDK plugin without creating a worker process."""
+    try:
+        if file_sha256(record.path) != expected_hash:
+            raise RuntimeError("Plugin source changed after security analysis")
+        if _records.get(record.id) is not record or not is_enabled(record.id):
+            return
+        record.in_process = True
+        with _plugin_context(record.id):
+            _instantiate(record)
+        if record.library:
+            log("plugin library %s loaded" % record.id)
+            return
+        if record.instance is None:
+            raise RuntimeError("No BasePlugin subclass found")
+        with _plugin_context(record.id):
+            record.instance.on_plugin_load()
+        log("plugin %s loaded without worker (clean simple plugin)" % record.id)
+        if record.instance.__dict__.get("_oxd_virtual_app_create"):
+            _fire_app_create(record)
+    except Exception as error:
+        record.in_process = False
+        record.in_process_eligible = False
+        record.in_process_digest = None
+        record.error = "OXD_PLUGIN_CRASHED:loading\n" + traceback.format_exc(limit=6)
+        record.instance = None
+        record.module = None
+        _clear_plugin(record.id)
+        sys.modules.pop(record.id, None)
+        sys.modules.pop("plugin_" + record.id, None)
+        _set_enabled_state(record.id, False)
+        log("plugin %s failed during clean in-process startup (%s)" % (
+            record.id, type(error).__name__))
+        try:
+            _extera.plugins_changed()
+        except Exception:
+            pass
+
+
 def _preflight_activation(record):
     """Run file hashing and source analysis off the UI thread."""
+    record.in_process_eligible = False
+    record.in_process_digest = None
     try:
         digest = file_sha256(record.path)
     except Exception:
@@ -850,6 +949,11 @@ def _preflight_activation(record):
         return blocked, False, [], digest
     compatible = _auto_isolation_compatible(record)
     reasons = list(record.isolation_reasons or [])
+    record.in_process_eligible = bool(
+        compatible and not _auto_isolation_enabled
+        and _simple_clean_plugin(record, digest))
+    if record.in_process_eligible:
+        record.in_process_digest = digest
     try:
         unchanged = file_sha256(record.path) == digest
     except Exception:
@@ -1552,6 +1656,9 @@ def _deactivate(record):
     record.instance = None
     record.module = None
     record.library = False
+    record.in_process = False
+    record.in_process_eligible = False
+    record.in_process_digest = None
     if record.elyx:
         import oxd_elyx
         oxd_elyx.unload(record.id)
@@ -2801,14 +2908,19 @@ def _enable_fault_log():
 
 
 def _init(args):
-    global PLUGINS_DIR, SETTINGS_DIR, _safe_mode
+    global PLUGINS_DIR, SETTINGS_DIR, _safe_mode, _auto_isolation_enabled
     PLUGINS_DIR = args["plugins"]
     SETTINGS_DIR = args["settings"]
     _safe_mode = bool(args.get("safe_mode"))
+    _auto_isolation_enabled = bool(args.get("auto_isolation"))
     _enable_fault_log()
     if _worker_platform_verified():
-        log("[Plugin security] Plugins require a restricted worker. "
-            "Incompatible plugins are blocked.")
+        if _auto_isolation_enabled:
+            log("[Plugin security] Forced isolation is enabled; plugins "
+                "require a restricted worker.")
+        else:
+            log("[Plugin security] Clean, trusted simple plugins may start "
+                "in-process; all other compatible plugins use a restricted worker.")
     else:
         log("[Plugin security] Worker isolation is unavailable. "
             "Plugins cannot start on this platform.")
@@ -2862,6 +2974,19 @@ def _set_safe_mode(args):
 
 
 def _set_auto_isolation(args):
+    global _auto_isolation_enabled
+    enabled = bool(args.get("enabled"))
+    if enabled == _auto_isolation_enabled:
+        return [r.info() for r in _records.values()]
+    _auto_isolation_enabled = enabled
+    _stop_activation_executor()
+    for record in list(_records.values()):
+        if not is_enabled(record.id) or _safe_mode:
+            continue
+        if _deactivate(record):
+            record.error = _text("ox_py_worker_still_stopping")
+            continue
+        _enqueue_activation(record)
     return [r.info() for r in _records.values()]
 
 
