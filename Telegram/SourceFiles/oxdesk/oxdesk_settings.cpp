@@ -98,6 +98,8 @@
 #include "styles/style_settings.h"
 
 #include <QtGui/QMouseEvent>
+#include <QtGui/QHideEvent>
+#include <QtGui/QShowEvent>
 #include "styles/style_edit_peer_members.h"
 #include "styles/style_boxes.h"
 #include "styles/style_chat.h"
@@ -5321,6 +5323,8 @@ public:
 
 protected:
 	bool eventFilter(QObject *watched, QEvent *event) override;
+	void showEvent(QShowEvent *event) override;
+	void hideEvent(QHideEvent *event) override;
 
 private:
 	bool showSettingsPreview(QWidget *row, QPoint globalPosition);
@@ -5735,7 +5739,8 @@ ExteraSection<Index>::ExteraSection(
 	install(content);
 	if (Config().intValue(u"settings_preview_mode"_q) == 2) {
 		QTimer::singleShot(0, this, [=] {
-			if (Config().intValue(u"settings_preview_mode"_q) == 2) {
+			if (isVisible()
+				&& Config().intValue(u"settings_preview_mode"_q) == 2) {
 				showInitialSettingsPreview();
 			}
 		});
@@ -5744,6 +5749,9 @@ ExteraSection<Index>::ExteraSection(
 
 template <int Index>
 void ExteraSection<Index>::showInitialSettingsPreview() {
+	if (!this->isVisible()) {
+		return;
+	}
 	for (const auto row : this->template findChildren<QWidget*>()) {
 		if (row->objectName().startsWith(u"extera/"_q)
 			&& showSettingsPreview(row, row->mapToGlobal(QPoint()))) {
@@ -5751,6 +5759,35 @@ void ExteraSection<Index>::showInitialSettingsPreview() {
 			break;
 		}
 	}
+}
+
+template <int Index>
+void ExteraSection<Index>::showEvent(QShowEvent *event) {
+	Section<ExteraSection<Index>>::showEvent(event);
+	if (Config().intValue(u"settings_preview_mode"_q) == 2) {
+		QTimer::singleShot(0, this, [=] {
+			if (isVisible()
+				&& Config().intValue(u"settings_preview_mode"_q) == 2) {
+				showInitialSettingsPreview();
+			}
+		});
+	}
+}
+
+template <int Index>
+void ExteraSection<Index>::hideEvent(QHideEvent *event) {
+	_previewShowTimer.stop();
+	_previewHideTimer.stop();
+	_previewRefreshTimer.stop();
+	_previewHover.clear();
+	if (_settingsPreview) {
+		_settingsPreview->toggleFast(false);
+	}
+	if (_sidePreview && !_sidePreview->isHidden()) {
+		_sidePreview->hide();
+		this->resizeToWidth(this->width());
+	}
+	Section<ExteraSection<Index>>::hideEvent(event);
 }
 
 template <int Index>
