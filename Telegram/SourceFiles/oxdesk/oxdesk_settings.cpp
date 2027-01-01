@@ -5967,6 +5967,11 @@ rpl::producer<bool> ExteraFullPageSettingsExpandedChanges() {
 	return FullPageSettingsExpandedChanges().events();
 }
 
+void ResetExteraSettingsExpansion() {
+	PreviewExpandedState() = false;
+	FullPageSettingsExpandedState() = false;
+}
+
 void ShowExteraSupportBox(not_null<Window::SessionController*> controller) {
 	ShowBadgeInfoBox(controller);
 }

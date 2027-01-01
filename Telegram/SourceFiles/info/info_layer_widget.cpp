@@ -449,9 +449,11 @@ void LayerWidget::unregisterActiveLayerSection() {
 void LayerWidget::closeHook() {
 	unregisterActiveLayerSection();
 	restoreFloatPlayerDelegate();
+	::Settings::ResetExteraSettingsExpansion();
 }
 
 LayerWidget::~LayerWidget() {
+	::Settings::ResetExteraSettingsExpansion();
 	unregisterActiveLayerSection();
 	if (!Core::Quitting()) {
 		restoreFloatPlayerDelegate();
