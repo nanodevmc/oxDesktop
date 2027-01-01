@@ -1421,7 +1421,7 @@ def _worker_started(record, worker, stop):
     import chat_input_compat
     chat_input_compat.update_hook_events()
     try:
-        _extera.plugins_changed()
+        _extera.plugins_changed(True)
     except Exception:
         pass
 
@@ -3220,7 +3220,12 @@ def dispatch(method, payload):
         else:
             with _lock:
                 result = _METHODS[method](args)
-        return json.dumps({"ok": True, "result": result}, ensure_ascii=False)
+        response = {"ok": True, "result": result}
+        if method not in ("active_count", "sdk_update_status", "sdk_version"):
+            response["plugins_active"] = any(
+                r.instance is not None or r.worker is not None
+                for r in tuple(_records.values()))
+        return json.dumps(response, ensure_ascii=False)
     except Exception:
         error = traceback.format_exc(limit=6)
         log(f"dispatch {method} failed:\n{error}")

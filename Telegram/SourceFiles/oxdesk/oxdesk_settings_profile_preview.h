@@ -1,14 +1,12 @@
 #pragma once
 
-#include <QtGui/QPixmap>
-
-namespace Main {
-class Session;
-} // namespace Main
+namespace Ui { class VerticalLayout; }
+namespace Window { class SessionController; }
 
 namespace Settings {
 
-[[nodiscard]] QPixmap MakeProfileSettingsPreview(
-	not_null<Main::Session*> session);
+void AddProfileSettingsPreview(
+	not_null<Ui::VerticalLayout*> parent,
+	not_null<Window::SessionController*> controller);
 
 } // namespace Settings

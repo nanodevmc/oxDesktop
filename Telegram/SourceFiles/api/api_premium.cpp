@@ -199,6 +199,9 @@ void Premium::reload() {
 }
 
 void Premium::reloadPromo() {
+	if (_session->isBot()) {
+		return;
+	}
 	if (_promoRequestId) {
 		return;
 	}
@@ -248,6 +251,9 @@ void Premium::reloadPromo() {
 }
 
 void Premium::reloadStickers() {
+	if (_session->isBot()) {
+		return;
+	}
 	if (_stickersRequestId) {
 		return;
 	}
@@ -275,6 +281,9 @@ void Premium::reloadStickers() {
 }
 
 void Premium::reloadCloudSet() {
+	if (_session->isBot()) {
+		return;
+	}
 	if (_cloudSetRequestId) {
 		return;
 	}
@@ -298,6 +307,9 @@ void Premium::reloadCloudSet() {
 }
 
 void Premium::reloadHelloStickers() {
+	if (_session->isBot()) {
+		return;
+	}
 	if (_helloStickersRequestId) {
 		return;
 	}

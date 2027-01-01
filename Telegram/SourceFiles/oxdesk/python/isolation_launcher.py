@@ -183,7 +183,10 @@ class WorkerProcess:
         """Drain the blocking Windows pipe into a bounded queue."""
         while True:
             try:
-                chunk = self.process.stdout.readline(protocol.MAX_FRAME_BYTES + 2)
+                # Windows stdout is unbuffered. FileIO.readline performs one
+                # pipe read per byte, reacquiring the embedded GIL each time.
+                # _read_frame already buffers and validates partial frames.
+                chunk = self.process.stdout.read(8192)
             except (OSError, ValueError):
                 chunk = b""
             while not self._windows_reader_stop.is_set():
@@ -925,6 +928,7 @@ def _start_windows_worker(plugin_path, plugin_root, plugin_id, capabilities,
             "kind": "control",
             "action": "start",
         }))
+        worker._startup_deadline = time.monotonic() + _MAX_WORKER_STARTUP
         return worker
     except Exception:
         worker.close()
@@ -1099,6 +1103,7 @@ def start_worker(plugin_path, plugin_root, plugin_id, capabilities=(), cancel_ev
             "kind": "control",
             "action": "start",
         }))
+        worker._startup_deadline = time.monotonic() + _MAX_WORKER_STARTUP
         worker._stage_dir = stage_dir
         stage_dir = None
         return worker

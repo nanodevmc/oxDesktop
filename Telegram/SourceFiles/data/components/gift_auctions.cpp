@@ -362,6 +362,9 @@ uint64 GiftAuctions::countActiveHash() const {
 }
 
 void GiftAuctions::requestActive() {
+	if (_session->isBot()) {
+		return;
+	}
 	if (_activeRequestId) {
 		return;
 	}

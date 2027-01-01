@@ -132,7 +132,7 @@ void ShowBadgeProfileDialog(
 				rpl::single(name),
 				st::exteraBadgeProfileName),
 			style::margins(22, 8, 22, 0),
-			style::al_center);
+			style::al_justify);
 		const auto brand = ours ? u"oxDesktop"_q : u"exteraGram"_q;
 		const auto subtitle = (number > 0)
 			? brand + u"  ·  #"_q + QString::number(number)
@@ -143,7 +143,7 @@ void ShowBadgeProfileDialog(
 				rpl::single(subtitle),
 				st::exteraBadgeProfileSubtitle),
 			style::margins(22, 4, 22, 8),
-			style::al_center);
+			style::al_justify);
 
 		if (!role.isEmpty()) {
 			const auto font = st::semiboldFont;

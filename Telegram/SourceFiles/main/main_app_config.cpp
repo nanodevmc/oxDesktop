@@ -377,6 +377,9 @@ std::vector<int64> AppConfig::stakeDiceNanoTonSuggested() const {
 }
 
 void AppConfig::refresh(bool force) {
+	if (_account->sessionExists() && _account->session().isBot()) {
+		return;
+	}
 	if (_requestId || !_api) {
 		if (force) {
 			_pendingRefresh = true;

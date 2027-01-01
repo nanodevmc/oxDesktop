@@ -6,6 +6,7 @@ For license and copyright information please follow this link:
 https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "mainwidget.h"
+#include "oxdesk/oxdesk_plugin_install_review.h"
 
 #include "api/api_news_feed.h"
 #include "api/api_updates.h"
@@ -3569,6 +3570,10 @@ void MainWidget::activate() {
 }
 
 void MainWidget::handleStartFiles(QStringList paths) {
+	if (paths.size() == 1 && Extera::Plugins::IsPackagePath(paths.front())) {
+		Extera::Plugins::ShowPluginInstallReview(_controller, paths.front(), false);
+		return;
+	}
 	if (!paths.isEmpty()) {
 		const auto chosen = [=](not_null<Data::Thread*> thread) {
 			return sendPaths(thread, paths);

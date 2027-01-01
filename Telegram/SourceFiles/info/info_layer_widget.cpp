@@ -87,11 +87,13 @@ void LayerWidget::floatPlayerDoubleClickEvent(
 void LayerWidget::setupHeightConsumers() {
 	Expects(_contentWrap != nullptr);
 	::Settings::ExteraSettingsPreviewExpandedChanges(
-	) | rpl::on_next([=](bool) {
-		parentResized();
+	) | rpl::on_next([=](::Settings::PreviewExpansion change) {
+		if (change.apply(_contentWrap.data(), _previewOwner)) {
+			parentResized();
+		}
 	}, lifetime());
-	::Settings::ExteraFullPageSettingsExpandedChanges(
-	) | rpl::on_next([=](bool) {
+	_contentWrap->contentChanged() | rpl::on_next([=] {
+		_previewOwner.clear();
 		parentResized();
 	}, lifetime());
 
@@ -209,13 +211,13 @@ void LayerWidget::parentResized() {
 	//} else if (_controller->canShowThirdSectionWithoutResize()) {
 	//	takeToThirdSection();
 	} else {
-		const auto settings = _contentWrap->controller()->section().type()
-			== Section::Type::Settings;
+		const auto section = _contentWrap->controller()->section();
+		const auto settings = section.type() == Section::Type::Settings;
 		const auto desired = settings
-			? (::Settings::ExteraFullPageSettingsExpanded()
+			? (::Settings::IsFullPageSettings(section.settingsType())
 				? st::infoSettingsCatalogWidth
 				: st::infoSettingsDesiredWidth
-				+ (::Settings::ExteraSettingsPreviewExpanded()
+				+ (_previewOwner
 					? st::infoSettingsPreviewWidth : 0))
 			: st::infoDesiredWidth;
 		const auto targetWidth = std::min(
@@ -226,6 +228,7 @@ void LayerWidget::parentResized() {
 				resizeToWidth(_widthAnimation.value(targetWidth));
 			}, width(), targetWidth, st::slideDuration);
 		} else {
+			_widthAnimation.stop();
 			resizeToWidth(targetWidth);
 		}
 	}
@@ -340,7 +343,9 @@ QRect LayerWidget::countGeometry(int newWidth) {
 	const auto bottomRadius = st::boxRadius;
 	// Top rounding is included in _contentWrapHeight.
 	auto desiredHeight = _contentWrapHeight + bottomRadius;
-	if (::Settings::ExteraFullPageSettingsExpanded()) {
+	const auto section = _contentWrap->controller()->section();
+	if (section.type() == Section::Type::Settings
+		&& ::Settings::IsFullPageSettings(section.settingsType())) {
 		// Full-page settings surfaces should fill the viewport even when their
 		// current content is short.
 		desiredHeight = maxVisibleHeight;
@@ -449,11 +454,13 @@ void LayerWidget::unregisterActiveLayerSection() {
 void LayerWidget::closeHook() {
 	unregisterActiveLayerSection();
 	restoreFloatPlayerDelegate();
-	::Settings::ResetExteraSettingsExpansion();
+	_widthAnimation.stop();
+	_previewOwner.clear();
 }
 
 LayerWidget::~LayerWidget() {
-	::Settings::ResetExteraSettingsExpansion();
+	_widthAnimation.stop();
+	_previewOwner.clear();
 	unregisterActiveLayerSection();
 	if (!Core::Quitting()) {
 		restoreFloatPlayerDelegate();

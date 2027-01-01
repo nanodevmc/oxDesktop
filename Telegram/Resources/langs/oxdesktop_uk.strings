@@ -1122,6 +1122,9 @@
 "lng_oxd_main_menu_width" = "Ширина головного меню";
 "lng_oxd_delete_local_copy" = "Видалити локально збережену копію цього повідомлення?";
 
+"lng_oxd_plugin_windows_section" = "Вікна плагінів";
+"lng_oxd_plugin_behavior_section" = "Запуск і безпека";
+"lng_oxd_plugin_maintenance_section" = "Інструменти плагінів";
 "lng_oxd_plugin_window_width" = "Ширина вікна плагіна";
 
 "lng_oxd_plugin_window_height" = "Висота вікна плагіна";

@@ -1,4 +1,5 @@
 #include "extera/extera_plugin_marketplace.h"
+#include "oxdesk/oxdesk_plugin_install_review.h"
 
 #include "apiwrap.h"
 #include "base/flat_set.h"
@@ -519,20 +520,8 @@ void FillPluginRepository(
 							}
 							const auto file = owner.processDocument(*document);
 							const auto filename = file->filename();
-							const auto lowerName = filename.toLower();
-							const auto suffix = QFileInfo(filename).suffix().toLower();
-							const auto iconPack = (suffix == u"icon"_q)
-								|| (suffix == u"icons"_q)
-								|| lowerName.endsWith(u".icon.zip"_q)
-								|| lowerName.endsWith(u".icons.zip"_q);
-							const auto plugin = (suffix == u"plugin"_q)
-								|| (suffix == u"elyx"_q)
-								|| (suffix == u"eaf"_q)
-								|| (suffix == u"py"_q)
-								|| lowerName.endsWith(u".elyx.zip"_q)
-								|| lowerName.endsWith(u".eaf.zip"_q)
-								|| lowerName.endsWith(u".plugin.zip"_q);
-							if (!iconPack && !plugin) {
+							const auto iconPack = IsIconArchive(filename);
+							if (!IsPackagePath(filename)) {
 								return;
 							}
 							if (!seenFiles->emplace(filename.toCaseFolded()).second) {
