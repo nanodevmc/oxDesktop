@@ -1,4 +1,5 @@
 #include "extera/extera_plugin_marketplace.h"
+#include "oxdesk/oxdesk_plugin_install_review.h"
 
 #include "apiwrap.h"
 #include "base/flat_set.h"
@@ -13,6 +14,7 @@
 #include "oxdesk/oxdesk_plugin_trust.h"
 #include "oxdesk/oxdesk_settings.h"
 #include "styles/style_layers.h"
+#include "styles/style_menu_icons.h"
 #include "styles/style_settings.h"
 #include "ui/controls/userpic_button.h"
 #include "ui/painter.h"
@@ -206,7 +208,8 @@ void FillPluginCatalog(
 		auto shown = 0;
 		for (const auto &peer : *peers) {
 			if (!query.isEmpty()
-				&& !peer->name().contains(query, Qt::CaseInsensitive)) {
+				&& !peer->name().contains(query, Qt::CaseInsensitive)
+				&& !peer->about().contains(query, Qt::CaseInsensitive)) {
 				continue;
 			}
 			++shown;
@@ -231,6 +234,13 @@ void FillPluginCatalog(
 			padding.setLeft(padding.left()
 				+ st::exteraPluginIcon
 				+ st::exteraPluginIconSkip);
+			const auto about = peer->about().simplified();
+			const auto hasAbout = !about.isEmpty();
+			if (hasAbout) {
+				padding.setRight(padding.right()
+					+ st::exteraPluginAction.width
+					+ st::exteraPluginIconSkip);
+			}
 			row->setPaddingOverride(padding);
 			const auto positionAvatar = [=](QSize size) {
 				avatar->moveToLeft(
@@ -243,17 +253,54 @@ void FillPluginCatalog(
 			row->sizeValue() | rpl::on_next(
 				positionAvatar,
 				avatar->lifetime());
-			row->setClickedCallback([=] {
-				if (const auto owner = weakController.get()) {
-					ShowPluginRepository(owner, peer);
-				}
-			});
 			card->add(
 				object_ptr<Ui::FlatLabel>(
 					card,
 					tr::lng_extera_plugins_trusted_source(),
 					st::exteraSubtitle),
 				st::exteraPluginMetaPadding);
+			if (hasAbout) {
+				const auto details = about.size() > 180
+					? about.left(177).trimmed() + u"…"_q
+					: about;
+				const auto description = card->add(
+					object_ptr<Ui::FlatLabel>(
+						card,
+						rpl::single(QString()),
+						st::exteraSubtitle),
+					st::exteraPluginMetaPadding);
+				const auto expanded = std::make_shared<bool>(false);
+				const auto expand = Ui::CreateChild<Ui::IconButton>(
+					row,
+					st::exteraPluginAction);
+				const auto updateExpand = [=](QSize size) {
+					expand->setIconOverride(
+						*expanded ? &st::menuIconCollapse : &st::menuIconExpand);
+					expand->moveToRight(
+						st::settingsButtonNoIcon.padding.right(),
+						(size.height() - expand->height()) / 2);
+				};
+				updateExpand(row->size());
+				expand->show();
+				row->sizeValue() | rpl::on_next(
+					updateExpand,
+					expand->lifetime());
+				expand->setAccessibleName(
+					tr::lng_extera_plugins_trusted_source(tr::now)
+						+ u": "_q
+						+ peer->name());
+				expand->setClickedCallback([=] {
+					*expanded = !*expanded;
+					expand->setIconOverride(
+						*expanded ? &st::menuIconCollapse : &st::menuIconExpand);
+					description->setText(*expanded ? details : QString());
+				});
+			}
+			row->setClickedCallback([=] {
+				if (const auto owner = weakController.get()) {
+					ShowPluginRepository(owner, peer);
+				}
+			});
 		}
 		status->setText(tr::lng_oxd_plugin_catalog_loading_done(tr::now));
 	};
@@ -473,20 +520,8 @@ void FillPluginRepository(
 							}
 							const auto file = owner.processDocument(*document);
 							const auto filename = file->filename();
-							const auto lowerName = filename.toLower();
-							const auto suffix = QFileInfo(filename).suffix().toLower();
-							const auto iconPack = (suffix == u"icon"_q)
-								|| (suffix == u"icons"_q)
-								|| lowerName.endsWith(u".icon.zip"_q)
-								|| lowerName.endsWith(u".icons.zip"_q);
-							const auto plugin = (suffix == u"plugin"_q)
-								|| (suffix == u"elyx"_q)
-								|| (suffix == u"eaf"_q)
-								|| (suffix == u"py"_q)
-								|| lowerName.endsWith(u".elyx.zip"_q)
-								|| lowerName.endsWith(u".eaf.zip"_q)
-								|| lowerName.endsWith(u".plugin.zip"_q);
-							if (!iconPack && !plugin) {
+							const auto iconPack = IsIconArchive(filename);
+							if (!IsPackagePath(filename)) {
 								return;
 							}
 							if (!seenFiles->emplace(filename.toCaseFolded()).second) {

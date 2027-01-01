@@ -926,6 +926,9 @@ Por qué no está aislado:";
 "lng_oxd_main_menu_width" = "Ancho del menú principal";
 "lng_oxd_delete_local_copy" = "¿Eliminar la copia guardada localmente de este mensaje?";
 
+"lng_oxd_plugin_windows_section" = "Ventanas de plugins";
+"lng_oxd_plugin_behavior_section" = "Ejecución y seguridad";
+"lng_oxd_plugin_maintenance_section" = "Herramientas de plugins";
 "lng_oxd_plugin_window_width" = "Ancho de la ventana del plugin";
 
 "lng_oxd_plugin_window_height" = "Altura de la ventana del plugin";

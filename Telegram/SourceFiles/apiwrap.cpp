@@ -1148,6 +1148,10 @@ QString ApiWrap::exportDirectStoryLink(not_null<Data::Story*> story) {
 }
 
 void ApiWrap::requestContacts() {
+	if (_session->isBot()) {
+		_session->data().contactsLoaded() = true;
+		return;
+	}
 	if (_session->data().contactsLoaded().current() || _contactsRequestId) {
 		return;
 	}

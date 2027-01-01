@@ -508,6 +508,7 @@ void TestAiConnectionValues(
 		+ u":generateContent"_q));
 	request.setHeader(QNetworkRequest::ContentTypeHeader, u"application/json"_q);
 	request.setRawHeader("x-goog-api-key", key.toUtf8());
+	request.setTransferTimeout(120000);
 	Extera::WsProxy::PrepareFrontedRequest(request);
 	const auto body = QJsonDocument(QJsonObject{
 		{ u"contents"_q, QJsonArray{
@@ -737,7 +738,7 @@ void FillAiChat(
 	key->setClickedCallback([=] { ShowKeyBox(controller); });
 	Ui::AddSkip(container);
 	const auto transcriptRow = container->add(
-		object_ptr<Ui::FixedHeightWidget>(container, 420),
+		object_ptr<Ui::FixedHeightWidget>(container, 300),
 		st::exteraPluginCardMargin);
 	const auto transcript = new QTextBrowser(transcriptRow);
 	transcriptRow->sizeValue() | rpl::on_next([=](QSize size) {
@@ -746,8 +747,8 @@ void FillAiChat(
 	transcript->setReadOnly(true);
 	transcript->setOpenLinks(false);
 	transcript->setOpenExternalLinks(false);
-	transcript->setMinimumHeight(380);
-	transcript->setMaximumHeight(520);
+	transcript->setMinimumHeight(260);
+	transcript->setMaximumHeight(360);
 	transcript->show();
 	transcript->setStyleSheet(u"QTextBrowser { background-color: %1; border: 1px solid %2; border-radius: 12px; padding: 6px; }"_q
 		.arg(
@@ -760,8 +761,8 @@ void FillAiChat(
 		Ui::InputField::Mode::MultiLine,
 		tr::lng_extera_ai_placeholder()),
 		st::exteraPluginCardMargin);
-	field->setMinHeight(64);
-	field->setMaxHeight(128);
+	field->setMinHeight(52);
+	field->setMaxHeight(96);
 	rpl::combine(
 		Config::Instance().intChanges(u"ai_chat_provider"_q),
 		Config::Instance().stringChanges(u"ai_chat_custom_url"_q)
@@ -849,89 +850,6 @@ void FillAiChat(
 		chat->history.clear();
 		chat->updates.fire({});
 	});
-}
-
-void SendPrompt(
-		const QString &prompt,
-		const QByteArray &pngBytes,
-		Fn<void(QString text, QString error)> done) {
-	const auto key = String(u"ai_chat_key"_q).trimmed();
-	if (key.isEmpty()) {
-		done(QString(), u"API key is not configured"_q);
-		return;
-	}
-	const auto manager = EnsureManager();
-	const auto provider = Int(u"ai_chat_provider"_q);
-	const auto hasImage = !pngBytes.isEmpty();
-	const auto adapt = [done = std::move(done)](const QString& answer, bool ok) {
-		if (ok) {
-			done(answer, QString());
-		} else {
-			done(QString(), answer);
-		}
-	};
-
-	if (provider >= 1) {
-		auto content = QJsonArray{
-			QJsonObject{
-				{ u"type"_q, u"text"_q },
-				{ u"text"_q, prompt },
-			},
-		};
-		if (hasImage) {
-			content.push_back(QJsonObject{
-				{ u"type"_q, u"image_url"_q },
-				{ u"image_url"_q, QJsonObject{
-					{ u"url"_q, u"data:image/png;base64,"_q
-						+ QString::fromLatin1(pngBytes.toBase64()) },
-				} },
-			});
-		}
-		const auto request = MakeJsonPostRequest(
-			OpenAiEndpoint(provider),
-			"Authorization",
-			"Bearer " + key.toUtf8());
-		const auto body = QJsonDocument(QJsonObject{
-			{ u"model"_q, OpenAiModel(provider, hasImage) },
-			{ u"messages"_q, QJsonArray{
-				QJsonObject{
-					{ u"role"_q, u"user"_q },
-					{ u"content"_q, content },
-				},
-			} },
-			{ u"temperature"_q, 0.1 },
-		}).toJson(QJsonDocument::Compact);
-		ConnectStandardReply(manager->post(request, body), true, adapt);
-		return;
-	}
-
-	auto parts = QJsonArray{ QJsonObject{ { u"text"_q, prompt } } };
-	if (hasImage) {
-		parts.push_back(QJsonObject{
-			{ u"inline_data"_q, QJsonObject{
-				{ u"mime_type"_q, u"image/png"_q },
-				{ u"data"_q, QString::fromLatin1(pngBytes.toBase64()) },
-			} },
-		});
-	}
-	const auto request = MakeJsonPostRequest(
-		u"https://generativelanguage.googleapis.com/v1beta/models/"_q
-			+ GeminiModelId(GeminiModelName(hasImage))
-			+ u":generateContent"_q,
-		"x-goog-api-key",
-		key.toUtf8());
-	const auto body = QJsonDocument(QJsonObject{
-		{ u"contents"_q, QJsonArray{
-			QJsonObject{
-				{ u"role"_q, u"user"_q },
-				{ u"parts"_q, parts },
-			},
-		} },
-		{ u"generationConfig"_q, QJsonObject{
-			{ u"temperature"_q, 0.1 },
-		} },
-	}).toJson(QJsonDocument::Compact);
-	ConnectStandardReply(manager->post(request, body), false, adapt);
 }
 
 void SendPrompt(

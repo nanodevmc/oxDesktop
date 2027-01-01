@@ -132,7 +132,7 @@ void ShowBadgeProfileDialog(
 				rpl::single(name),
 				st::exteraBadgeProfileName),
 			style::margins(22, 8, 22, 0),
-			style::al_center);
+			style::al_justify);
 		const auto brand = ours ? u"oxDesktop"_q : u"exteraGram"_q;
 		const auto subtitle = (number > 0)
 			? brand + u"  ·  #"_q + QString::number(number)
@@ -143,7 +143,7 @@ void ShowBadgeProfileDialog(
 				rpl::single(subtitle),
 				st::exteraBadgeProfileSubtitle),
 			style::margins(22, 4, 22, 8),
-			style::al_center);
+			style::al_justify);
 
 		if (!role.isEmpty()) {
 			const auto font = st::semiboldFont;
@@ -222,6 +222,12 @@ void ShowBadgeProfileDialog(
 			st::exteraInstallButtonMargin);
 		action->setFullRadius(true);
 		action->setTextTransform(Ui::RoundButtonTextTransform::NoTransform);
+		box->widthValue() | rpl::on_next([=](int width) {
+			const auto margin = st::exteraInstallButtonMargin;
+			action->setFullWidth(std::max(
+				0,
+				width - margin.left() - margin.right()));
+		}, action->lifetime());
 		action->setClickedCallback([=] {
 			box->closeBox();
 			UrlClickHandler::Open(ours
@@ -242,10 +248,12 @@ void ShowBadgeProfileDialog(
 		close->setTextTransform(Ui::RoundButtonTextTransform::NoTransform);
 		close->setClickedCallback([=] { box->closeBox(); });
 		closeRow->widthValue() | rpl::on_next([=](int width) {
-			const auto closeWidth = std::min(width, 176);
-			close->setGeometry((width - closeWidth) / 2, 0,
-				closeWidth, closeRow->height());
-			close->setFullWidth(closeWidth);
+			close->setGeometry(
+				0,
+				0,
+				width,
+				closeRow->height());
+			close->setFullWidth(width);
 		}, close->lifetime());
 	}));
 }

@@ -329,26 +329,13 @@ void ResolveDocument(
 				}
 				context = QVariant::fromValue(clickHandlerContext);
 			}
-			const auto isPluginPackage = path.endsWith(u".plugin"_q, Qt::CaseInsensitive)
-				|| path.endsWith(u".elyx"_q, Qt::CaseInsensitive)
-				|| path.endsWith(u".eaf"_q, Qt::CaseInsensitive)
-				|| path.endsWith(u".elyx.zip"_q, Qt::CaseInsensitive)
-				|| path.endsWith(u".eaf.zip"_q, Qt::CaseInsensitive);
-			if (controller && isPluginPackage) {
+			if (controller && Extera::Plugins::IsPackagePath(path)) {
 				const auto trusted = item
 					&& item->history()
 					&& item->history()->peer
 					&& Extera::Plugins::IsTrustedSource(item->history()->peer);
-				if (Extera::Plugins::Started()) {
-					Extera::Plugins::ShowPluginInstallReview(
-						controller,
-						path,
-						trusted);
-					return;
-				} else {
-					controller->showToast(tr::lng_extera_plugins(tr::now) + u": disabled"_q);
-					return;
-				}
+				Extera::Plugins::ShowPluginInstallReview(controller, path, trusted);
+				return;
 			}
 			if (controller
 				&& path.endsWith(u".pdf"_q, Qt::CaseInsensitive)

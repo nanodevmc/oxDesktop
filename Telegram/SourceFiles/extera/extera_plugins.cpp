@@ -135,7 +135,6 @@ struct State {
 	// Whether any plugin instance is loaded, re-read at most every 2s:
 	// with none, new messages are not serialized and sent to Python.
 	bool anyActive = true;
-	crl::time activeCheckedAt = 0;
 	bool available = false;
 	QString error;
 	PyThreadState *mainThread = nullptr;
@@ -1036,7 +1035,11 @@ PyObject *NativeGetCacheDir(PyObject *, PyObject *args) {
 }
 
 PyObject *NativePluginsChanged(PyObject *, PyObject *args) {
-	crl::on_main([] {
+	const auto active = PyTuple_Size(args) == 1 && PyTuple_GetItem(args, 0) == Py_True;
+	crl::on_main([active] {
+		if (active) {
+			Instance().anyActive = true;
+		}
 		NotifySdkUpdate();
 		Instance().listChanges.fire({});
 	});
@@ -2662,6 +2665,10 @@ QJsonValue Call(const QString &method, const QJsonObject &args) {
 			).arg(object.value(u"error"_q).toString()));
 		return QJsonValue();
 	}
+	const auto active = object.value(u"plugins_active"_q);
+	if (active.isBool()) {
+		state.anyActive = active.toBool();
+	}
 	return object.value(u"result"_q);
 }
 
@@ -2810,15 +2817,8 @@ int ExportAll(const QString &folder) {
 }
 
 [[nodiscard]] bool AnyPluginActive() {
-	auto &state = Instance();
-	const auto now = crl::now();
-	if (!state.activeCheckedAt || now - state.activeCheckedAt > 2000) {
-		state.activeCheckedAt = now;
-		const auto value = Call(u"active_count"_q, QJsonObject());
-		// Unknown answer (older host, error): keep delivering events.
-		state.anyActive = value.isDouble() ? (value.toInt() > 0) : true;
-	}
-	return state.anyActive;
+	// Never enter Python from a paint hook merely to check for listeners.
+	return Instance().anyActive;
 }
 
 std::vector<TableRow> CollectTableRows(

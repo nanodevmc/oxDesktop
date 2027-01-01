@@ -43,6 +43,10 @@ float64 Credits::usdRate() const {
 }
 
 void Credits::load(bool force) {
+	if (_session->isBot()) {
+		if (!loaded()) { apply(CreditsAmount()); }
+		return;
+	}
 	if (_loader
 		|| (!force
 			&& _lastLoaded

@@ -126,6 +126,9 @@ func Integrate(root, version, language string) error {
 			return err
 		}
 	}
+	if err := associatePackages(root, false); err != nil {
+		return err
+	}
 	exe, err := windows.UTF16PtrFromString(filepath.Join(root, "oxDesktop.exe"))
 	if err == nil {
 		windows.NewLazySystemDLL("shell32.dll").NewProc("SHChangeNotify").Call(0x2000, 5, uintptr(unsafe.Pointer(exe)), 0)
@@ -228,6 +231,9 @@ func RemoveIntegration(root string) error {
 				os.Remove(dir)
 			}
 		}
+	}
+	if err := associatePackages(root, true); err != nil {
+		return err
 	}
 	return registry.DeleteKey(registry.CURRENT_USER, uninstallKey)
 }

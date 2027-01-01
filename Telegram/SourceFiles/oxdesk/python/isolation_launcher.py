@@ -30,7 +30,10 @@ _HOST_NAMESPACES = ("net", "pid", "mnt", "user")
 _MAX_PLUGIN_SOURCE = 16 * 1024 * 1024
 _MAX_WORKER_REQUESTS = 4096
 _MAX_WORKER_RUNTIME = 180.0
-_WORKER_STARTUP_TIMEOUT = 15.0
+# Windows starts a worker inside a fresh AppContainer and stages a private
+# runtime copy first. On slower disks the child may need longer than 15 s just
+# to reach the protocol handshake, especially when several plugins start at once.
+_WORKER_STARTUP_TIMEOUT = 60.0
 _MAX_WORKER_STARTUP = 15.0
 # A compat worker hosts an ordinary plugin for as long as it is enabled, so
 # it has no lifetime or total-request cap. Requests are rate-limited instead.
@@ -180,7 +183,10 @@ class WorkerProcess:
         """Drain the blocking Windows pipe into a bounded queue."""
         while True:
             try:
-                chunk = self.process.stdout.readline(protocol.MAX_FRAME_BYTES + 2)
+                # Windows stdout is unbuffered. FileIO.readline performs one
+                # pipe read per byte, reacquiring the embedded GIL each time.
+                # _read_frame already buffers and validates partial frames.
+                chunk = self.process.stdout.read(8192)
             except (OSError, ValueError):
                 chunk = b""
             while not self._windows_reader_stop.is_set():
@@ -922,6 +928,7 @@ def _start_windows_worker(plugin_path, plugin_root, plugin_id, capabilities,
             "kind": "control",
             "action": "start",
         }))
+        worker._startup_deadline = time.monotonic() + _MAX_WORKER_STARTUP
         return worker
     except Exception:
         worker.close()
@@ -1096,6 +1103,7 @@ def start_worker(plugin_path, plugin_root, plugin_id, capabilities=(), cancel_ev
             "kind": "control",
             "action": "start",
         }))
+        worker._startup_deadline = time.monotonic() + _MAX_WORKER_STARTUP
         worker._stage_dir = stage_dir
         stage_dir = None
         return worker

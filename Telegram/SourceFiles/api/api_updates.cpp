@@ -1070,6 +1070,9 @@ void Updates::repeatStart() {
 }
 
 void Updates::requestSimBindState() {
+	if (session().isBot()) {
+		return;
+	}
 	if (_simBindRequestId) {
 		return;
 	}

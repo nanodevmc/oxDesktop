@@ -496,6 +496,10 @@ Data::MessagesSlice ShortcutMessages::list(BusinessShortcutId shortcutId) {
 }
 
 void ShortcutMessages::preloadShortcuts() {
+	if (_session->isBot()) {
+		_shortcutsLoaded = true;
+		return;
+	}
 	if (_shortcutsLoaded || _shortcutsRequestId) {
 		return;
 	}

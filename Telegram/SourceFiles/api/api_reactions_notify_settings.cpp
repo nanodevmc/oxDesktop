@@ -41,6 +41,10 @@ ReactionsNotifySettings::ReactionsNotifySettings(not_null<ApiWrap*> api)
 }
 
 void ReactionsNotifySettings::reload(Fn<void()> callback) {
+	if (_session->isBot()) {
+		if (callback) { callback(); }
+		return;
+	}
 	if (callback) {
 		_callbacks.push_back(std::move(callback));
 	}

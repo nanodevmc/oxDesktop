@@ -280,12 +280,17 @@ enum class LoadResult {
 };
 
 LoadResult loadBackgroundFromFile(zlib::FileToRead &file, const char *filename, QByteArray *outBackground) {
-	*outBackground = file.readFileContent(filename, zlib::kCaseInsensitive, kThemeBackgroundSizeLimit);
-	if (file.error() == UNZ_OK) {
-		return LoadResult::Loaded;
-	} else if (file.error() == UNZ_END_OF_LIST_OF_FILE) {
+	if (file.locateFile(filename, zlib::kCaseInsensitive)
+		== UNZ_END_OF_LIST_OF_FILE) {
 		file.clearError();
 		return LoadResult::NotFound;
+	} else if (file.error() != UNZ_OK) {
+		LOG(("Theme Error: could not locate '%1' in the theme file.").arg(filename));
+		return LoadResult::Failed;
+	}
+	*outBackground = file.readCurrentFileContent(kThemeBackgroundSizeLimit);
+	if (file.error() == UNZ_OK) {
+		return LoadResult::Loaded;
 	}
 	LOG(("Theme Error: could not read '%1' in the theme file.").arg(filename));
 	return LoadResult::Failed;
@@ -319,11 +324,20 @@ std::optional<QByteArray> ReadPaletteContent(
 	}
 	auto schemeContent = editedPalette.value_or(QByteArray());
 	if (schemeContent.isEmpty()) {
-		schemeContent = file.readFileContent("colors.tdesktop-theme", zlib::kCaseInsensitive, kThemeSchemeSizeLimit);
+		if (file.locateFile("colors.tdesktop-theme", zlib::kCaseInsensitive)
+			== UNZ_OK) {
+			schemeContent = file.readCurrentFileContent(kThemeSchemeSizeLimit);
+		} else if (file.error() == UNZ_END_OF_LIST_OF_FILE) {
+			file.clearError();
+		}
 	}
 	if (schemeContent.isEmpty()) {
-		file.clearError();
-		schemeContent = file.readFileContent("colors.tdesktop-palette", zlib::kCaseInsensitive, kThemeSchemeSizeLimit);
+		if (file.locateFile("colors.tdesktop-palette", zlib::kCaseInsensitive)
+			== UNZ_OK) {
+			schemeContent = file.readCurrentFileContent(kThemeSchemeSizeLimit);
+		} else if (file.error() == UNZ_END_OF_LIST_OF_FILE) {
+			file.clearError();
+		}
 	}
 	if (file.error() != UNZ_OK) {
 		LOG(("Theme Error: could not read 'colors.tdesktop-theme' or 'colors.tdesktop-palette' in the theme file."));

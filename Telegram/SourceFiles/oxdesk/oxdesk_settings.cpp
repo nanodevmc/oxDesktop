@@ -1,3 +1,4 @@
+#include "oxdesk/oxdesk_plugin_install_review.h"
 #include "oxdesk/oxdesk_settings.h"
 #include "oxdesk/oxdesk_settings_profile_preview.h"
 #include "base/weak_ptr.h"
@@ -127,40 +128,9 @@ namespace {
 
 using namespace Builder;
 
-bool &PreviewExpandedState() {
-	static auto result = false;
+rpl::event_stream<PreviewExpansion> &PreviewExpandedChanges() {
+	static auto result = rpl::event_stream<PreviewExpansion>();
 	return result;
-}
-
-rpl::event_stream<bool> &PreviewExpandedChanges() {
-	static auto result = rpl::event_stream<bool>();
-	return result;
-}
-
-bool &FullPageSettingsExpandedState() {
-	static auto result = false;
-	return result;
-}
-
-rpl::event_stream<bool> &FullPageSettingsExpandedChanges() {
-	static auto result = rpl::event_stream<bool>();
-	return result;
-}
-
-void SetFullPageSettingsExpanded(bool expanded) {
-	if (FullPageSettingsExpandedState() == expanded) {
-		return;
-	}
-	FullPageSettingsExpandedState() = expanded;
-	FullPageSettingsExpandedChanges().fire_copy(expanded);
-}
-
-void SetPreviewExpanded(bool expanded) {
-	if (PreviewExpandedState() == expanded) {
-		return;
-	}
-	PreviewExpandedState() = expanded;
-	PreviewExpandedChanges().fire_copy(expanded);
 }
 
 using Phrase = tr::phrase<>;
@@ -1009,22 +979,6 @@ void ShowBadgeInfoBox(
 					arrowSize);
 			}, header->lifetime());
 		}
-		arrowWidget->show();
-
-		const auto arrowWidget = Ui::CreateChild<Extera::Arrow3DWidget>(header);
-		arrowWidget->setModel(Extera::Arrow3DWidget::Model::OxDelta);
-		arrowWidget->setSupporterNumber(
-			personal ? ((selfNumber > 0) ? selfNumber : (isTeam ? 1 : 0)) : 0);
-		if (personal) {
-			const auto color = QColor(Config().stringValue(u"badge_preview_color"_q));
-			if (color.isValid()) {
-				arrowWidget->setAccentColor({ color, st::boxBg->c });
-			}
-			arrowWidget->setIdleAnimationEnabled(
-				!Config().hasKey(u"badge_preview_motion"_q)
-				|| Config().boolValue(u"badge_preview_motion"_q));
-		}
-		arrowWidget->setGeometry(6, (kHeaderHeight - 96) / 2, 96, 96);
 		arrowWidget->show();
 
 		header->paintRequest() | rpl::on_next([=] {
@@ -2511,71 +2465,7 @@ void ImportIconPack(not_null<Window::SessionController*> controller) {
 			if (result.paths.isEmpty()) {
 				return;
 			}
-			const auto path = result.paths.front();
-			crl::async([=] {
-				auto archive = QByteArray();
-				auto inspected = Extera::IconPacks::OperationResult();
-				auto file = QFile(path);
-				if (!file.open(QIODevice::ReadOnly)
-					|| file.size() > Extera::IconPacks::kMaxArchiveBytes) {
-					inspected.error = u"Unable to read icon pack."_q;
-				} else {
-					archive = file.read(Extera::IconPacks::kMaxArchiveBytes + 1);
-					if (file.error() != QFileDevice::NoError
-						|| archive.size() > Extera::IconPacks::kMaxArchiveBytes) {
-						inspected.error = u"Unable to read icon pack."_q;
-					} else {
-						inspected = Extera::IconPacks::Inspect(archive);
-					}
-				}
-				crl::on_main(controller, [=, inspected = std::move(inspected)]() mutable {
-					if (!inspected) {
-						controller->showToast(tr::lng_oxd_icon_packs_install_failed(
-							tr::now,
-							lt_error,
-							inspected.error));
-						return;
-					}
-					const auto pack = inspected.pack;
-					controller->show(Ui::MakeConfirmBox({
-						.text = tr::lng_oxd_icon_packs_install_confirm(
-							tr::now,
-							lt_name,
-							pack.name,
-							lt_author,
-							pack.author,
-							lt_version,
-							pack.version)
-							+ (pack.skipped
-								? u"\n\n"_q + tr::lng_oxd_icon_packs_partial(tr::now)
-								: QString()),
-						.confirmed = [=](const Fn<void()>& close) {
-							close();
-							crl::async([=] {
-								auto installed = Extera::IconPacks::Install(archive);
-								crl::on_main(controller, [=, installed = std::move(installed)]() mutable {
-									if (!installed) {
-										controller->showToast(tr::lng_oxd_icon_packs_install_failed(
-											tr::now,
-											lt_error,
-											installed.error));
-									} else {
-										const auto activationFailed = !Extera::IconPacks::SetPackActive(installed.pack.id, true);
-										ShowIconPacksBox(controller);
-										if (activationFailed) {
-											controller->showToast(tr::lng_oxd_icon_packs_install_failed(
-												tr::now,
-												lt_error,
-												u"Pack installed, but could not be activated."_q));
-										}
-									}
-								});
-							});
-						},
-						.confirmText = tr::lng_extera_plugins_install(),
-					}));
-				});
-			});
+			ReviewIconPack(controller, result.paths.front());
 		});
 }
 
@@ -4165,7 +4055,7 @@ void AddCategoryGrid(SectionBuilder &builder) {
 
 
 void BuildPluginsEngine(SectionBuilder &builder) {
-	builder.addSubsectionTitle(tr::lng_extera_plugins_settings());
+	builder.addSubsectionTitle(tr::lng_oxd_plugin_windows_section());
 	builder.card([&] {
 		AddSlider(builder, u"plugins_window_width_percent"_q,
 			tr::lng_oxd_plugin_window_width,
@@ -4182,7 +4072,7 @@ void BuildPluginsEngine(SectionBuilder &builder) {
 	const auto controller = builder.controller();
 
 	builder.addSkip();
-	builder.addSubsectionTitle(tr::lng_extera_plugins_settings());
+	builder.addSubsectionTitle(tr::lng_oxd_plugin_behavior_section());
 	builder.card([&] {
 		AddToggle(
 			builder,
@@ -4237,9 +4127,8 @@ void BuildPluginsEngine(SectionBuilder &builder) {
 	});
 
 
-	// Export used to sit between the toggles and the safe mode note, as an
-	// icon-less row that did not line up with the rest; it has its own card.
 	builder.addSkip();
+	builder.addSubsectionTitle(tr::lng_oxd_plugin_maintenance_section());
 	builder.card([&] {
 		builder.addButton({
 			.id = u"extera/plugins_export"_q,
@@ -4505,7 +4394,7 @@ void BuildAiChatWindow(SectionBuilder &builder) {
 	builder.addSkip();
 	builder.add([=](const WidgetContext &ctx) {
 		auto content = object_ptr<Ui::VerticalLayout>(ctx.container);
-		content->setMaximumWidth(style::ConvertScale(1040));
+		content->setMaximumWidth(style::ConvertScale(760));
 		Extera::FillAiChat(content.data(), controller);
 		return SectionBuilder::WidgetToAdd{
 			.widget = std::move(content),
@@ -5250,22 +5139,20 @@ public:
 			not_null<const BuildHelper*> helper,
 			not_null<Window::SessionController*> controller,
 			const QString &id) {
+		const auto profile = id.startsWith(u"extera/profile_show_"_q)
+			|| id == u"extera/profile_compact_pet"_q;
+		if (profile && _profile) {
+			return true;
+		}
+		_profile = profile;
 		_control->clear();
 		_control->show();
-		if (id.startsWith(u"extera/profile_show_"_q)) {
-			const auto entries = helper->index(&controller->session());
-			const auto entry = ranges::find(
-				entries,
-				id,
-				&SearchEntry::id);
-			if (entry == end(entries)) {
-				return false;
-			}
-			_title->setText(entry->title);
-			_description->setText(entry->description);
-			_description->setVisible(!entry->description.isEmpty());
-			_snapshot = MakeProfileSettingsPreview(&controller->session());
-			resizeToWidth(st::infoSettingsDesiredWidth);
+		_title->setVisible(!profile);
+		if (profile) {
+			_description->hide();
+			_snapshot = QPixmap();
+			AddProfileSettingsPreview(_control.data(), controller);
+			resizeToWidth(st::infoSettingsPreviewWidth);
 			update();
 			return true;
 		}
@@ -5285,7 +5172,7 @@ public:
 				result.title)
 			: result.description);
 		_description->setVisible(true);
-		_control->resizeToWidth(st::infoSettingsDesiredWidth);
+		_control->resizeToWidth(st::infoSettingsPreviewWidth - 24);
 		Ui::SendPendingMoveResizeEvents(_control);
 		_snapshot = result.widget->grab();
 		if (_snapshot.isNull() || _snapshot.width() < 2 || _snapshot.height() < 2) {
@@ -5293,7 +5180,7 @@ public:
 		}
 		_control->clear();
 		_control->hide();
-		resizeToWidth(st::infoSettingsDesiredWidth);
+		resizeToWidth(st::infoSettingsPreviewWidth);
 		update();
 		return true;
 	}
@@ -5302,14 +5189,25 @@ protected:
 	int resizeGetHeight(int width) override {
 		constexpr auto kInset = 12;
 		constexpr auto kGap = 8;
+		if (_profile) {
+			_control->resizeToWidth(width);
+			_control->move(0, 0);
+			return _control->height();
+		}
 		const auto inner = std::max(1, width - 2 * kInset);
 		_title->resizeToWidth(inner);
 		_title->moveToLeft(kInset, kInset);
 		const auto previewTop = _title->y() + _title->height() + kGap;
+		auto previewHeight = _snapshot.height();
+		if (!_control->isHidden()) {
+			_control->resizeToWidth(inner);
+			_control->moveToLeft(kInset, previewTop);
+			previewHeight = _control->height();
+		}
 		_description->resizeToWidth(inner);
 		_description->moveToLeft(
 			kInset,
-			previewTop + _snapshot.height() + kGap);
+			previewTop + previewHeight + kGap);
 		return _description->y() + _description->height() + kInset;
 	}
 
@@ -5326,6 +5224,7 @@ private:
 	object_ptr<Ui::FlatLabel> _title;
 	object_ptr<Ui::FlatLabel> _description;
 	object_ptr<Ui::VerticalLayout> _control;
+	bool _profile = false;
 	QPixmap _snapshot;
 
 };
@@ -5338,6 +5237,8 @@ public:
 		not_null<Window::SessionController*> controller);
 
 	[[nodiscard]] rpl::producer<QString> title() override;
+	[[nodiscard]] base::weak_qptr<Ui::RpWidget> createPinnedToRight(
+		not_null<QWidget*> parent) override;
 
 protected:
 	bool eventFilter(QObject *watched, QEvent *event) override;
@@ -5709,8 +5610,6 @@ ExteraSection<Index>::ExteraSection(
 	const auto content = Ui::CreateChild<Ui::VerticalLayout>(this);
 	_content = content;
 	this->build(content, Meta(Index).build);
-	_sidePreview = Ui::CreateChild<SettingsPreviewContent>(this);
-	_sidePreview->hide();
 	content->heightValue() | rpl::on_next([=](int) {
 		this->resizeToWidth(this->width());
 	}, this->lifetime());
@@ -5753,7 +5652,7 @@ ExteraSection<Index>::ExteraSection(
 		if (_sidePreview) {
 			_sidePreview->hide();
 		}
-		SetPreviewExpanded(false);
+		PreviewExpandedChanges().fire({ this, false });
 		this->resizeToWidth(this->width());
 		if (const auto row = _previewHover.data()) {
 			showSettingsPreview(row, QCursor::pos());
@@ -5773,9 +5672,36 @@ ExteraSection<Index>::ExteraSection(
 }
 
 template <int Index>
+base::weak_qptr<Ui::RpWidget> ExteraSection<Index>::createPinnedToRight(
+		not_null<QWidget*> parent) {
+	if (Index >= 26) {
+		return nullptr;
+	}
+	_sidePreview = Ui::CreateChild<SettingsPreviewContent>(parent);
+	_sidePreview->resizeToWidth(st::infoSettingsPreviewWidth);
+	_sidePreview->hide();
+	const auto preview = _sidePreview;
+	this->lifetime().add([=] {
+		if (preview) {
+			delete preview;
+		}
+	});
+	return base::make_weak(_sidePreview.data());
+}
+
+template <int Index>
 void ExteraSection<Index>::showEvent(QShowEvent *event) {
-	if constexpr (Index == 26 || Index == 27 || Index == 28) {
-		SetFullPageSettingsExpanded(true);
+	if constexpr (Index == 6) {
+		_previewShowTimer.stop();
+		_previewHideTimer.stop();
+		if (_settingsPreview) {
+			_settingsPreview->toggleFast(false);
+		}
+		if (_sidePreview) {
+			_sidePreview->hide();
+		}
+		_previewHover.clear();
+		PreviewExpandedChanges().fire({ this, false });
 	}
 	Section<ExteraSection<Index>>::showEvent(event);
 }
@@ -5793,10 +5719,7 @@ void ExteraSection<Index>::hideEvent(QHideEvent *event) {
 		_sidePreview->hide();
 		this->resizeToWidth(this->width());
 	}
-	SetPreviewExpanded(false);
-	if constexpr (Index == 26 || Index == 27 || Index == 28) {
-		SetFullPageSettingsExpanded(false);
-	}
+	PreviewExpandedChanges().fire({ this, false });
 	Section<ExteraSection<Index>>::hideEvent(event);
 }
 
@@ -5817,6 +5740,12 @@ bool ExteraSection<Index>::eventFilter(QObject *watched, QEvent *event) {
 		row = row->parentWidget();
 	}
 	if (!row || row == this) {
+		return Section<ExteraSection<Index>>::eventFilter(watched, event);
+	}
+	// The plugin engine page is a collection of operational controls, not
+	// settings with a visual preview. A right-side snapshot only duplicates the
+	// selected row and squeezes the actual controls into a narrow column.
+	if constexpr (Index == 6) {
 		return Section<ExteraSection<Index>>::eventFilter(watched, event);
 	}
 	const auto mode = Config().intValue(u"settings_preview_mode"_q);
@@ -5861,7 +5790,7 @@ void ExteraSection<Index>::refreshSettingsPreview() {
 				row->objectName())) {
 		_settingsPreview->toggleAnimated(false);
 		_sidePreview->hide();
-		SetPreviewExpanded(false);
+		PreviewExpandedChanges().fire({ this, false });
 	} else if (content == _sidePreview.data()) {
 		this->resizeToWidth(this->width());
 	}
@@ -5892,7 +5821,7 @@ bool ExteraSection<Index>::showSettingsPreview(
 		if (mode == 2 && _sidePreview && !_sidePreview->isHidden()) {
 			_sidePreview->hide();
 			this->resizeToWidth(this->width());
-			SetPreviewExpanded(false);
+			PreviewExpandedChanges().fire({ this, false });
 		}
 		return false;
 	}
@@ -5909,7 +5838,7 @@ bool ExteraSection<Index>::showSettingsPreview(
 			animation->setEndValue(1.0);
 			animation->start(QAbstractAnimation::DeleteWhenStopped);
 		}
-		SetPreviewExpanded(true);
+		PreviewExpandedChanges().fire({ this, true });
 		return true;
 	}
 	const auto anchor = (mode == 1)
@@ -5934,17 +5863,11 @@ bool ExteraSection<Index>::showSettingsPreview(
 
 template <int Index>
 int ExteraSection<Index>::resizeGetHeight(int width) {
-	const auto left = (Index == 26 || Index == 27 || Index == 28)
+	const auto left = (Index == 26 || Index == 28)
 		? width
 		: std::min(width, st::infoSettingsDesiredWidth);
 	_content->resizeToWidth(left);
-	if (_sidePreview && width > left) {
-		_sidePreview->resizeToWidth(width - left);
-		_sidePreview->move(left, 0);
-	}
-	return std::max(_content->height(),
-		(_sidePreview && !_sidePreview->isHidden())
-			? _sidePreview->height() : 0);
+	return _content->height();
 }
 
 template <int Index>
@@ -5954,20 +5877,107 @@ rpl::producer<QString> ExteraSection<Index>::title() {
 
 } // namespace
 
-bool ExteraSettingsPreviewExpanded() {
-	return PreviewExpandedState();
+void ReviewIconPack(
+		not_null<Window::SessionController*> controller,
+		const QString &path) {
+	crl::async([=] {
+		auto archive = QByteArray();
+		auto inspected = Extera::IconPacks::OperationResult();
+		auto file = QFile(path);
+		if (!file.open(QIODevice::ReadOnly)
+			|| file.size() > Extera::IconPacks::kMaxArchiveBytes) {
+			inspected.error = u"Unable to read icon pack."_q;
+		} else {
+			archive = file.read(Extera::IconPacks::kMaxArchiveBytes + 1);
+			if (file.error() != QFileDevice::NoError
+				|| archive.size() > Extera::IconPacks::kMaxArchiveBytes) {
+				inspected.error = u"Unable to read icon pack."_q;
+			} else {
+				inspected = Extera::IconPacks::Inspect(archive);
+			}
+		}
+		crl::on_main(controller, [=, inspected = std::move(inspected)]() mutable {
+			if (!inspected) {
+				controller->showToast(tr::lng_oxd_icon_packs_install_failed(
+					tr::now,
+					lt_error,
+					inspected.error));
+				return;
+			}
+			const auto pack = inspected.pack;
+			const auto installedPacks = Extera::IconPacks::Installed();
+			const auto updating = ranges::any_of(installedPacks, [&](const auto &existing) {
+				return existing.id == pack.id;
+			});
+			controller->show(Ui::MakeConfirmBox({
+				.text = (updating
+					? tr::lng_extera_plugins_update(tr::now) + u" · "_q + pack.name
+						+ u"\n"_q + pack.author + u" · "_q + pack.version
+					: tr::lng_oxd_icon_packs_install_confirm(
+					tr::now,
+					lt_name,
+					pack.name,
+					lt_author,
+					pack.author,
+					lt_version,
+					pack.version))
+					+ (pack.skipped
+						? u"\n\n"_q + tr::lng_oxd_icon_packs_partial(tr::now)
+						: QString()),
+				.confirmed = [=](const Fn<void()>& close) {
+					close();
+					crl::async([=] {
+						auto installed = Extera::IconPacks::Install(archive);
+						crl::on_main(controller, [=, installed = std::move(installed)]() mutable {
+							if (!installed) {
+								controller->showToast(tr::lng_oxd_icon_packs_install_failed(
+									tr::now,
+									lt_error,
+									installed.error));
+							} else {
+								const auto activationFailed = !Extera::IconPacks::SetPackActive(installed.pack.id, true);
+								ShowIconPacksBox(controller);
+								if (activationFailed) {
+									controller->showToast(tr::lng_oxd_icon_packs_install_failed(
+										tr::now,
+										lt_error,
+										u"Pack installed, but could not be activated."_q));
+								}
+							}
+						});
+					});
+				},
+				.confirmText = updating
+					? tr::lng_extera_plugins_update()
+					: tr::lng_extera_plugins_install(),
+			}));
+		});
+	});
 }
 
-rpl::producer<bool> ExteraSettingsPreviewExpandedChanges() {
+bool PreviewExpansion::apply(QWidget *root, QPointer<QWidget> &current) const {
+	if (!root || !root->isAncestorOf(owner)) {
+		return false;
+	}
+	if (expanded) {
+		if (current == owner || !owner->isVisible()) {
+			return false;
+		}
+		current = owner;
+	} else if (current == owner) {
+		current.clear();
+	} else {
+		return false;
+	}
+	return true;
+}
+
+rpl::producer<PreviewExpansion> ExteraSettingsPreviewExpandedChanges() {
 	return PreviewExpandedChanges().events();
 }
 
-bool ExteraFullPageSettingsExpanded() {
-	return FullPageSettingsExpandedState();
-}
-
-rpl::producer<bool> ExteraFullPageSettingsExpandedChanges() {
-	return FullPageSettingsExpandedChanges().events();
+bool IsFullPageSettings(Type type) {
+	return type == ExteraPluginCatalogId() || type == ExteraPluginRepositoryId();
 }
 
 void ShowExteraSupportBox(not_null<Window::SessionController*> controller) {

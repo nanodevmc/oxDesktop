@@ -10089,6 +10089,9 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 "lng_oxd_ghost_hide_typing" = "Hide the typing status";
 "lng_oxd_ghost_hide_typing_about" = "Don't send the typing or voice-recording indicator to the other side.";
 "lng_oxd_main_menu_width" = "Main menu width";
+"lng_oxd_plugin_windows_section" = "Plugin windows";
+"lng_oxd_plugin_behavior_section" = "Runtime and security";
+"lng_oxd_plugin_maintenance_section" = "Plugin tools";
 "lng_oxd_plugin_window_width" = "Plugin window width";
 "lng_oxd_plugin_window_height" = "Plugin window maximum height";
 "lng_oxd_delete_local_copy" = "Remove the locally saved copy of this message?";

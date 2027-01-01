@@ -61,6 +61,10 @@ bool SendAsPeers::shouldChoose(SendAsKey key) {
 }
 
 void SendAsPeers::refresh(SendAsKey key, bool force) {
+	if (const auto channel = key.peer->asChannel(); channel
+		&& (channel->isForbidden() || !channel->accessHash() || channel->isCommunity())) {
+		return;
+	}
 	if (Extera::BotAccount::Is(_session)) {
 		return;
 	}

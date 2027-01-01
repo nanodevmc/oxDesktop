@@ -741,6 +741,10 @@ void Stories::savedStateChanged(not_null<Story*> story) {
 }
 
 void Stories::loadMore(StorySourcesList list) {
+	if (_owner->session().isBot()) {
+		_sourcesLoaded[static_cast<int>(list)] = true;
+		return;
+	}
 	const auto index = static_cast<int>(list);
 	if (_loadMoreRequestId[index] || _sourcesLoaded[index]) {
 		return;
@@ -2367,6 +2371,10 @@ std::optional<Stories::PeerSourceState> Stories::peerSourceState(
 }
 
 void Stories::requestReadTills() {
+	if (_owner->session().isBot()) {
+		_readTillReceived = true;
+		return;
+	}
 	if (_readTillReceived || _readTillsRequestId) {
 		return;
 	}

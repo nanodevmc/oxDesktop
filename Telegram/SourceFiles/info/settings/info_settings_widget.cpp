@@ -64,7 +64,8 @@ Widget::Widget(
 			};
 		}))
 , _pinnedToTop(_inner->createPinnedToTop(this))
-, _pinnedToBottom(_inner->createPinnedToBottom(this)) {
+, _pinnedToBottom(_inner->createPinnedToBottom(this))
+, _pinnedToRight(_inner->createPinnedToRight(this)) {
 	_inner->sectionShowOther(
 	) | rpl::on_next([=](Type type) {
 		controller->showSettings(type);
@@ -165,6 +166,26 @@ Widget::Widget(
 }
 
 Widget::~Widget() = default;
+
+void Widget::resizeEvent(QResizeEvent *e) {
+	ContentWidget::resizeEvent(e);
+	const auto pinned = _pinnedToRight.get();
+	if (!pinned) {
+		return;
+	}
+	const auto visible = !pinned->isHidden();
+	const auto rightWidth = visible ? pinned->width() : 0;
+	auto scrollGeometry = scroll()->geometry();
+	scrollGeometry.setWidth(std::max(0, width() - rightWidth));
+	scroll()->setGeometry(scrollGeometry);
+	if (visible) {
+		pinned->setGeometry(
+			width() - rightWidth,
+			0,
+			rightWidth,
+			height());
+	}
+}
 
 not_null<UserData*> Widget::self() const {
 	return _self;
