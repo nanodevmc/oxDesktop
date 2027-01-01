@@ -5535,7 +5535,7 @@ ExteraSection<Index>::ExteraSection(
 	_sidePreview = Ui::CreateChild<SettingsPreviewContent>(this);
 	_sidePreview->hide();
 	content->heightValue() | rpl::on_next([=](int) {
-		resizeToWidth(width());
+		this->resizeToWidth(width());
 	}, this->lifetime());
 	auto previewContent = object_ptr<SettingsPreviewContent>(this);
 	_settingsPreviewContent = previewContent.data();
@@ -5578,7 +5578,7 @@ ExteraSection<Index>::ExteraSection(
 		if (_sidePreview) {
 			_sidePreview->hide();
 		}
-		resizeToWidth(width());
+		this->resizeToWidth(width());
 		if (const auto row = _previewHover.data()) {
 			showSettingsPreview(row, QCursor::pos());
 		}
@@ -5665,7 +5665,7 @@ void ExteraSection<Index>::refreshSettingsPreview() {
 		_settingsPreview->toggleAnimated(false);
 		_sidePreview->hide();
 	} else if (content == _sidePreview.data()) {
-		resizeToWidth(width());
+		this->resizeToWidth(width());
 	}
 }
 
@@ -5694,10 +5694,10 @@ bool ExteraSection<Index>::showSettingsPreview(
 		return false;
 	}
 	if (mode == 2) {
-		resizeToWidth(width());
+		this->resizeToWidth(width());
 		if (_sidePreview->isHidden()) {
 			_sidePreview->show();
-			resizeToWidth(width());
+			this->resizeToWidth(width());
 			auto effect = new QGraphicsOpacityEffect(_sidePreview);
 			_sidePreview->setGraphicsEffect(effect);
 			auto animation = new QPropertyAnimation(effect, "opacity", effect);
