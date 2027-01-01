@@ -41,6 +41,7 @@
 #include "history/history.h"
 #include "history/history_item.h"
 #include "lang/lang_keys.h"
+#include "lang/lang_instance.h"
 #include "settings/settings_common.h"
 #include "ui/boxes/confirm_box.h"
 #include "ui/boxes/single_choice_box.h"
@@ -50,6 +51,7 @@
 #include "ui/widgets/checkbox.h"
 #include "ui/widgets/continuous_sliders.h"
 #include "ui/widgets/fields/input_field.h"
+#include "ui/widgets/pill_tabs.h"
 #include "ui/text/text_utilities.h"
 #include "ui/widgets/labels.h"
 #include "ui/controls/userpic_button.h"
@@ -258,8 +260,67 @@ void ShowPluginCatalog(
 struct CatalogPost final {
 	MsgId messageId = 0;
 	QString name;
+	QString displayName;
 	QString description;
+	bool iconPack = false;
 };
+
+struct CatalogDescription final {
+	QString title;
+	QString details;
+};
+
+[[nodiscard]] CatalogDescription ParseCatalogDescription(
+		const QString &caption) {
+	const auto russian = Lang::GetInstance().id().startsWith(
+		u"ru"_q,
+		Qt::CaseInsensitive);
+	const auto preferred = russian ? u"[RU]"_q : u"[EN]"_q;
+	const auto fallback = russian ? u"[EN]"_q : u"[RU]"_q;
+	auto start = caption.indexOf(preferred, 0, Qt::CaseInsensitive);
+	auto marker = preferred;
+	if (start < 0) {
+		start = caption.indexOf(fallback, 0, Qt::CaseInsensitive);
+		marker = fallback;
+	}
+	if (start >= 0) {
+		start += marker.size();
+		if (start < caption.size() && caption[start] == u':') {
+			++start;
+		}
+	} else {
+		start = 0;
+	}
+	auto end = caption.indexOf(
+		russian ? u"[EN]"_q : u"[RU]"_q,
+		start,
+		Qt::CaseInsensitive);
+	if (end < 0) {
+		end = caption.size();
+	}
+	const auto block = caption.mid(start, end - start);
+	auto result = CatalogDescription();
+	auto details = QStringList();
+	for (const auto &raw : block.split('\n')) {
+		const auto line = raw.trimmed();
+		const auto colon = line.indexOf(':');
+		if (colon <= 0) {
+			if (!line.isEmpty()) {
+				details.push_back(line);
+			}
+			continue;
+		}
+		const auto label = line.left(colon).trimmed().toCaseFolded();
+		const auto value = line.mid(colon + 1).trimmed();
+		if (label == u"title" || label == u"название") {
+			result.title = value;
+		} else {
+			details.push_back(line);
+		}
+	}
+	result.details = details.join('\n');
+	return result;
+}
 
 PeerId SelectedRepositoryPeer;
 
@@ -2862,7 +2923,7 @@ void FillPluginRepository(
 	container->add(
 		object_ptr<Ui::FlatLabel>(
 			container,
-		rpl::single(peer->name()),
+			rpl::single(peer->name()),
 			st::exteraAbout),
 		st::exteraAboutPadding);
 	const auto search = container->add(
@@ -2873,6 +2934,13 @@ void FillPluginRepository(
 			rpl::single(QString()),
 			QString()));
 	search->setAccessibleName(tr::lng_oxd_plugin_catalog_search(tr::now));
+	const auto tabs = container->add(object_ptr<Ui::PillTabs>(
+		container,
+		std::vector<QString>{
+			tr::lng_oxd_plugin_catalog_all(tr::now),
+			tr::lng_oxd_plugin_catalog_plugins(tr::now),
+			tr::lng_oxd_icon_packs(tr::now),
+		}));
 	const auto status = container->add(
 		object_ptr<Ui::FlatLabel>(
 			container,
@@ -2888,6 +2956,7 @@ void FillPluginRepository(
 		object_ptr<Ui::VerticalLayout>(container));
 	const auto items = std::make_shared<std::vector<CatalogPost>>();
 	const auto seenFiles = std::make_shared<base::flat_set<QString>>();
+	const auto category = std::make_shared<int>(tabs->activeIndex());
 	const auto weakContainer = QPointer<Ui::VerticalLayout>(container.get());
 	const auto weakController = base::make_weak(controller);
 	const auto render = [=](QString query) {
@@ -2898,16 +2967,24 @@ void FillPluginRepository(
 		query = query.trimmed();
 		auto shown = 0;
 		for (const auto &item : *items) {
+			if ((*category == 1 && item.iconPack)
+				|| (*category == 2 && !item.iconPack)) {
+				continue;
+			}
 			if (!query.isEmpty()
+				&& !item.displayName.contains(query, Qt::CaseInsensitive)
 				&& !item.name.contains(query, Qt::CaseInsensitive)
 				&& !item.description.contains(query, Qt::CaseInsensitive)) {
 				continue;
 			}
 			++shown;
+			const auto displayName = item.displayName.isEmpty()
+				? QFileInfo(item.name).completeBaseName()
+				: item.displayName;
 			const auto row = list->add(
 				object_ptr<Ui::SettingsButton>(
 					list,
-					rpl::single(item.name),
+					rpl::single(displayName),
 					st::settingsButtonNoIcon));
 			row->setClickedCallback([=] {
 				if (const auto owner = weakController.get()) {
@@ -2917,6 +2994,14 @@ void FillPluginRepository(
 						item.messageId);
 				}
 			});
+			list->add(
+				object_ptr<Ui::FlatLabel>(
+					list,
+					item.iconPack
+						? tr::lng_oxd_icon_packs()
+						: tr::lng_oxd_plugin_catalog_plugins(),
+					st::exteraSubtitle),
+				st::exteraPluginMetaPadding);
 			if (!item.description.isEmpty()) {
 				list->add(
 					object_ptr<Ui::FlatLabel>(
@@ -2927,14 +3012,25 @@ void FillPluginRepository(
 			}
 			Ui::AddSkip(list, st::exteraPluginCardSkip);
 		}
-		status->setText(tr::lng_oxd_plugin_catalog_count(
-			tr::now,
-			lt_count,
-			shown));
+		if (*category == 1) {
+			status->setText(tr::lng_oxd_plugin_catalog_count(
+				tr::now,
+				lt_count,
+				shown));
+		} else {
+			const auto label = (*category == 2)
+				? tr::lng_oxd_icon_packs(tr::now)
+				: tr::lng_oxd_plugin_catalog_all(tr::now);
+			status->setText(label + u": "_q + QString::number(shown));
+		}
 	};
 	search->changes() | rpl::on_next([=] {
 		render(search->getLastText());
 	}, search->lifetime());
+	tabs->activeIndexChanges() | rpl::on_next([=](int index) {
+		*category = index;
+		render(search->getLastText());
+	}, tabs->lifetime());
 	const auto loadPage = std::make_shared<std::function<void(MsgId)>>();
 	const auto weakLoadPage = std::weak_ptr(loadPage);
 	*loadPage = [=](MsgId offsetId) {
@@ -2973,25 +3069,31 @@ void FillPluginRepository(
 							const auto filename = file->filename();
 							const auto lowerName = filename.toLower();
 							const auto suffix = QFileInfo(filename).suffix().toLower();
-							if (!QStringList{
-								u"plugin"_q,
-								u"elyx"_q,
-								u"eaf"_q,
-								u"py"_q,
-								u"icon"_q,
-								u"icons"_q,
-							}.contains(suffix)
-								&& !lowerName.endsWith(u".elyx.zip"_q)
-								&& !lowerName.endsWith(u".eaf.zip"_q)) {
+							const auto iconPack = (suffix == u"icon"_q)
+								|| (suffix == u"icons"_q)
+								|| lowerName.endsWith(u".icon.zip"_q)
+								|| lowerName.endsWith(u".icons.zip"_q);
+							const auto plugin = (suffix == u"plugin"_q)
+								|| (suffix == u"elyx"_q)
+								|| (suffix == u"eaf"_q)
+								|| (suffix == u"py"_q)
+								|| lowerName.endsWith(u".elyx.zip"_q)
+								|| lowerName.endsWith(u".eaf.zip"_q)
+								|| lowerName.endsWith(u".plugin.zip"_q);
+							if (!iconPack && !plugin) {
 								return;
 							}
 							if (!seenFiles->emplace(filename.toCaseFolded()).second) {
 								return;
 							}
+							const auto parsed = ParseCatalogDescription(
+								qs(messageFields.vmessage()));
 							items->push_back({
 								.messageId = messageFields.vid().v,
 								.name = filename,
-								.description = qs(messageFields.vmessage()).trimmed(),
+								.displayName = parsed.title,
+								.description = parsed.details,
+								.iconPack = iconPack,
 							});
 						}, [](const auto &) {
 						});
@@ -3028,6 +3130,7 @@ void FillPluginRepository(
 	refresh->setClickedCallback([=] {
 		items->clear();
 		seenFiles->clear();
+		list->clear();
 		status->setText(tr::lng_oxd_plugin_catalog_loading(tr::now));
 		(*loadPage)(0);
 	});

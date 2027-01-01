@@ -974,6 +974,8 @@
 "lng_oxd_plugins_sort_name" = "За назвою (А–Я)";
 "lng_oxd_plugins_sort_enabled" = "Спочатку ввімкнені";
 "lng_oxd_plugin_catalog" = "Каталог плагінів";
+"lng_oxd_plugin_catalog_all" = "Усі елементи";
+"lng_oxd_plugin_catalog_plugins" = "Плагіни";
 "lng_oxd_plugin_catalog_about" = "Переглядайте перевірені каталоги плагінів Telegram. Файли з цих каналів проходять звичайну перевірку встановлення oxDesktop.";
 "lng_oxd_plugin_catalog_loading" = "Завантаження перевірених каталогів…";
 "lng_oxd_plugin_catalog_search" = "Пошук плагінів";

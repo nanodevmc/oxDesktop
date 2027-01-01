@@ -823,6 +823,8 @@
 "lng_oxd_plugins_sort_name" = "По имени (А–Я)";
 "lng_oxd_plugins_sort_enabled" = "Сначала включённые";
 "lng_oxd_plugin_catalog" = "Каталог плагинов";
+"lng_oxd_plugin_catalog_all" = "Все элементы";
+"lng_oxd_plugin_catalog_plugins" = "Плагины";
 "lng_oxd_plugin_catalog_about" = "Просматривайте проверенные источники плагинов в Telegram. Файлы из каналов каталога открываются в штатном окне проверки и установки oxDesktop.";
 "lng_oxd_plugin_catalog_loading" = "Загружаем проверенные источники…";
 "lng_oxd_plugin_catalog_search" = "Поиск плагинов";

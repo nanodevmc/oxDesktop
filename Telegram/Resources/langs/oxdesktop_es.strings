@@ -822,6 +822,8 @@ Un plugin malicioso puede tomar el control de tu cuenta.";
 "lng_oxd_plugins_sort_name" = "Nombre (A–Z)";
 "lng_oxd_plugins_sort_enabled" = "Activados primero";
 "lng_oxd_plugin_catalog" = "Catálogo de complementos";
+"lng_oxd_plugin_catalog_all" = "Todos los elementos";
+"lng_oxd_plugin_catalog_plugins" = "Complementos";
 "lng_oxd_plugin_catalog_about" = "Explora repositorios verificados de complementos de Telegram. Los archivos de estos canales pasan por la revisión habitual de instalación de oxDesktop.";
 "lng_oxd_plugin_catalog_loading" = "Cargando repositorios verificados…";
 "lng_oxd_plugin_catalog_search" = "Buscar complementos";
