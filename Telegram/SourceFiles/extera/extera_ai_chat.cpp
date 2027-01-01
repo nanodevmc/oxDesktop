@@ -508,6 +508,7 @@ void TestAiConnectionValues(
 		+ u":generateContent"_q));
 	request.setHeader(QNetworkRequest::ContentTypeHeader, u"application/json"_q);
 	request.setRawHeader("x-goog-api-key", key.toUtf8());
+	request.setTransferTimeout(120000);
 	Extera::WsProxy::PrepareFrontedRequest(request);
 	const auto body = QJsonDocument(QJsonObject{
 		{ u"contents"_q, QJsonArray{
