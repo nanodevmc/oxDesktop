@@ -30,8 +30,11 @@ _HOST_NAMESPACES = ("net", "pid", "mnt", "user")
 _MAX_PLUGIN_SOURCE = 16 * 1024 * 1024
 _MAX_WORKER_REQUESTS = 4096
 _MAX_WORKER_RUNTIME = 180.0
-_WORKER_STARTUP_TIMEOUT = 15.0
-_MAX_WORKER_STARTUP = 15.0
+# Windows starts a worker inside a fresh AppContainer and stages a private
+# runtime copy first. On slower disks the child may need longer than 15 s just
+# to reach the protocol handshake, especially when several plugins start at once.
+_WORKER_STARTUP_TIMEOUT = 60.0
+_MAX_WORKER_STARTUP = 60.0
 # A compat worker hosts an ordinary plugin for as long as it is enabled, so
 # it has no lifetime or total-request cap. Requests are rate-limited instead.
 _COMPAT_MAX_REQUESTS_PER_SECOND = 100

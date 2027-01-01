@@ -992,10 +992,19 @@ ParsedTheme ParseTheme(
 	if (file.error() != UNZ_OK) {
 		return result();
 	}
-	raw.palette = file.readFileContent("colors.tdesktop-theme", zlib::kCaseInsensitive, kThemeSchemeSizeLimit);
-	if (file.error() == UNZ_END_OF_LIST_OF_FILE) {
+	if (file.locateFile("colors.tdesktop-theme", zlib::kCaseInsensitive)
+		== UNZ_OK) {
+		raw.palette = file.readCurrentFileContent(kThemeSchemeSizeLimit);
+	} else if (file.error() == UNZ_END_OF_LIST_OF_FILE) {
 		file.clearError();
-		raw.palette = file.readFileContent("colors.tdesktop-palette", zlib::kCaseInsensitive, kThemeSchemeSizeLimit);
+	}
+	if (raw.palette.isEmpty()) {
+		if (file.locateFile("colors.tdesktop-palette", zlib::kCaseInsensitive)
+			== UNZ_OK) {
+			raw.palette = file.readCurrentFileContent(kThemeSchemeSizeLimit);
+		} else if (file.error() == UNZ_END_OF_LIST_OF_FILE) {
+			file.clearError();
+		}
 	}
 	if (file.error() != UNZ_OK) {
 		LOG(("Theme Error: could not read 'colors.tdesktop-theme' or 'colors.tdesktop-palette' in the theme file."));
@@ -1005,11 +1014,16 @@ ParsedTheme ParseTheme(
 	}
 
 	const auto fromFile = [&](const char *filename) {
-		raw.background = file.readFileContent(filename, zlib::kCaseInsensitive, kThemeBackgroundSizeLimit);
-		if (file.error() == UNZ_OK) {
-			return true;
-		} else if (file.error() == UNZ_END_OF_LIST_OF_FILE) {
+		if (file.locateFile(filename, zlib::kCaseInsensitive)
+			== UNZ_END_OF_LIST_OF_FILE) {
 			file.clearError();
+			return true;
+		} else if (file.error() != UNZ_OK) {
+			LOG(("Theme Error: could not locate '%1' in the theme file.").arg(filename));
+			return false;
+		}
+		raw.background = file.readCurrentFileContent(kThemeBackgroundSizeLimit);
+		if (file.error() == UNZ_OK) {
 			return true;
 		}
 		LOG(("Theme Error: could not read '%1' in the theme file.").arg(filename));
