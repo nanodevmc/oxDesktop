@@ -5602,7 +5602,7 @@ ExteraSection<Index>::ExteraSection(
 
 template <int Index>
 void ExteraSection<Index>::showInitialSettingsPreview() {
-	for (const auto row : this->findChildren<QWidget*>()) {
+	for (const auto row : this->template findChildren<QWidget*>()) {
 		if (row->objectName().startsWith(u"extera/"_q)
 			&& showSettingsPreview(row, row->mapToGlobal(QPoint()))) {
 			_previewHover = row;
