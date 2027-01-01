@@ -48,7 +48,7 @@
 "lng_extera_corners_square" = "Квадрат";
 "lng_extera_corners_circle" = "Кола";
 "lng_extera_single_corner" = "Адзіны радыус вуглоў";
-"lng_extera_single_corner_about" = "Калі ўключана, аватары форумаў маюць той жа радыус скруглення, што і аватары чатаў.";
+"lng_extera_single_corner_about" = "Аватары форумаў будуць мець такую ж форму, як у чатаў.";
 "lng_extera_chat_list" = "Спіс чатаў";
 "lng_extera_hide_status" = "Схаваць статус";
 "lng_extera_hide_stories" = "Схаваць гісторыі";
@@ -781,7 +781,7 @@
 "lng_oxd_ocr_translation_header" = "Пераклад";
 "lng_oxd_ocr_translating" = "Выконваецца пераклад...";
 "lng_oxd_ocr_translation_error" = "Памылка перакладу";
-"lng_oxd_ocr_placeholder" = "Тут можна выправіць распазнаны тэкст.";
+"lng_oxd_ocr_placeholder" = "Распазнаны тэкст...";
 "lng_oxd_ocr_no_image_error" = "Выява адсутнічае.";
 "lng_oxd_ocr_invalid_image_error" = "Не ўдалося падрыхтаваць выяву.";
 "lng_oxd_ocr_bad_translator_reply" = "Няправільны адказ перакладчыка";
@@ -801,9 +801,9 @@
 "lng_oxd_plugins_sort_name" = "Па назве (А–Я)";
 "lng_oxd_plugins_sort_enabled" = "Спачатку ўключаныя";
 "lng_oxd_plugin_catalog" = "Каталог убудоў";
-"lng_oxd_plugin_catalog_about" = "Убудовы і наборы значкоў з правераных каналаў Telegram. Выберыце крыніцу, а потым праглядайце ўбудовы або наборы значкоў. Перад усталяваннем oxDesktop праверыць файл.";
+"lng_oxd_plugin_catalog_about" = "Праглядайце правераныя каталогі ўбудоў Telegram. Файлы з гэтых каналаў праходзяць звычайную праверку ўсталявання oxDesktop.";
 "lng_oxd_plugin_catalog_loading" = "Спампоўванне правераных каталогаў…";
-"lng_oxd_plugin_catalog_loading_done" = "Выберыце правераную крыніцу, каб праглядзець яе ўбудовы і наборы значкоў.";
+"lng_oxd_plugin_catalog_loading_done" = "Выберыце праверанага выдаўца, каб праглядзець яго допісы з убудовамі.";
 "lng_oxd_plugin_catalog_verified" = "Праверана";
 "lng_oxd_plugin_catalog_failed" = "Не ўдалося спампаваць каталог. Праверце злучэнне і паспрабуйце яшчэ раз.";
 "lng_oxd_plugin_catalog_count#one" = "{count} убудова";
@@ -943,10 +943,6 @@
 
 "lng_oxd_main_menu_width" = "Шырыня галоўнага меню";
 "lng_oxd_delete_local_copy" = "Выдаліць лакальна захаваную копію гэтага паведамлення?";
-
-"lng_oxd_plugin_windows_section" = "Вокны плагінаў";
-"lng_oxd_plugin_behavior_section" = "Запуск і бяспека";
-"lng_oxd_plugin_maintenance_section" = "Інструменты плагінаў";
 "lng_oxd_plugin_window_width" = "Шырыня акна плагіна";
 
 "lng_oxd_plugin_window_height" = "Вышыня акна плагіна";
@@ -998,25 +994,5 @@
 "lng_oxd_settings_preview_mode" = "Папярэдні прагляд налад";
 "lng_oxd_settings_preview_hover_right" = "Пры навядзенні справа";
 "lng_oxd_settings_preview_hover_cursor" = "Пры навядзенні каля курсора";
-"lng_oxd_settings_preview_click_right" = "У раскрытым меню справа";
-"lng_oxd_settings_preview_mode_about" = "Выберыце папярэдні прагляд пры навядзенні або замацоўвайце падрабязны прагляд справа пасля націску на наладу.";
-"lng_oxd_settings_preview_generic_about" = "Ніжэй паказана бягучае значэнне налады «{title}».";
-"lng_oxd_profile_preview_music" = "Захаваная музыка";
-"lng_oxd_profile_preview_balance" = "Баланс кашалька";
-"lng_oxd_message_animations_about" = "Анімаваць з’яўленне новых паведамленняў у чаце, у тым ліку вылет тэксту або стыкера з поля ўводу.";
-"lng_oxd_chat_preview_hover" = "Папярэдні прагляд чатаў пры навядзенні";
-"lng_oxd_chat_preview_hover_about" = "Адкрываць папярэдні прагляд чата пасля навядзення на 2 секунды.";
-"lng_oxd_main_menu_width_about" = "Змяняе шырыню левай калонкі са спісам чатаў і папак. Павялічце яе, калі доўгія назвы абразаюцца.";
-"lng_extera_avatar_corners_about" = "Задае форму аватараў: злева квадрат, справа круг. Ужываецца ў чатах і спісах.";
-"lng_oxd_profile_compact_pet_about" = "Памяншае картку гадаванца ўнізе профілю і вызваляе месца для астатніх звестак.";
-"lng_oxd_profile_show_channel_about" = "Дадае ў звесткі профілю спасылку на ваш асабісты канал, калі ён зададзены.";
-"lng_oxd_profile_show_phone_about" = "Паказвае прывязаны нумар, калі гэта дазваляюць налады прыватнасці Telegram.";
-"lng_oxd_profile_show_username_about" = "Паказвае @імя карыстальніка ў звестках профілю. Радок хаваецца, калі імя не зададзена.";
-"lng_oxd_profile_show_birthday_about" = "Дадае дату нараджэння ў звесткі профілю, калі яна зададзена ў акаўнце.";
-"lng_oxd_profile_show_music_about" = "Дадае ў шапку профілю кнопку для пераходу да вашай захаванай музыкі.";
-"lng_oxd_profile_show_balance_about" = "Паказвае баланс кашалька ў шапцы профілю, калі даныя даступныя.";
-"lng_oxd_ocr_source_image" = "Зыходная выява";
-"lng_oxd_ocr_result_header" = "Распазнаны тэкст";
-"lng_oxd_plugin_catalog_all" = "Усе элементы";
-"lng_oxd_plugin_catalog_plugins" = "Убудовы";
-"lng_oxd_plugin_catalog_search" = "Пошук убудоў і набораў значкоў";
+"lng_oxd_settings_preview_click_right" = "Пры націску справа";
+"lng_oxd_settings_preview_generic_about" = "Тут паказаны сапраўдны элемент налады.";
