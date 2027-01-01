@@ -838,8 +838,14 @@ def _init_frame(plugin_id, capabilities, mode):
     return protocol.encode_frame(init)
 
 
-def _plugin_snapshot(plugin_path, plugin_root, archive_layout, dependency_dir=None):
+def _plugin_snapshot(plugin_path, plugin_root, archive_layout, dependency_dir=None,
+                     expected_hash=None):
     snapshot = _read_plugin_snapshot(plugin_path, plugin_root, archive=archive_layout is not None)
+    if expected_hash is not None:
+        import hashlib
+        if hashlib.sha256(snapshot).hexdigest() != expected_hash:
+            raise IsolationUnavailable(
+                "plugin source changed after security analysis")
     if archive_layout is None and dependency_dir is None:
         return snapshot
     import isolated_plugin_bundle as bundle
@@ -854,10 +860,13 @@ def _plugin_snapshot(plugin_path, plugin_root, archive_layout, dependency_dir=No
         raise IsolationUnavailable("invalid isolated plugin bundle") from error
 
 
-def _start_windows_worker(plugin_path, plugin_root, plugin_id, capabilities, cancel_event, mode, archive_layout, dependency_dir=None):
+def _start_windows_worker(plugin_path, plugin_root, plugin_id, capabilities,
+                          cancel_event, mode, archive_layout, dependency_dir=None,
+                          expected_hash=None):
     import isolation_windows_launcher
 
-    snapshot = _plugin_snapshot(plugin_path, plugin_root, archive_layout, dependency_dir)
+    snapshot = _plugin_snapshot(
+        plugin_path, plugin_root, archive_layout, dependency_dir, expected_hash)
     process = isolation_windows_launcher.launch(os.sys.executable, snapshot)
     try:
         worker = WorkerProcess(
@@ -920,7 +929,8 @@ def _start_windows_worker(plugin_path, plugin_root, plugin_id, capabilities, can
 
 
 def start_worker(plugin_path, plugin_root, plugin_id, capabilities=(), cancel_event=None,
-                 mode="v1", archive_layout=None, dependency_dir=None):
+                 mode="v1", archive_layout=None, dependency_dir=None,
+                 expected_hash=None):
     """Start one Python entry point inside an OS-restricted worker.
 
     The returned process speaks bounded JSON-lines over its private IPC pipes.
@@ -943,7 +953,8 @@ def start_worker(plugin_path, plugin_root, plugin_id, capabilities=(), cancel_ev
         raise IsolationUnavailable("unsupported or duplicate capability grant")
     if os.name == "nt":
         return _start_windows_worker(
-            plugin_path, plugin_root, plugin_id, capabilities, cancel_event, mode, archive_layout, dependency_dir)
+            plugin_path, plugin_root, plugin_id, capabilities, cancel_event,
+            mode, archive_layout, dependency_dir, expected_hash)
     if os.geteuid() == 0:
         raise IsolationUnavailable("isolated plugin workers must not run as root")
 
@@ -986,7 +997,8 @@ def start_worker(plugin_path, plugin_root, plugin_id, capabilities=(), cancel_ev
         host_ns_ids.append("%s:%d:%d" % (namespace, info.st_dev, info.st_ino))
     host_ns_ids = ",".join(host_ns_ids)
 
-    snapshot = _plugin_snapshot(plugin_path, plugin_root, archive_layout, dependency_dir)
+    snapshot = _plugin_snapshot(
+        plugin_path, plugin_root, archive_layout, dependency_dir, expected_hash)
     process = None
     stage_dir = None
     plugin_fd = None
