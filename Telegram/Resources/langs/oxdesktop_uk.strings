@@ -48,7 +48,7 @@
 "lng_extera_corners_square" = "Квадрат";
 "lng_extera_corners_circle" = "Коло";
 "lng_extera_single_corner" = "Єдиний радіус кутів";
-"lng_extera_single_corner_about" = "Якщо ввімкнено, аватари форумів мають такий самий радіус заокруглення, як аватари чатів.";
+"lng_extera_single_corner_about" = "Аватари форумів матимуть таку саму форму, як у чатів.";
 "lng_extera_chat_list" = "Список чатів";
 "lng_extera_hide_status" = "Приховати статус";
 "lng_extera_hide_stories" = "Приховати історії";
@@ -781,7 +781,7 @@
 "lng_oxd_ocr_translation_header" = "Переклад";
 "lng_oxd_ocr_translating" = "Виконується переклад...";
 "lng_oxd_ocr_translation_error" = "Помилка перекладу";
-"lng_oxd_ocr_placeholder" = "Тут можна виправити розпізнаний текст.";
+"lng_oxd_ocr_placeholder" = "Розпізнаний текст...";
 "lng_oxd_ocr_no_image_error" = "Зображення відсутнє.";
 "lng_oxd_ocr_invalid_image_error" = "Не вдалося підготувати зображення.";
 "lng_oxd_ocr_bad_translator_reply" = "Некоректна відповідь перекладача";
@@ -801,9 +801,9 @@
 "lng_oxd_plugins_sort_name" = "За назвою (А–Я)";
 "lng_oxd_plugins_sort_enabled" = "Спочатку ввімкнені";
 "lng_oxd_plugin_catalog" = "Каталог плагінів";
-"lng_oxd_plugin_catalog_about" = "Плагіни та набори значків із перевірених каналів Telegram. Виберіть джерело, а потім перегляньте плагіни або набори значків. Перед установленням oxDesktop перевірить файл.";
+"lng_oxd_plugin_catalog_about" = "Переглядайте перевірені каталоги плагінів Telegram. Файли з цих каналів проходять звичайну перевірку встановлення oxDesktop.";
 "lng_oxd_plugin_catalog_loading" = "Завантаження перевірених каталогів…";
-"lng_oxd_plugin_catalog_loading_done" = "Виберіть перевірене джерело, щоб переглянути його плагіни та набори значків.";
+"lng_oxd_plugin_catalog_loading_done" = "Виберіть перевіреного видавця, щоб переглянути його дописи з плагінами.";
 "lng_oxd_plugin_catalog_verified" = "Перевірено";
 "lng_oxd_plugin_catalog_failed" = "Не вдалося завантажити каталог. Перевірте з’єднання та спробуйте ще раз.";
 "lng_oxd_plugin_catalog_count#one" = "{count} плагін";
@@ -943,10 +943,6 @@
 
 "lng_oxd_main_menu_width" = "Ширина головного меню";
 "lng_oxd_delete_local_copy" = "Видалити локально збережену копію цього повідомлення?";
-
-"lng_oxd_plugin_windows_section" = "Вікна плагінів";
-"lng_oxd_plugin_behavior_section" = "Запуск і безпека";
-"lng_oxd_plugin_maintenance_section" = "Інструменти плагінів";
 "lng_oxd_plugin_window_width" = "Ширина вікна плагіна";
 
 "lng_oxd_plugin_window_height" = "Висота вікна плагіна";
@@ -998,25 +994,5 @@
 "lng_oxd_settings_preview_mode" = "Попередній перегляд налаштувань";
 "lng_oxd_settings_preview_hover_right" = "Під час наведення справа";
 "lng_oxd_settings_preview_hover_cursor" = "Під час наведення біля курсора";
-"lng_oxd_settings_preview_click_right" = "У розгорнутому меню праворуч";
-"lng_oxd_settings_preview_mode_about" = "Виберіть попередній перегляд під час наведення або закріплюйте докладний перегляд праворуч після натискання на налаштування.";
-"lng_oxd_settings_preview_generic_about" = "Нижче показано поточне значення налаштування «{title}».";
-"lng_oxd_profile_preview_music" = "Збережена музика";
-"lng_oxd_profile_preview_balance" = "Баланс гаманця";
-"lng_oxd_message_animations_about" = "Анімувати появу нових повідомлень у чаті, зокрема виліт тексту або стікера з поля введення.";
-"lng_oxd_chat_preview_hover" = "Попередній перегляд чатів при наведенні";
-"lng_oxd_chat_preview_hover_about" = "Відкривати попередній перегляд чату після наведення на 2 секунди.";
-"lng_oxd_main_menu_width_about" = "Змінює ширину лівої колонки зі списком чатів і папок. Збільште її, якщо довгі назви обрізаються.";
-"lng_extera_avatar_corners_about" = "Задає форму аватарів: ліворуч квадрат, праворуч коло. Застосовується до чатів і списків.";
-"lng_oxd_profile_compact_pet_about" = "Зменшує картку улюбленця внизу профілю та звільняє місце для інших відомостей.";
-"lng_oxd_profile_show_channel_about" = "Додає до відомостей профілю посилання на ваш особистий канал, якщо його вказано.";
-"lng_oxd_profile_show_phone_about" = "Показує прив’язаний номер, якщо це дозволяють налаштування приватності Telegram.";
-"lng_oxd_profile_show_username_about" = "Показує @ім’я користувача у відомостях профілю. Рядок приховано, якщо ім’я не задано.";
-"lng_oxd_profile_show_birthday_about" = "Додає дату народження до відомостей профілю, якщо її вказано в обліковому записі.";
-"lng_oxd_profile_show_music_about" = "Додає в шапку профілю кнопку переходу до вашої збереженої музики.";
-"lng_oxd_profile_show_balance_about" = "Показує баланс гаманця в шапці профілю, якщо дані доступні.";
-"lng_oxd_ocr_source_image" = "Вихідне зображення";
-"lng_oxd_ocr_result_header" = "Розпізнаний текст";
-"lng_oxd_plugin_catalog_all" = "Усі елементи";
-"lng_oxd_plugin_catalog_plugins" = "Плагіни";
-"lng_oxd_plugin_catalog_search" = "Пошук плагінів і наборів значків";
+"lng_oxd_settings_preview_click_right" = "Після натискання справа";
+"lng_oxd_settings_preview_generic_about" = "Тут показано діючий елемент налаштування.";
