@@ -1,5 +1,6 @@
 #pragma once
 
+#include "rpl/producer.h"
 #include "settings/settings_type.h"
 
 namespace Window {
@@ -23,6 +24,11 @@ namespace Settings {
 [[nodiscard]] Type ExteraNetworkId();
 [[nodiscard]] Type ExteraUpdatesId();
 [[nodiscard]] Type ExteraSupportId();
+
+[[nodiscard]] bool ExteraSettingsPreviewExpanded();
+[[nodiscard]] rpl::producer<bool> ExteraSettingsPreviewExpandedChanges();
+[[nodiscard]] bool ExteraPluginCatalogExpanded();
+[[nodiscard]] rpl::producer<bool> ExteraPluginCatalogExpandedChanges();
 
 void ShowExteraSupportBox(not_null<Window::SessionController*> controller);
 void ShowExteraMyBadgeBox(not_null<Window::SessionController*> controller);

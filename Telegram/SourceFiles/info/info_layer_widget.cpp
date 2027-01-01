@@ -8,7 +8,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "info/info_layer_widget.h"
 
 #include "core/application.h"
-#include "oxdesk/oxdesk_config.h"
+#include "oxdesk/oxdesk_settings.h"
 #include "info/info_content_widget.h"
 #include "info/info_controller.h"
 #include "info/info_memento.h"
@@ -86,8 +86,12 @@ void LayerWidget::floatPlayerDoubleClickEvent(
 
 void LayerWidget::setupHeightConsumers() {
 	Expects(_contentWrap != nullptr);
-	Extera::Config::Instance().intChanges(u"settings_preview_mode"_q
-	) | rpl::skip(1) | rpl::on_next([=](int) {
+	Settings::ExteraSettingsPreviewExpandedChanges(
+	) | rpl::on_next([=](bool) {
+		parentResized();
+	}, lifetime());
+	Settings::ExteraPluginCatalogExpandedChanges(
+	) | rpl::on_next([=](bool) {
 		parentResized();
 	}, lifetime());
 
@@ -208,9 +212,10 @@ void LayerWidget::parentResized() {
 		const auto settings = _contentWrap->controller()->section().type()
 			== Section::Type::Settings;
 		const auto desired = settings
-			? (st::infoSettingsDesiredWidth
-				+ (Extera::Config::Instance().intValue(
-					u"settings_preview_mode"_q) == 2
+			? (Settings::ExteraPluginCatalogExpanded()
+				? st::infoSettingsCatalogWidth
+				: st::infoSettingsDesiredWidth
+				+ (Settings::ExteraSettingsPreviewExpanded()
 					? st::infoSettingsPreviewWidth : 0))
 			: st::infoDesiredWidth;
 		const auto targetWidth = std::min(

@@ -410,6 +410,7 @@ infoMinimalWidth: 324px;
 infoDesiredWidth: 392px;
 infoSettingsDesiredWidth: 400px;
 infoSettingsPreviewWidth: 360px;
+infoSettingsCatalogWidth: 1440px;
 infoMinimalLayerMargin: 48px;
 
 InfoProfileCover {

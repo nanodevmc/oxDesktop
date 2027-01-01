@@ -102,6 +102,7 @@
 #include "styles/style_edit_peer_members.h"
 #include "styles/style_boxes.h"
 #include "styles/style_chat.h"
+#include "rpl/event_stream.h"
 
 #include <array>
 #include <utility>
@@ -119,6 +120,42 @@ namespace Settings {
 namespace {
 
 using namespace Builder;
+
+bool &PreviewExpandedState() {
+	static auto result = false;
+	return result;
+}
+
+rpl::event_stream<bool> &PreviewExpandedChanges() {
+	static auto result = rpl::event_stream<bool>();
+	return result;
+}
+
+bool &PluginCatalogExpandedState() {
+	static auto result = false;
+	return result;
+}
+
+rpl::event_stream<bool> &PluginCatalogExpandedChanges() {
+	static auto result = rpl::event_stream<bool>();
+	return result;
+}
+
+void SetPluginCatalogExpanded(bool expanded) {
+	if (PluginCatalogExpandedState() == expanded) {
+		return;
+	}
+	PluginCatalogExpandedState() = expanded;
+	PluginCatalogExpandedChanges().fire_copy(expanded);
+}
+
+void SetPreviewExpanded(bool expanded) {
+	if (PreviewExpandedState() == expanded) {
+		return;
+	}
+	PreviewExpandedState() = expanded;
+	PreviewExpandedChanges().fire_copy(expanded);
+}
 
 using Phrase = tr::phrase<>;
 
@@ -5672,6 +5709,9 @@ ExteraSection<Index>::ExteraSection(
 	QWidget *parent,
 	not_null<Window::SessionController*> controller)
 : Section<ExteraSection<Index>>(parent, controller) {
+	if constexpr (Index == 26) {
+		SetPluginCatalogExpanded(true);
+	}
 	const auto content = Ui::CreateChild<Ui::VerticalLayout>(this);
 	_content = content;
 	this->build(content, Meta(Index).build);
@@ -5719,6 +5759,7 @@ ExteraSection<Index>::ExteraSection(
 		if (_sidePreview) {
 			_sidePreview->hide();
 		}
+		SetPreviewExpanded(false);
 		this->resizeToWidth(this->width());
 		if (const auto row = _previewHover.data()) {
 			showSettingsPreview(row, QCursor::pos());
@@ -5749,6 +5790,10 @@ void ExteraSection<Index>::hideEvent(QHideEvent *event) {
 	if (_sidePreview && !_sidePreview->isHidden()) {
 		_sidePreview->hide();
 		this->resizeToWidth(this->width());
+	}
+	SetPreviewExpanded(false);
+	if constexpr (Index == 26) {
+		SetPluginCatalogExpanded(false);
 	}
 	Section<ExteraSection<Index>>::hideEvent(event);
 }
@@ -5814,6 +5859,7 @@ void ExteraSection<Index>::refreshSettingsPreview() {
 				row->objectName())) {
 		_settingsPreview->toggleAnimated(false);
 		_sidePreview->hide();
+		SetPreviewExpanded(false);
 	} else if (content == _sidePreview.data()) {
 		this->resizeToWidth(this->width());
 	}
@@ -5844,6 +5890,7 @@ bool ExteraSection<Index>::showSettingsPreview(
 		if (mode == 2 && _sidePreview && !_sidePreview->isHidden()) {
 			_sidePreview->hide();
 			this->resizeToWidth(this->width());
+			SetPreviewExpanded(false);
 		}
 		return false;
 	}
@@ -5860,6 +5907,7 @@ bool ExteraSection<Index>::showSettingsPreview(
 			animation->setEndValue(1.0);
 			animation->start(QAbstractAnimation::DeleteWhenStopped);
 		}
+		SetPreviewExpanded(true);
 		return true;
 	}
 	const auto anchor = (mode == 1)
@@ -5884,7 +5932,9 @@ bool ExteraSection<Index>::showSettingsPreview(
 
 template <int Index>
 int ExteraSection<Index>::resizeGetHeight(int width) {
-	const auto left = std::min(width, st::infoSettingsDesiredWidth);
+	const auto left = (Index == 26)
+		? width
+		: std::min(width, st::infoSettingsDesiredWidth);
 	_content->resizeToWidth(left);
 	if (_sidePreview && width > left) {
 		_sidePreview->resizeToWidth(width - left);
@@ -5901,6 +5951,22 @@ rpl::producer<QString> ExteraSection<Index>::title() {
 }
 
 } // namespace
+
+bool ExteraSettingsPreviewExpanded() {
+	return PreviewExpandedState();
+}
+
+rpl::producer<bool> ExteraSettingsPreviewExpandedChanges() {
+	return PreviewExpandedChanges().events();
+}
+
+bool ExteraPluginCatalogExpanded() {
+	return PluginCatalogExpandedState();
+}
+
+rpl::producer<bool> ExteraPluginCatalogExpandedChanges() {
+	return PluginCatalogExpandedChanges().events();
+}
 
 void ShowExteraSupportBox(not_null<Window::SessionController*> controller) {
 	ShowBadgeInfoBox(controller);
