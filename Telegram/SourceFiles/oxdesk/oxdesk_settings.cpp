@@ -137,22 +137,22 @@ rpl::event_stream<bool> &PreviewExpandedChanges() {
 	return result;
 }
 
-bool &PluginCatalogExpandedState() {
+bool &FullPageSettingsExpandedState() {
 	static auto result = false;
 	return result;
 }
 
-rpl::event_stream<bool> &PluginCatalogExpandedChanges() {
+rpl::event_stream<bool> &FullPageSettingsExpandedChanges() {
 	static auto result = rpl::event_stream<bool>();
 	return result;
 }
 
-void SetPluginCatalogExpanded(bool expanded) {
-	if (PluginCatalogExpandedState() == expanded) {
+void SetFullPageSettingsExpanded(bool expanded) {
+	if (FullPageSettingsExpandedState() == expanded) {
 		return;
 	}
-	PluginCatalogExpandedState() = expanded;
-	PluginCatalogExpandedChanges().fire_copy(expanded);
+	FullPageSettingsExpandedState() = expanded;
+	FullPageSettingsExpandedChanges().fire_copy(expanded);
 }
 
 void SetPreviewExpanded(bool expanded) {
@@ -4505,8 +4505,12 @@ void BuildAiChatWindow(SectionBuilder &builder) {
 	builder.addSkip();
 	builder.add([=](const WidgetContext &ctx) {
 		auto content = object_ptr<Ui::VerticalLayout>(ctx.container);
+		content->setMaximumWidth(style::ConvertScale(1040));
 		Extera::FillAiChat(content.data(), controller);
-		return SectionBuilder::WidgetToAdd{ .widget = std::move(content) };
+		return SectionBuilder::WidgetToAdd{
+			.widget = std::move(content),
+			.align = style::al_center,
+		};
 	});
 }
 
@@ -5770,8 +5774,8 @@ ExteraSection<Index>::ExteraSection(
 
 template <int Index>
 void ExteraSection<Index>::showEvent(QShowEvent *event) {
-	if constexpr (Index == 26 || Index == 28) {
-		SetPluginCatalogExpanded(true);
+	if constexpr (Index == 26 || Index == 27 || Index == 28) {
+		SetFullPageSettingsExpanded(true);
 	}
 	Section<ExteraSection<Index>>::showEvent(event);
 }
@@ -5790,8 +5794,8 @@ void ExteraSection<Index>::hideEvent(QHideEvent *event) {
 		this->resizeToWidth(this->width());
 	}
 	SetPreviewExpanded(false);
-	if constexpr (Index == 26 || Index == 28) {
-		SetPluginCatalogExpanded(false);
+	if constexpr (Index == 26 || Index == 27 || Index == 28) {
+		SetFullPageSettingsExpanded(false);
 	}
 	Section<ExteraSection<Index>>::hideEvent(event);
 }
@@ -5930,7 +5934,7 @@ bool ExteraSection<Index>::showSettingsPreview(
 
 template <int Index>
 int ExteraSection<Index>::resizeGetHeight(int width) {
-	const auto left = (Index == 26 || Index == 28)
+	const auto left = (Index == 26 || Index == 27 || Index == 28)
 		? width
 		: std::min(width, st::infoSettingsDesiredWidth);
 	_content->resizeToWidth(left);
@@ -5958,12 +5962,12 @@ rpl::producer<bool> ExteraSettingsPreviewExpandedChanges() {
 	return PreviewExpandedChanges().events();
 }
 
-bool ExteraPluginCatalogExpanded() {
-	return PluginCatalogExpandedState();
+bool ExteraFullPageSettingsExpanded() {
+	return FullPageSettingsExpandedState();
 }
 
-rpl::producer<bool> ExteraPluginCatalogExpandedChanges() {
-	return PluginCatalogExpandedChanges().events();
+rpl::producer<bool> ExteraFullPageSettingsExpandedChanges() {
+	return FullPageSettingsExpandedChanges().events();
 }
 
 void ShowExteraSupportBox(not_null<Window::SessionController*> controller) {

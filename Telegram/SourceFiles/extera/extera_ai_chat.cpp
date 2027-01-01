@@ -400,7 +400,7 @@ void FillMessages(not_null<QTextBrowser*> view, const State &chat) {
 	const auto text = st::windowFg->c.name(QColor::HexRgb);
 	const auto muted = st::windowSubTextFg->c.name(QColor::HexRgb);
 	const auto accent = st::windowActiveTextFg->c.name(QColor::HexRgb);
-	auto html = u"<html><body style=\"margin:0; padding:8px; background:%1; color:%2; font-family:sans-serif; font-size:10pt;\">"_q
+	auto html = u"<html><body style=\"margin:0; padding:12px; background:%1; color:%2; font-family:sans-serif; font-size:11pt;\">"_q
 		.arg(background, text);
 	const auto append = [&](const QString &author, const QString &message, bool user) {
 		auto escaped = message.toHtmlEscaped();
@@ -737,7 +737,7 @@ void FillAiChat(
 	key->setClickedCallback([=] { ShowKeyBox(controller); });
 	Ui::AddSkip(container);
 	const auto transcriptRow = container->add(
-		object_ptr<Ui::FixedHeightWidget>(container, 340),
+		object_ptr<Ui::FixedHeightWidget>(container, 420),
 		st::exteraPluginCardMargin);
 	const auto transcript = new QTextBrowser(transcriptRow);
 	transcriptRow->sizeValue() | rpl::on_next([=](QSize size) {
@@ -746,8 +746,8 @@ void FillAiChat(
 	transcript->setReadOnly(true);
 	transcript->setOpenLinks(false);
 	transcript->setOpenExternalLinks(false);
-	transcript->setMinimumHeight(300);
-	transcript->setMaximumHeight(380);
+	transcript->setMinimumHeight(380);
+	transcript->setMaximumHeight(520);
 	transcript->show();
 	transcript->setStyleSheet(u"QTextBrowser { background-color: %1; border: 1px solid %2; border-radius: 12px; padding: 6px; }"_q
 		.arg(

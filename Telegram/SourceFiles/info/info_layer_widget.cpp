@@ -90,7 +90,7 @@ void LayerWidget::setupHeightConsumers() {
 	) | rpl::on_next([=](bool) {
 		parentResized();
 	}, lifetime());
-	::Settings::ExteraPluginCatalogExpandedChanges(
+	::Settings::ExteraFullPageSettingsExpandedChanges(
 	) | rpl::on_next([=](bool) {
 		parentResized();
 	}, lifetime());
@@ -212,7 +212,7 @@ void LayerWidget::parentResized() {
 		const auto settings = _contentWrap->controller()->section().type()
 			== Section::Type::Settings;
 		const auto desired = settings
-			? (::Settings::ExteraPluginCatalogExpanded()
+			? (::Settings::ExteraFullPageSettingsExpanded()
 				? st::infoSettingsCatalogWidth
 				: st::infoSettingsDesiredWidth
 				+ (::Settings::ExteraSettingsPreviewExpanded()
@@ -340,9 +340,9 @@ QRect LayerWidget::countGeometry(int newWidth) {
 	const auto bottomRadius = st::boxRadius;
 	// Top rounding is included in _contentWrapHeight.
 	auto desiredHeight = _contentWrapHeight + bottomRadius;
-	if (::Settings::ExteraPluginCatalogExpanded()) {
-		// The marketplace is a full-page surface; keep it viewport-sized even
-		// when the selected source has only a few entries.
+	if (::Settings::ExteraFullPageSettingsExpanded()) {
+		// Full-page settings surfaces should fill the viewport even when their
+		// current content is short.
 		desiredHeight = maxVisibleHeight;
 	}
 	accumulate_min(desiredHeight, maxVisibleHeight - newBottom);
