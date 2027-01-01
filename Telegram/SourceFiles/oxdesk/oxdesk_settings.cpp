@@ -99,6 +99,7 @@
 
 #include <QtGui/QMouseEvent>
 #include <QtGui/QHideEvent>
+#include <QtGui/QShowEvent>
 #include "styles/style_edit_peer_members.h"
 #include "styles/style_boxes.h"
 #include "styles/style_chat.h"
@@ -5363,6 +5364,7 @@ public:
 protected:
 	bool eventFilter(QObject *watched, QEvent *event) override;
 	void hideEvent(QHideEvent *event) override;
+	void showEvent(QShowEvent *event) override;
 
 private:
 	bool showSettingsPreview(QWidget *row, QPoint globalPosition);
@@ -5408,6 +5410,7 @@ using ExteraPrivacyProfile = ExteraSection<24>;
 using ExteraPrivacyArchive = ExteraSection<25>;
 using ExteraPluginCatalog = ExteraSection<26>;
 using ExteraAiChatWindow = ExteraSection<27>;
+using ExteraPluginRepository = ExteraSection<28>;
 
 Type MessageSectionId(int index) {
 	switch (index) {
@@ -5578,6 +5581,20 @@ Type PrivacySectionId(int index) {
 			return SectionBuilder::WidgetToAdd{ .widget = std::move(list) };
 		});
 	});
+	static const auto kPluginRepositoryMeta = BuildHelper({
+		.id = ExteraPluginRepository::Id(),
+		.parentId = ExteraPlugins::Id(),
+		.title = &tr::lng_oxd_plugin_catalog,
+		.icon = &st::exteraIconPlugins,
+	}, [](SectionBuilder &builder) {
+		const auto controller = builder.controller();
+		builder.addSkip();
+		builder.add([=](const WidgetContext &ctx) {
+			auto list = object_ptr<Ui::VerticalLayout>(ctx.container);
+			Extera::Plugins::FillPluginRepository(list.data(), controller);
+			return SectionBuilder::WidgetToAdd{ .widget = std::move(list) };
+		});
+	});
 	static const auto kAiChatWindowMeta = BuildHelper({
 		.id = ExteraAiChatWindow::Id(),
 		.parentId = ExteraAiChat::Id(),
@@ -5666,6 +5683,7 @@ Type PrivacySectionId(int index) {
 	case 25: return kPrivacyArchiveMeta;
 	case 26: return kPluginCatalogMeta;
 	case 27: return kAiChatWindowMeta;
+	case 28: return kPluginRepositoryMeta;
 	default: Unexpected("Index in Extera Meta.");
 	}
 }
@@ -5700,6 +5718,7 @@ Type PrivacySectionId(int index) {
 	case 25: return tr::lng_extera_archive();
 	case 26: return tr::lng_oxd_plugin_catalog();
 	case 27: return tr::lng_extera_ai_open();
+	case 28: return tr::lng_oxd_plugin_catalog();
 	default: Unexpected("Index in Extera Title.");
 	}
 }
@@ -5709,9 +5728,6 @@ ExteraSection<Index>::ExteraSection(
 	QWidget *parent,
 	not_null<Window::SessionController*> controller)
 : Section<ExteraSection<Index>>(parent, controller) {
-	if constexpr (Index == 26) {
-		SetPluginCatalogExpanded(true);
-	}
 	const auto content = Ui::CreateChild<Ui::VerticalLayout>(this);
 	_content = content;
 	this->build(content, Meta(Index).build);
@@ -5779,6 +5795,14 @@ ExteraSection<Index>::ExteraSection(
 }
 
 template <int Index>
+void ExteraSection<Index>::showEvent(QShowEvent *event) {
+	if constexpr (Index == 26 || Index == 28) {
+		SetPluginCatalogExpanded(true);
+	}
+	Section<ExteraSection<Index>>::showEvent(event);
+}
+
+template <int Index>
 void ExteraSection<Index>::hideEvent(QHideEvent *event) {
 	_previewShowTimer.stop();
 	_previewHideTimer.stop();
@@ -5792,7 +5816,7 @@ void ExteraSection<Index>::hideEvent(QHideEvent *event) {
 		this->resizeToWidth(this->width());
 	}
 	SetPreviewExpanded(false);
-	if constexpr (Index == 26) {
+	if constexpr (Index == 26 || Index == 28) {
 		SetPluginCatalogExpanded(false);
 	}
 	Section<ExteraSection<Index>>::hideEvent(event);
@@ -5932,7 +5956,7 @@ bool ExteraSection<Index>::showSettingsPreview(
 
 template <int Index>
 int ExteraSection<Index>::resizeGetHeight(int width) {
-	const auto left = (Index == 26)
+	const auto left = (Index == 26 || Index == 28)
 		? width
 		: std::min(width, st::infoSettingsDesiredWidth);
 	_content->resizeToWidth(left);
@@ -6006,6 +6030,10 @@ Type ExteraPluginsEngineId() {
 
 Type ExteraPluginCatalogId() {
 	return ExteraPluginCatalog::Id();
+}
+
+Type ExteraPluginRepositoryId() {
+	return ExteraPluginRepository::Id();
 }
 
 Type ExteraAiChatWindowId() {

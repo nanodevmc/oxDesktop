@@ -261,178 +261,13 @@ struct CatalogPost final {
 	QString description;
 };
 
+PeerId SelectedRepositoryPeer;
+
 void ShowPluginRepository(
 		not_null<Window::SessionController*> controller,
 		not_null<PeerData*> peer) {
-	controller->show(Box([=](not_null<Ui::GenericBox*> box) {
-		box->setTitle(rpl::single(peer->name()));
-		box->setWidth(st::boxWideWidth * 3 / 2);
-		const auto content = box->verticalLayout();
-		const auto search = content->add(
-			object_ptr<Ui::InputField>(
-				content,
-				st::defaultInputField,
-				Ui::InputField::Mode::SingleLine,
-				rpl::single(QString()),
-				QString()));
-		const auto status = content->add(
-			object_ptr<Ui::FlatLabel>(
-				content,
-				tr::lng_oxd_plugin_catalog_loading(),
-				st::exteraAbout),
-			st::exteraAboutPadding);
-		const auto list = content->add(
-			object_ptr<Ui::VerticalLayout>(content));
-		const auto items = std::make_shared<std::vector<CatalogPost>>();
-		const auto seenFiles = std::make_shared<base::flat_set<QString>>();
-		const auto weakBox = base::make_weak(box);
-		const auto weakController = base::make_weak(controller);
-		const auto render = [=](QString query) {
-			const auto strongBox = weakBox.get();
-			const auto strongController = weakController.get();
-			if (!strongBox || !strongController) {
-				return;
-			}
-			list->clear();
-			query = query.trimmed();
-			for (const auto &item : *items) {
-				if (!query.isEmpty()
-					&& !item.name.contains(query, Qt::CaseInsensitive)
-					&& !item.description.contains(query, Qt::CaseInsensitive)) {
-					continue;
-				}
-				const auto row = list->add(
-					object_ptr<Ui::SettingsButton>(
-						list,
-						rpl::single(item.name),
-						st::settingsButtonNoIcon));
-				row->setClickedCallback([=] {
-					if (const auto owner = weakController.get()) {
-						owner->showPeerHistory(
-							peer,
-							Window::SectionShow::Way::Forward,
-							item.messageId);
-					}
-					if (const auto layer = weakBox.get()) {
-						layer->closeBox();
-					}
-				});
-				if (!item.description.isEmpty()) {
-					list->add(
-						object_ptr<Ui::FlatLabel>(
-							list,
-							rpl::single(item.description),
-							st::exteraSubtitle),
-						st::exteraPluginMetaPadding);
-				}
-				Ui::AddSkip(list, st::exteraPluginCardSkip);
-			}
-			status->setText(tr::lng_oxd_plugin_catalog_count(
-				tr::now,
-				lt_count,
-				int(items->size())));
-		};
-		search->changes() | rpl::on_next([=] {
-			render(search->getLastText());
-		}, box->lifetime());
-		box->addButton(tr::lng_close(), [=] { box->closeBox(); });
-		const auto loadPage = std::make_shared<std::function<void(MsgId)>>();
-		const auto weakLoadPage = std::weak_ptr(loadPage);
-		*loadPage = [=](MsgId offsetId) {
-			if (!weakBox.get() || !weakController.get()) {
-				return;
-			}
-			const auto keepAlive = weakLoadPage.lock();
-			if (!keepAlive) {
-				return;
-			}
-			const auto received = [=](const MTPmessages_Messages &result) {
-				const auto strongBox = weakBox.get();
-				const auto strongController = weakController.get();
-				if (!strongBox || !strongController) {
-					return;
-				}
-				auto &owner = strongController->session().data();
-				auto oldestMessageId = MsgId(0);
-				auto pageSize = 0;
-				result.match([](const MTPDmessages_messagesNotModified &) {
-				}, [&](const auto &data) {
-					owner.processUsers(data.vusers());
-					owner.processChats(data.vchats());
-					pageSize = int(data.vmessages().v.size());
-					for (const auto &message : data.vmessages().v) {
-						message.match([&](const MTPDmessage &messageFields) {
-							oldestMessageId = messageFields.vid().v;
-							const auto media = messageFields.vmedia();
-							if (!media) {
-								return;
-							}
-							media->match([&](const MTPDmessageMediaDocument &mediaFields) {
-								const auto document = mediaFields.vdocument();
-								if (!document) {
-									return;
-								}
-								const auto data = owner.processDocument(*document);
-								const auto filename = data->filename();
-								const auto lowerName = filename.toLower();
-								const auto suffix = QFileInfo(filename)
-									.suffix().toLower();
-								if (!QStringList{
-									u"plugin"_q,
-									u"elyx"_q,
-									u"eaf"_q,
-									u"py"_q,
-									u"icon"_q,
-									u"icons"_q,
-								}.contains(suffix)
-									&& !lowerName.endsWith(u".elyx.zip"_q)
-									&& !lowerName.endsWith(u".eaf.zip"_q)) {
-									return;
-								}
-								const auto key = filename.toCaseFolded();
-								if (!seenFiles->emplace(key).second) {
-									return;
-								}
-								const auto caption = qs(messageFields.vmessage()).trimmed();
-								items->push_back({
-									.messageId = messageFields.vid().v,
-									.name = filename,
-									.description = caption,
-								});
-							}, [](const auto &) {
-							});
-						}, [](const auto &) {
-						});
-					}
-				});
-				render(search->getLastText());
-				if (pageSize == 100
-					&& oldestMessageId > 0
-					&& (!offsetId || oldestMessageId < offsetId)) {
-					(*keepAlive)(oldestMessageId);
-				}
-			};
-			if (Extera::BotAccount::Is(&controller->session())) {
-				Extera::BotAccount::RequestCachedHistory(peer, offsetId, 0, received);
-				return;
-			}
-			controller->session().api().request(MTPmessages_GetHistory(
-				peer->asChannel()->input(),
-				MTP_int(offsetId),
-				MTP_int(0),
-				MTP_int(0),
-				MTP_int(100),
-				MTP_int(0),
-				MTP_int(0),
-				MTP_long(0)
-			)).done(received).fail([=](const MTP::Error &) {
-				if (const auto strongBox = weakBox.get()) {
-					status->setText(tr::lng_oxd_plugin_catalog_failed(tr::now));
-				}
-			}).send();
-		};
-		(*loadPage)(0);
-	}));
+	SelectedRepositoryPeer = peer->id;
+	controller->showSettings(Settings::ExteraPluginRepositoryId());
 }
 
 struct PortPrompt {
@@ -3018,6 +2853,185 @@ void FillPluginCatalog(
 	};
 	refresh->setClickedCallback(load);
 	load();
+}
+
+void FillPluginRepository(
+		not_null<Ui::VerticalLayout*> container,
+		not_null<Window::SessionController*> controller) {
+	const auto peer = controller->session().data().peer(SelectedRepositoryPeer);
+	container->add(
+		object_ptr<Ui::FlatLabel>(
+			container,
+		rpl::single(peer->name()),
+			st::exteraAbout),
+		st::exteraAboutPadding);
+	const auto search = container->add(
+		object_ptr<Ui::InputField>(
+			container,
+			st::defaultInputField,
+			Ui::InputField::Mode::SingleLine,
+			rpl::single(QString()),
+			QString()));
+	search->setAccessibleName(tr::lng_oxd_plugin_catalog_search(tr::now));
+	const auto status = container->add(
+		object_ptr<Ui::FlatLabel>(
+			container,
+			tr::lng_oxd_plugin_catalog_loading(),
+			st::exteraAbout),
+		st::exteraAboutPadding);
+	const auto refresh = container->add(
+		object_ptr<Ui::SettingsButton>(
+			container,
+			tr::lng_oxd_plugins_refresh(),
+			st::settingsButtonNoIcon));
+	const auto list = container->add(
+		object_ptr<Ui::VerticalLayout>(container));
+	const auto items = std::make_shared<std::vector<CatalogPost>>();
+	const auto seenFiles = std::make_shared<base::flat_set<QString>>();
+	const auto weakContainer = QPointer<Ui::VerticalLayout>(container.get());
+	const auto weakController = base::make_weak(controller);
+	const auto render = [=](QString query) {
+		if (!weakContainer || !weakController) {
+			return;
+		}
+		list->clear();
+		query = query.trimmed();
+		auto shown = 0;
+		for (const auto &item : *items) {
+			if (!query.isEmpty()
+				&& !item.name.contains(query, Qt::CaseInsensitive)
+				&& !item.description.contains(query, Qt::CaseInsensitive)) {
+				continue;
+			}
+			++shown;
+			const auto row = list->add(
+				object_ptr<Ui::SettingsButton>(
+					list,
+					rpl::single(item.name),
+					st::settingsButtonNoIcon));
+			row->setClickedCallback([=] {
+				if (const auto owner = weakController.get()) {
+					owner->showPeerHistory(
+						peer,
+						Window::SectionShow::Way::Forward,
+						item.messageId);
+				}
+			});
+			if (!item.description.isEmpty()) {
+				list->add(
+					object_ptr<Ui::FlatLabel>(
+						list,
+						rpl::single(item.description),
+						st::exteraSubtitle),
+					st::exteraPluginMetaPadding);
+			}
+			Ui::AddSkip(list, st::exteraPluginCardSkip);
+		}
+		status->setText(tr::lng_oxd_plugin_catalog_count(
+			tr::now,
+			lt_count,
+			shown));
+	};
+	search->changes() | rpl::on_next([=] {
+		render(search->getLastText());
+	}, search->lifetime());
+	const auto loadPage = std::make_shared<std::function<void(MsgId)>>();
+	const auto weakLoadPage = std::weak_ptr(loadPage);
+	*loadPage = [=](MsgId offsetId) {
+		if (!weakContainer || !weakController) {
+			return;
+		}
+		const auto keepAlive = weakLoadPage.lock();
+		if (!keepAlive) {
+			return;
+		}
+		const auto received = [=](const MTPmessages_Messages &result) {
+			if (!weakContainer || !weakController) {
+				return;
+			}
+			auto &owner = controller->session().data();
+			auto oldestMessageId = MsgId(0);
+			auto pageSize = 0;
+			result.match([](const MTPDmessages_messagesNotModified &) {
+			}, [&](const auto &data) {
+				owner.processUsers(data.vusers());
+				owner.processChats(data.vchats());
+				pageSize = int(data.vmessages().v.size());
+				for (const auto &message : data.vmessages().v) {
+					message.match([&](const MTPDmessage &messageFields) {
+						oldestMessageId = messageFields.vid().v;
+						const auto media = messageFields.vmedia();
+						if (!media) {
+							return;
+						}
+						media->match([&](const MTPDmessageMediaDocument &mediaFields) {
+							const auto document = mediaFields.vdocument();
+							if (!document) {
+								return;
+							}
+							const auto file = owner.processDocument(*document);
+							const auto filename = file->filename();
+							const auto lowerName = filename.toLower();
+							const auto suffix = QFileInfo(filename).suffix().toLower();
+							if (!QStringList{
+								u"plugin"_q,
+								u"elyx"_q,
+								u"eaf"_q,
+								u"py"_q,
+								u"icon"_q,
+								u"icons"_q,
+							}.contains(suffix)
+								&& !lowerName.endsWith(u".elyx.zip"_q)
+								&& !lowerName.endsWith(u".eaf.zip"_q)) {
+								return;
+							}
+							if (!seenFiles->emplace(filename.toCaseFolded()).second) {
+								return;
+							}
+							items->push_back({
+								.messageId = messageFields.vid().v,
+								.name = filename,
+								.description = qs(messageFields.vmessage()).trimmed(),
+							});
+						}, [](const auto &) {
+						});
+					}, [](const auto &) {
+					});
+				}
+			});
+			render(search->getLastText());
+			if (pageSize == 100
+				&& oldestMessageId > 0
+				&& (!offsetId || oldestMessageId < offsetId)) {
+				(*keepAlive)(oldestMessageId);
+			}
+		};
+		if (Extera::BotAccount::Is(&controller->session())) {
+			Extera::BotAccount::RequestCachedHistory(peer, offsetId, 0, received);
+			return;
+		}
+		controller->session().api().request(MTPmessages_GetHistory(
+			peer->asChannel()->input(),
+			MTP_int(offsetId),
+			MTP_int(0),
+			MTP_int(0),
+			MTP_int(100),
+			MTP_int(0),
+			MTP_int(0),
+			MTP_long(0)
+		)).done(received).fail([=](const MTP::Error &) {
+			if (weakContainer) {
+				status->setText(tr::lng_oxd_plugin_catalog_failed(tr::now));
+			}
+		}).send();
+	};
+	refresh->setClickedCallback([=] {
+		items->clear();
+		seenFiles->clear();
+		status->setText(tr::lng_oxd_plugin_catalog_loading(tr::now));
+		(*loadPage)(0);
+	});
+	(*loadPage)(0);
 }
 
 void AddSourcePill(

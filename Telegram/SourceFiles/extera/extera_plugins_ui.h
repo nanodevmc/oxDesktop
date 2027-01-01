@@ -20,6 +20,9 @@ void FillPluginsList(
 void FillPluginCatalog(
 	not_null<Ui::VerticalLayout*> container,
 	not_null<Window::SessionController*> controller);
+void FillPluginRepository(
+	not_null<Ui::VerticalLayout*> container,
+	not_null<Window::SessionController*> controller);
 
 void ShowPluginSettings(
 	not_null<Window::SessionController*> controller,
