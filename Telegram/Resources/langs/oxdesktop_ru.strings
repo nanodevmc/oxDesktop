@@ -803,9 +803,9 @@
 "lng_oxd_plugins_sort_name" = "По имени (А–Я)";
 "lng_oxd_plugins_sort_enabled" = "Сначала включённые";
 "lng_oxd_plugin_catalog" = "Каталог плагинов";
-"lng_oxd_plugin_catalog_about" = "Просматривайте проверенные источники плагинов в Telegram. Файлы из каналов каталога открываются в штатном окне проверки и установки oxDesktop.";
+"lng_oxd_plugin_catalog_about" = "Плагины и наборы иконок из проверенных Telegram-каналов. Выберите источник, затем раздел «Плагины» или «Наборы иконок». Перед установкой oxDesktop проверит файл.";
 "lng_oxd_plugin_catalog_loading" = "Загружаем проверенные источники…";
-"lng_oxd_plugin_catalog_loading_done" = "Выберите проверенный канал, чтобы посмотреть публикации с плагинами.";
+"lng_oxd_plugin_catalog_loading_done" = "Выберите проверенный источник, чтобы открыть его плагины и наборы иконок.";
 "lng_oxd_plugin_catalog_verified" = "Проверенные источники";
 "lng_oxd_plugin_catalog_failed" = "Не удалось загрузить каталог. Проверьте подключение и повторите попытку.";
 "lng_oxd_plugin_catalog_count#one" = "{count} плагин";
@@ -1041,3 +1041,6 @@
 "lng_extera_avatar_corners_about" = "Задаёт форму аватаров: слева квадрат, справа круг. Значение применяется к чатам и спискам.";
 "lng_oxd_ocr_source_image" = "Исходное изображение";
 "lng_oxd_ocr_result_header" = "Распознанный текст";
+"lng_oxd_plugin_catalog_all" = "Все элементы";
+"lng_oxd_plugin_catalog_plugins" = "Плагины";
+"lng_oxd_plugin_catalog_search" = "Поиск плагинов и наборов иконок";
