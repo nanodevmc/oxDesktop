@@ -427,6 +427,7 @@ void ExtractViaOcrSpace(
 	request.setHeader(
 		QNetworkRequest::ContentTypeHeader,
 		QByteArray("multipart/form-data; boundary=" + boundary));
+	request.setTransferTimeout(120000);
 	Extera::WsProxy::PrepareFrontedRequest(request);
 
 	const auto reply = manager->post(request, body);
