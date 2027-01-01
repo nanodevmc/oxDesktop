@@ -769,7 +769,7 @@ void FillAiChat(
 		return Chat(session)->updates.events_starting_with({});
 	}) | rpl::flatten_latest() | rpl::on_next([=] {
 		FillMessages(transcript, *Chat(session));
-	}, transcript->lifetime());
+	}, transcriptRow->lifetime());
 	const auto send = [=] {
 		const auto chat = Chat(session);
 		const auto text = field->getLastText().trimmed();
