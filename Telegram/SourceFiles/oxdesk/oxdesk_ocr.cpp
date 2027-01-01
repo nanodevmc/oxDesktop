@@ -56,9 +56,9 @@ namespace Extera::Ocr {
 namespace {
 
 constexpr auto kMaxUploadBytes = qsizetype(1024 * 1024);
-constexpr auto kPreviewMaxHeight = 136;
-constexpr auto kPreviewMinHeight = 80;
-constexpr auto kPreviewPadding = 7;
+constexpr auto kPreviewMaxHeight = 232;
+constexpr auto kPreviewMinHeight = 104;
+constexpr auto kPreviewPadding = 8;
 constexpr auto kCardRadius = 16.;
 constexpr auto kPreviewRadius = 11.;
 constexpr auto kPromptOcr = "Extract all text from this image accurately, "
@@ -79,6 +79,8 @@ enum class OcrProfile : unsigned char {
 
 struct UiTexts {
 	QString title;
+	QString sourceImage;
+	QString resultHeader;
 	QString recognizingLocal;
 	QString recognizing;
 	QString recognizingElapsed;
@@ -157,6 +159,12 @@ struct State {
 
 	return {
 		.title = tr("lng_oxd_ocr_title", u"Text Recognition"_q),
+		.sourceImage = tr(
+			"lng_oxd_ocr_source_image",
+			u"Source image"_q),
+		.resultHeader = tr(
+			"lng_oxd_ocr_result_header",
+			u"Recognized text"_q),
 		.recognizingLocal = tr("lng_oxd_ocr_recognizing_local", u"Recognizing..."_q),
 		.recognizing = tr("lng_oxd_ocr_recognizing", u"Extracting text..."_q),
 		.recognizingElapsed = tr(
@@ -801,7 +809,7 @@ void ExtractAndShowBox(
 		if (!image.isNull()) {
 			const auto previewWidth = std::max(
 				1,
-				st::boxWideWidth * 3 / 2 - 64);
+				st::boxWideWidth * 3 / 2 - 80);
 			const auto fittedHeight = image.width() > 0
 				? int(std::clamp<qint64>(
 					(qint64(image.height()) * previewWidth) / image.width(),
@@ -812,16 +820,41 @@ void ExtractAndShowBox(
 				fittedHeight + kPreviewPadding * 2,
 				kPreviewMinHeight,
 				kPreviewMaxHeight);
-			const auto preview = content->add(
-				object_ptr<Ui::RpWidget>(content),
-				style::margins(20, 8, 20, 10));
+			const auto imageHeight = std::max(
+				1,
+				previewHeight - 2 * kPreviewPadding);
+			const auto imageWidth = (image.height() > 0)
+				? int((qint64(image.width()) * imageHeight) / image.height())
+				: previewWidth;
+			const auto previewCardWidth = std::min(
+				previewWidth,
+				std::max(220, imageWidth + 40));
+			auto previewCardWidget = object_ptr<Ui::VerticalLayout>(content);
+			previewCardWidget->setFixedWidth(previewCardWidth);
+			const auto previewCard = content->add(
+				std::move(previewCardWidget),
+				style::margins(20, 10, 20, 12),
+				style::al_center);
+			PaintSurfaceCard(previewCard);
+			previewCard->add(
+				object_ptr<Ui::FlatLabel>(
+					previewCard,
+					strings.sourceImage,
+					st::exteraSubtitle),
+				style::margins(16, 14, 16, 8));
+			auto previewWidget = object_ptr<Ui::RpWidget>(previewCard);
+			previewWidget->setFixedWidth(previewCardWidth - 24);
+			const auto preview = previewCard->add(
+				std::move(previewWidget),
+				style::margins(12, 0, 12, 12));
 			preview->resize(preview->width(), previewHeight);
 			preview->paintRequest() | rpl::on_next([=] {
 				auto p = QPainter(preview);
 				auto hq = PainterHighQualityEnabler(p);
 				const auto outer = preview->rect();
-				PaintSurface(p, outer);
-
+				p.setPen(Qt::NoPen);
+				p.setBrush(st::windowBg);
+				p.drawRoundedRect(outer, kPreviewRadius, kPreviewRadius);
 				const auto inner = outer.adjusted(
 					kPreviewPadding,
 					kPreviewPadding,
@@ -892,16 +925,22 @@ void ExtractAndShowBox(
 			object_ptr<Ui::VerticalLayout>(content),
 			style::margins(20, 0, 20, 10));
 		PaintSurfaceCard(textCard);
+		textCard->add(
+			object_ptr<Ui::FlatLabel>(
+				textCard,
+				strings.resultHeader,
+				st::exteraSubtitle),
+			style::margins(16, 14, 16, 6));
 		const auto field = textCard->add(
 			object_ptr<Ui::InputField>(
 				textCard,
 				st::defaultInputField,
 				Ui::InputField::Mode::MultiLine,
 				rpl::single(QString())),
-			style::margins(16, 12, 16, 12));
+			style::margins(16, 0, 16, 16));
 		field->setPlaceholder(rpl::single(strings.placeholder));
-		field->setAccessibleName(strings.placeholder);
-		field->setMinHeight(132);
+		field->setAccessibleName(strings.resultHeader);
+		field->setMinHeight(144);
 		field->setMaxHeight(220);
 
 		const auto translationWrap = content->add(

@@ -803,7 +803,7 @@
 "lng_oxd_ocr_translation_header" = "Перевод";
 "lng_oxd_ocr_translating" = "Выполняется перевод...";
 "lng_oxd_ocr_translation_error" = "Ошибка перевода";
-"lng_oxd_ocr_placeholder" = "Распознанный текст...";
+"lng_oxd_ocr_placeholder" = "Здесь можно исправить распознанный текст.";
 "lng_oxd_ocr_no_image_error" = "Изображение отсутствует.";
 "lng_oxd_ocr_invalid_image_error" = "Не удалось подготовить изображение.";
 "lng_oxd_ocr_bad_translator_reply" = "Некорректный ответ переводчика";
@@ -1061,3 +1061,5 @@
 "lng_oxd_chat_preview_hover_about" = "Открывать предпросмотр чата после наведения на 2 секунды.";
 "lng_oxd_main_menu_width_about" = "Меняет ширину левой колонки со списком чатов и папок. Увеличьте её, если длинные названия обрезаются.";
 "lng_extera_avatar_corners_about" = "Задаёт форму аватаров: слева квадрат, справа круг. Значение применяется к чатам и спискам.";
+"lng_oxd_ocr_source_image" = "Исходное изображение";
+"lng_oxd_ocr_result_header" = "Распознанный текст";

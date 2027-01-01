@@ -10124,7 +10124,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 "lng_oxd_ocr_translation_header" = "Translation";
 "lng_oxd_ocr_translating" = "Translating...";
 "lng_oxd_ocr_translation_error" = "Translation error";
-"lng_oxd_ocr_placeholder" = "Extracted text...";
+"lng_oxd_ocr_placeholder" = "You can edit the recognized text here.";
 "lng_oxd_ocr_no_image_error" = "Image is missing.";
 "lng_oxd_ocr_invalid_image_error" = "Failed to prepare image.";
 "lng_oxd_ocr_bad_translator_reply" = "Invalid translator response";
@@ -10951,3 +10951,5 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 "lng_oxd_settings_preview_generic_about" = "The current value of “{title}” is shown below.";
 "lng_oxd_main_menu_width_about" = "Sets the width of the left chat and folder list. Increase it when long names are clipped.";
 "lng_extera_avatar_corners_about" = "Sets avatar shape from square at the left end to round at the right. Applies across chats and lists.";
+"lng_oxd_ocr_source_image" = "Source image";
+"lng_oxd_ocr_result_header" = "Recognized text";

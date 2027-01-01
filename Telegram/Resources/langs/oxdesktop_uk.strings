@@ -954,7 +954,7 @@
 "lng_oxd_ocr_translation_header" = "Переклад";
 "lng_oxd_ocr_translating" = "Виконується переклад...";
 "lng_oxd_ocr_translation_error" = "Помилка перекладу";
-"lng_oxd_ocr_placeholder" = "Розпізнаний текст...";
+"lng_oxd_ocr_placeholder" = "Тут можна виправити розпізнаний текст.";
 "lng_oxd_ocr_no_image_error" = "Зображення відсутнє.";
 "lng_oxd_ocr_invalid_image_error" = "Не вдалося підготувати зображення.";
 "lng_oxd_ocr_bad_translator_reply" = "Некоректна відповідь перекладача";
@@ -1189,3 +1189,5 @@
 "lng_oxd_profile_show_birthday_about" = "Додає дату народження до відомостей профілю, якщо її вказано в обліковому записі.";
 "lng_oxd_profile_show_music_about" = "Додає в шапку профілю кнопку переходу до вашої збереженої музики.";
 "lng_oxd_profile_show_balance_about" = "Показує баланс гаманця в шапці профілю, якщо дані доступні.";
+"lng_oxd_ocr_source_image" = "Вихідне зображення";
+"lng_oxd_ocr_result_header" = "Розпізнаний текст";

@@ -954,7 +954,7 @@
 "lng_oxd_ocr_translation_header" = "Пераклад";
 "lng_oxd_ocr_translating" = "Выконваецца пераклад...";
 "lng_oxd_ocr_translation_error" = "Памылка перакладу";
-"lng_oxd_ocr_placeholder" = "Распазнаны тэкст...";
+"lng_oxd_ocr_placeholder" = "Тут можна выправіць распазнаны тэкст.";
 "lng_oxd_ocr_no_image_error" = "Выява адсутнічае.";
 "lng_oxd_ocr_invalid_image_error" = "Не ўдалося падрыхтаваць выяву.";
 "lng_oxd_ocr_bad_translator_reply" = "Няправільны адказ перакладчыка";
@@ -1189,3 +1189,5 @@
 "lng_oxd_profile_show_birthday_about" = "Дадае дату нараджэння ў звесткі профілю, калі яна зададзена ў акаўнце.";
 "lng_oxd_profile_show_music_about" = "Дадае ў шапку профілю кнопку для пераходу да вашай захаванай музыкі.";
 "lng_oxd_profile_show_balance_about" = "Паказвае баланс кашалька ў шапцы профілю, калі даныя даступныя.";
+"lng_oxd_ocr_source_image" = "Зыходная выява";
+"lng_oxd_ocr_result_header" = "Распазнаны тэкст";
