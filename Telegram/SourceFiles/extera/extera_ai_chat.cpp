@@ -19,8 +19,12 @@
 #include <QtCore/QJsonArray>
 #include <QtCore/QJsonDocument>
 #include <QtCore/QJsonObject>
+#include <QtGui/QColor>
 #include <QtGui/QGuiApplication>
 #include <QtGui/QClipboard>
+#include <QtGui/QTextCursor>
+#include <QtWidgets/QHBoxLayout>
+#include <QtWidgets/QTextBrowser>
 #include <QtNetwork/QNetworkAccessManager>
 #include <QtNetwork/QNetworkReply>
 #include <QtNetwork/QNetworkRequest>
@@ -390,65 +394,49 @@ void Request(
 	ConnectStandardReply(reply, false, done);
 }
 
-void FillMessages(not_null<Ui::VerticalLayout*> list, const State &chat) {
-	list->clear();
-	const auto &history = chat.history;
-	if (history.empty()) {
-		list->add(
-			object_ptr<Ui::FlatLabel>(
-				list,
-				tr::lng_extera_ai_empty(),
-				st::exteraAbout),
-			st::boxRowPadding);
+void FillMessages(not_null<QTextBrowser*> view, const State &chat) {
+	const auto background = st::boxBg->c.name(QColor::HexRgb);
+	const auto bubble = st::windowBgOver->c.name(QColor::HexRgb);
+	const auto text = st::windowFg->c.name(QColor::HexRgb);
+	const auto muted = st::windowSubTextFg->c.name(QColor::HexRgb);
+	const auto accent = st::windowActiveTextFg->c.name(QColor::HexRgb);
+	auto html = u"<html><body style=\"margin:0; padding:8px; background:%1; color:%2; font-family:sans-serif; font-size:10pt;\">"_q
+		.arg(background, text);
+	const auto append = [&](const QString &author, const QString &message, bool user) {
+		auto escaped = message.toHtmlEscaped();
+		escaped.replace(u"\n"_q, u"<br/>"_q);
+		html += u"<div style=\"margin:4px 0 12px; padding:10px 12px; background:%1; border-left:3px solid %2; border-radius:10px;\">"_q
+			.arg(bubble, user ? accent : muted)
+			+ u"<div style=\"margin-bottom:5px; color:%1; font-size:9pt; font-weight:600;\">%2</div>"_q
+				.arg(user ? accent : muted, author.toHtmlEscaped())
+			+ u"<div style=\"line-height:1.35;\">"_q + escaped + u"</div></div>"_q;
+	};
+	if (chat.history.empty() && !chat.waiting) {
+		html += u"<div style=\"padding:14px 12px; color:%1;\">%2</div>"_q
+			.arg(muted, tr::lng_extera_ai_empty(tr::now).toHtmlEscaped());
 	}
-	for (const auto &message : history) {
-		list->add(
-			object_ptr<Ui::FlatLabel>(
-				list,
-				message.user
-					? tr::lng_extera_ai_you()
-					: rpl::single(ModelName()),
-				st::exteraSubtitle),
-			st::exteraAiAuthorPadding);
-		const auto label = list->add(
-			object_ptr<Ui::FlatLabel>(
-				list,
-				rpl::single(message.text),
-				st::boxLabel),
-			st::exteraAiMessagePadding);
-		label->setSelectable(true);
+	for (const auto &message : chat.history) {
+		append(
+			message.user ? tr::lng_extera_ai_you(tr::now) : ModelName(),
+			message.text,
+			message.user);
 	}
 	if (chat.waiting) {
-		if (chat.partial.isEmpty()) {
-			list->add(
-				object_ptr<Ui::FlatLabel>(
-					list,
-					tr::lng_extera_ai_thinking(),
-					st::exteraSubtitle),
-				st::exteraAiMessagePadding);
-		} else {
-			list->add(
-				object_ptr<Ui::FlatLabel>(
-					list,
-					rpl::single(ModelName()),
-					st::exteraSubtitle),
-				st::exteraAiAuthorPadding);
-			list->add(
-				object_ptr<Ui::FlatLabel>(
-					list,
-					rpl::single(chat.partial),
-					st::boxLabel),
-				st::exteraAiMessagePadding);
-		}
+		append(
+			ModelName(),
+			chat.partial.isEmpty()
+				? tr::lng_extera_ai_thinking(tr::now)
+				: chat.partial,
+			false);
 	}
 	if (!chat.error.isEmpty()) {
-		list->add(
-			object_ptr<Ui::FlatLabel>(
-				list,
-				rpl::single(chat.error),
-				st::exteraUnknownLabel),
-			st::exteraAiMessagePadding);
+		append(u"!"_q, chat.error, false);
 	}
+	html += u"</body></html>"_q;
+	view->setHtml(html);
+	auto cursor = view->textCursor();
+	cursor.movePosition(QTextCursor::End);
+	view->setTextCursor(cursor);
 }
 
 } // namespace
@@ -748,8 +736,18 @@ void FillAiChat(
 		st::exteraPluginCardMargin);
 	key->setClickedCallback([=] { ShowKeyBox(controller); });
 	Ui::AddSkip(container);
-	const auto list = container->add(
-		object_ptr<Ui::VerticalLayout>(container));
+	const auto transcript = container->add(
+		object_ptr<QTextBrowser>(container),
+		st::exteraPluginCardMargin);
+	transcript->setReadOnly(true);
+	transcript->setOpenLinks(false);
+	transcript->setOpenExternalLinks(false);
+	transcript->setMinimumHeight(300);
+	transcript->setMaximumHeight(380);
+	transcript->setStyleSheet(u"QTextBrowser { background-color: %1; border: 1px solid %2; border-radius: 12px; padding: 6px; }"_q
+		.arg(
+			st::boxBg->c.name(QColor::HexRgb),
+			st::boxDividerBg->c.name(QColor::HexRgb)));
 	const auto session = &controller->session();
 	const auto field = container->add(object_ptr<Ui::InputField>(
 		container,
@@ -757,15 +755,16 @@ void FillAiChat(
 		Ui::InputField::Mode::MultiLine,
 		tr::lng_extera_ai_placeholder()),
 		st::exteraPluginCardMargin);
+	field->setMinHeight(64);
+	field->setMaxHeight(128);
 	rpl::combine(
 		Config::Instance().intChanges(u"ai_chat_provider"_q),
 		Config::Instance().stringChanges(u"ai_chat_custom_url"_q)
 	) | rpl::map([=](int, const QString &) {
 		return Chat(session)->updates.events_starting_with({});
 	}) | rpl::flatten_latest() | rpl::on_next([=] {
-		FillMessages(list, *Chat(session));
-		list->resizeToWidth(list->width());
-	}, list->lifetime());
+		FillMessages(transcript, *Chat(session));
+	}, transcript->lifetime());
 	const auto send = [=] {
 		const auto chat = Chat(session);
 		const auto text = field->getLastText().trimmed();
@@ -807,20 +806,28 @@ void FillAiChat(
 		});
 	};
 	field->submits() | rpl::on_next(send, field->lifetime());
-	const auto sendButton = container->add(
-		object_ptr<Ui::SettingsButton>(
-			container,
-			tr::lng_extera_ai_send(),
-			st::settingsButtonNoIcon),
-		st::exteraPluginCardMargin);
-	sendButton->setClickedCallback(send);
-	const auto clearButton = container->add(
-		object_ptr<Ui::SettingsButton>(
-			container,
-			tr::lng_extera_ai_clear(),
-			st::settingsButtonNoIcon),
-		st::exteraPluginCardMargin);
-	clearButton->setClickedCallback([=] {
+	auto actions = object_ptr<QWidget>(container);
+	auto actionsLayout = new QHBoxLayout(actions.data());
+	actionsLayout->setContentsMargins(0, 0, 0, 0);
+	actionsLayout->setSpacing(10);
+	auto sendButton = new Ui::RoundButton(
+		actions.data(),
+		tr::lng_extera_ai_send(),
+		st::defaultActiveButton);
+	auto clearButton = new Ui::RoundButton(
+		actions.data(),
+		tr::lng_extera_ai_clear(),
+		st::defaultBoxButton);
+	sendButton->setTextTransform(Ui::RoundButtonTextTransform::NoTransform);
+	clearButton->setTextTransform(Ui::RoundButtonTextTransform::NoTransform);
+	sendButton->setFullRadius(true);
+	clearButton->setFullRadius(true);
+	actionsLayout->addWidget(sendButton, 1);
+	actionsLayout->addWidget(clearButton, 1);
+	actions->setMinimumHeight(st::defaultActiveButton.height);
+	container->add(std::move(actions), st::exteraPluginCardMargin);
+	sendButton->clicked() | rpl::on_next(send, sendButton->lifetime());
+	clearButton->clicked() | rpl::on_next([=] {
 		const auto chat = Chat(session);
 		++chat->generation;
 		chat->waiting = false;
@@ -828,7 +835,7 @@ void FillAiChat(
 		chat->error = QString();
 		chat->history.clear();
 		chat->updates.fire({});
-	});
+	}, clearButton->lifetime());
 }
 
 void SendPrompt(
