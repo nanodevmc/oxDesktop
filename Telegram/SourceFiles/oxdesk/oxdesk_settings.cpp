@@ -5761,18 +5761,17 @@ base::weak_qptr<Ui::RpWidget> ExteraSection<Index>::createPinnedToRight(
 		not_null<QWidget*> parent) {
 	if constexpr (Index >= 26) {
 		return nullptr;
-	} else {
-		_sidePreview = Ui::CreateChild<SettingsPreviewContent>(parent);
-		_sidePreview->resizeToWidth(st::infoSettingsPreviewWidth);
-		_sidePreview->hide();
-		const auto preview = _sidePreview;
-		this->lifetime().add([=] {
-			if (preview) {
-				delete preview;
-			}
-		});
-		return base::make_weak(_sidePreview);
 	}
+	_sidePreview = Ui::CreateChild<SettingsPreviewContent>(parent);
+	_sidePreview->resizeToWidth(st::infoSettingsPreviewWidth);
+	_sidePreview->hide();
+	const auto preview = _sidePreview;
+	this->lifetime().add([=] {
+		if (preview) {
+			delete preview;
+		}
+	});
+	return base::make_weak(_sidePreview);
 }
 
 template <int Index>
