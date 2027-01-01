@@ -1024,7 +1024,7 @@ void Viewport::ensureBorrowedCleared() {
 	base::take(_borrowedRenderer);
 }
 
-void Viewport::borrowedPaint(Painter &p, const QRegion &clip) {
+void Viewport::borrowedPaint(QPainter &p, const QRegion &clip) {
 	Expects(_borrowedRenderer != nullptr);
 	Expects(!_opengl);
 

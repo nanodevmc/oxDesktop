@@ -1599,9 +1599,7 @@ BlockPart DetailsFiller::makeInfo() {
 					}
 				}
 			}
-			const auto translate = selected
-				? label->toTextWithEntities(request.selection)
-				: about;
+			const auto translate = selected ? full : about;
 			if (Ui::SkipTranslate(&peer->session(), translate)) {
 				return;
 			}

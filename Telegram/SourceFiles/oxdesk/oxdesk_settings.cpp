@@ -1011,22 +1011,6 @@ void ShowBadgeInfoBox(
 		}
 		arrowWidget->show();
 
-		const auto arrowWidget = Ui::CreateChild<Extera::Arrow3DWidget>(header);
-		arrowWidget->setModel(Extera::Arrow3DWidget::Model::OxDelta);
-		arrowWidget->setSupporterNumber(
-			personal ? ((selfNumber > 0) ? selfNumber : (isTeam ? 1 : 0)) : 0);
-		if (personal) {
-			const auto color = QColor(Config().stringValue(u"badge_preview_color"_q));
-			if (color.isValid()) {
-				arrowWidget->setAccentColor({ color, st::boxBg->c });
-			}
-			arrowWidget->setIdleAnimationEnabled(
-				!Config().hasKey(u"badge_preview_motion"_q)
-				|| Config().boolValue(u"badge_preview_motion"_q));
-		}
-		arrowWidget->setGeometry(6, (kHeaderHeight - 96) / 2, 96, 96);
-		arrowWidget->show();
-
 		header->paintRequest() | rpl::on_next([=] {
 			auto p = QPainter(header);
 			auto hq = PainterHighQualityEnabler(p);

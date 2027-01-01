@@ -22,7 +22,7 @@ public:
 	explicit RendererSW(not_null<Viewport*> owner);
 
 	void paintFallback(
-		Painter &p,
+		QPainter &p,
 		const QRegion &clip,
 		Ui::GL::Backend backend) override;
 
