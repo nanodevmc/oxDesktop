@@ -206,7 +206,8 @@ void FillPluginCatalog(
 		auto shown = 0;
 		for (const auto &peer : *peers) {
 			if (!query.isEmpty()
-				&& !peer->name().contains(query, Qt::CaseInsensitive)) {
+				&& !peer->name().contains(query, Qt::CaseInsensitive)
+				&& !peer->about().contains(query, Qt::CaseInsensitive)) {
 				continue;
 			}
 			++shown;
@@ -231,6 +232,13 @@ void FillPluginCatalog(
 			padding.setLeft(padding.left()
 				+ st::exteraPluginIcon
 				+ st::exteraPluginIconSkip);
+			const auto about = peer->about().simplified();
+			const auto hasAbout = !about.isEmpty();
+			if (hasAbout) {
+				padding.setRight(padding.right()
+					+ st::exteraPluginAction.width
+					+ st::exteraPluginIconSkip);
+			}
 			row->setPaddingOverride(padding);
 			const auto positionAvatar = [=](QSize size) {
 				avatar->moveToLeft(
@@ -243,17 +251,54 @@ void FillPluginCatalog(
 			row->sizeValue() | rpl::on_next(
 				positionAvatar,
 				avatar->lifetime());
-			row->setClickedCallback([=] {
-				if (const auto owner = weakController.get()) {
-					ShowPluginRepository(owner, peer);
-				}
-			});
 			card->add(
 				object_ptr<Ui::FlatLabel>(
 					card,
 					tr::lng_extera_plugins_trusted_source(),
 					st::exteraSubtitle),
 				st::exteraPluginMetaPadding);
+			if (hasAbout) {
+				const auto details = about.size() > 180
+					? about.left(177).trimmed() + u"…"_q
+					: about;
+				const auto description = card->add(
+					object_ptr<Ui::FlatLabel>(
+						card,
+						rpl::single(QString()),
+						st::exteraSubtitle),
+					st::exteraPluginMetaPadding);
+				const auto expanded = std::make_shared<bool>(false);
+				const auto expand = Ui::CreateChild<Ui::IconButton>(
+					row,
+					st::exteraPluginAction);
+				const auto updateExpand = [=](QSize size) {
+					expand->setIconOverride(
+						*expanded ? &st::menuIconCollapse : &st::menuIconExpand);
+					expand->moveToRight(
+						st::settingsButtonNoIcon.padding.right(),
+						(size.height() - expand->height()) / 2);
+				};
+				updateExpand(row->size());
+				expand->show();
+				row->sizeValue() | rpl::on_next(
+					updateExpand,
+					expand->lifetime());
+				expand->setAccessibleName(
+					tr::lng_extera_plugins_trusted_source(tr::now)
+						+ u": "_q
+						+ peer->name());
+				expand->setClickedCallback([=] {
+					*expanded = !*expanded;
+					expand->setIconOverride(
+						*expanded ? &st::menuIconCollapse : &st::menuIconExpand);
+					description->setText(*expanded ? details : QString());
+				});
+			}
+			row->setClickedCallback([=] {
+				if (const auto owner = weakController.get()) {
+					ShowPluginRepository(owner, peer);
+				}
+			});
 		}
 		status->setText(tr::lng_oxd_plugin_catalog_loading_done(tr::now));
 	};
