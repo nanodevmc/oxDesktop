@@ -2777,6 +2777,31 @@ not_null<Ui::RoundButton*> AddCooldownButton(
 
 } // namespace
 
+namespace {
+
+void PaintPluginCatalogCard(not_null<Ui::VerticalLayout*> card) {
+	card->paintRequest() | rpl::on_next([=] {
+		auto p = QPainter(card);
+		auto hq = PainterHighQualityEnabler(p);
+		p.setPen(Qt::NoPen);
+		p.setBrush(st::windowBgOver);
+		p.drawRoundedRect(
+			card->rect(),
+			st::exteraPluginCardRadius,
+			st::exteraPluginCardRadius);
+		auto outline = st::windowBgRipple->c;
+		outline.setAlpha(72);
+		p.setBrush(Qt::NoBrush);
+		p.setPen(QPen(outline, style::ConvertScaleExact(1.)));
+		p.drawRoundedRect(
+			QRectF(card->rect()).adjusted(.5, .5, -.5, -.5),
+			st::exteraPluginCardRadius,
+			st::exteraPluginCardRadius);
+	}, card->lifetime());
+}
+
+} // namespace
+
 void FillPluginCatalog(
 		not_null<Ui::VerticalLayout*> container,
 		not_null<Window::SessionController*> controller) {
@@ -2825,9 +2850,13 @@ void FillPluginCatalog(
 				continue;
 			}
 			++shown;
-			const auto row = list->add(
+			const auto card = list->add(
+				object_ptr<Ui::VerticalLayout>(list),
+				st::exteraPluginCardMargin);
+			PaintPluginCatalogCard(card);
+			const auto row = card->add(
 				object_ptr<Ui::SettingsButton>(
-					list,
+					card,
 					rpl::single(peer->name()),
 					st::exteraPluginNameButton),
 				st::exteraPluginCardMargin);
@@ -2856,6 +2885,12 @@ void FillPluginCatalog(
 					ShowPluginRepository(owner, peer);
 				}
 			});
+			card->add(
+				object_ptr<Ui::FlatLabel>(
+					card,
+					tr::lng_extera_plugins_trusted_source(),
+					st::exteraSubtitle),
+				st::exteraPluginMetaPadding);
 		}
 		status->setText(tr::lng_oxd_plugin_catalog_loading_done(tr::now));
 	};
@@ -2984,9 +3019,13 @@ void FillPluginRepository(
 			const auto displayName = item.displayName.isEmpty()
 				? QFileInfo(item.name).completeBaseName()
 				: item.displayName;
-			const auto row = list->add(
+			const auto card = list->add(
+				object_ptr<Ui::VerticalLayout>(list),
+				st::exteraPluginCardMargin);
+			PaintPluginCatalogCard(card);
+			const auto row = card->add(
 				object_ptr<Ui::SettingsButton>(
-					list,
+					card,
 					rpl::single(displayName),
 					st::settingsButtonNoIcon));
 			row->setClickedCallback([=] {
@@ -2997,23 +3036,23 @@ void FillPluginRepository(
 						item.messageId);
 				}
 			});
-			list->add(
+			card->add(
 				object_ptr<Ui::FlatLabel>(
-					list,
+					card,
 					item.iconPack
 						? tr::lng_oxd_icon_packs()
 						: tr::lng_oxd_plugin_catalog_plugins(),
 					st::exteraSubtitle),
 				st::exteraPluginMetaPadding);
 			if (!item.description.isEmpty()) {
-				list->add(
+				card->add(
 					object_ptr<Ui::FlatLabel>(
-						list,
+						card,
 						rpl::single(item.description),
 						st::exteraSubtitle),
 					st::exteraPluginMetaPadding);
 			}
-			Ui::AddSkip(list, st::exteraPluginCardSkip);
+			Ui::AddSkip(card, st::exteraPluginCardSkip);
 		}
 		if (*category == 1) {
 			status->setText(tr::lng_oxd_plugin_catalog_count(

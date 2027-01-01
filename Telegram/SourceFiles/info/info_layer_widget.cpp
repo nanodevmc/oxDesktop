@@ -340,6 +340,11 @@ QRect LayerWidget::countGeometry(int newWidth) {
 	const auto bottomRadius = st::boxRadius;
 	// Top rounding is included in _contentWrapHeight.
 	auto desiredHeight = _contentWrapHeight + bottomRadius;
+	if (Settings::ExteraPluginCatalogExpanded()) {
+		// The marketplace is a full-page surface; keep it viewport-sized even
+		// when the selected source has only a few entries.
+		desiredHeight = maxVisibleHeight;
+	}
 	accumulate_min(desiredHeight, maxVisibleHeight - newBottom);
 
 	// First resize content to new width and get the new desired height.
