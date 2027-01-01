@@ -64,7 +64,7 @@ void PaintBadgeHero(
 	gradient.setColorAt(1., st::windowBg->c);
 	p.setPen(Qt::NoPen);
 	p.setBrush(gradient);
-	p.drawRoundedRect(bounds, st::bubbleRadiusLarge, st::bubbleRadiusLarge);
+	p.drawRoundedRect(bounds, st::boxRadius, st::boxRadius);
 
 	const auto center = QPointF(bounds.center().x(), 82.);
 	auto halo = accent;
@@ -123,7 +123,7 @@ void ShowBadgeProfileDialog(
 		hero->widthValue() | rpl::on_next([=](int width) {
 			model->setGeometry((width - modelSize) / 2, 14,
 				modelSize, modelSize);
-		}, model->lifetime());
+		}, hero->lifetime());
 		model->show();
 
 		box->addRow(

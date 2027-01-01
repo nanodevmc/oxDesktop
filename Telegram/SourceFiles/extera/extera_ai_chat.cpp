@@ -11,6 +11,7 @@
 #include "ui/widgets/fields/input_field.h"
 #include "ui/widgets/labels.h"
 #include "ui/widgets/scroll_area.h"
+#include "ui/wrap/padding_wrap.h"
 #include "ui/wrap/vertical_layout.h"
 #include "window/window_session_controller.h"
 #include "styles/style_layers.h"
@@ -23,7 +24,6 @@
 #include <QtGui/QGuiApplication>
 #include <QtGui/QClipboard>
 #include <QtGui/QTextCursor>
-#include <QtWidgets/QHBoxLayout>
 #include <QtWidgets/QTextBrowser>
 #include <QtNetwork/QNetworkAccessManager>
 #include <QtNetwork/QNetworkReply>
@@ -736,14 +736,19 @@ void FillAiChat(
 		st::exteraPluginCardMargin);
 	key->setClickedCallback([=] { ShowKeyBox(controller); });
 	Ui::AddSkip(container);
-	const auto transcript = container->add(
-		object_ptr<QTextBrowser>(container),
+	const auto transcriptRow = container->add(
+		object_ptr<Ui::FixedHeightWidget>(container, 340),
 		st::exteraPluginCardMargin);
+	const auto transcript = new QTextBrowser(transcriptRow);
+	transcriptRow->sizeValue() | rpl::on_next([=](QSize size) {
+		transcript->setGeometry(QRect(QPoint(), size));
+	}, transcriptRow->lifetime());
 	transcript->setReadOnly(true);
 	transcript->setOpenLinks(false);
 	transcript->setOpenExternalLinks(false);
 	transcript->setMinimumHeight(300);
 	transcript->setMaximumHeight(380);
+	transcript->show();
 	transcript->setStyleSheet(u"QTextBrowser { background-color: %1; border: 1px solid %2; border-radius: 12px; padding: 6px; }"_q
 		.arg(
 			st::boxBg->c.name(QColor::HexRgb),
@@ -806,28 +811,36 @@ void FillAiChat(
 		});
 	};
 	field->submits() | rpl::on_next(send, field->lifetime());
-	auto actions = object_ptr<QWidget>(container);
-	auto actionsLayout = new QHBoxLayout(actions.data());
-	actionsLayout->setContentsMargins(0, 0, 0, 0);
-	actionsLayout->setSpacing(10);
-	auto sendButton = new Ui::RoundButton(
-		actions.data(),
+	const auto actions = container->add(
+		object_ptr<Ui::FixedHeightWidget>(
+			container,
+			st::defaultActiveButton.height),
+		st::exteraPluginCardMargin);
+	const auto sendButton = Ui::CreateChild<Ui::RoundButton>(
+		actions,
 		tr::lng_extera_ai_send(),
 		st::defaultActiveButton);
-	auto clearButton = new Ui::RoundButton(
-		actions.data(),
+	const auto clearButton = Ui::CreateChild<Ui::RoundButton>(
+		actions,
 		tr::lng_extera_ai_clear(),
 		st::defaultBoxButton);
 	sendButton->setTextTransform(Ui::RoundButtonTextTransform::NoTransform);
 	clearButton->setTextTransform(Ui::RoundButtonTextTransform::NoTransform);
 	sendButton->setFullRadius(true);
 	clearButton->setFullRadius(true);
-	actionsLayout->addWidget(sendButton, 1);
-	actionsLayout->addWidget(clearButton, 1);
-	actions->setMinimumHeight(st::defaultActiveButton.height);
-	container->add(std::move(actions), st::exteraPluginCardMargin);
-	sendButton->clicked() | rpl::on_next(send, sendButton->lifetime());
-	clearButton->clicked() | rpl::on_next([=] {
+	actions->widthValue() | rpl::on_next([=](int width) {
+		const auto gap = 10;
+		const auto buttonWidth = (width - gap) / 2;
+		sendButton->setGeometry(0, 0, buttonWidth, actions->height());
+		clearButton->setGeometry(
+			buttonWidth + gap, 0, buttonWidth, actions->height());
+		sendButton->setFullWidth(buttonWidth);
+		clearButton->setFullWidth(buttonWidth);
+	}, actions->lifetime());
+	sendButton->show();
+	clearButton->show();
+	sendButton->setClickedCallback(send);
+	clearButton->setClickedCallback([=] {
 		const auto chat = Chat(session);
 		++chat->generation;
 		chat->waiting = false;
@@ -835,7 +848,7 @@ void FillAiChat(
 		chat->error = QString();
 		chat->history.clear();
 		chat->updates.fire({});
-	}, clearButton->lifetime());
+	});
 }
 
 void SendPrompt(

@@ -997,8 +997,12 @@ void ShowBadgeInfoBox(
 			arrowSize);
 		if (personal) {
 			header->widthValue() | rpl::on_next([=](int width) {
-				arrowWidget->moveToLeft((width - arrowSize) / 2, 14);
-			}, arrowWidget->lifetime());
+				arrowWidget->setGeometry(
+					(width - arrowSize) / 2,
+					14,
+					arrowSize,
+					arrowSize);
+			}, header->lifetime());
 		}
 		arrowWidget->show();
 
