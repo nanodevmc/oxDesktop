@@ -11,6 +11,7 @@
 #include "ui/widgets/fields/input_field.h"
 #include "ui/widgets/labels.h"
 #include "ui/widgets/scroll_area.h"
+#include "ui/wrap/padding_wrap.h"
 #include "ui/wrap/vertical_layout.h"
 #include "window/window_session_controller.h"
 #include "styles/style_layers.h"
@@ -23,7 +24,6 @@
 #include <QtGui/QGuiApplication>
 #include <QtGui/QClipboard>
 #include <QtGui/QTextCursor>
-#include <QtWidgets/QHBoxLayout>
 #include <QtWidgets/QTextBrowser>
 #include <QtNetwork/QNetworkAccessManager>
 #include <QtNetwork/QNetworkReply>
@@ -400,7 +400,7 @@ void FillMessages(not_null<QTextBrowser*> view, const State &chat) {
 	const auto text = st::windowFg->c.name(QColor::HexRgb);
 	const auto muted = st::windowSubTextFg->c.name(QColor::HexRgb);
 	const auto accent = st::windowActiveTextFg->c.name(QColor::HexRgb);
-	auto html = u"<html><body style=\"margin:0; padding:8px; background:%1; color:%2; font-family:sans-serif; font-size:10pt;\">"_q
+	auto html = u"<html><body style=\"margin:0; padding:12px; background:%1; color:%2; font-family:sans-serif; font-size:11pt;\">"_q
 		.arg(background, text);
 	const auto append = [&](const QString &author, const QString &message, bool user) {
 		auto escaped = message.toHtmlEscaped();
@@ -736,14 +736,19 @@ void FillAiChat(
 		st::exteraPluginCardMargin);
 	key->setClickedCallback([=] { ShowKeyBox(controller); });
 	Ui::AddSkip(container);
-	const auto transcript = container->add(
-		object_ptr<QTextBrowser>(container),
+	const auto transcriptRow = container->add(
+		object_ptr<Ui::FixedHeightWidget>(container, 420),
 		st::exteraPluginCardMargin);
+	const auto transcript = new QTextBrowser(transcriptRow);
+	transcriptRow->sizeValue() | rpl::on_next([=](QSize size) {
+		transcript->setGeometry(QRect(QPoint(), size));
+	}, transcriptRow->lifetime());
 	transcript->setReadOnly(true);
 	transcript->setOpenLinks(false);
 	transcript->setOpenExternalLinks(false);
-	transcript->setMinimumHeight(300);
-	transcript->setMaximumHeight(380);
+	transcript->setMinimumHeight(380);
+	transcript->setMaximumHeight(520);
+	transcript->show();
 	transcript->setStyleSheet(u"QTextBrowser { background-color: %1; border: 1px solid %2; border-radius: 12px; padding: 6px; }"_q
 		.arg(
 			st::boxBg->c.name(QColor::HexRgb),
@@ -764,7 +769,7 @@ void FillAiChat(
 		return Chat(session)->updates.events_starting_with({});
 	}) | rpl::flatten_latest() | rpl::on_next([=] {
 		FillMessages(transcript, *Chat(session));
-	}, transcript->lifetime());
+	}, transcriptRow->lifetime());
 	const auto send = [=] {
 		const auto chat = Chat(session);
 		const auto text = field->getLastText().trimmed();
@@ -806,28 +811,36 @@ void FillAiChat(
 		});
 	};
 	field->submits() | rpl::on_next(send, field->lifetime());
-	auto actions = object_ptr<QWidget>(container);
-	auto actionsLayout = new QHBoxLayout(actions.data());
-	actionsLayout->setContentsMargins(0, 0, 0, 0);
-	actionsLayout->setSpacing(10);
-	auto sendButton = new Ui::RoundButton(
-		actions.data(),
+	const auto actions = container->add(
+		object_ptr<Ui::FixedHeightWidget>(
+			container,
+			st::defaultActiveButton.height),
+		st::exteraPluginCardMargin);
+	const auto sendButton = Ui::CreateChild<Ui::RoundButton>(
+		actions,
 		tr::lng_extera_ai_send(),
 		st::defaultActiveButton);
-	auto clearButton = new Ui::RoundButton(
-		actions.data(),
+	const auto clearButton = Ui::CreateChild<Ui::RoundButton>(
+		actions,
 		tr::lng_extera_ai_clear(),
 		st::defaultBoxButton);
 	sendButton->setTextTransform(Ui::RoundButtonTextTransform::NoTransform);
 	clearButton->setTextTransform(Ui::RoundButtonTextTransform::NoTransform);
 	sendButton->setFullRadius(true);
 	clearButton->setFullRadius(true);
-	actionsLayout->addWidget(sendButton, 1);
-	actionsLayout->addWidget(clearButton, 1);
-	actions->setMinimumHeight(st::defaultActiveButton.height);
-	container->add(std::move(actions), st::exteraPluginCardMargin);
-	sendButton->clicked() | rpl::on_next(send, sendButton->lifetime());
-	clearButton->clicked() | rpl::on_next([=] {
+	actions->widthValue() | rpl::on_next([=](int width) {
+		const auto gap = 10;
+		const auto buttonWidth = (width - gap) / 2;
+		sendButton->setGeometry(0, 0, buttonWidth, actions->height());
+		clearButton->setGeometry(
+			buttonWidth + gap, 0, buttonWidth, actions->height());
+		sendButton->setFullWidth(buttonWidth);
+		clearButton->setFullWidth(buttonWidth);
+	}, actions->lifetime());
+	sendButton->show();
+	clearButton->show();
+	sendButton->setClickedCallback(send);
+	clearButton->setClickedCallback([=] {
 		const auto chat = Chat(session);
 		++chat->generation;
 		chat->waiting = false;
@@ -835,7 +848,90 @@ void FillAiChat(
 		chat->error = QString();
 		chat->history.clear();
 		chat->updates.fire({});
-	}, clearButton->lifetime());
+	});
+}
+
+void SendPrompt(
+		const QString &prompt,
+		const QByteArray &pngBytes,
+		Fn<void(QString text, QString error)> done) {
+	const auto key = String(u"ai_chat_key"_q).trimmed();
+	if (key.isEmpty()) {
+		done(QString(), u"API key is not configured"_q);
+		return;
+	}
+	const auto manager = EnsureManager();
+	const auto provider = Int(u"ai_chat_provider"_q);
+	const auto hasImage = !pngBytes.isEmpty();
+	const auto adapt = [done = std::move(done)](const QString& answer, bool ok) {
+		if (ok) {
+			done(answer, QString());
+		} else {
+			done(QString(), answer);
+		}
+	};
+
+	if (provider >= 1) {
+		auto content = QJsonArray{
+			QJsonObject{
+				{ u"type"_q, u"text"_q },
+				{ u"text"_q, prompt },
+			},
+		};
+		if (hasImage) {
+			content.push_back(QJsonObject{
+				{ u"type"_q, u"image_url"_q },
+				{ u"image_url"_q, QJsonObject{
+					{ u"url"_q, u"data:image/png;base64,"_q
+						+ QString::fromLatin1(pngBytes.toBase64()) },
+				} },
+			});
+		}
+		const auto request = MakeJsonPostRequest(
+			OpenAiEndpoint(provider),
+			"Authorization",
+			"Bearer " + key.toUtf8());
+		const auto body = QJsonDocument(QJsonObject{
+			{ u"model"_q, OpenAiModel(provider, hasImage) },
+			{ u"messages"_q, QJsonArray{
+				QJsonObject{
+					{ u"role"_q, u"user"_q },
+					{ u"content"_q, content },
+				},
+			} },
+			{ u"temperature"_q, 0.1 },
+		}).toJson(QJsonDocument::Compact);
+		ConnectStandardReply(manager->post(request, body), true, adapt);
+		return;
+	}
+
+	auto parts = QJsonArray{ QJsonObject{ { u"text"_q, prompt } } };
+	if (hasImage) {
+		parts.push_back(QJsonObject{
+			{ u"inline_data"_q, QJsonObject{
+				{ u"mime_type"_q, u"image/png"_q },
+				{ u"data"_q, QString::fromLatin1(pngBytes.toBase64()) },
+			} },
+		});
+	}
+	const auto request = MakeJsonPostRequest(
+		u"https://generativelanguage.googleapis.com/v1beta/models/"_q
+			+ GeminiModelId(GeminiModelName(hasImage))
+			+ u":generateContent"_q,
+		"x-goog-api-key",
+		key.toUtf8());
+	const auto body = QJsonDocument(QJsonObject{
+		{ u"contents"_q, QJsonArray{
+			QJsonObject{
+				{ u"role"_q, u"user"_q },
+				{ u"parts"_q, parts },
+			},
+		} },
+		{ u"generationConfig"_q, QJsonObject{
+			{ u"temperature"_q, 0.1 },
+		} },
+	}).toJson(QJsonDocument::Compact);
+	ConnectStandardReply(manager->post(request, body), false, adapt);
 }
 
 void SendPrompt(

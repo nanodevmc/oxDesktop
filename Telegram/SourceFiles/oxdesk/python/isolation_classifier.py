@@ -343,6 +343,86 @@ _REQUESTS = frozenset(("send_request", "request hook", "method pre_request_hook"
 _DYNAMIC = frozenset(("eval", "exec", "compile", "__import__"))
 _JAVA_BRIDGE = frozenset(("find_class", "jclass", "dynamic_proxy"))
 
+# The no-worker fast path is deliberately much narrower than worker
+# compatibility. It is only for explicitly trusted, standalone plugins that
+# use the small public SDK surface and have no detected capabilities.
+_IN_PROCESS_MODULES = frozenset((
+    "base_plugin", "ui", "ui.settings", "ui.bulletin", "ui.alert",
+    "markdown_utils", "math", "re", "json", "datetime", "collections",
+    "collections.abc", "itertools", "functools", "operator", "typing",
+    "dataclasses", "enum", "string", "textwrap", "unicodedata", "decimal",
+    "fractions", "statistics", "bisect", "heapq", "copy",
+))
+_IN_PROCESS_FORBIDDEN_NAMES = frozenset((
+    "__import__", "eval", "exec", "compile", "open", "getattr", "setattr",
+    "delattr", "globals", "locals", "vars", "dir", "breakpoint", "help",
+    "memoryview",
+))
+_IN_PROCESS_METADATA_NAMES = frozenset((
+    "__id__", "__name__", "__version__", "__author__", "__description__",
+    "__permissions__",
+))
+_IN_PROCESS_FORBIDDEN_DUNDERS = frozenset((
+    "__getattr__", "__getattribute__", "__setattr__", "__delattr__", "__new__",
+    "__reduce__", "__reduce_ex__", "__subclasshook__", "__mro_entries__",
+))
+_IN_PROCESS_FORBIDDEN_METHODS = frozenset((
+    "hook_method", "hook_all_methods", "hook_all_constructors", "add_hook",
+    "add_request_hook", "send_request", "send_message", "send_text",
+    "send_photo", "send_video", "send_document", "send_audio", "edit_message",
+    "delete_message", "get_user_config", "get_messages_controller",
+))
+
+
+def simple_in_process(source, meta=None):
+    """Whether source fits the tiny, explicitly trusted in-process fast path.
+
+    This is a conservative routing hint, not a security proof. Callers must
+    still require explicit source trust and a clean capability/security scan.
+    """
+    meta = meta or {}
+    if meta.get("requirements") or meta.get("is_archive") or meta.get("format") == "elyx":
+        return False
+    if isinstance(source, bytes):
+        try:
+            source = importlib.util.decode_source(source)
+        except (SyntaxError, UnicodeError, LookupError):
+            return False
+    if not isinstance(source, str) or len(source) > MAX_SOURCE:
+        return False
+    try:
+        tree = ast.parse(source)
+    except (SyntaxError, ValueError, RecursionError):
+        return False
+    if not check(source, meta)[0]:
+        return False
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            if any(alias.name not in _IN_PROCESS_MODULES for alias in node.names):
+                return False
+        elif isinstance(node, ast.ImportFrom):
+            if (node.level or node.module not in _IN_PROCESS_MODULES
+                    or any(alias.name == "*" for alias in node.names)):
+                return False
+        elif isinstance(node, ast.Name):
+            if (node.id in _IN_PROCESS_FORBIDDEN_NAMES
+                    or (node.id.startswith("_")
+                        and node.id not in _IN_PROCESS_METADATA_NAMES)):
+                return False
+        elif isinstance(node, ast.Attribute):
+            if node.attr.startswith("_") or node.attr in _IN_PROCESS_FORBIDDEN_METHODS:
+                return False
+        elif isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            if node.name in _IN_PROCESS_FORBIDDEN_DUNDERS:
+                return False
+        elif isinstance(node, ast.Call):
+            func = node.func
+            name = func.id if isinstance(func, ast.Name) else (
+                func.attr if isinstance(func, ast.Attribute) else "")
+            if name in _IN_PROCESS_FORBIDDEN_NAMES | _IN_PROCESS_FORBIDDEN_METHODS:
+                return False
+    return True
+
 
 def _short_list(items, limit=4):
     items = list(dict.fromkeys(items))

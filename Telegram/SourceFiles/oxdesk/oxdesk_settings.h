@@ -28,8 +28,8 @@ namespace Settings {
 
 [[nodiscard]] bool ExteraSettingsPreviewExpanded();
 [[nodiscard]] rpl::producer<bool> ExteraSettingsPreviewExpandedChanges();
-[[nodiscard]] bool ExteraPluginCatalogExpanded();
-[[nodiscard]] rpl::producer<bool> ExteraPluginCatalogExpandedChanges();
+[[nodiscard]] bool ExteraFullPageSettingsExpanded();
+[[nodiscard]] rpl::producer<bool> ExteraFullPageSettingsExpandedChanges();
 
 void ShowExteraSupportBox(not_null<Window::SessionController*> controller);
 void ShowExteraMyBadgeBox(not_null<Window::SessionController*> controller);

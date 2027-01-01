@@ -53,7 +53,7 @@ private:
 
 	const not_null<Pip*> _owner;
 
-	Painter *_p = nullptr;
+	QPainter *_p = nullptr;
 	const QRegion *_clip = nullptr;
 	QRect _clipOuter;
 

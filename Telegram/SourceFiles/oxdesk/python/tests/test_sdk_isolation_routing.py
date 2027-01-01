@@ -230,6 +230,19 @@ class IsolationRoutingTests(unittest.TestCase):
                 patch.object(extera_host, "is_trusted_file", return_value=True):
             self.assertEqual(extera_host._blocked_reason(record), "SECURITY_SCAN_FAILED")
 
+    def test_in_process_classifier_accepts_only_small_sdk_source(self):
+        import isolation_classifier
+
+        clean = """from base_plugin import BasePlugin
+class Example(BasePlugin):
+    pass
+"""
+        self.assertTrue(isolation_classifier.simple_in_process(clean))
+        self.assertFalse(isolation_classifier.simple_in_process(
+            clean + "import os\n"))
+        self.assertFalse(isolation_classifier.simple_in_process(
+            clean + "open('secrets.txt')\n"))
+
     def test_compatible_plugin_always_uses_worker(self):
         record = extera_host.Record("test.plugin", {"id": "test"})
         with patch.object(
@@ -244,6 +257,38 @@ class IsolationRoutingTests(unittest.TestCase):
         worker.assert_called_once_with(
             record, mode="compat", expected_hash="digest")
         instantiate.assert_not_called()
+
+    def test_clean_trusted_simple_plugin_uses_in_process_fast_path(self):
+        record = extera_host.Record("test.plugin", {"id": "test"})
+        record.in_process_eligible = True
+        record.in_process_digest = "digest"
+        with patch.object(
+                extera_host,
+                "_preflight_activation",
+                return_value=(None, True, [], "digest")), \
+                patch.object(extera_host, "is_trusted_file", return_value=True), \
+                patch.object(extera_host, "_activate_in_process") as in_process, \
+                patch.object(extera_host, "_activate_isolated_worker") as worker:
+            extera_host._activate(record)
+        in_process.assert_called_once_with(record, "digest")
+        worker.assert_not_called()
+
+    def test_forced_auto_isolation_uses_worker_for_simple_plugin(self):
+        record = extera_host.Record("test.plugin", {"id": "test"})
+        record.in_process_eligible = True
+        record.in_process_digest = "digest"
+        with patch.object(extera_host, "_auto_isolation_enabled", True), \
+                patch.object(
+                    extera_host,
+                    "_preflight_activation",
+                    return_value=(None, True, [], "digest")), \
+                patch.object(extera_host, "is_trusted_file", return_value=True), \
+                patch.object(extera_host, "_activate_in_process") as in_process, \
+                patch.object(extera_host, "_activate_isolated_worker") as worker:
+            extera_host._activate(record)
+        in_process.assert_not_called()
+        worker.assert_called_once_with(
+            record, mode="compat", expected_hash="digest")
 
     def test_plugin_metadata_cannot_override_routing(self):
         record = extera_host.Record("test.plugin", {"id": "test", "isolation": "unknown"})

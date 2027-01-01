@@ -2,6 +2,7 @@
 
 #include "data/data_birthday.h"
 #include "data/data_channel.h"
+#include "data/data_session.h"
 #include "data/data_user.h"
 #include "lang/lang_keys.h"
 #include "main/main_session.h"

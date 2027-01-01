@@ -27,6 +27,7 @@
 #include <QtCore/QFileInfo>
 #include <QtCore/QPointer>
 #include <QtCore/QStringList>
+#include <QtGui/QLinearGradient>
 #include <QtGui/QPainter>
 #include <functional>
 #include <memory>
@@ -124,19 +125,38 @@ void PaintPluginCatalogCard(not_null<Ui::VerticalLayout*> card) {
 		auto p = QPainter(card);
 		auto hq = PainterHighQualityEnabler(p);
 		p.setPen(Qt::NoPen);
-		p.setBrush(st::windowBgOver);
+		p.setBrush(st::boxBg);
 		p.drawRoundedRect(
 			card->rect(),
 			st::exteraPluginCardRadius,
 			st::exteraPluginCardRadius);
-		auto outline = st::windowBgRipple->c;
-		outline.setAlpha(72);
+		auto accent = st::windowActiveTextFg->c;
+		accent.setAlpha(24);
+		auto wash = QLinearGradient(
+			card->rect().topLeft(),
+			card->rect().bottomRight());
+		wash.setColorAt(0., accent);
+		wash.setColorAt(.62, QColor(0, 0, 0, 0));
+		p.setBrush(wash);
+		p.drawRoundedRect(
+			card->rect(),
+			st::exteraPluginCardRadius,
+			st::exteraPluginCardRadius);
+		auto outline = st::windowActiveTextFg->c;
+		outline.setAlpha(48);
 		p.setBrush(Qt::NoBrush);
 		p.setPen(QPen(outline, style::ConvertScaleExact(1.)));
 		p.drawRoundedRect(
 			QRectF(card->rect()).adjusted(.5, .5, -.5, -.5),
 			st::exteraPluginCardRadius,
 			st::exteraPluginCardRadius);
+		accent.setAlpha(150);
+		p.setPen(Qt::NoPen);
+		p.setBrush(accent);
+		p.drawRoundedRect(
+			QRectF(1, 14, 3, std::max(0, card->height() - 28)),
+			1.5,
+			1.5);
 	}, card->lifetime());
 }
 
@@ -212,13 +232,16 @@ void FillPluginCatalog(
 				+ st::exteraPluginIcon
 				+ st::exteraPluginIconSkip);
 			row->setPaddingOverride(padding);
-			row->geometryValue() | rpl::on_next(
-				[=](QRect geometry) {
-					avatar->moveToLeft(
-						st::settingsButtonNoIcon.padding.left(),
-						(geometry.height() - avatar->height()) / 2);
-					avatar->raise();
-				},
+			const auto positionAvatar = [=](QSize size) {
+				avatar->moveToLeft(
+					st::settingsButtonNoIcon.padding.left(),
+					(size.height() - avatar->height()) / 2);
+				avatar->raise();
+			};
+			avatar->show();
+			positionAvatar(row->size());
+			row->sizeValue() | rpl::on_next(
+				positionAvatar,
 				avatar->lifetime());
 			row->setClickedCallback([=] {
 				if (const auto owner = weakController.get()) {
@@ -367,7 +390,8 @@ void FillPluginRepository(
 				object_ptr<Ui::SettingsButton>(
 					card,
 					rpl::single(displayName),
-					st::settingsButtonNoIcon));
+					st::exteraPluginNameButton),
+				style::margins(8, 6, 8, 0));
 			row->setClickedCallback([=] {
 				if (const auto owner = weakController.get()) {
 					owner->showPeerHistory(

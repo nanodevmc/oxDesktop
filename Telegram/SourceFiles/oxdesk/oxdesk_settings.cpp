@@ -110,6 +110,9 @@
 #include <array>
 #include <utility>
 
+#include <array>
+#include <utility>
+
 not_null<Ui::RpWidget*> AddInnerToggle(
 	not_null<Ui::VerticalLayout*> container,
 	const style::SettingsButton &st,
@@ -134,22 +137,22 @@ rpl::event_stream<bool> &PreviewExpandedChanges() {
 	return result;
 }
 
-bool &PluginCatalogExpandedState() {
+bool &FullPageSettingsExpandedState() {
 	static auto result = false;
 	return result;
 }
 
-rpl::event_stream<bool> &PluginCatalogExpandedChanges() {
+rpl::event_stream<bool> &FullPageSettingsExpandedChanges() {
 	static auto result = rpl::event_stream<bool>();
 	return result;
 }
 
-void SetPluginCatalogExpanded(bool expanded) {
-	if (PluginCatalogExpandedState() == expanded) {
+void SetFullPageSettingsExpanded(bool expanded) {
+	if (FullPageSettingsExpandedState() == expanded) {
 		return;
 	}
-	PluginCatalogExpandedState() = expanded;
-	PluginCatalogExpandedChanges().fire_copy(expanded);
+	FullPageSettingsExpandedState() = expanded;
+	FullPageSettingsExpandedChanges().fire_copy(expanded);
 }
 
 void SetPreviewExpanded(bool expanded) {
@@ -383,7 +386,8 @@ void AddSlider(
 		const std::vector<int>& values,
 		const std::vector<const Phrase*>& captions,
 		const Fn<QString(int)>& text,
-		bool withTitle = true) {
+		bool withTitle = true,
+		const Phrase *about = nullptr) {
 	if (withTitle) {
 		builder.add([=](const WidgetContext &ctx) {
 			return SectionBuilder::WidgetToAdd{
@@ -485,6 +489,7 @@ void AddSlider(
 		},
 		.id = u"extera/"_q + key,
 		.title = title(),
+		.description = about ? (*about)() : rpl::producer<QString>(),
 	});
 }
 
@@ -997,9 +1002,29 @@ void ShowBadgeInfoBox(
 			arrowSize);
 		if (personal) {
 			header->widthValue() | rpl::on_next([=](int width) {
-				arrowWidget->moveToLeft((width - arrowSize) / 2, 14);
-			}, arrowWidget->lifetime());
+				arrowWidget->setGeometry(
+					(width - arrowSize) / 2,
+					14,
+					arrowSize,
+					arrowSize);
+			}, header->lifetime());
 		}
+		arrowWidget->show();
+
+		const auto arrowWidget = Ui::CreateChild<Extera::Arrow3DWidget>(header);
+		arrowWidget->setModel(Extera::Arrow3DWidget::Model::OxDelta);
+		arrowWidget->setSupporterNumber(
+			personal ? ((selfNumber > 0) ? selfNumber : (isTeam ? 1 : 0)) : 0);
+		if (personal) {
+			const auto color = QColor(Config().stringValue(u"badge_preview_color"_q));
+			if (color.isValid()) {
+				arrowWidget->setAccentColor({ color, st::boxBg->c });
+			}
+			arrowWidget->setIdleAnimationEnabled(
+				!Config().hasKey(u"badge_preview_motion"_q)
+				|| Config().boolValue(u"badge_preview_motion"_q));
+		}
+		arrowWidget->setGeometry(6, (kHeaderHeight - 96) / 2, 96, 96);
 		arrowWidget->show();
 
 		header->paintRequest() | rpl::on_next([=] {
@@ -2306,8 +2331,11 @@ void PartAppearance0(SectionBuilder &builder) {
 			tr::lng_oxd_main_menu_width,
 			widths,
 			{},
-			[](int value) { return QString::number(value); });
+			[](int value) { return QString::number(value); },
+			true,
+			&tr::lng_oxd_main_menu_width_about);
 	});
+	AddAbout(builder, tr::lng_oxd_main_menu_width_about());
 
 	[[maybe_unused]] const auto controller = builder.controller();
 
@@ -2323,7 +2351,10 @@ void PartAppearance0(SectionBuilder &builder) {
 			tr::lng_extera_avatar_corners,
 			corners,
 			{ &tr::lng_extera_corners_square, &tr::lng_extera_corners_circle },
-			[](int value) { return QString::number(value); });
+			[](int value) { return QString::number(value); },
+			true,
+			&tr::lng_extera_avatar_corners_about);
+		AddAbout(builder, tr::lng_extera_avatar_corners_about());
 		AddPreview(
 			builder,
 			u"avatar_corners"_q,
@@ -2332,9 +2363,10 @@ void PartAppearance0(SectionBuilder &builder) {
 		AddToggle(
 			builder,
 			u"single_corner_radius"_q,
-			tr::lng_extera_single_corner());
+			tr::lng_extera_single_corner(),
+			{},
+			tr::lng_extera_single_corner_about());
 	});
-	AddAbout(builder, tr::lng_extera_single_corner_about());
 }
 
 void PartAppearance1(SectionBuilder &builder) {
@@ -4473,8 +4505,12 @@ void BuildAiChatWindow(SectionBuilder &builder) {
 	builder.addSkip();
 	builder.add([=](const WidgetContext &ctx) {
 		auto content = object_ptr<Ui::VerticalLayout>(ctx.container);
+		content->setMaximumWidth(style::ConvertScale(1040));
 		Extera::FillAiChat(content.data(), controller);
-		return SectionBuilder::WidgetToAdd{ .widget = std::move(content) };
+		return SectionBuilder::WidgetToAdd{
+			.widget = std::move(content),
+			.align = style::al_center,
+		};
 	});
 }
 
@@ -4906,10 +4942,16 @@ void BuildPlugins(SectionBuilder &builder) {
 	const auto controller = builder.controller();
 	builder.addSkip();
 	builder.card([&] {
-		builder.addSectionButton({
+		builder.addButton({
 			.title = tr::lng_oxd_plugin_catalog(),
-			.targetSection = ExteraPluginCatalogId(),
 			.icon = { &st::exteraIconPlugins },
+			.onClick = [=] {
+				if (controller) {
+					controller->showSettings(
+						ExteraPluginCatalogId(),
+						Window::SectionShow::Way::Forward);
+				}
+			},
 		});
 	});
 	builder.addSubsectionTitle(tr::lng_oxd_plugins_sdk());
@@ -5732,8 +5774,8 @@ ExteraSection<Index>::ExteraSection(
 
 template <int Index>
 void ExteraSection<Index>::showEvent(QShowEvent *event) {
-	if constexpr (Index == 26 || Index == 28) {
-		SetPluginCatalogExpanded(true);
+	if constexpr (Index == 26 || Index == 27 || Index == 28) {
+		SetFullPageSettingsExpanded(true);
 	}
 	Section<ExteraSection<Index>>::showEvent(event);
 }
@@ -5752,8 +5794,8 @@ void ExteraSection<Index>::hideEvent(QHideEvent *event) {
 		this->resizeToWidth(this->width());
 	}
 	SetPreviewExpanded(false);
-	if constexpr (Index == 26 || Index == 28) {
-		SetPluginCatalogExpanded(false);
+	if constexpr (Index == 26 || Index == 27 || Index == 28) {
+		SetFullPageSettingsExpanded(false);
 	}
 	Section<ExteraSection<Index>>::hideEvent(event);
 }
@@ -5892,7 +5934,7 @@ bool ExteraSection<Index>::showSettingsPreview(
 
 template <int Index>
 int ExteraSection<Index>::resizeGetHeight(int width) {
-	const auto left = (Index == 26 || Index == 28)
+	const auto left = (Index == 26 || Index == 27 || Index == 28)
 		? width
 		: std::min(width, st::infoSettingsDesiredWidth);
 	_content->resizeToWidth(left);
@@ -5920,12 +5962,12 @@ rpl::producer<bool> ExteraSettingsPreviewExpandedChanges() {
 	return PreviewExpandedChanges().events();
 }
 
-bool ExteraPluginCatalogExpanded() {
-	return PluginCatalogExpandedState();
+bool ExteraFullPageSettingsExpanded() {
+	return FullPageSettingsExpandedState();
 }
 
-rpl::producer<bool> ExteraPluginCatalogExpandedChanges() {
-	return PluginCatalogExpandedChanges().events();
+rpl::producer<bool> ExteraFullPageSettingsExpandedChanges() {
+	return FullPageSettingsExpandedChanges().events();
 }
 
 void ShowExteraSupportBox(not_null<Window::SessionController*> controller) {
