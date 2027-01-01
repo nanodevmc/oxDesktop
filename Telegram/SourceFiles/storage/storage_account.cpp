@@ -678,7 +678,7 @@ void Account::writeMap() {
 			return QByteArray();
 		}
 		const auto self = _owner->session().user();
-		if (self->phone().isEmpty()) {
+		if (self->phone().isEmpty() && !self->isBot()) {
 			DEBUG_LOG(("AuthSelf Error: Phone is empty."));
 			return QByteArray();
 		}

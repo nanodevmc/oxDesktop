@@ -84,7 +84,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
-          compression-level: 6
+          compression-level: 8
           name: cpp-analysis
           path: build/cpp/oxdesktop-compile-commands.json
           if-no-files-found: warn
@@ -132,7 +132,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
-          compression-level: 6
+          compression-level: 8
           name: cpp-tests-${{ strategy.job-index }}
           path: build/cpp/Testing/Temporary/
           if-no-files-found: warn
@@ -159,7 +159,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
-          compression-level: 6
+          compression-level: 8
           name: cpp-sanitizer-${{ matrix.sanitizer }}
           path: build/cpp/Testing/Temporary/
           if-no-files-found: warn
@@ -187,7 +187,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
-          compression-level: 6
+          compression-level: 8
           name: cpp-fuzz
           path: |
             build/cpp/corpus/
@@ -212,7 +212,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
-          compression-level: 6
+          compression-level: 8
           name: cpp-extended-logs
           path: build/cpp/Testing/Temporary/
           if-no-files-found: warn
@@ -243,7 +243,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
-          compression-level: 6
+          compression-level: 8
           name: cpp-coverage
           path: |
             build/cpp/coverage.txt

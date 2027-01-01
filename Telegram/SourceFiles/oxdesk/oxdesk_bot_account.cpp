@@ -21,6 +21,7 @@
 #include <QtCore/QJsonDocument>
 #include <QtCore/QJsonObject>
 #include <QtCore/QSaveFile>
+#include <QtCore/QStringList>
 
 namespace Extera::BotAccount {
 namespace {
@@ -728,6 +729,33 @@ mtpRequestId FetchIds(
 		});
 		const auto failed = crl::guard(session, [=](const MTP::Error &error) {
 			state->result.failed = true;
+			auto messageIds = QStringList();
+			for (const auto id : requested) {
+				messageIds.push_back(QString::number(id.bare));
+			}
+			if (channelPeer) {
+				const auto channelId = peerToChannel(channelPeer).bare;
+				const auto cause = (error.type() == u"CHANNEL_INVALID"_q)
+					? u"Telegram rejected this channel_id. It is the numeric ID of the channel; the cached ID or its access reference may be stale, or this account may not be able to access the channel."_q
+					: (error.type() == u"CHANNEL_PRIVATE"_q)
+					? u"Telegram says this channel is private or unavailable to this account."_q
+					: (error.type() == u"USER_NOT_PARTICIPANT"_q)
+					? u"Telegram says the account is not a participant in this channel."_q
+					: QString();
+				LOG(("Bot account history request failed: operation channels.getMessages; parameter channel.channel_id=%1 (numeric Telegram channel ID); message_ids=[%2]; error=%3 (%4)%5").arg(
+					QString::number(channelId),
+					messageIds.join(u", "_q),
+					error.type(),
+					error.description(),
+					cause.isEmpty()
+						? QString()
+						: QString(". Explanation: %1").arg(cause)));
+			} else {
+				LOG(("Bot account history request failed: operation messages.getMessages; message_ids=[%1]; error=%2 (%3)").arg(
+					messageIds.join(u", "_q),
+					error.type(),
+					error.description()));
+			}
 			if (channelPeer && (error.type() == u"CHANNEL_INVALID"_q
 				|| error.type() == u"CHANNEL_PRIVATE"_q
 				|| error.type() == u"PEER_ID_INVALID"_q

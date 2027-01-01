@@ -10559,6 +10559,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 "lng_oxd_ai_test_button" = "Test Connection";
 "lng_oxd_ai_test_success" = "Success! API is working properly.";
 "lng_oxd_ai_test_error" = "API verification failed! Check your key, URL, and model.";
+"lng_oxd_ai_timeout" = "The request timed out. Check your connection or proxy and try again.";
 
 "lng_tgw_stopped" = "Widget stopped";
 "lng_tgw_log" = "Widget log";
@@ -10762,9 +10763,12 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 "lng_oxd_plugins_sort_name" = "Name (A–Z)";
 "lng_oxd_plugins_sort_enabled" = "Enabled first";
 "lng_oxd_plugin_catalog" = "Plugin Catalog";
-"lng_oxd_plugin_catalog_about" = "Browse verified Telegram plugin repositories. Files from these channels use oxDesktop's normal plugin install review.";
+"lng_oxd_plugin_catalog_all" = "All items";
+"lng_oxd_plugin_catalog_plugins" = "Plugins";
+"lng_oxd_plugin_catalog_about" = "Plugins and icon packs from verified Telegram channels. Choose a source, then browse Plugins or Icon packs. oxDesktop reviews each file before installation.";
 "lng_oxd_plugin_catalog_loading" = "Loading verified repositories…";
-"lng_oxd_plugin_catalog_loading_done" = "Choose a verified publisher to browse its plugin posts.";
+"lng_oxd_plugin_catalog_search" = "Search plugins and icon packs";
+"lng_oxd_plugin_catalog_loading_done" = "Choose a verified source to browse its plugins and icon packs.";
 "lng_oxd_plugin_catalog_verified" = "Verified";
 "lng_oxd_plugin_catalog_failed" = "Could not load the catalog. Check your connection and try again.";
 "lng_oxd_plugin_catalog_count#one" = "{count} plugin";
@@ -10935,8 +10939,10 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 "lng_oxd_profile_show_birthday_about" = "Show birthday information in profiles.";
 "lng_oxd_profile_show_music" = "Show saved music";
 "lng_oxd_profile_show_music_about" = "Show the saved music shortcut in the profile header.";
+"lng_oxd_profile_preview_music" = "Saved music";
 "lng_oxd_profile_show_balance" = "Show wallet balance";
 "lng_oxd_profile_show_balance_about" = "Show the wallet balance in the profile header.";
+"lng_oxd_profile_preview_balance" = "Wallet balance";
 "lng_oxd_settings_preview_mode" = "Settings preview";
 "lng_oxd_settings_preview_hover_right" = "On hover, on the right";
 "lng_oxd_settings_preview_hover_cursor" = "On hover, by the cursor";

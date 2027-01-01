@@ -2271,6 +2271,8 @@ PRIVATE
     oxdesk/oxdesk_badge_kind.h
     oxdesk/oxdesk_badges.cpp
     oxdesk/oxdesk_badges.h
+    oxdesk/oxdesk_badge_dialog.cpp
+    oxdesk/oxdesk_badge_dialog.h
     oxdesk/oxdesk_companion_profile.cpp
     oxdesk/oxdesk_companion_profile.h
     oxdesk/oxdesk_companion.cpp
@@ -2285,6 +2287,8 @@ PRIVATE
     extera/extera_emoji.h
     extera/extera_feed.cpp
     extera/extera_feed.h
+    extera/extera_deep_links.cpp
+    extera/extera_deep_links.h
     extera/extera_navigation.cpp
     extera/extera_navigation.h
     extera/extera_streamer.cpp
@@ -2319,7 +2323,9 @@ PRIVATE
     oxdesk/oxdesk_plugin_install_review.cpp
     oxdesk/oxdesk_plugin_install_review.h
     extera/extera_plugins_ui.cpp
+    extera/extera_plugin_marketplace.cpp
     extera/extera_plugins_ui.h
+    extera/extera_plugin_marketplace.h
     oxdesk/oxdesk_views.cpp
     oxdesk/oxdesk_views.h
     oxdesk/oxdesk_welcome.cpp
@@ -2346,6 +2352,8 @@ PRIVATE
     oxdesk/oxdesk_demo.h
     oxdesk/oxdesk_settings.cpp
     oxdesk/oxdesk_settings.h
+    oxdesk/oxdesk_settings_profile_preview.cpp
+    oxdesk/oxdesk_settings_profile_preview.h
     settings/sections/settings_advanced.cpp
     settings/sections/settings_advanced.h
     settings/sections/settings_chat.cpp

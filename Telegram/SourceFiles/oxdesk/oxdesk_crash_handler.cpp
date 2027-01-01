@@ -1,4 +1,23 @@
 #include "oxdesk/oxdesk_crash_handler.h"
+#include "api/api_common.h"
+#include "api/api_text_entities.h"
+#include "base/random.h"
+#include "apiwrap.h"
+#include "core/application.h"
+#include "main/main_account.h"
+#include "main/main_domain.h"
+#include "main/main_session.h"
+#include "data/data_session.h"
+#include "data/data_user.h"
+
+#include <memory>
+#include <utility>
+
+#include <QtWidgets/QApplication>
+#include <QtCore/QLocale>
+#include <QtCore/QTimer>
+#include <QtWidgets/QMessageBox>
+#include <QtWidgets/QWidget>
 
 #include <QtCore/QDir>
 #include <QtCore/QFile>
@@ -220,5 +239,110 @@ QString TakeLastCrashSummary(const QString &workingDir) {
 	}
 	return result;
 }
+
+QString ReportText(const QString &english, const QString &russian) {
+	return (QLocale::system().language() == QLocale::Russian)
+		? russian
+		: english;
+}
+
+void SendReport(
+		const QString &report,
+		QPointer<QWidget> window) {
+	const auto finish = [window](const QString &result) {
+		if (!window) {
+			return;
+		}
+		QMessageBox::information(window, u"oxDesktop"_q, result);
+	};
+	const auto current = []() -> Main::Session* {
+		auto &domain = Core::App().domain();
+		return (domain.started() && !Core::App().passcodeLocked())
+			? domain.active().maybeSession()
+			: nullptr;
+	};
+	const auto session = current();
+	if (!session) {
+		finish(ReportText(
+			u"No signed-in account is available. The report was not sent."_q,
+			u"Нет авторизованного аккаунта. Отчёт не отправлен."_q));
+		return;
+	}
+	const auto finished = std::make_shared<bool>(false);
+	const auto complete = [finished, finish](const QString &result) {
+		if (std::exchange(*finished, true)) {
+			return;
+		}
+		finish(result);
+	};
+	const auto failed = [complete] {
+		complete(ReportText(
+			u"Could not send the report."_q,
+			u"Не удалось отправить отчёт."_q));
+	};
+	const auto send = [=] {
+		if (*finished || current() != session) {
+			failed();
+			return;
+		}
+		const auto bot = session->data().peerByUsername(u"oxsup_bot"_q);
+		if (!bot || !bot->asUser() || !bot->asUser()->isBot()) {
+			failed();
+			return;
+		}
+		const auto entities = Api::EntitiesToMTP(
+			session,
+			EntitiesInText{ EntityInText(
+				EntityType::Blockquote,
+				0,
+				report.size(),
+				u"1"_q) });
+		session->api().request(MTPmessages_SendMessage(
+			MTP_flags(0),
+			bot->input(),
+			MTPInputReplyTo(),
+			MTP_string(report),
+			MTP_long(base::RandomValue<uint64>()),
+			MTPReplyMarkup(),
+			entities,
+			MTP_int(0),
+			MTP_int(0),
+			MTP_inputPeerEmpty(),
+			MTPInputQuickReplyShortcut(),
+			MTP_long(0),
+			MTP_long(0),
+			Api::SuggestToMTP({}),
+			MTPInputRichMessage()
+		)).done([=](const MTPUpdates &updates) {
+			if (!*finished && current() == session) {
+				session->api().applyUpdates(updates);
+				complete(ReportText(
+					u"Report sent to @oxsup_bot."_q,
+					u"Отчёт отправлен боту @oxsup_bot."_q));
+			}
+		}).fail([=] { failed(); }).send();
+	};
+	if (session->data().peerByUsername(u"oxsup_bot"_q)) {
+		send();
+	} else {
+		session->api().request(MTPcontacts_ResolveUsername(
+			MTP_flags(0),
+			MTP_string("oxsup_bot"),
+			MTP_string()
+		)).done([=](const MTPcontacts_ResolvedPeer &result) {
+			if (!*finished && current() == session) {
+				session->data().processUsers(result.data().vusers());
+				session->data().processChats(result.data().vchats());
+				send();
+			}
+		}).fail([=] { failed(); }).send();
+	}
+	QTimer::singleShot(20000, qApp, [=] {
+		complete(ReportText(
+			u"Delivery could not be confirmed. Check your connection."_q,
+			u"Не удалось подтвердить доставку. Проверьте соединение."_q));
+	});
+}
+
 
 } // namespace Extera::CrashHandler

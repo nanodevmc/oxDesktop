@@ -123,7 +123,7 @@ jobs:
       - name: Upload proxy
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
-          compression-level: 6
+          compression-level: 8
           name: oxWsProxy-windows-build
           path: proxy-output/oxWsProxy.exe
           if-no-files-found: error
@@ -705,7 +705,7 @@ jobs:
           name: oxDesktop-windows-native
           path: native-client/
           if-no-files-found: error
-          compression-level: 6
+          compression-level: 8
           retention-days: 7
 
       - name: Remove superseded ThirdParty cache volumes
@@ -968,7 +968,7 @@ jobs:
         if: steps.diff_check.outputs.skip_cpp_build != 'true'
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
-          compression-level: 6
+          compression-level: 8
           name: oxDesktop-windows-linker-map
           path: tdesktop/out/Release/Telegram.map
           if-no-files-found: warn
@@ -982,21 +982,21 @@ jobs:
             package-build/oxDesktop-setup-x64.${{ env.BUILD_VERSION }}.exe
             package-build/oxDesktop-setup-x64.${{ env.BUILD_VERSION }}.exe.sha256
           if-no-files-found: error
-          compression-level: 6
+          compression-level: 8
 
       - name: Upload portable artifact
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: oxDesktop-windows-portable
           path: oxDesktop-portable-x64.${{ env.BUILD_VERSION }}.zip
-          compression-level: 6
+          compression-level: 8
 
       - name: Upload oxWsProxy Windows binary artifact
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: oxWsProxy-windows-x64
           path: package-build/oxWsProxy.exe
-          compression-level: 6
+          compression-level: 8
 
       - name: Attach to release
         if: github.event_name == 'release' && !startsWith(github.event.release.tag_name, 'ci-cache') && !contains(github.event.release.tag_name, 'cache')

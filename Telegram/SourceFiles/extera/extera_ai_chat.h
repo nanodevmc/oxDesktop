@@ -9,10 +9,17 @@ namespace Window {
 class SessionController;
 } // namespace Window
 
+namespace Ui {
+class VerticalLayout;
+} // namespace Ui
+
 namespace Extera {
 void SetAiProvider(int provider);
 
 void ShowAiChat(not_null<Window::SessionController*> controller);
+void FillAiChat(
+	not_null<Ui::VerticalLayout*> container,
+	not_null<Window::SessionController*> controller);
 void ShowModelBox(not_null<Window::SessionController*> controller);
 void ShowKeyBox(not_null<Window::SessionController*> controller);
 void TestAiConnection(

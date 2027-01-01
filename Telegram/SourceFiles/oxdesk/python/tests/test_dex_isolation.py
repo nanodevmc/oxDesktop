@@ -1,5 +1,6 @@
 from pathlib import Path
 import sys
+import tempfile
 import unittest
 import base64
 from unittest.mock import patch
@@ -34,6 +35,21 @@ class DexIsolationTests(unittest.TestCase):
             self.assertTrue(all(cap == "files.read" for cap, _ in calls))
             with self.assertRaises(PermissionError):
                 isolated_dex.DexClassLoader("outside.dex")
+
+    def test_file_loader_reads_dex_from_private_worker_cache(self):
+        data = b"dex\n" + b"x" * 40000
+        with tempfile.TemporaryDirectory() as root:
+            path = Path(root) / "wallet.dex"
+            path.write_bytes(data)
+            bridge = types.SimpleNamespace(_MAX_DEX=8 * 1024 * 1024,
+                                           DexModule=lambda data, isolated: data)
+            isolated_dex.configure(lambda capability, args: (_ for _ in ()).throw(
+                PermissionError("not brokered")))
+            self.addCleanup(isolated_dex.configure, None)
+            with patch.object(isolated_dex.tempfile, "tempdir", root), \
+                    patch.dict(sys.modules, {"dex_bridge": bridge}):
+                loader = isolated_dex.DexClassLoader(str(path))
+            self.assertEqual(loader.module, data)
 
     def test_dex_loader_uses_worker_runtime(self):
         source = '''

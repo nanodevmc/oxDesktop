@@ -535,6 +535,16 @@ ChatWidget::ChatWidget(
 		this,
 		&controller->session(),
 		static_cast<ListDelegate*>(this)));
+	base::install_event_filter(_inner.data(), [=](not_null<QEvent*> event) {
+		if (event->type() == QEvent::Paint
+			&& !Extera::RenderingSeeThroughBand
+			&& seeThroughBars()) {
+			const auto viewport = _scroll->geometry();
+			const auto bottom = viewport.y() + viewport.height();
+			update(0, bottom, width(), height() - bottom);
+		}
+		return base::EventFilterResult::Continue;
+	}, _inner->lifetime());
 	_bottom->setChannelBarVisit(_inner.data());
 	_inner->lower();
 	if (mode() == Mode::History && !_topic) {
@@ -5128,6 +5138,11 @@ bool ChatWidget::isChoosingTheme() const {
 }
 
 void ChatWidget::onScroll() {
+	if (seeThroughBars()) {
+		const auto viewport = _scroll->geometry();
+		const auto bottom = viewport.y() + viewport.height();
+		update(0, bottom, width(), height() - bottom);
+	}
 	if (_skipScrollEvent) {
 		return;
 	}

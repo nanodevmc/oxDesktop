@@ -1,4 +1,5 @@
 #include "oxdesk/oxdesk_box_buttons.h"
+#include "extera/extera_plugin_marketplace.h"
 #include "extera/extera_plugins_ui.h"
 
 #include "apiwrap.h"
@@ -41,6 +42,7 @@
 #include "history/history.h"
 #include "history/history_item.h"
 #include "lang/lang_keys.h"
+#include "lang/lang_instance.h"
 #include "settings/settings_common.h"
 #include "ui/boxes/confirm_box.h"
 #include "ui/boxes/single_choice_box.h"
@@ -50,6 +52,7 @@
 #include "ui/widgets/checkbox.h"
 #include "ui/widgets/continuous_sliders.h"
 #include "ui/widgets/fields/input_field.h"
+#include "ui/widgets/pill_tabs.h"
 #include "ui/text/text_utilities.h"
 #include "ui/widgets/labels.h"
 #include "ui/controls/userpic_button.h"
@@ -57,6 +60,7 @@
 #include "ui/wrap/vertical_layout.h"
 #include "window/window_session_controller.h"
 #include "oxdesk/oxdesk_plugin_trust.h"
+#include "oxdesk/oxdesk_settings.h"
 #include "boxes/translate_box.h"
 #include "data/data_user.h"
 #include "ui/wrap/slide_wrap.h"
@@ -64,9 +68,13 @@
 #include "base/timer.h"
 #include "base/call_delayed.h"
 #include "core/click_handler_types.h"
-#include <QtWidgets/QTextEdit>
+#include <QtWidgets/QPlainTextEdit>
+#include <QtGui/QSyntaxHighlighter>
+#include <QtGui/QTextCharFormat>
+#include <QtGui/QTextDocument>
 #include <QtWidgets/QLayout>
 #include <QtCore/QRegularExpression>
+#include <QtCore/QPointer>
 #include "ui/effects/animations.h"
 #include "ui/boxes/confirm_box.h"
 #include "styles/style_layers.h"
@@ -151,10 +159,6 @@ private:
 	bool _resizePending = false;
 };
 
-
-void ShowPluginRepository(
-	not_null<Window::SessionController*> controller,
-	not_null<PeerData*> peer);
 
 enum class ThreatLevel : unsigned char {
 	Danger,
@@ -245,300 +249,6 @@ void ShowInput(
 		field->submits() | rpl::on_next(submit, field->lifetime());
 		box->addButton(tr::lng_settings_save(), submit);
 		box->addButton(tr::lng_cancel(), [=] { box->closeBox(); });
-	}));
-}
-
-void ShowPluginCatalog(
-		not_null<Window::SessionController*> controller) {
-	controller->show(Box([=](not_null<Ui::GenericBox*> box) {
-		box->setTitle(tr::lng_oxd_plugin_catalog());
-		box->setWidth(st::boxWideWidth);
-		const auto content = box->verticalLayout();
-		content->add(object_ptr<Ui::FlatLabel>(
-			content,
-			tr::lng_oxd_plugin_catalog_about(),
-			st::exteraAbout), st::exteraAboutPadding);
-		const auto status = content->add(object_ptr<Ui::FlatLabel>(
-			content,
-			tr::lng_oxd_plugin_catalog_loading(),
-			st::exteraAbout), st::exteraAboutPadding);
-		const auto sources = content->add(
-			object_ptr<Ui::VerticalLayout>(content));
-		const auto weakBox = base::make_weak(box);
-		const auto weakController = base::make_weak(controller);
-		controller->session().api().request(
-			MTPchatlists_CheckChatlistInvite(MTP_string(
-				Extera::PluginTrust::VerifiedCatalogInvite())))
-		.done(
-			[=](const MTPchatlists_ChatlistInvite &result) {
-				const auto strongBox = weakBox.get();
-				const auto strongController = weakController.get();
-				if (!strongBox || !strongController) {
-					return;
-				}
-				auto &owner = strongController->session().data();
-				auto peerList = std::vector<MTPPeer>();
-				result.match([&](const MTPDchatlists_chatlistInvite &data) {
-					owner.processUsers(data.vusers());
-					owner.processChats(data.vchats());
-					peerList.assign(
-						data.vpeers().v.begin(),
-						data.vpeers().v.end());
-				}, [&](const MTPDchatlists_chatlistInviteAlready &data) {
-					owner.processUsers(data.vusers());
-					owner.processChats(data.vchats());
-					peerList.assign(
-						data.valready_peers().v.begin(),
-						data.valready_peers().v.end());
-					peerList.insert(
-						peerList.end(),
-						data.vmissing_peers().v.begin(),
-						data.vmissing_peers().v.end());
-				});
-				if (peerList.empty()) {
-					status->setText(
-						tr::lng_oxd_plugin_catalog_failed(tr::now));
-					return;
-				}
-				sources->clear();
-				sources->add(object_ptr<Ui::FlatLabel>(
-					sources,
-					tr::lng_oxd_plugin_catalog_verified(),
-					st::exteraAbout), st::exteraAboutPadding);
-				auto trustedChannels = std::vector<uint64>();
-				auto shown = 0;
-				for (const auto &mtpPeer : peerList) {
-					const auto peer = owner.peer(peerFromMTP(mtpPeer));
-					if (!peer->isChannel()) {
-						continue;
-					}
-					trustedChannels.push_back(uint64(
-						peerToChannel(peer->asChannel()->id).bare));
-					++shown;
-					const auto row = sources->add(
-						object_ptr<Ui::SettingsButton>(
-							sources,
-							rpl::single(peer->name()),
-							st::exteraPluginNameButton));
-					const auto avatar = Ui::CreateChild<Ui::UserpicButton>(
-						row,
-						peer,
-						st::websiteBigUserpic,
-						Ui::PeerUserpicShape::Forum);
-					avatar->setAttribute(Qt::WA_TransparentForMouseEvents);
-					avatar->resize(st::exteraPluginIcon, st::exteraPluginIcon);
-					auto padding = st::exteraPluginNameButton.padding;
-					padding.setLeft(padding.left()
-						+ st::exteraPluginIcon
-						+ st::exteraPluginIconSkip);
-					row->setPaddingOverride(padding);
-					row->geometryValue() | rpl::on_next(
-						[=](QRect geometry) {
-							avatar->moveToLeft(
-								st::settingsButtonNoIcon.padding.left(),
-								(geometry.height() - avatar->height()) / 2);
-							avatar->raise();
-						},
-						avatar->lifetime());
-					row->setClickedCallback([=] {
-						if (peer->isChannel()) {
-							ShowPluginRepository(strongController, peer);
-						} else {
-							strongController->showPeerHistory(peer);
-						}
-					});
-					Ui::AddSkip(sources, st::exteraPluginCardSkip);
-				}
-				status->setText(
-					tr::lng_oxd_plugin_catalog_loading_done(tr::now));
-				if (!shown) {
-					status->setText(
-						tr::lng_oxd_plugin_catalog_failed(tr::now));
-				}
-				Extera::PluginTrust::SetCatalogTrustedChannels(
-					trustedChannels);
-			}).fail([=](const MTP::Error &) {
-				if (const auto strong = weakBox.get()) {
-					status->setText(tr::lng_oxd_plugin_catalog_failed(tr::now));
-				}
-			}).send();
-	}));
-}
-
-struct CatalogPost final {
-	MsgId messageId = 0;
-	QString name;
-	QString description;
-};
-
-void ShowPluginRepository(
-		not_null<Window::SessionController*> controller,
-		not_null<PeerData*> peer) {
-	controller->show(Box([=](not_null<Ui::GenericBox*> box) {
-		box->setTitle(rpl::single(peer->name()));
-		box->setWidth(st::boxWideWidth);
-		const auto content = box->verticalLayout();
-		const auto search = content->add(
-			object_ptr<Ui::InputField>(
-				content,
-				st::defaultInputField,
-				Ui::InputField::Mode::SingleLine,
-				rpl::single(QString()),
-				QString()));
-		const auto status = content->add(
-			object_ptr<Ui::FlatLabel>(
-				content,
-				tr::lng_oxd_plugin_catalog_loading(),
-				st::exteraAbout),
-			st::exteraAboutPadding);
-		const auto list = content->add(
-			object_ptr<Ui::VerticalLayout>(content));
-		const auto items = std::make_shared<std::vector<CatalogPost>>();
-		const auto weakBox = base::make_weak(box);
-		const auto weakController = base::make_weak(controller);
-		const auto render = [=](QString query) {
-			const auto strongBox = weakBox.get();
-			const auto strongController = weakController.get();
-			if (!strongBox || !strongController) {
-				return;
-			}
-			list->clear();
-			query = query.trimmed();
-			for (const auto &item : *items) {
-				if (!query.isEmpty()
-					&& !item.name.contains(query, Qt::CaseInsensitive)
-					&& !item.description.contains(query, Qt::CaseInsensitive)) {
-					continue;
-				}
-				const auto row = list->add(
-					object_ptr<Ui::SettingsButton>(
-						list,
-						rpl::single(item.name),
-						st::settingsButtonNoIcon));
-				row->setClickedCallback([=] {
-					if (const auto owner = weakController.get()) {
-						owner->showPeerHistory(
-							peer,
-							Window::SectionShow::Way::Forward,
-							item.messageId);
-					}
-					if (const auto layer = weakBox.get()) {
-						layer->closeBox();
-					}
-				});
-				if (!item.description.isEmpty()) {
-					list->add(
-						object_ptr<Ui::FlatLabel>(
-							list,
-							rpl::single(item.description),
-							st::exteraSubtitle),
-						st::exteraPluginMetaPadding);
-				}
-				Ui::AddSkip(list, st::exteraPluginCardSkip);
-			}
-			status->setText(tr::lng_oxd_plugin_catalog_count(
-				tr::now,
-				lt_count,
-				int(items->size())));
-		};
-		search->changes() | rpl::on_next([=] {
-			render(search->getLastText());
-		}, box->lifetime());
-		box->addButton(tr::lng_close(), [=] { box->closeBox(); });
-		const auto loadPage = std::make_shared<std::function<void(MsgId)>>();
-		const auto weakLoadPage = std::weak_ptr(loadPage);
-		const auto messagesLoaded = std::make_shared<int>(0);
-		*loadPage = [=](MsgId offsetId) {
-			if (!weakBox.get() || !weakController.get()) {
-				return;
-			}
-			const auto keepAlive = weakLoadPage.lock();
-			if (!keepAlive) {
-				return;
-			}
-			const auto received = [=](const MTPmessages_Messages &result) {
-				const auto strongBox = weakBox.get();
-				const auto strongController = weakController.get();
-				if (!strongBox || !strongController) {
-					return;
-				}
-				auto &owner = strongController->session().data();
-				auto oldestMessageId = MsgId(0);
-				auto pageSize = 0;
-				result.match([](const MTPDmessages_messagesNotModified &) {
-				}, [&](const auto &data) {
-					owner.processUsers(data.vusers());
-					owner.processChats(data.vchats());
-					pageSize = int(data.vmessages().v.size());
-					*messagesLoaded += pageSize;
-					for (const auto &message : data.vmessages().v) {
-						message.match([&](const MTPDmessage &messageFields) {
-							oldestMessageId = messageFields.vid().v;
-							const auto media = messageFields.vmedia();
-							if (!media) {
-								return;
-							}
-							media->match([&](const MTPDmessageMediaDocument &mediaFields) {
-								const auto document = mediaFields.vdocument();
-								if (!document) {
-									return;
-								}
-								const auto data = owner.processDocument(*document);
-								const auto filename = data->filename();
-								const auto lowerName = filename.toLower();
-								const auto suffix = QFileInfo(filename)
-									.suffix().toLower();
-								if (!QStringList{
-									u"plugin"_q,
-									u"elyx"_q,
-									u"eaf"_q,
-									u"py"_q,
-									u"icon"_q,
-								}.contains(suffix)
-									&& !lowerName.endsWith(u".elyx.zip"_q)
-									&& !lowerName.endsWith(u".eaf.zip"_q)) {
-									return;
-								}
-								const auto caption = qs(messageFields.vmessage()).trimmed();
-								items->push_back({
-									.messageId = messageFields.vid().v,
-									.name = filename,
-									.description = caption,
-								});
-							}, [](const auto &) {
-							});
-						}, [](const auto &) {
-						});
-					}
-				});
-				render(search->getLastText());
-				if (pageSize == 100
-					&& oldestMessageId > 0
-					&& oldestMessageId != offsetId
-					&& *messagesLoaded < 2000) {
-					(*keepAlive)(oldestMessageId);
-				}
-			};
-			if (Extera::BotAccount::Is(&controller->session())) {
-				Extera::BotAccount::RequestCachedHistory(peer, offsetId, 0, received);
-				return;
-			}
-			controller->session().api().request(MTPmessages_GetHistory(
-				peer->asChannel()->input(),
-				MTP_int(offsetId),
-				MTP_int(0),
-				MTP_int(0),
-				MTP_int(100),
-				MTP_int(0),
-				MTP_int(0),
-				MTP_long(0)
-			)).done(received).fail([=](const MTP::Error &) {
-				if (const auto strongBox = weakBox.get()) {
-					status->setText(tr::lng_oxd_plugin_catalog_failed(tr::now));
-				}
-			}).send();
-		};
-		(*loadPage)(0);
 	}));
 }
 
@@ -3252,70 +2962,78 @@ void PaintPuzzle(QPainter &p, QRectF rect, QColor color) {
 	p.drawImage(rect.topLeft(), i->second);
 }
 
-QString HighlightPythonCode(const QString &source) {
-	if (source.isEmpty()) {
-		return QString();
+class PythonCodeHighlighter final : public QSyntaxHighlighter {
+public:
+	explicit PythonCodeHighlighter(QTextDocument *document)
+	: QSyntaxHighlighter(document) {
+		refreshPalette();
 	}
-	const auto textColor = st::windowFg->c.name(QColor::HexRgb);
-	const auto mutedColor = st::windowSubTextFg->c.name(QColor::HexRgb);
-	const auto accentColor = st::windowActiveTextFg->c.name(QColor::HexRgb);
-	auto escaped = source.toHtmlEscaped();
-	QStringList lines = escaped.split('\n');
-	static const QRegularExpression commentRegex(u"(#.*$)"_q);
-	static const QRegularExpression stringRegex(u"(&quot;.*?&quot;|&#39;.*?&#39;)"_q);
-	static const QRegularExpression keywordRegex(u"\\b(def|class|import|from|return|if|elif|else|for|while|try|except|finally|with|as|in|is|not|and|or|pass|break|continue|lambda|yield|global|nonlocal|assert|async|await|True|False|None)\\b"_q);
-	static const QRegularExpression numberRegex(u"\\b(\\d+)\\b"_q);
-	static const QRegularExpression decoratorRegex(u"(@[a-zA-Z0-9_]+)"_q);
 
-	QString result = u"<div style=\"font-family: 'Consolas', 'Cascadia Code', 'Fira Code', monospace; font-size: 13px; line-height: 1.5; color: %1; white-space: pre-wrap;\">"_q
-		.arg(textColor);
-	for (auto &line : lines) {
-		auto commentMatch = commentRegex.match(line);
-		QString commentPart;
-		if (commentMatch.hasMatch()) {
-			const auto commentIdx = commentMatch.capturedStart();
-			commentPart = u"<span style=\"color: %1; font-style: italic;\">"_q
-				.arg(mutedColor)
-				+ line.mid(commentIdx)
-				+ u"</span>"_q;
-			line = line.left(commentIdx);
+	void refreshPalette() {
+		_keyword.setForeground(st::windowActiveTextFg->c);
+		_keyword.setFontWeight(QFont::DemiBold);
+		_string.setForeground(st::windowActiveTextFg->c);
+		_number.setForeground(st::windowSubTextFg->c);
+		_comment.setForeground(st::windowSubTextFg->c);
+		_comment.setFontItalic(true);
+		rehighlight();
+	}
+
+protected:
+	void highlightBlock(const QString &text) override {
+		static const auto strings = QRegularExpression(
+			u"(?:\\\"(?:\\\\.|[^\\\"\\\\])*\\\"|'(?:\\\\.|[^'\\\\])*')"_q);
+		static const auto keywords = QRegularExpression(
+			u"\\b(def|class|import|from|return|if|elif|else|for|while|try|except|finally|with|as|in|is|not|and|or|pass|break|continue|lambda|yield|global|nonlocal|assert|async|await|True|False|None)\\b"_q);
+		static const auto numbers = QRegularExpression(u"\\b\\d+(?:\\.\\d+)?\\b"_q);
+		static const auto decorators = QRegularExpression(u"^\\s*@[a-zA-Z_]\\w*"_q);
+		static const auto comments = QRegularExpression(u"#.*$"_q);
+		Apply(text, strings, _string);
+		Apply(text, keywords, _keyword);
+		Apply(text, numbers, _number);
+		Apply(text, decorators, _keyword);
+		Apply(text, comments, _comment);
+	}
+
+private:
+	void Apply(
+			const QString &text,
+			const QRegularExpression &pattern,
+			const QTextCharFormat &format) {
+		auto matches = pattern.globalMatch(text);
+		while (matches.hasNext()) {
+			const auto match = matches.next();
+			setFormat(match.capturedStart(), match.capturedLength(), format);
 		}
-		line.replace(
-			stringRegex,
-			u"<span style=\"color: %1;\">\\1</span>"_q.arg(accentColor));
-		line.replace(
-			keywordRegex,
-			u"<span style=\"color: %1; font-weight: bold;\">\\1</span>"_q
-				.arg(accentColor));
-		line.replace(
-			numberRegex,
-			u"<span style=\"color: %1;\">\\1</span>"_q.arg(mutedColor));
-		line.replace(
-			decoratorRegex,
-			u"<span style=\"color: %1;\">\\1</span>"_q.arg(accentColor));
-
-		result += line + commentPart + u"<br/>"_q;
 	}
-	result += u"</div>"_q;
-	return result;
-}
+
+	QTextCharFormat _keyword;
+	QTextCharFormat _string;
+	QTextCharFormat _number;
+	QTextCharFormat _comment;
+};
 
 class CodeViewWidget final : public Ui::RpWidget {
 public:
 	CodeViewWidget(QWidget *parent, const QString &source) : Ui::RpWidget(parent) {
-		auto edit = new QTextEdit(this);
+		auto edit = new QPlainTextEdit(this);
 		edit->setReadOnly(true);
+		edit->setLineWrapMode(QPlainTextEdit::NoWrap);
+		auto font = QFontDatabase::systemFont(QFontDatabase::FixedFont);
+		font.setPointSize(10);
+		edit->setFont(font);
+		auto highlighter = new PythonCodeHighlighter(edit->document());
 		const auto refreshPalette = [=] {
-			edit->setStyleSheet(u"QTextEdit { background-color: %1; color: %2; border: 1px solid %3; border-radius: 8px; padding: 10px; }"_q
+			edit->setStyleSheet(u"QPlainTextEdit { background-color: %1; color: %2; border: 1px solid %3; border-radius: 8px; padding: 10px; selection-background-color: %4; }"_q
 				.arg(st::boxBg->c.name(QColor::HexRgb))
 				.arg(st::windowFg->c.name(QColor::HexRgb))
-				.arg(st::boxDividerBg->c.name(QColor::HexRgb)));
-			if (source.isEmpty()) {
-				edit->setPlainText(tr::lng_oxd_plugin_code_empty(tr::now));
-			} else {
-				edit->setHtml(HighlightPythonCode(source));
-			}
+				.arg(st::boxDividerBg->c.name(QColor::HexRgb))
+				.arg(st::windowActiveTextFg->c.name(QColor::HexRgb)));
+			highlighter->refreshPalette();
 		};
+		edit->setPlainText(source.isEmpty()
+			? tr::lng_oxd_plugin_code_empty(tr::now)
+			: source);
 		refreshPalette();
 		style::PaletteChanged() | rpl::on_next(refreshPalette, lifetime());
 		resize(st::boxWideWidth * 3 / 2 - st::boxRowPadding.left() - st::boxRowPadding.right(), 360);

@@ -46,7 +46,6 @@
 #include <QtNetwork/QNetworkAccessManager>
 #include <QtNetwork/QNetworkReply>
 #include <QtNetwork/QNetworkRequest>
-#include <QtWidgets/QMessageBox>
 #include <atomic>
 
 #ifdef Q_OS_WIN
@@ -57,11 +56,11 @@ namespace Extera::Ocr {
 namespace {
 
 constexpr auto kMaxUploadBytes = qsizetype(1024 * 1024);
-constexpr auto kPreviewMaxHeight = 160;
-constexpr auto kPreviewMinHeight = 96;
-constexpr auto kPreviewPadding = 8;
-constexpr auto kCardRadius = 14.;
-constexpr auto kPreviewRadius = 10.;
+constexpr auto kPreviewMaxHeight = 136;
+constexpr auto kPreviewMinHeight = 80;
+constexpr auto kPreviewPadding = 7;
+constexpr auto kCardRadius = 16.;
+constexpr auto kPreviewRadius = 11.;
 constexpr auto kPromptOcr = "Extract all text from this image accurately, "
 	"preserving line breaks and structure. Reply with the extracted text "
 	"only, without explanations or markdown formatting.";
@@ -82,6 +81,8 @@ struct UiTexts {
 	QString title;
 	QString recognizingLocal;
 	QString recognizing;
+	QString recognizingElapsed;
+	QString recognitionTimeout;
 	QString readyLocal;
 	QString ready;
 	QString empty;
@@ -93,7 +94,6 @@ struct UiTexts {
 	QString translate;
 	QString copy;
 	QString copyTranslation;
-	QString close;
 	QString translationHeader;
 	QString translating;
 	QString translationError;
@@ -159,6 +159,12 @@ struct State {
 		.title = tr("lng_oxd_ocr_title", u"Text Recognition"_q),
 		.recognizingLocal = tr("lng_oxd_ocr_recognizing_local", u"Recognizing..."_q),
 		.recognizing = tr("lng_oxd_ocr_recognizing", u"Extracting text..."_q),
+		.recognizingElapsed = tr(
+			"lng_oxd_ocr_recognizing_elapsed",
+			u"Recognizing: %1 sec."_q),
+		.recognitionTimeout = tr(
+			"lng_oxd_ocr_recognition_timeout",
+			u"Problem: recognition took more than 2 minutes."_q),
 		.readyLocal = tr("lng_oxd_ocr_ready_local", u"Done"_q),
 		.ready = tr("lng_oxd_ocr_ready", u"Done"_q),
 		.empty = tr("lng_oxd_ocr_empty", u"No text found in image"_q),
@@ -170,7 +176,6 @@ struct State {
 		.translate = tr("lng_oxd_ocr_translate", u"Translate"_q),
 		.copy = tr("lng_oxd_ocr_copy", u"Copy"_q),
 		.copyTranslation = tr("lng_oxd_ocr_copy_translation", u"Copy translation"_q),
-		.close = tr("lng_oxd_ocr_close", u"Close"_q),
 		.translationHeader = tr("lng_oxd_ocr_translation_header", u"Translation"_q),
 		.translating = tr("lng_oxd_ocr_translating", u"Translating..."_q),
 		.translationError = tr("lng_oxd_ocr_translation_error", u"Translation error"_q),
@@ -475,21 +480,7 @@ void ExtractTextCloud(
 	if (cancelled && cancelled->load()) {
 		return;
 	}
-	const auto provider = Extera::String(u"ai_chat_key"_q).trimmed().isEmpty()
-		? u"OCR.space"_q
-		: u"the configured AI provider"_q;
-	const auto consent = QMessageBox::question(
-		nullptr,
-		QObject::tr("Online text recognition"),
-		QObject::tr("Local recognition is unavailable. Send this image to %1?")
-			.arg(provider),
-		QMessageBox::Yes | QMessageBox::No,
-		QMessageBox::No);
 	if (cancelled && cancelled->load()) {
-		return;
-	}
-	if (consent != QMessageBox::Yes) {
-		done(QString(), QObject::tr("Online recognition cancelled."), false);
 		return;
 	}
 	const auto pngBytes = EncodePngUnderLimit(image, kMaxUploadBytes);
@@ -810,7 +801,7 @@ void ExtractAndShowBox(
 		if (!image.isNull()) {
 			const auto previewWidth = std::max(
 				1,
-				st::boxWideWidth * 3 / 2 - 48);
+				st::boxWideWidth * 3 / 2 - 64);
 			const auto fittedHeight = image.width() > 0
 				? int(std::clamp<qint64>(
 					(qint64(image.height()) * previewWidth) / image.width(),
@@ -823,7 +814,7 @@ void ExtractAndShowBox(
 				kPreviewMaxHeight);
 			const auto preview = content->add(
 				object_ptr<Ui::RpWidget>(content),
-				style::margins(20, 8, 20, 12));
+				style::margins(20, 8, 20, 10));
 			preview->resize(preview->width(), previewHeight);
 			preview->paintRequest() | rpl::on_next([=] {
 				auto p = QPainter(preview);
@@ -864,9 +855,12 @@ void ExtractAndShowBox(
 
 		const auto statusState = std::make_shared<OcrStatus>(
 			OcrStatus::Recognizing);
+		const auto elapsedSeconds = std::make_shared<int>(0);
+		const auto recognitionTimer = new QTimer(box);
+		recognitionTimer->setInterval(1000);
 		const auto statusCard = content->add(
 			object_ptr<Ui::VerticalLayout>(content),
-			style::margins(20, 0, 20, 12));
+			style::margins(20, 0, 20, 10));
 		statusCard->paintRequest() | rpl::on_next([=] {
 			auto p = QPainter(statusCard);
 			auto hq = PainterHighQualityEnabler(p);
@@ -896,25 +890,19 @@ void ExtractAndShowBox(
 
 		const auto textCard = content->add(
 			object_ptr<Ui::VerticalLayout>(content),
-			style::margins(20, 0, 20, 12));
+			style::margins(20, 0, 20, 10));
 		PaintSurfaceCard(textCard);
-		textCard->add(
-			object_ptr<Ui::FlatLabel>(
-				textCard,
-				strings.placeholder,
-				st::exteraSubtitle),
-			style::margins(16, 12, 16, 4));
-
 		const auto field = textCard->add(
 			object_ptr<Ui::InputField>(
 				textCard,
 				st::defaultInputField,
 				Ui::InputField::Mode::MultiLine,
 				rpl::single(QString())),
-			style::margins(12, 0, 12, 12));
+			style::margins(16, 12, 16, 12));
+		field->setPlaceholder(rpl::single(strings.placeholder));
 		field->setAccessibleName(strings.placeholder);
-		field->setMinHeight(108);
-		field->setMaxHeight(260);
+		field->setMinHeight(132);
+		field->setMaxHeight(220);
 
 		const auto translationWrap = content->add(
 			object_ptr<Ui::SlideWrap<Ui::VerticalLayout>>(
@@ -959,6 +947,8 @@ void ExtractAndShowBox(
 		const auto runOcr = [=](OcrProfile profile) {
 			*activeProfile = profile;
 			const auto myGen = ++(*requestGen);
+			*elapsedSeconds = 0;
+			recognitionTimer->start();
 			*statusState = OcrStatus::Recognizing;
 			statusLabel->setText(LocateRapidOcr(profile).has_value()
 				? strings.recognizingLocal
@@ -972,13 +962,15 @@ void ExtractAndShowBox(
 					if (!boxWeak || myGen != *requestGen) {
 						return;
 					}
+					recognitionTimer->stop();
 					if (!error.isEmpty()) {
 						*statusState = OcrStatus::Error;
 						statusLabel->setText(strings.errorPrefix + error);
 						statusCard->update();
 						return;
 					}
-					if (text.isEmpty()) {
+					const auto normalized = text.trimmed();
+					if (normalized.isEmpty()) {
 						*statusState = OcrStatus::Empty;
 						statusLabel->setText(strings.empty);
 						field->setText(QString());
@@ -988,11 +980,29 @@ void ExtractAndShowBox(
 					*statusState = OcrStatus::Done;
 					statusLabel->setText(isLocal ? strings.readyLocal : strings.ready);
 					statusCard->update();
-					field->setText(text);
+					field->setText(normalized);
 					field->setFocusFast();
 				},
 				cancelled);
 		};
+		QObject::connect(recognitionTimer, &QTimer::timeout, box.get(), [=] {
+			if (*statusState != OcrStatus::Recognizing) {
+				recognitionTimer->stop();
+				return;
+			}
+			++(*elapsedSeconds);
+			if (*elapsedSeconds >= 120) {
+				++(*requestGen);
+				cancelled->store(true);
+				*statusState = OcrStatus::Error;
+				statusLabel->setText(strings.recognitionTimeout);
+				recognitionTimer->stop();
+			} else {
+				statusLabel->setText(
+					strings.recognizingElapsed.arg(*elapsedSeconds));
+			}
+			statusCard->update();
+		});
 
 		box->setFocusCallback([=] { field->setFocusFast(); });
 
@@ -1055,8 +1065,6 @@ void ExtractAndShowBox(
 			QGuiApplication::clipboard()->setText(text);
 			controller->showToast(strings.textCopied);
 		});
-
-		box->addButton(rpl::single(strings.close), [=] { box->closeBox(); });
 
 		runOcr(*activeProfile);
 	}));

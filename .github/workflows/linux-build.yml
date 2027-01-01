@@ -62,7 +62,7 @@ jobs:
       - name: Upload proxy
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
-          compression-level: 6
+          compression-level: 8
           name: oxWsProxy-linux-build
           path: proxy-output/oxWsProxy
           if-no-files-found: error
@@ -407,7 +407,7 @@ jobs:
         with:
           name: linux-cmake-backup-${{ env.DOCKER_CACHE_ARCHIVE }}
           path: ${{ runner.temp }}/ox-tree-backup/tree.tar.zst
-          compression-level: 6
+          compression-level: 8
           retention-days: 14
 
       - name: Save incremental CMake build tree
@@ -560,7 +560,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
-          compression-level: 6
+          compression-level: 8
           name: oxDesktop-linux-runtime-dependency-audit
           path: linux-runtime-dependency-audit.txt
           if-no-files-found: ignore
@@ -571,7 +571,7 @@ jobs:
         with:
           name: oxDesktop-linux-x64
           path: oxDesktop-linux-x64.*.tar.gz
-          compression-level: 6
+          compression-level: 8
           retention-days: 7
 
       - name: Upload Linux portable artifact
@@ -579,7 +579,7 @@ jobs:
         with:
           name: oxDesktop-linux-portable
           path: oxDesktop-linux-x64.*.tar.gz
-          compression-level: 6
+          compression-level: 8
           retention-days: 7
 
       - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6
@@ -636,7 +636,7 @@ jobs:
           name: oxDesktop-linux-appimage
           path: oxDesktop-linux-x64.*.AppImage
           if-no-files-found: error
-          compression-level: 6
+          compression-level: 8
           retention-days: 7
 
       - name: Upload Linux installer
@@ -645,7 +645,7 @@ jobs:
           name: oxDesktop-linux-installer
           path: oxDesktop-setup-linux-x64.*
           if-no-files-found: error
-          compression-level: 6
+          compression-level: 8
           retention-days: 7
 
       - name: Upload oxWsProxy Linux binary artifact
@@ -654,7 +654,7 @@ jobs:
           name: oxWsProxy-linux-x64
           path: pkg/oxDesktop/oxWsProxy
           if-no-files-found: error
-          compression-level: 6
+          compression-level: 8
           retention-days: 7
 
       - name: Wait for incremental cache saves
