@@ -212,13 +212,16 @@ void FillPluginCatalog(
 				+ st::exteraPluginIcon
 				+ st::exteraPluginIconSkip);
 			row->setPaddingOverride(padding);
-			row->geometryValue() | rpl::on_next(
-				[=](QRect geometry) {
-					avatar->moveToLeft(
-						st::settingsButtonNoIcon.padding.left(),
-						(geometry.height() - avatar->height()) / 2);
-					avatar->raise();
-				},
+			const auto positionAvatar = [=](QSize size) {
+				avatar->moveToLeft(
+					st::settingsButtonNoIcon.padding.left(),
+					(size.height() - avatar->height()) / 2);
+				avatar->raise();
+			};
+			avatar->show();
+			positionAvatar(row->size());
+			row->sizeValue() | rpl::on_next(
+				positionAvatar,
 				avatar->lifetime());
 			row->setClickedCallback([=] {
 				if (const auto owner = weakController.get()) {
