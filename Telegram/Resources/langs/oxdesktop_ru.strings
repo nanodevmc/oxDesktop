@@ -14,7 +14,6 @@
 "lng_extera_crowdin" = "Перевод";
 "lng_extera_badge_developer" = "{name} — разработчик oxDesktop.";
 "lng_extera_badge_resource" = "{name} — официальный ресурс oxDesktop.";
-"lng_extera_port" = "oxDesktop";
 "lng_extera_port_developer" = "Разработчик";
 "lng_extera_translate_messages" = "Перевод сообщений";
 "lng_extera_translate_button" = "Кнопка «Перевести»";
@@ -41,8 +40,6 @@
 "lng_extera_hide_phone" = "Скрывать номер телефона";
 "lng_extera_show_id_dc" = "Показывать ID и DC";
 "lng_extera_id_hidden" = "Скрыто";
-"lng_extera_id_telegram" = "Telegram API";
-"lng_extera_id_bot" = "Bot API";
 "lng_extera_show_id_about" = "Telegram API показывает ID как есть, Bot API добавляет минус для групп и -100 для супергрупп и каналов.";
 "lng_extera_archive" = "Архив";
 "lng_extera_hide_archive" = "Скрыть папку архива";
@@ -157,9 +154,6 @@
 "lng_extera_backup_write_failed" = "Не удалось сохранить настройки. Проверьте права на запись и свободное место.";
 "lng_extera_ai_chat" = "ИИ-чат";
 "lng_extera_ai_model" = "Модель ИИ-чата";
-"lng_extera_ai_model_flash" = "Gemini 2.5 Flash";
-"lng_extera_ai_model_pro" = "Gemini 2.5 Pro";
-"lng_extera_ai_model_lite" = "Gemini 2.5 Flash-Lite";
 "lng_extera_ai_about" = "ИИ-чат работает с вашим ключом Google AI Studio. Сообщения передаются Google.";
 "lng_extera_ai_empty" = "Задайте вопрос, чтобы начать разговор.";
 "lng_extera_ai_you" = "Вы";
@@ -208,7 +202,6 @@
 "lng_oxd_description_more" = "Показать полностью";
 "lng_oxd_badge_trusted" = "{name} - доверенный источник плагинов oxDesktop.";
 "lng_oxd_plugins_sdk" = "SDK плагинов";
-"lng_oxd_plugins_sdk_version" = "oxDesktop SDK";
 "lng_oxd_plugins_engine" = "Движок плагинов oxDesktop";
 "lng_oxd_changelog_title" = "Список изменений";
 "lng_oxd_changelog_loading" = "Загрузка...";
@@ -370,7 +363,6 @@
 "lng_oxd_round_video_hint" = "Перемещение области: перетаскивание круга. Размер: колесо мыши.";
 "lng_oxd_round_video_preparing" = "Видео подготавливается к отправке.";
 "lng_oxd_round_video_failed" = "Не удалось обработать видео.";
-"lng_oxd_app_icon_telegram" = "Telegram";
 "lng_oxd_app_icon_accent" = "Акцент Windows";
 "lng_oxd_app_icon_dark" = "Тёмная";
 "lng_oxd_app_icon_light" = "Светлая";
@@ -434,8 +426,6 @@
 "lng_oxd_bot_login_token" = "Токен бота";
 "lng_oxd_bot_login_invalid" = "Неверный токен бота.";
 "lng_oxd_donate" = "Поддержать проект";
-"lng_oxd_donate_ton" = "TON";
-"lng_oxd_donate_usdt" = "USDT TRC20";
 "lng_oxd_donate_copied" = "Адрес скопирован.";
 "lng_oxd_donate_about" = "Пожертвования идут на разработку oxDesktop.";
 "lng_oxd_send_from" = "Отправить от {name}";
@@ -529,8 +519,6 @@
 "lng_extera_ai_streaming" = "Потоковый ответ";
 "lng_extera_ai_streaming_about" = "Ответ показывается по мере генерации.";
 "lng_extera_ai_temperature" = "Температура";
-"lng_extera_ai_temperature_min" = "0.0";
-"lng_extera_ai_temperature_max" = "2.0";
 "lng_extera_ai_temperature_about" = "Температура задаёт случайность ответа: чем выше, тем креативнее, чем ниже, тем точнее.";
 "lng_extera_app_icon_default" = "Стандартная";
 "lng_extera_app_icon_keep" = "Оставить эту";
@@ -543,7 +531,6 @@
 "lng_extera_nav_divider" = "Разделитель";
 "lng_extera_nav_add_divider" = "Добавить разделитель";
 "lng_extera_plugins_engine_title" = "Движок плагинов";
-"lng_extera_plugins_runtime" = "Python";
 "lng_extera_plugins_runtime_python" = "Среда Python 3.11";
 "lng_extera_plugins_runtime_running" = "Работает";
 "lng_extera_plugins_runtime_stopped" = "Остановлен";
@@ -574,7 +561,6 @@
 "lng_extera_streamer_avatar" = "Скрывать аватар";
 "lng_extera_streamer_phone" = "Номер телефона";
 "lng_extera_streamer_username" = "Юзернейм";
-"lng_extera_streamer_id" = "ID";
 "lng_extera_streamer_profile" = "Скрывать данные профиля";
 "lng_extera_streamer_profile_about" = "Скрывает био, день рождения, часы работы, музыку, личный канал, эмодзи-статус и дополнительные юзернеймы в профиле.";
 "lng_extera_streamer_chats_title" = "Чаты";
@@ -625,7 +611,6 @@
 "lng_extera_welcome_help" = "Проекту нужны разработчики.";
 "lng_extera_welcome_continue" = "Продолжить";
 "lng_extera_welcome_site" = "Сайт";
-"lng_extera_welcome_github" = "GitHub";
 "lng_extera_welcome_dev" = "Разработчик";
 "lng_extera_welcome_channel" = "Канал";
 "lng_extera_badge_extera_developer" = "{name} — разработчик oxDesktop.";
@@ -662,10 +647,7 @@
 "lng_extera_details_file" = "Файл";
 "lng_extera_details_size" = "Размер";
 "lng_extera_translate_about" = "Кнопка «Перевести» появляется в меню сообщения.";
-"lng_extera_provider_telegram" = "Telegram";
-"lng_extera_provider_google" = "Google";
 "lng_extera_provider_yandex" = "Яндекс";
-"lng_extera_provider_deepl" = "DeepL";
 "lng_extera_storage" = "Хранилище";
 "lng_extera_save_folder" = "Папка для сохранения";
 "lng_extera_save_folder_about" = "Загруженные файлы сохраняются в выбранную папку.";
@@ -675,7 +657,6 @@
 "lng_extera_system_fonts" = "Системный шрифт";
 "lng_extera_restart_required" = "Изменение вступит в силу после перезапуска.";
 "lng_extera_restart" = "Перезапустить";
-"lng_extera_material" = "Material Design 3";
 "lng_extera_md3_containers" = "Контейнеры в настройках";
 "lng_extera_md3_surfaces" = "Поверхности MD3";
 "lng_extera_monet" = "Цвета Material You";
@@ -1016,40 +997,9 @@
 "lng_oxd_topics_search" = "Поиск тем";
 "lng_extera_md3_options" = "Параметры интерфейса MD3";
 "lng_oxd_md3_motion_about" = "Плавно анимирует подсветку чатов и изменение формы кнопки отправки.";
+
 "lng_oxd_settings_preview_mode" = "Предпросмотр настроек";
 "lng_oxd_settings_preview_hover_right" = "При наведении справа";
 "lng_oxd_settings_preview_hover_cursor" = "При наведении у курсора";
-"lng_oxd_settings_preview_click_right" = "В раскрытом меню справа";
-"lng_oxd_settings_preview_mode_about" = "Выберите предпросмотр при наведении или закрепляйте подробный предпросмотр справа после нажатия на настройку.";
-"lng_oxd_settings_preview_generic_about" = "Ниже показано текущее значение настройки «{title}».";
-"lng_oxd_app_icon_birthday" = "День рождения oxDesktop";
-"lng_oxd_app_icon_schedule" = "Расписание иконки";
-"lng_oxd_app_icon_schedule_about" = "Выберите иконку для времени суток и добавьте до 128 особых дат. Используется местное время.";
-"lng_oxd_app_icon_schedule_enabled" = "Включить расписание иконки";
-"lng_oxd_app_icon_schedule_dawn" = "Иконка рассвета";
-"lng_oxd_app_icon_schedule_day" = "Дневная иконка";
-"lng_oxd_app_icon_schedule_sunset" = "Иконка заката";
-"lng_oxd_app_icon_schedule_night" = "Ночная иконка";
-"lng_oxd_app_icon_schedule_add_date" = "Добавить особую дату";
-"lng_oxd_app_icon_schedule_date" = "Особая дата";
-"lng_oxd_app_icon_schedule_date_name" = "Название";
-"lng_oxd_app_icon_schedule_date_day_month" = "День.Месяц";
-"lng_oxd_app_icon_schedule_choose_icon" = "Выбрать иконку";
-"lng_oxd_app_icon_schedule_limit" = "Можно добавить не более 128 дат.";
-"lng_oxd_profile_compact_pet" = "Компактная карточка питомца";
-"lng_oxd_profile_compact_pet_about" = "Уменьшить карточку питомца и его изображение в профиле.";
-"lng_oxd_profile_show_channel" = "Показывать личный канал";
-"lng_oxd_profile_show_channel_about" = "Показывать строку личного канала в профиле.";
-"lng_oxd_profile_show_phone" = "Показывать номер телефона";
-"lng_oxd_profile_show_phone_about" = "Показывать строку номера телефона в профиле.";
-"lng_oxd_profile_show_username" = "Показывать имя пользователя";
-"lng_oxd_profile_show_username_about" = "Показывать строку имени пользователя в профиле.";
-"lng_oxd_profile_show_birthday" = "Показывать день рождения";
-"lng_oxd_profile_show_birthday_about" = "Показывать день рождения в профиле.";
-"lng_oxd_profile_show_music" = "Показывать музыку";
-"lng_oxd_profile_show_music_about" = "Показывать кнопку сохранённой музыки в шапке профиля.";
-"lng_oxd_profile_show_balance" = "Показывать баланс кошелька";
-"lng_oxd_profile_show_balance_about" = "Показывать баланс кошелька в шапке профиля.";
-"lng_oxd_message_animations_about" = "Анимировать появление новых сообщений в чате, включая вылет текста или стикера из поля ввода.";
-"lng_oxd_chat_preview_hover" = "Предпросмотр чатов при наведении";
-"lng_oxd_chat_preview_hover_about" = "Открывать предпросмотр чата после наведения на 2 секунды.";
+"lng_oxd_settings_preview_click_right" = "По нажатию справа";
+"lng_oxd_settings_preview_generic_about" = "Здесь показан действующий элемент настройки.";
