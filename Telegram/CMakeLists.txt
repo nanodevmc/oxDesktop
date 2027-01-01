@@ -2271,6 +2271,8 @@ PRIVATE
     oxdesk/oxdesk_badge_kind.h
     oxdesk/oxdesk_badges.cpp
     oxdesk/oxdesk_badges.h
+    oxdesk/oxdesk_badge_dialog.cpp
+    oxdesk/oxdesk_badge_dialog.h
     oxdesk/oxdesk_companion_profile.cpp
     oxdesk/oxdesk_companion_profile.h
     oxdesk/oxdesk_companion.cpp

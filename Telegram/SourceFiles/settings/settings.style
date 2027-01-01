@@ -953,6 +953,27 @@ logoutIconContactSupport: icon {{ "logout/contact_support-24x24", menuIconColor 
 settingsToastStarIcon: icon {{ "toast/star", toastFg }};
 
 exteraInstallWidth: 420px;
+exteraBadgeProfileName: FlatLabel(defaultFlatLabel) {
+	align: align(center);
+	textFg: windowBoldFg;
+	style: TextStyle(defaultTextStyle) {
+		font: font(23px semibold);
+	}
+}
+exteraBadgeProfileSubtitle: FlatLabel(defaultFlatLabel) {
+	align: align(center);
+	textFg: windowSubTextFg;
+	style: TextStyle(defaultTextStyle) {
+		font: font(14px);
+	}
+}
+exteraBadgeProfileDescription: FlatLabel(defaultFlatLabel) {
+	align: align(center);
+	textFg: windowFg;
+	style: TextStyle(defaultTextStyle) {
+		font: font(15px);
+	}
+}
 exteraSdkUpdateLabelPadding: margins(20px, 6px, 20px, 12px);
 exteraSdkUpdateButtonPadding: margins(20px, 0px, 20px, 16px);
 exteraInstallBox: Box(defaultBox) {
