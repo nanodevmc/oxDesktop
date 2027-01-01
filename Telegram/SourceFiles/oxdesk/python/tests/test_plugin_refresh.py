@@ -30,6 +30,7 @@ class PluginRefreshTests(unittest.TestCase):
         patch.object(host, "_safe_mode", False).start()
         patch.object(host, "_install_plugin_importer").start()
         self.activate = patch.object(host, "_activate").start()
+        self.enqueue = patch.object(host, "_enqueue_activation").start()
         self.deactivate = patch.object(host, "_deactivate", return_value=False).start()
 
     def write_plugin(self, version):
@@ -50,7 +51,7 @@ class PluginRefreshTests(unittest.TestCase):
         host._refresh({})
         self.assertEqual(host._records["sample"].meta["version"], "1.1")
         self.assertIsNot(host._records["sample"], first)
-        self.activate.assert_called_once_with(host._records["sample"])
+        self.enqueue.assert_called_once_with(host._records["sample"])
         self.deactivate.reset_mock()
         host._refresh({})
         self.deactivate.assert_not_called()
@@ -86,7 +87,7 @@ class PluginRefreshTests(unittest.TestCase):
         host._set_enabled_state("sample", True)
         host._refresh({"reload_enabled": True})
         self.deactivate.assert_called_once_with(record)
-        self.activate.assert_called_once_with(record)
+        self.enqueue.assert_called_once_with(record)
 
     def test_reload_waits_for_stopping_worker(self):
         self.write_plugin("1.0")
