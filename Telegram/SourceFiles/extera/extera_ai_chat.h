@@ -1,7 +1,6 @@
 #pragma once
 
 #include "base/basic_types.h"
-#include "base/not_null.h"
 
 #include <QtCore/QByteArray>
 #include <QtCore/QString>

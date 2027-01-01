@@ -976,6 +976,7 @@
 "lng_oxd_plugin_catalog" = "Каталог убудоў";
 "lng_oxd_plugin_catalog_about" = "Праглядайце правераныя каталогі ўбудоў Telegram. Файлы з гэтых каналаў праходзяць звычайную праверку ўсталявання oxDesktop.";
 "lng_oxd_plugin_catalog_loading" = "Спампоўванне правераных каталогаў…";
+"lng_oxd_plugin_catalog_search" = "Пошук убудоў";
 "lng_oxd_plugin_catalog_loading_done" = "Выберыце праверанага выдаўца, каб праглядзець яго допісы з убудовамі.";
 "lng_oxd_plugin_catalog_verified" = "Праверана";
 "lng_oxd_plugin_catalog_failed" = "Не ўдалося спампаваць каталог. Праверце злучэнне і паспрабуйце яшчэ раз.";

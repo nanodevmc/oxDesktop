@@ -2894,7 +2894,7 @@ void FillPluginCatalog(
 			Ui::InputField::Mode::SingleLine,
 			rpl::single(QString()),
 			QString()));
-	search->setAccessibleName(tr::lng_settings_search(tr::now));
+	search->setAccessibleName(tr::lng_oxd_plugin_catalog_search(tr::now));
 	const auto status = container->add(
 		object_ptr<Ui::FlatLabel>(
 			container,
@@ -2920,7 +2920,7 @@ void FillPluginCatalog(
 		list->clear();
 		query = query.trimmed();
 		auto shown = 0;
-		for (const auto peer : *peers) {
+		for (const auto &peer : *peers) {
 			if (!query.isEmpty()
 				&& !peer->name().contains(query, Qt::CaseInsensitive)) {
 				continue;
@@ -2965,7 +2965,7 @@ void FillPluginCatalog(
 	}, search->lifetime());
 	const auto load = [=] {
 		*loaded = false;
-		status->setText(tr::lng_oxd_plugin_catalog_loading());
+		status->setText(tr::lng_oxd_plugin_catalog_loading(tr::now));
 		peers->clear();
 		trusted->clear();
 		list->clear();

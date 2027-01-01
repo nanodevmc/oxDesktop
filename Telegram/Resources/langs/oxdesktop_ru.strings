@@ -825,6 +825,7 @@
 "lng_oxd_plugin_catalog" = "Каталог плагинов";
 "lng_oxd_plugin_catalog_about" = "Просматривайте проверенные источники плагинов в Telegram. Файлы из каналов каталога открываются в штатном окне проверки и установки oxDesktop.";
 "lng_oxd_plugin_catalog_loading" = "Загружаем проверенные источники…";
+"lng_oxd_plugin_catalog_search" = "Поиск плагинов";
 "lng_oxd_plugin_catalog_loading_done" = "Выберите проверенный канал, чтобы посмотреть публикации с плагинами.";
 "lng_oxd_plugin_catalog_verified" = "Проверенные источники";
 "lng_oxd_plugin_catalog_failed" = "Не удалось загрузить каталог. Проверьте подключение и повторите попытку.";

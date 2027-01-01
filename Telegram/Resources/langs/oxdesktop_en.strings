@@ -824,6 +824,7 @@ A malicious plugin can take over your account.";
 "lng_oxd_plugin_catalog" = "Plugin Catalog";
 "lng_oxd_plugin_catalog_about" = "Browse verified Telegram plugin repositories. Files from these channels use oxDesktop's normal plugin install review.";
 "lng_oxd_plugin_catalog_loading" = "Loading verified repositories…";
+"lng_oxd_plugin_catalog_search" = "Search plugins";
 "lng_oxd_plugin_catalog_loading_done" = "Choose a verified publisher to browse its plugin posts.";
 "lng_oxd_plugin_catalog_verified" = "Verified";
 "lng_oxd_plugin_catalog_failed" = "Could not load the catalog. Check your connection and try again.";

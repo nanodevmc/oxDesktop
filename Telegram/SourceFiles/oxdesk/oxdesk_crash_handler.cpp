@@ -2,8 +2,12 @@
 #include "api/api_common.h"
 #include "api/api_text_entities.h"
 #include "base/random.h"
+#include "apiwrap.h"
 #include "core/application.h"
+#include "main/main_account.h"
+#include "main/main_domain.h"
 #include "main/main_session.h"
+#include "data/data_session.h"
 #include "data/data_user.h"
 
 #include <memory>
@@ -252,8 +256,8 @@ void SendReport(
 		QMessageBox::information(window, u"oxDesktop"_q, result);
 	};
 	const auto current = []() -> Main::Session* {
-		auto &domain = App().domain();
-		return (domain.started() && !App().passcodeLocked())
+		auto &domain = Core::App().domain();
+		return (domain.started() && !Core::App().passcodeLocked())
 			? domain.active().maybeSession()
 			: nullptr;
 	};

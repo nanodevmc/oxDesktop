@@ -11,6 +11,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "oxdesk/oxdesk_config.h"
 #include "oxdesk/oxdesk_settings.h"
 #include "window/window_controller.h"
+#include "window/window_session_controller.h"
 
 #include <utility>
 
