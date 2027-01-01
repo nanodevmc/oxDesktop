@@ -1160,7 +1160,7 @@
 
 "lng_oxd_msg_send" = "Надсилання";
 "lng_oxd_msg_replies" = "Відповіді";
-"lng_oxd_msg_view" = "Вигляд";
+"lng_oxd_msg_view" = "Вигляд повідомлень";
 "lng_oxd_msg_actions" = "Дії";
 "lng_oxd_msg_other" = "Інше";
 

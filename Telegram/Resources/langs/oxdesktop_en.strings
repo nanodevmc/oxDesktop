@@ -1013,7 +1013,7 @@ Source code is available on {github_link}.";
 
 "lng_oxd_msg_send" = "Sending";
 "lng_oxd_msg_replies" = "Replies";
-"lng_oxd_msg_view" = "Appearance";
+"lng_oxd_msg_view" = "Message appearance";
 "lng_oxd_msg_actions" = "Actions";
 "lng_oxd_msg_other" = "Other";
 

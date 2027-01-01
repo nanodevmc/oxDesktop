@@ -1035,7 +1035,7 @@ Por qué no está aislado:";
 
 "lng_oxd_msg_send" = "Envío";
 "lng_oxd_msg_replies" = "Respuestas";
-"lng_oxd_msg_view" = "Aspecto";
+"lng_oxd_msg_view" = "Aspecto de los mensajes";
 "lng_oxd_msg_actions" = "Acciones";
 "lng_oxd_msg_other" = "Otros";
 
