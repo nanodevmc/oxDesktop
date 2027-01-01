@@ -2285,6 +2285,8 @@ PRIVATE
     extera/extera_emoji.h
     extera/extera_feed.cpp
     extera/extera_feed.h
+    extera/extera_deep_links.cpp
+    extera/extera_deep_links.h
     extera/extera_navigation.cpp
     extera/extera_navigation.h
     extera/extera_streamer.cpp

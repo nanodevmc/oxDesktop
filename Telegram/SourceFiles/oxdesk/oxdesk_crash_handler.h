@@ -1,6 +1,9 @@
 #pragma once
 
 #include <QtCore/QString>
+#include <QtCore/QPointer>
+
+class QWidget;
 
 namespace Extera::CrashHandler {
 
@@ -15,5 +18,7 @@ void Install(const QString &workingDir);
 // is renamed to last_crash_shown.txt so it is reported only once and stays
 // available for a bug report.
 [[nodiscard]] QString TakeLastCrashSummary(const QString &workingDir);
+
+void SendReport(const QString &report, QPointer<QWidget> window);
 
 } // namespace Extera::CrashHandler
