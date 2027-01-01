@@ -5180,6 +5180,23 @@ public:
 			const QString &id) {
 		_control->clear();
 		_control->show();
+		if (id.startsWith(u"extera/profile_show_"_q)) {
+			const auto entries = helper->index(&controller->session());
+			const auto entry = ranges::find(
+				entries,
+				id,
+				&SearchEntry::id);
+			if (entry == end(entries)) {
+				return false;
+			}
+			_title->setText(entry->title);
+			_description->setText(entry->description);
+			_description->setVisible(!entry->description.isEmpty());
+			_snapshot = MakeProfileSettingsPreview();
+			resizeToWidth(st::infoSettingsDesiredWidth);
+			update();
+			return true;
+		}
 		const auto result = helper->buildPreview(
 			_control,
 			controller,
@@ -5188,7 +5205,6 @@ public:
 		if (!result.widget) {
 			return false;
 		}
-		const auto profilePreview = id.startsWith(u"extera/profile_show_"_q);
 		_title->setText(result.title);
 		_description->setText(result.description.isEmpty()
 			? tr::lng_oxd_settings_preview_generic_about(
@@ -5199,9 +5215,7 @@ public:
 		_description->setVisible(true);
 		_control->resizeToWidth(st::infoSettingsDesiredWidth);
 		Ui::SendPendingMoveResizeEvents(_control);
-		_snapshot = profilePreview
-			? MakeProfileSettingsPreview()
-			: result.widget->grab();
+		_snapshot = result.widget->grab();
 		_control->clear();
 		_control->hide();
 		resizeToWidth(st::infoSettingsDesiredWidth);
@@ -5665,7 +5679,11 @@ ExteraSection<Index>::ExteraSection(
 	};
 	install(content);
 	if (Config().intValue(u"settings_preview_mode"_q) == 2) {
-		showInitialSettingsPreview();
+		QTimer::singleShot(0, this, [=] {
+			if (Config().intValue(u"settings_preview_mode"_q) == 2) {
+				showInitialSettingsPreview();
+			}
+		});
 	}
 }
 
@@ -5709,7 +5727,14 @@ bool ExteraSection<Index>::eventFilter(QObject *watched, QEvent *event) {
 	} else if (event->type() == QEvent::MouseButtonPress && mode == 2) {
 		_previewHover = row;
 		_previewShowTimer.stop();
-		showSettingsPreview(row, QCursor::pos());
+	} else if (event->type() == QEvent::MouseButtonRelease && mode == 2) {
+		_previewHover = row;
+		const auto position = QCursor::pos();
+		QTimer::singleShot(0, this, [=] {
+			if (row && _previewHover == row) {
+				showSettingsPreview(row, position);
+			}
+		});
 	} else if (event->type() == QEvent::Leave && _previewHover == row
 		&& mode != 2) {
 		_previewShowTimer.stop();
