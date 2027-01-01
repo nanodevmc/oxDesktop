@@ -5322,6 +5322,8 @@ public:
 		not_null<Window::SessionController*> controller);
 
 	[[nodiscard]] rpl::producer<QString> title() override;
+	[[nodiscard]] base::weak_qptr<Ui::RpWidget> createPinnedToRight(
+		not_null<QWidget*> parent) override;
 
 protected:
 	bool eventFilter(QObject *watched, QEvent *event) override;
@@ -5693,8 +5695,6 @@ ExteraSection<Index>::ExteraSection(
 	const auto content = Ui::CreateChild<Ui::VerticalLayout>(this);
 	_content = content;
 	this->build(content, Meta(Index).build);
-	_sidePreview = Ui::CreateChild<SettingsPreviewContent>(this);
-	_sidePreview->hide();
 	content->heightValue() | rpl::on_next([=](int) {
 		this->resizeToWidth(this->width());
 	}, this->lifetime());
@@ -5754,6 +5754,25 @@ ExteraSection<Index>::ExteraSection(
 		}
 	};
 	install(content);
+}
+
+template <int Index>
+base::weak_qptr<Ui::RpWidget> ExteraSection<Index>::createPinnedToRight(
+		not_null<QWidget*> parent) {
+	if constexpr (Index >= 26) {
+		return nullptr;
+	} else {
+		_sidePreview = Ui::CreateChild<SettingsPreviewContent>(parent);
+		_sidePreview->resizeToWidth(st::infoSettingsPreviewWidth);
+		_sidePreview->hide();
+		const auto preview = _sidePreview;
+		this->lifetime().add([=] {
+			if (preview) {
+				delete preview;
+			}
+		});
+		return base::make_weak(_sidePreview);
+	}
 }
 
 template <int Index>
@@ -5922,13 +5941,7 @@ int ExteraSection<Index>::resizeGetHeight(int width) {
 		? width
 		: std::min(width, st::infoSettingsDesiredWidth);
 	_content->resizeToWidth(left);
-	if (_sidePreview && width > left) {
-		_sidePreview->resizeToWidth(width - left);
-		_sidePreview->move(left, 0);
-	}
-	return std::max(_content->height(),
-		(_sidePreview && !_sidePreview->isHidden())
-			? _sidePreview->height() : 0);
+	return _content->height();
 }
 
 template <int Index>

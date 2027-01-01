@@ -193,6 +193,10 @@ public:
 			not_null<Ui::RpWidget*> parent) {
 		return nullptr;
 	}
+	[[nodiscard]] virtual base::weak_qptr<Ui::RpWidget> createPinnedToRight(
+			not_null<QWidget*> parent) {
+		return nullptr;
+	}
 	[[nodiscard]] virtual bool hasFlexibleTopBar() const {
 		return false;
 	}

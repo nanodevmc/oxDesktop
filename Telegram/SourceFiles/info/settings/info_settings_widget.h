@@ -103,6 +103,7 @@ public:
 	void fillTopBarMenu(const Ui::Menu::MenuCallback &addAction) override;
 
 private:
+	void resizeEvent(QResizeEvent *e) override;
 	void saveState(not_null<Memento*> memento);
 	void restoreState(not_null<Memento*> memento);
 
@@ -117,6 +118,7 @@ private:
 	not_null<::Settings::AbstractSection*> _inner;
 	base::weak_qptr<Ui::RpWidget> _pinnedToTop;
 	base::weak_qptr<Ui::RpWidget> _pinnedToBottom;
+	base::weak_qptr<Ui::RpWidget> _pinnedToRight;
 
 	rpl::event_stream<std::vector<Type>> _removesFromStack;
 
