@@ -738,7 +738,7 @@ void FillAiChat(
 	key->setClickedCallback([=] { ShowKeyBox(controller); });
 	Ui::AddSkip(container);
 	const auto transcriptRow = container->add(
-		object_ptr<Ui::FixedHeightWidget>(container, 420),
+		object_ptr<Ui::FixedHeightWidget>(container, 300),
 		st::exteraPluginCardMargin);
 	const auto transcript = new QTextBrowser(transcriptRow);
 	transcriptRow->sizeValue() | rpl::on_next([=](QSize size) {
@@ -747,8 +747,8 @@ void FillAiChat(
 	transcript->setReadOnly(true);
 	transcript->setOpenLinks(false);
 	transcript->setOpenExternalLinks(false);
-	transcript->setMinimumHeight(380);
-	transcript->setMaximumHeight(520);
+	transcript->setMinimumHeight(260);
+	transcript->setMaximumHeight(360);
 	transcript->show();
 	transcript->setStyleSheet(u"QTextBrowser { background-color: %1; border: 1px solid %2; border-radius: 12px; padding: 6px; }"_q
 		.arg(
@@ -761,8 +761,8 @@ void FillAiChat(
 		Ui::InputField::Mode::MultiLine,
 		tr::lng_extera_ai_placeholder()),
 		st::exteraPluginCardMargin);
-	field->setMinHeight(64);
-	field->setMaxHeight(128);
+	field->setMinHeight(52);
+	field->setMaxHeight(96);
 	rpl::combine(
 		Config::Instance().intChanges(u"ai_chat_provider"_q),
 		Config::Instance().stringChanges(u"ai_chat_custom_url"_q)

@@ -4489,7 +4489,7 @@ void BuildAiChatWindow(SectionBuilder &builder) {
 	builder.addSkip();
 	builder.add([=](const WidgetContext &ctx) {
 		auto content = object_ptr<Ui::VerticalLayout>(ctx.container);
-		content->setMaximumWidth(style::ConvertScale(1040));
+		content->setMaximumWidth(style::ConvertScale(760));
 		Extera::FillAiChat(content.data(), controller);
 		return SectionBuilder::WidgetToAdd{
 			.widget = std::move(content),
