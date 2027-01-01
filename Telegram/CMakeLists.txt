@@ -2321,7 +2321,9 @@ PRIVATE
     oxdesk/oxdesk_plugin_install_review.cpp
     oxdesk/oxdesk_plugin_install_review.h
     extera/extera_plugins_ui.cpp
+    extera/extera_plugin_marketplace.cpp
     extera/extera_plugins_ui.h
+    extera/extera_plugin_marketplace.h
     oxdesk/oxdesk_views.cpp
     oxdesk/oxdesk_views.h
     oxdesk/oxdesk_welcome.cpp
@@ -2348,6 +2350,8 @@ PRIVATE
     oxdesk/oxdesk_demo.h
     oxdesk/oxdesk_settings.cpp
     oxdesk/oxdesk_settings.h
+    oxdesk/oxdesk_settings_profile_preview.cpp
+    oxdesk/oxdesk_settings_profile_preview.h
     settings/sections/settings_advanced.cpp
     settings/sections/settings_advanced.h
     settings/sections/settings_chat.cpp

@@ -976,10 +976,10 @@
 "lng_oxd_plugin_catalog" = "Каталог плагінів";
 "lng_oxd_plugin_catalog_all" = "Усі елементи";
 "lng_oxd_plugin_catalog_plugins" = "Плагіни";
-"lng_oxd_plugin_catalog_about" = "Переглядайте перевірені каталоги плагінів Telegram. Файли з цих каналів проходять звичайну перевірку встановлення oxDesktop.";
+"lng_oxd_plugin_catalog_about" = "Плагіни та набори значків із перевірених каналів Telegram. Виберіть джерело, а потім перегляньте плагіни або набори значків. Перед установленням oxDesktop перевірить файл.";
 "lng_oxd_plugin_catalog_loading" = "Завантаження перевірених каталогів…";
-"lng_oxd_plugin_catalog_search" = "Пошук плагінів";
-"lng_oxd_plugin_catalog_loading_done" = "Виберіть перевіреного видавця, щоб переглянути його дописи з плагінами.";
+"lng_oxd_plugin_catalog_search" = "Пошук плагінів і наборів значків";
+"lng_oxd_plugin_catalog_loading_done" = "Виберіть перевірене джерело, щоб переглянути його плагіни та набори значків.";
 "lng_oxd_plugin_catalog_verified" = "Перевірено";
 "lng_oxd_plugin_catalog_failed" = "Не вдалося завантажити каталог. Перевірте з’єднання та спробуйте ще раз.";
 "lng_oxd_plugin_catalog_count#one" = "{count} плагін";
@@ -1175,6 +1175,8 @@
 "lng_oxd_settings_preview_click_right" = "У розгорнутому меню праворуч";
 "lng_oxd_settings_preview_mode_about" = "Виберіть попередній перегляд під час наведення або закріплюйте докладний перегляд праворуч після натискання на налаштування.";
 "lng_oxd_settings_preview_generic_about" = "Нижче показано поточне значення налаштування «{title}».";
+"lng_oxd_profile_preview_music" = "Збережена музика";
+"lng_oxd_profile_preview_balance" = "Баланс гаманця";
 "lng_oxd_message_animations_about" = "Анімувати появу нових повідомлень у чаті, зокрема виліт тексту або стікера з поля введення.";
 "lng_oxd_chat_preview_hover" = "Попередній перегляд чатів при наведенні";
 "lng_oxd_chat_preview_hover_about" = "Відкривати попередній перегляд чату після наведення на 2 секунди.";

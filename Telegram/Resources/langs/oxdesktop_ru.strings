@@ -825,10 +825,10 @@
 "lng_oxd_plugin_catalog" = "Каталог плагинов";
 "lng_oxd_plugin_catalog_all" = "Все элементы";
 "lng_oxd_plugin_catalog_plugins" = "Плагины";
-"lng_oxd_plugin_catalog_about" = "Просматривайте проверенные источники плагинов в Telegram. Файлы из каналов каталога открываются в штатном окне проверки и установки oxDesktop.";
+"lng_oxd_plugin_catalog_about" = "Плагины и наборы иконок из проверенных Telegram-каналов. Выберите источник, затем раздел «Плагины» или «Наборы иконок». Перед установкой oxDesktop проверит файл.";
 "lng_oxd_plugin_catalog_loading" = "Загружаем проверенные источники…";
-"lng_oxd_plugin_catalog_search" = "Поиск плагинов";
-"lng_oxd_plugin_catalog_loading_done" = "Выберите проверенный канал, чтобы посмотреть публикации с плагинами.";
+"lng_oxd_plugin_catalog_search" = "Поиск плагинов и наборов иконок";
+"lng_oxd_plugin_catalog_loading_done" = "Выберите проверенный источник, чтобы открыть его плагины и наборы иконок.";
 "lng_oxd_plugin_catalog_verified" = "Проверенные источники";
 "lng_oxd_plugin_catalog_failed" = "Не удалось загрузить каталог. Проверьте подключение и повторите попытку.";
 "lng_oxd_plugin_catalog_count#one" = "{count} плагин";
@@ -1052,8 +1052,10 @@
 "lng_oxd_profile_show_birthday_about" = "Показывать день рождения в профиле.";
 "lng_oxd_profile_show_music" = "Показывать музыку";
 "lng_oxd_profile_show_music_about" = "Показывать кнопку сохранённой музыки в шапке профиля.";
+"lng_oxd_profile_preview_music" = "Сохранённая музыка";
 "lng_oxd_profile_show_balance" = "Показывать баланс кошелька";
 "lng_oxd_profile_show_balance_about" = "Показывать баланс кошелька в шапке профиля.";
+"lng_oxd_profile_preview_balance" = "Баланс кошелька";
 "lng_oxd_message_animations_about" = "Анимировать появление новых сообщений в чате, включая вылет текста или стикера из поля ввода.";
 "lng_oxd_chat_preview_hover" = "Предпросмотр чатов при наведении";
 "lng_oxd_chat_preview_hover_about" = "Открывать предпросмотр чата после наведения на 2 секунды.";

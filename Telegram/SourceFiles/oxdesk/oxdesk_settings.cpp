@@ -1,4 +1,5 @@
 #include "oxdesk/oxdesk_settings.h"
+#include "oxdesk/oxdesk_settings_profile_preview.h"
 #include "base/weak_ptr.h"
 #include "ui/new_badges.h"
 #include "ui/unread_badge.h"
@@ -47,6 +48,7 @@
 #include "oxdesk/oxdesk_welcome.h"
 #include "oxdesk/oxdesk_changelog.h"
 #include "extera/extera_plugins_ui.h"
+#include "extera/extera_plugin_marketplace.h"
 #include "extera/extera_plugins.h"
 #include "oxdesk/oxdesk_update.h"
 #include "lang/lang_keys.h"
@@ -5184,72 +5186,6 @@ void BuildMain(SectionBuilder &builder) {
 	});
 }
 
-[[nodiscard]] QPixmap MakeProfileSettingsPreview() {
-	constexpr auto kWidth = 360;
-	constexpr auto kHeight = 304;
-	auto result = QPixmap(kWidth, kHeight);
-	result.fill(Qt::transparent);
-	auto p = QPainter(&result);
-	auto hq = PainterHighQualityEnabler(p);
-	p.setPen(Qt::NoPen);
-	p.setBrush(st::windowBg);
-	p.drawRoundedRect(QRect(0, 0, kWidth, kHeight), 14, 14);
-
-	const auto enabled = [](QStringView key) {
-		return Config().boolValue(key.toString());
-	};
-	const auto header = QRect(0, 0, kWidth, 92);
-	p.setBrush(st::activeButtonBg);
-	p.drawRoundedRect(header, 14, 14);
-	p.drawRect(QRect(0, 70, kWidth, 22));
-	p.setBrush(st::windowBg);
-	p.drawEllipse(QRect(18, 18, 56, 56));
-	p.setBrush(st::activeButtonBg);
-	p.drawEllipse(QRect(34, 29, 24, 24));
-	p.drawRoundedRect(QRect(27, 54, 38, 14), 7, 7);
-
-	p.setPen(st::windowFg);
-	p.setFont(st::semiboldFont);
-	p.drawText(QRect(88, 18, 250, 25), Qt::AlignVCenter, u"Jamie Lee"_q);
-	p.setFont(st::normalFont);
-	p.setPen(st::windowSubTextFg);
-	p.drawText(QRect(88, 47, 250, 22), Qt::AlignVCenter, u"был(а) недавно"_q);
-
-	auto y = 112;
-	const auto row = [&](QString text, bool shown) {
-		if (!shown) return;
-		p.setPen(st::windowFg);
-		p.setFont(st::normalFont);
-		p.drawText(QRect(20, y, kWidth - 40, 22), Qt::AlignVCenter, text);
-		y += 30;
-	};
-	row(u"@jamie_example"_q, enabled(u"profile_show_username"));
-	row(u"+1 555 010 2024"_q, enabled(u"profile_show_phone"));
-	row(u"День рождения · 12 апреля"_q, enabled(u"profile_show_birthday"));
-	row(u"Личный канал · Jamie’s notes"_q,
-		enabled(u"profile_show_personal_channel"));
-
-	if (enabled(u"profile_show_music")) {
-		p.setPen(Qt::NoPen);
-		p.setBrush(st::boxBg);
-		p.drawRoundedRect(QRect(16, kHeight - 44, kWidth - 32, 32), 9, 9);
-		p.setPen(st::windowFg);
-		p.setFont(st::normalFont);
-		p.drawText(QRect(28, kHeight - 41, kWidth - 56, 26),
-			Qt::AlignVCenter, u"♫  Сохранённая музыка"_q);
-	}
-	if (enabled(u"profile_show_balance")) {
-		p.setPen(Qt::NoPen);
-		p.setBrush(st::boxBg);
-		p.drawRoundedRect(QRect(16, kHeight - 80, kWidth - 32, 30), 9, 9);
-		p.setPen(st::windowFg);
-		p.setFont(st::normalFont);
-		p.drawText(QRect(28, kHeight - 78, kWidth - 56, 26),
-			Qt::AlignVCenter, u"Баланс кошелька  ·  2,50"_q);
-	}
-	return result;
-}
-
 class SettingsPreviewContent final : public Ui::RpWidget {
 public:
 	explicit SettingsPreviewContent(QWidget *parent)
@@ -5286,7 +5222,7 @@ public:
 			_title->setText(entry->title);
 			_description->setText(entry->description);
 			_description->setVisible(!entry->description.isEmpty());
-			_snapshot = MakeProfileSettingsPreview();
+			_snapshot = MakeProfileSettingsPreview(&controller->session());
 			resizeToWidth(st::infoSettingsDesiredWidth);
 			update();
 			return true;
