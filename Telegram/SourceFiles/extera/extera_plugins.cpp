@@ -945,7 +945,11 @@ PyObject *NativeOpenPluginBrowser(PyObject *, PyObject *args) {
 			UrlClickHandler::Open(url);
 			return;
 		}
+<<<<<<< HEAD
 		window->setNavigationPolicyHandler([](QString target, bool) {
+=======
+		window->setNavigationPolicyHandler([](const QString &target, bool) {
+>>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 			const auto parsed = QUrl(target, QUrl::StrictMode);
 			return parsed.isValid() && !parsed.host().isEmpty()
 				&& parsed.userInfo().isEmpty()

@@ -1,18 +1,66 @@
 name: oxDesktop C++ quality
 
 on:
+<<<<<<< HEAD
   workflow_call:
   push:
     branches-ignore: [main, new/badge-companions]
   workflow_dispatch:
   schedule:
     - cron: '17 3 * * 1'
+=======
+  push:
+    paths:
+      - '**/*.c'
+      - '**/*.cc'
+      - '**/*.cpp'
+      - '**/*.cxx'
+      - '**/*.h'
+      - '**/*.hh'
+      - '**/*.hpp'
+      - '**/*.hxx'
+      - '**/*.ipp'
+      - '**/*.inl'
+      - '**/*.tpp'
+      - 'tests/cpp/**'
+      - '**/CMakeLists.txt'
+      - '**/*.cmake'
+      - 'tools/ci_cpp_quality.py'
+      - '.github/workflows/ci.yml'
+      - '.github/workflows/windows-build.yml'
+      - '.github/workflows/oxdesktop-cpp-quality.yml'
+  pull_request:
+    paths:
+      - '**/*.c'
+      - '**/*.cc'
+      - '**/*.cpp'
+      - '**/*.cxx'
+      - '**/*.h'
+      - '**/*.hh'
+      - '**/*.hpp'
+      - '**/*.hxx'
+      - '**/*.ipp'
+      - '**/*.inl'
+      - '**/*.tpp'
+      - 'tests/cpp/**'
+      - '**/CMakeLists.txt'
+      - '**/*.cmake'
+      - 'tools/ci_cpp_quality.py'
+      - '.github/workflows/ci.yml'
+      - '.github/workflows/windows-build.yml'
+      - '.github/workflows/oxdesktop-cpp-quality.yml'
+  workflow_dispatch:
+>>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 
 permissions:
   contents: read
 
 concurrency:
+<<<<<<< HEAD
   group: cpp-quality-${{ github.event.pull_request.number || github.ref }}-${{ github.event_name }}-${{ github.run_id }}
+=======
+  group: cpp-quality-${{ github.event.pull_request.number || github.ref }}
+>>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
   cancel-in-progress: true
 
 jobs:
@@ -49,6 +97,10 @@ jobs:
         if: always()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
+<<<<<<< HEAD
+=======
+          compression-level: 8
+>>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
           name: cpp-analysis
           path: build/cpp/oxdesktop-compile-commands.json
           if-no-files-found: warn
@@ -96,6 +148,10 @@ jobs:
         if: always()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
+<<<<<<< HEAD
+=======
+          compression-level: 8
+>>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
           name: cpp-tests-${{ strategy.job-index }}
           path: build/cpp/Testing/Temporary/
           if-no-files-found: warn
@@ -122,6 +178,10 @@ jobs:
         if: always()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
+<<<<<<< HEAD
+=======
+          compression-level: 8
+>>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
           name: cpp-sanitizer-${{ matrix.sanitizer }}
           path: build/cpp/Testing/Temporary/
           if-no-files-found: warn
@@ -149,6 +209,10 @@ jobs:
         if: always()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
+<<<<<<< HEAD
+=======
+          compression-level: 8
+>>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
           name: cpp-fuzz
           path: |
             build/cpp/corpus/
@@ -173,6 +237,10 @@ jobs:
         if: always()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
+<<<<<<< HEAD
+=======
+          compression-level: 8
+>>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
           name: cpp-extended-logs
           path: build/cpp/Testing/Temporary/
           if-no-files-found: warn
@@ -203,6 +271,10 @@ jobs:
         if: always()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
+<<<<<<< HEAD
+=======
+          compression-level: 8
+>>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
           name: cpp-coverage
           path: |
             build/cpp/coverage.txt

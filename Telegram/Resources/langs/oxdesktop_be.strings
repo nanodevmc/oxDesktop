@@ -974,9 +974,18 @@
 "lng_oxd_plugins_sort_name" = "Па назве (А–Я)";
 "lng_oxd_plugins_sort_enabled" = "Спачатку ўключаныя";
 "lng_oxd_plugin_catalog" = "Каталог убудоў";
+<<<<<<< HEAD
 "lng_oxd_plugin_catalog_about" = "Праглядайце правераныя каталогі ўбудоў Telegram. Файлы з гэтых каналаў праходзяць звычайную праверку ўсталявання oxDesktop.";
 "lng_oxd_plugin_catalog_loading" = "Спампоўванне правераных каталогаў…";
 "lng_oxd_plugin_catalog_loading_done" = "Выберыце праверанага выдаўца, каб праглядзець яго допісы з убудовамі.";
+=======
+"lng_oxd_plugin_catalog_all" = "Усе элементы";
+"lng_oxd_plugin_catalog_plugins" = "Убудовы";
+"lng_oxd_plugin_catalog_about" = "Убудовы і наборы значкоў з правераных каналаў Telegram. Выберыце крыніцу, а потым праглядайце ўбудовы або наборы значкоў. Перад усталяваннем oxDesktop праверыць файл.";
+"lng_oxd_plugin_catalog_loading" = "Спампоўванне правераных каталогаў…";
+"lng_oxd_plugin_catalog_search" = "Пошук убудоў і набораў значкоў";
+"lng_oxd_plugin_catalog_loading_done" = "Выберыце правераную крыніцу, каб праглядзець яе ўбудовы і наборы значкоў.";
+>>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 "lng_oxd_plugin_catalog_verified" = "Праверана";
 "lng_oxd_plugin_catalog_failed" = "Не ўдалося спампаваць каталог. Праверце злучэнне і паспрабуйце яшчэ раз.";
 "lng_oxd_plugin_catalog_count#one" = "{count} убудова";
@@ -1169,5 +1178,16 @@
 "lng_oxd_settings_preview_mode" = "Папярэдні прагляд налад";
 "lng_oxd_settings_preview_hover_right" = "Пры навядзенні справа";
 "lng_oxd_settings_preview_hover_cursor" = "Пры навядзенні каля курсора";
+<<<<<<< HEAD
 "lng_oxd_settings_preview_click_right" = "Пры націску справа";
 "lng_oxd_settings_preview_generic_about" = "Тут паказаны сапраўдны элемент налады.";
+=======
+"lng_oxd_settings_preview_click_right" = "У раскрытым меню справа";
+"lng_oxd_settings_preview_mode_about" = "Выберыце папярэдні прагляд пры навядзенні або замацоўвайце падрабязны прагляд справа пасля націску на наладу.";
+"lng_oxd_settings_preview_generic_about" = "Ніжэй паказана бягучае значэнне налады «{title}».";
+"lng_oxd_profile_preview_music" = "Захаваная музыка";
+"lng_oxd_profile_preview_balance" = "Баланс кашалька";
+"lng_oxd_message_animations_about" = "Анімаваць з’яўленне новых паведамленняў у чаце, у тым ліку вылет тэксту або стыкера з поля ўводу.";
+"lng_oxd_chat_preview_hover" = "Папярэдні прагляд чатаў пры навядзенні";
+"lng_oxd_chat_preview_hover_about" = "Адкрываць папярэдні прагляд чата пасля навядзення на 2 секунды.";
+>>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d

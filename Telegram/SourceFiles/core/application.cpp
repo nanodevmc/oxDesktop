@@ -6,6 +6,10 @@ For license and copyright information please follow this link:
 https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "core/application.h"
+<<<<<<< HEAD
+=======
+#include "oxdesk/oxdesk_crash_handler.h"
+>>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 #include "platform/platform_integration.h"
 #include "platform/platform_specific.h"
 #include "window/window_controller.h"
@@ -13,8 +17,11 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "api/api_common.h"
 #include <QtGui/QFontDatabase>
 #include <QtWidgets/QApplication>
+<<<<<<< HEAD
 #include <QtWidgets/QMessageBox>
 #include <QtCore/QLocale>
+=======
+>>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 #include <QtCore/QPointer>
 #include <functional>
 #include "oxdesk/oxdesk_demo.h"
@@ -167,6 +174,7 @@ constexpr auto kEnterGuardWaitFocus = 10 * crl::time(1000);
 constexpr auto kClearEmojiImageSourceTimeout = 10 * crl::time(1000);
 constexpr auto kAppearanceRefreshDelay = 16;
 
+<<<<<<< HEAD
 QString CrashText(const QString &english, const QString &russian) {
 	return (QLocale::system().language() == QLocale::Russian)
 		? russian
@@ -264,6 +272,8 @@ void DeliverCrashReport(
 	});
 }
 
+=======
+>>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 void ScheduleAppearanceUpdate() {
 	static auto pending = false;
 	if (pending) {
@@ -879,7 +889,11 @@ void Application::run() {
 			// Launch normally before waiting for a network request. A failed
 			// report must never prevent access to the client.
 			finishStartup();
+<<<<<<< HEAD
 			DeliverCrashReport(crashReport, recoveryWindow);
+=======
+			Extera::CrashHandler::SendReport(crashReport, recoveryWindow);
+>>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 		});
 	}
 }

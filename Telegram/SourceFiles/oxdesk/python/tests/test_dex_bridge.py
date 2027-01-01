@@ -109,6 +109,20 @@ class DexBridgeTests(unittest.TestCase):
         child = InMemoryDexClassLoader([ByteBuffer.wrap(fixture())], parent)
         self.assertIs(child.loadClass("Test").module, parent.module)
 
+<<<<<<< HEAD
+=======
+    def test_isolated_loader_falls_back_when_parent_raises_java_class_not_found(self):
+        from isolated_dex import ByteBuffer, InMemoryDexClassLoader
+        from _compat import ClassNotFoundException
+
+        class JavaStyleParent:
+            def loadClass(self, name, resolve=False):
+                raise ClassNotFoundException(str(name))
+
+        loader = InMemoryDexClassLoader(ByteBuffer.wrap(fixture()), JavaStyleParent())
+        self.assertEqual(loader.loadClass("Test").getMethod("answer").invoke(None), 42)
+
+>>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
     def test_isolated_dex_looper_and_handler_stay_worker_local(self):
         module = dex_bridge.DexModule(fixture(), isolated=True)
         heap, registry = module._vm._heap, module._vm._stub_registry

@@ -1,4 +1,8 @@
 #include "oxdesk/oxdesk_settings.h"
+<<<<<<< HEAD
+=======
+#include "oxdesk/oxdesk_settings_profile_preview.h"
+>>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 #include "base/weak_ptr.h"
 #include "ui/new_badges.h"
 #include "ui/unread_badge.h"
@@ -12,6 +16,7 @@
 #include <QtCore/QPointer>
 #include <QtCore/QRegularExpression>
 #include <QtCore/QTimer>
+#include <QtCore/QPropertyAnimation>
 #include <QtGui/QFontDatabase>
 #include <QtGui/QFontMetrics>
 
@@ -46,6 +51,7 @@
 #include "oxdesk/oxdesk_welcome.h"
 #include "oxdesk/oxdesk_changelog.h"
 #include "extera/extera_plugins_ui.h"
+#include "extera/extera_plugin_marketplace.h"
 #include "extera/extera_plugins.h"
 #include "oxdesk/oxdesk_update.h"
 #include "lang/lang_keys.h"
@@ -57,6 +63,7 @@
 #include "spellcheck/spellcheck_types.h"
 #include "settings/settings_common.h"
 #include "settings/settings_common_session.h"
+#include "styles/style_info.h"
 #include "ui/basic_click_handlers.h"
 #include "ui/boxes/confirm_box.h"
 #include "ui/boxes/single_choice_box.h"
@@ -67,6 +74,9 @@
 #include "ui/painter.h"
 #include <QtGui/QClipboard>
 #include <QtGui/QGuiApplication>
+#include <QtGui/QLinearGradient>
+#include <QtGui/QPixmap>
+#include <QtWidgets/QGraphicsOpacityEffect>
 #include <QtSvg/QSvgRenderer>
 #include "ui/widgets/fields/input_field.h"
 #include "ui/wrap/vertical_layout_reorder.h"
@@ -93,9 +103,15 @@
 #include "styles/style_settings.h"
 
 #include <QtGui/QMouseEvent>
+#include <QtGui/QHideEvent>
+#include <QtGui/QShowEvent>
 #include "styles/style_edit_peer_members.h"
 #include "styles/style_boxes.h"
 #include "styles/style_chat.h"
+#include "rpl/event_stream.h"
+
+#include <array>
+#include <utility>
 
 #include <array>
 #include <utility>
@@ -113,6 +129,42 @@ namespace Settings {
 namespace {
 
 using namespace Builder;
+
+bool &PreviewExpandedState() {
+	static auto result = false;
+	return result;
+}
+
+rpl::event_stream<bool> &PreviewExpandedChanges() {
+	static auto result = rpl::event_stream<bool>();
+	return result;
+}
+
+bool &PluginCatalogExpandedState() {
+	static auto result = false;
+	return result;
+}
+
+rpl::event_stream<bool> &PluginCatalogExpandedChanges() {
+	static auto result = rpl::event_stream<bool>();
+	return result;
+}
+
+void SetPluginCatalogExpanded(bool expanded) {
+	if (PluginCatalogExpandedState() == expanded) {
+		return;
+	}
+	PluginCatalogExpandedState() = expanded;
+	PluginCatalogExpandedChanges().fire_copy(expanded);
+}
+
+void SetPreviewExpanded(bool expanded) {
+	if (PreviewExpandedState() == expanded) {
+		return;
+	}
+	PreviewExpandedState() = expanded;
+	PreviewExpandedChanges().fire_copy(expanded);
+}
 
 using Phrase = tr::phrase<>;
 
@@ -200,14 +252,19 @@ void AddToggle(
 			Config().setBool(key, value);
 		}, button->lifetime());
 	}
-}
+} // NOLINT(clang-analyzer-cplusplus.NewDeleteLeaks): widgets are owned by SectionBuilder and their Qt parents.
 
 void AddChoice(
 		SectionBuilder &builder,
 		const QString &key,
 		const Phrase &title,
 		const std::vector<const Phrase*>& options,
+<<<<<<< HEAD
 		QStringList keywords = {}) {
+=======
+		QStringList keywords = {},
+		const Phrase *about = nullptr) {
+>>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 	const auto controller = base::make_weak(builder.controller());
 	const auto optionText = [options = options](int index) {
 		return (index >= 0 && index < int(options.size()))
@@ -217,6 +274,7 @@ void AddChoice(
 	const auto button = builder.addButton({
 		.id = u"extera/"_q + key,
 		.title = title(),
+		.description = about ? (*about)() : rpl::producer<QString>(),
 		.st = &st::settingsButtonNoIcon,
 		.label = Config().intChanges(key) | rpl::map(optionText),
 		.onClick = [=, options = options, optionText = optionText, title = title,
@@ -922,10 +980,45 @@ void ShowBadgeInfoBox(
 					? tr::lng_oxd_badge_status_active(tr::now)
 					: tr::lng_oxd_badge_status_inactive(tr::now)));
 
+<<<<<<< HEAD
 		constexpr auto kHeaderHeight = 108;
+=======
+		const auto kHeaderHeight = personal ? 264 : 108;
+>>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 		const auto header = box->addRow(
 			object_ptr<Ui::FixedHeightWidget>(box, kHeaderHeight),
-			style::margins(16, 2, 16, 2));
+			style::margins(personal ? 12 : 16, personal ? 4 : 2,
+				personal ? 12 : 16, personal ? 10 : 2));
+
+		const auto arrowWidget = Ui::CreateChild<Extera::Arrow3DWidget>(header);
+		arrowWidget->setModel(Extera::Arrow3DWidget::Model::OxDelta);
+		arrowWidget->setSupporterNumber(
+			personal ? ((selfNumber > 0) ? selfNumber : (isTeam ? 1 : 0)) : 0);
+		if (personal) {
+			const auto color = QColor(Config().stringValue(u"badge_preview_color"_q));
+			if (color.isValid()) {
+				arrowWidget->setAccentColor({ color, st::boxBg->c });
+			}
+			arrowWidget->setIdleAnimationEnabled(
+				!Config().hasKey(u"badge_preview_motion"_q)
+				|| Config().boolValue(u"badge_preview_motion"_q));
+		}
+		const auto arrowSize = personal ? 124 : 96;
+		arrowWidget->setGeometry(
+			personal ? (header->width() - arrowSize) / 2 : 6,
+			personal ? 14 : (kHeaderHeight - arrowSize) / 2,
+			arrowSize,
+			arrowSize);
+		if (personal) {
+			header->widthValue() | rpl::on_next([=](int width) {
+				arrowWidget->setGeometry(
+					(width - arrowSize) / 2,
+					14,
+					arrowSize,
+					arrowSize);
+			}, header->lifetime());
+		}
+		arrowWidget->show();
 
 		const auto arrowWidget = Ui::CreateChild<Extera::Arrow3DWidget>(header);
 		arrowWidget->setModel(Extera::Arrow3DWidget::Model::OxDelta);
@@ -946,8 +1039,9 @@ void ShowBadgeInfoBox(
 		header->paintRequest() | rpl::on_next([=] {
 			auto p = QPainter(header);
 			auto hq = PainterHighQualityEnabler(p);
-			[[maybe_unused]] const auto w = header->width();
+			const auto w = header->width();
 			const auto h = header->height();
+<<<<<<< HEAD
 			const auto textX = 112;
 			const auto centerY = h / 2;
 			p.setFont(st::semiboldFont);
@@ -969,6 +1063,66 @@ void ShowBadgeInfoBox(
 					tr::lng_oxd_badge_status_label(tr::now)
 						+ u": "_q
 						+ badgeStatusStr);
+=======
+			if (personal) {
+				auto start = st::activeButtonBg->c;
+				auto end = st::windowBgOver->c;
+				start.setAlphaF(0.42);
+				end.setAlphaF(0.9);
+				auto gradient = QLinearGradient(0, 0, w, h);
+				gradient.setColorAt(0., start);
+				gradient.setColorAt(1., end);
+				p.setPen(Qt::NoPen);
+				p.setBrush(gradient);
+				p.drawRoundedRect(QRectF(header->rect()).adjusted(.5, .5, -.5, -.5),
+					st::bubbleRadiusLarge, st::bubbleRadiusLarge);
+				auto glow = st::windowActiveTextFg->c;
+				glow.setAlphaF(0.10);
+				p.setBrush(glow);
+				p.drawEllipse(QRectF(w * .18, -h * .44, w * .64, h * .88));
+
+				p.setFont(st::semiboldFont);
+				p.setPen(st::windowFg->c);
+				p.drawText(QRect(12, 145, w - 24, 29), Qt::AlignCenter,
+					st::semiboldFont->elided(self->name(), w - 32));
+				p.setFont(st::normalFont);
+				p.setPen(st::windowSubTextFg->c);
+				p.drawText(QRect(12, 174, w - 24, 23), Qt::AlignCenter,
+					u"oxDesktop  ·  #"_q + QString::number(
+						(selfNumber > 0) ? selfNumber : (isTeam ? 1 : 0)));
+
+				const auto role = BadgeKindLabel(kind);
+				const auto chipWidth = st::semiboldFont->width(role) + 34;
+				const auto chip = QRect((w - chipWidth) / 2, 207, chipWidth, 34);
+				p.setPen(Qt::NoPen);
+				p.setBrush(st::activeButtonBg);
+				p.drawRoundedRect(chip, 17, 17);
+				p.setFont(st::semiboldFont);
+				p.setPen(st::windowActiveTextFg->c);
+				p.drawText(chip, Qt::AlignCenter, role);
+
+				p.setFont(st::normalFont);
+				p.setPen(apiError
+					? st::boxTextFgError->c
+					: (isPurchased
+						? st::boxTextFgGood->c
+						: st::attentionButtonFg->c));
+				const auto status = st::normalFont->elided(
+					tr::lng_oxd_badge_status_label(tr::now)
+						+ u": "_q
+						+ badgeStatusStr,
+					w - 32);
+				p.drawText(
+					QRect(12, 239, w - 24, 20),
+					Qt::AlignCenter,
+					status);
+			} else {
+				const auto textX = 112;
+				const auto centerY = h / 2;
+				p.setFont(st::semiboldFont);
+				p.setPen(st::windowActiveTextFg->c);
+				p.drawText(textX, centerY - 6, tr::lng_oxd_badge_get(tr::now));
+>>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 			}
 		}, header->lifetime());
 
@@ -1084,7 +1238,17 @@ void ShowBadgeInfoBox(
 				const auto rect = QRectF(preview->rect()).adjusted(
 					0.5, 0.5, -0.5, -0.5);
 				p.setPen(QPen(st::windowBgRipple->c, 1));
+<<<<<<< HEAD
 				p.setBrush(st::windowBgOver->c);
+=======
+				auto tint = st::activeButtonBg->c;
+				tint.setAlphaF(0.22);
+				auto base = st::windowBgOver->c;
+				auto gradient = QLinearGradient(rect.topLeft(), rect.bottomRight());
+				gradient.setColorAt(0., tint);
+				gradient.setColorAt(1., base);
+				p.setBrush(gradient);
+>>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 				p.drawRoundedRect(rect, st::bubbleRadiusLarge, st::bubbleRadiusLarge);
 				const auto skip = st::exteraPreviewSkip;
 				const auto name = st::semiboldFont->elided(
@@ -1203,17 +1367,29 @@ namespace {
 void ChooseScheduledIcon(
 		not_null<Window::SessionController*> controller,
 		const QString &title,
+<<<<<<< HEAD
 		Fn<void(QString)> chosen) {
+=======
+		const Fn<void(QString)> &chosen) {
+>>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 	const auto variants = Extera::AppIcon::Variants();
 	auto names = std::vector<QString>();
 	for (const auto &variant : variants) {
 		names.push_back(variant.title);
 	}
+<<<<<<< HEAD
 	controller->show(Box([=](not_null<Ui::GenericBox*> box) {
 		SingleChoiceBox(box, {
 			.title = rpl::single(title),
 			.options = names,
 			.callback = [=](int index) {
+=======
+	controller->show(Box([=](not_null<Ui::GenericBox*> box) noexcept { // NOLINT(bugprone-exception-escape)
+		SingleChoiceBox(box, {
+			.title = rpl::single(title),
+			.options = names,
+			.callback = [=](int index) noexcept { // NOLINT(bugprone-exception-escape)
+>>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 				if (index >= 0 && index < int(variants.size())) {
 					chosen(variants[index].id);
 				}
@@ -1239,9 +1415,15 @@ void ShowAppIconScheduleBox(not_null<Window::SessionController*> controller);
 
 void ShowAppIconDateEditor(
 		not_null<Window::SessionController*> controller,
+<<<<<<< HEAD
 		QJsonObject value,
 		int index,
 		QPointer<Ui::GenericBox> parent) {
+=======
+		const QJsonObject &value,
+		int index,
+		const QPointer<Ui::GenericBox> &parent) {
+>>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 	controller->show(Box([=](not_null<Ui::GenericBox*> box) {
 		box->setTitle(tr::lng_oxd_app_icon_schedule_date());
 		const auto name = box->addRow(object_ptr<Ui::InputField>(
@@ -1353,7 +1535,11 @@ void ShowAppIconScheduleBox(not_null<Window::SessionController*> controller) {
 				rpl::single(title + u" — "_q + AppIconVariantTitle(Config().stringValue(key))),
 				st::defaultSettingsButton));
 			row->setClickedCallback([=] {
+<<<<<<< HEAD
 				ChooseScheduledIcon(controller, title, [=](QString selected) {
+=======
+				ChooseScheduledIcon(controller, title, [=](const QString &selected) {
+>>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 					Config().setString(key, selected);
 					Extera::AppIcon::Apply();
 					box->closeBox();
@@ -2560,7 +2746,13 @@ void PartAppearance4(SectionBuilder &builder) {
 				&tr::lng_oxd_settings_preview_hover_right,
 				&tr::lng_oxd_settings_preview_hover_cursor,
 				&tr::lng_oxd_settings_preview_click_right,
+<<<<<<< HEAD
 			});
+=======
+			},
+			{},
+			&tr::lng_oxd_settings_preview_mode_about);
+>>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 	});
 	builder.card([&] {
 		AddToggle(
@@ -3716,6 +3908,8 @@ void FillSearchResults(
 		ExteraChatsId(),
 		ExteraPluginsId(),
 		ExteraPluginsEngineId(),
+		ExteraPluginCatalogId(),
+		ExteraAiChatWindowId(),
 		ExteraNavigationId(),
 		ExteraAiChatId(),
 		ExteraPrivacyId(),
@@ -4213,6 +4407,7 @@ void BuildAiChat(SectionBuilder &builder) {
 		return Config().intChanges(u"ai_chat_provider"_q)
 			| rpl::map(rpl::mappers::_1 == 0);
 	};
+<<<<<<< HEAD
 
 	builder.add([=](const WidgetContext &ctx) {
 		auto header = object_ptr<Ui::VerticalLayout>(ctx.container);
@@ -4227,6 +4422,8 @@ void BuildAiChat(SectionBuilder &builder) {
 		return SectionBuilder::WidgetToAdd{ .widget = std::move(header) };
 	});
 	builder.addDivider();
+=======
+>>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 
 	builder.addSkip();
 	builder.addSubsectionTitle(tr::lng_extera_ai_general());
@@ -4370,6 +4567,19 @@ void BuildNavigation(SectionBuilder &builder) {
 		auto list = object_ptr<Ui::VerticalLayout>(ctx.container);
 		Extera::Navigation::FillSettings(list.data());
 		return SectionBuilder::WidgetToAdd{ .widget = std::move(list) };
+	});
+}
+
+void BuildAiChatWindow(SectionBuilder &builder) {
+	const auto controller = builder.controller();
+	if (!controller) {
+		return;
+	}
+	builder.addSkip();
+	builder.add([=](const WidgetContext &ctx) {
+		auto content = object_ptr<Ui::VerticalLayout>(ctx.container);
+		Extera::FillAiChat(content.data(), controller);
+		return SectionBuilder::WidgetToAdd{ .widget = std::move(content) };
 	});
 }
 
@@ -4800,6 +5010,16 @@ void BuildPlugins(SectionBuilder &builder) {
 	});
 	const auto controller = builder.controller();
 	builder.addSkip();
+<<<<<<< HEAD
+=======
+	builder.card([&] {
+		builder.addSectionButton({
+			.title = tr::lng_oxd_plugin_catalog(),
+			.targetSection = ExteraPluginCatalogId(),
+			.icon = { &st::exteraIconPlugins },
+		});
+	});
+>>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 	builder.addSubsectionTitle(tr::lng_oxd_plugins_sdk());
 	builder.card([&] {
 		builder.addButton({
@@ -5069,7 +5289,7 @@ void BuildMain(SectionBuilder &builder) {
 				.title = tr::lng_oxd_project_information(),
 				.targetSection = ExteraOtherId(),
 				.icon = { &st::exteraIconOther },
-			});
+			}); // NOLINT(clang-analyzer-cplusplus.NewDeleteLeaks): registered through SectionBuilder.
 		});
 	});
 }
@@ -5087,6 +5307,7 @@ public:
 		rpl::single(QString()),
 		st::defaultFlatLabel))
 	, _control(Ui::CreateChild<Ui::VerticalLayout>(this)) {
+<<<<<<< HEAD
 		setAttribute(Qt::WA_TransparentForMouseEvents);
 		_title->show();
 		_description->show();
@@ -5104,26 +5325,59 @@ public:
 				update();
 			}
 		}, this->lifetime());
+=======
+		_title->show();
+		_description->show();
+		_control->show();
+>>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 	}
 
 	[[nodiscard]] bool prepare(
 			not_null<const BuildHelper*> helper,
 			not_null<Window::SessionController*> controller,
+<<<<<<< HEAD
 			const QString &id,
 			QWidget *source) {
 		_control->clear();
 		_source = source;
 		_profilePreview = id.startsWith(u"extera/profile_"_q);
+=======
+			const QString &id) {
+		_control->clear();
+		_control->show();
+		if (id.startsWith(u"extera/profile_show_"_q)) {
+			const auto entries = helper->index(&controller->session());
+			const auto entry = ranges::find(
+				entries,
+				id,
+				&SearchEntry::id);
+			if (entry == end(entries)) {
+				return false;
+			}
+			_title->setText(entry->title);
+			_description->setText(entry->description);
+			_description->setVisible(!entry->description.isEmpty());
+			_snapshot = MakeProfileSettingsPreview(&controller->session());
+			resizeToWidth(st::infoSettingsDesiredWidth);
+			update();
+			return true;
+		}
+>>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 		const auto result = helper->buildPreview(
 			_control,
 			controller,
 			id,
+<<<<<<< HEAD
 			[=](Type target) { controller->showSettings(target); });
+=======
+			[=](const Type &target) { controller->showSettings(target); });
+>>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 		if (!result.widget) {
 			return false;
 		}
 		_title->setText(result.title);
 		_description->setText(result.description.isEmpty()
+<<<<<<< HEAD
 			? tr::lng_oxd_settings_preview_generic_about(tr::now)
 			: result.description);
 		_description->setVisible(true);
@@ -5142,6 +5396,23 @@ public:
 		result.widget->setAttribute(Qt::WA_TransparentForMouseEvents);
 		resizeToWidth(320);
 		Ui::SendPendingMoveResizeEvents(this);
+=======
+			? tr::lng_oxd_settings_preview_generic_about(
+				tr::now,
+				lt_title,
+				result.title)
+			: result.description);
+		_description->setVisible(true);
+		_control->resizeToWidth(st::infoSettingsDesiredWidth);
+		Ui::SendPendingMoveResizeEvents(_control);
+		_snapshot = result.widget->grab();
+		if (_snapshot.isNull() || _snapshot.width() < 2 || _snapshot.height() < 2) {
+			return false;
+		}
+		_control->clear();
+		_control->hide();
+		resizeToWidth(st::infoSettingsDesiredWidth);
+>>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 		update();
 		return true;
 	}
@@ -5153,6 +5424,7 @@ protected:
 		const auto inner = std::max(1, width - 2 * kInset);
 		_title->resizeToWidth(inner);
 		_title->moveToLeft(kInset, kInset);
+<<<<<<< HEAD
 		const auto screenTop = _title->y() + _title->height() + kGap;
 		_screenRect = QRect(kInset, screenTop, inner, 156);
 		_control->resizeToWidth(inner);
@@ -5161,6 +5433,13 @@ protected:
 		_description->moveToLeft(
 			kInset,
 			_control->y() + _control->height() + kGap);
+=======
+		const auto previewTop = _title->y() + _title->height() + kGap;
+		_description->resizeToWidth(inner);
+		_description->moveToLeft(
+			kInset,
+			previewTop + _snapshot.height() + kGap);
+>>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 		return _description->y() + _description->height() + kInset;
 	}
 
@@ -5170,6 +5449,7 @@ protected:
 		p.setPen(Qt::NoPen);
 		p.setBrush(st::boxBg);
 		p.drawRoundedRect(rect(), st::exteraCardRadius, st::exteraCardRadius);
+<<<<<<< HEAD
 		p.setBrush(st::windowBg);
 		p.drawRoundedRect(_screenRect, st::roundRadiusSmall, st::roundRadiusSmall);
 		if (const auto source = _source.data(); source && source->width() > 0) {
@@ -5241,6 +5521,16 @@ private:
 	object_ptr<Ui::FlatLabel> _description;
 	object_ptr<Ui::VerticalLayout> _control;
 	QRect _screenRect;
+=======
+		p.drawPixmap(12, _title->y() + _title->height() + 8, _snapshot);
+	}
+
+private:
+	object_ptr<Ui::FlatLabel> _title;
+	object_ptr<Ui::FlatLabel> _description;
+	object_ptr<Ui::VerticalLayout> _control;
+	QPixmap _snapshot;
+>>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 
 };
 
@@ -5255,15 +5545,32 @@ public:
 
 protected:
 	bool eventFilter(QObject *watched, QEvent *event) override;
+<<<<<<< HEAD
 
 private:
 	void showSettingsPreview(QWidget *row, QPoint globalPosition);
 
+=======
+	void hideEvent(QHideEvent *event) override;
+	void showEvent(QShowEvent *event) override;
+
+private:
+	bool showSettingsPreview(QWidget *row, QPoint globalPosition);
+	void refreshSettingsPreview();
+	int resizeGetHeight(int width) override;
+
+	QPointer<Ui::VerticalLayout> _content;
+	QPointer<SettingsPreviewContent> _sidePreview;
+>>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 	QPointer<Ui::ImportantTooltip> _settingsPreview;
 	QPointer<SettingsPreviewContent> _settingsPreviewContent;
 	QPointer<QWidget> _previewHover;
 	QTimer _previewShowTimer;
 	QTimer _previewHideTimer;
+<<<<<<< HEAD
+=======
+	QTimer _previewRefreshTimer;
+>>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 
 };
 
@@ -5293,6 +5600,12 @@ using ExteraPrivacyStreamer = ExteraSection<22>;
 using ExteraPrivacyGhost = ExteraSection<23>;
 using ExteraPrivacyProfile = ExteraSection<24>;
 using ExteraPrivacyArchive = ExteraSection<25>;
+<<<<<<< HEAD
+=======
+using ExteraPluginCatalog = ExteraSection<26>;
+using ExteraAiChatWindow = ExteraSection<27>;
+using ExteraPluginRepository = ExteraSection<28>;
+>>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 
 Type MessageSectionId(int index) {
 	switch (index) {
@@ -5448,6 +5761,44 @@ Type PrivacySectionId(int index) {
 		.title = &tr::lng_extera_archive,
 		.icon = &st::menuIconArchive,
 	}, BuildPrivacyArchive);
+<<<<<<< HEAD
+=======
+	static const auto kPluginCatalogMeta = BuildHelper({
+		.id = ExteraPluginCatalog::Id(),
+		.parentId = ExteraPlugins::Id(),
+		.title = &tr::lng_oxd_plugin_catalog,
+		.icon = &st::exteraIconPlugins,
+	}, [](SectionBuilder &builder) {
+		const auto controller = builder.controller();
+		builder.addSkip();
+		builder.addSubsectionTitle(tr::lng_oxd_plugin_catalog());
+		builder.add([=](const WidgetContext &ctx) {
+			auto list = object_ptr<Ui::VerticalLayout>(ctx.container);
+			Extera::Plugins::FillPluginCatalog(list.data(), controller);
+			return SectionBuilder::WidgetToAdd{ .widget = std::move(list) };
+		});
+	});
+	static const auto kPluginRepositoryMeta = BuildHelper({
+		.id = ExteraPluginRepository::Id(),
+		.parentId = ExteraPlugins::Id(),
+		.title = &tr::lng_oxd_plugin_catalog,
+		.icon = &st::exteraIconPlugins,
+	}, [](SectionBuilder &builder) {
+		const auto controller = builder.controller();
+		builder.addSkip();
+		builder.add([=](const WidgetContext &ctx) {
+			auto list = object_ptr<Ui::VerticalLayout>(ctx.container);
+			Extera::Plugins::FillPluginRepository(list.data(), controller);
+			return SectionBuilder::WidgetToAdd{ .widget = std::move(list) };
+		});
+	});
+	static const auto kAiChatWindowMeta = BuildHelper({
+		.id = ExteraAiChatWindow::Id(),
+		.parentId = ExteraAiChat::Id(),
+		.title = &tr::lng_extera_ai_open,
+		.icon = &st::menuIconBotCommands,
+	}, BuildAiChatWindow);
+>>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 
 	static const auto kNetworkMeta = BuildHelper({
 		.id = ExteraNetwork::Id(),
@@ -5528,6 +5879,12 @@ Type PrivacySectionId(int index) {
 	case 23: return kPrivacyGhostMeta;
 	case 24: return kPrivacyProfileMeta;
 	case 25: return kPrivacyArchiveMeta;
+<<<<<<< HEAD
+=======
+	case 26: return kPluginCatalogMeta;
+	case 27: return kAiChatWindowMeta;
+	case 28: return kPluginRepositoryMeta;
+>>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 	default: Unexpected("Index in Extera Meta.");
 	}
 }
@@ -5552,6 +5909,20 @@ Type PrivacySectionId(int index) {
 	case 15: return tr::lng_oxd_msg_view();
 	case 16: return tr::lng_oxd_msg_actions();
 	case 17: return tr::lng_oxd_msg_other();
+<<<<<<< HEAD
+=======
+	case 18: return tr::lng_extera_appearance();
+	case 19: return tr::lng_extera_chat_list();
+	case 20: return tr::lng_oxd_msg_view();
+	case 21: return tr::lng_oxd_icon_packs();
+	case 22: return tr::lng_extera_streamer_mode();
+	case 23: return tr::lng_oxd_ghost_mode();
+	case 24: return tr::lng_extera_profile();
+	case 25: return tr::lng_extera_archive();
+	case 26: return tr::lng_oxd_plugin_catalog();
+	case 27: return tr::lng_extera_ai_open();
+	case 28: return tr::lng_oxd_plugin_catalog();
+>>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 	default: Unexpected("Index in Extera Title.");
 	}
 }
@@ -5562,8 +5933,17 @@ ExteraSection<Index>::ExteraSection(
 	not_null<Window::SessionController*> controller)
 : Section<ExteraSection<Index>>(parent, controller) {
 	const auto content = Ui::CreateChild<Ui::VerticalLayout>(this);
+	_content = content;
 	this->build(content, Meta(Index).build);
+<<<<<<< HEAD
 	Ui::ResizeFitChild(this, content);
+=======
+	_sidePreview = Ui::CreateChild<SettingsPreviewContent>(this);
+	_sidePreview->hide();
+	content->heightValue() | rpl::on_next([=](int) {
+		this->resizeToWidth(this->width());
+	}, this->lifetime());
+>>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 	auto previewContent = object_ptr<SettingsPreviewContent>(this);
 	_settingsPreviewContent = previewContent.data();
 	_settingsPreview = Ui::CreateChild<Ui::ImportantTooltip>(
@@ -5573,6 +5953,10 @@ ExteraSection<Index>::ExteraSection(
 	_settingsPreview->installEventFilter(this);
 	_previewShowTimer.setSingleShot(true);
 	_previewHideTimer.setSingleShot(true);
+<<<<<<< HEAD
+=======
+	_previewRefreshTimer.setSingleShot(true);
+>>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 	QObject::connect(&_previewShowTimer, &QTimer::timeout, this, [=] {
 		if (const auto row = _previewHover.data()) {
 			showSettingsPreview(row, QCursor::pos());
@@ -5583,6 +5967,18 @@ ExteraSection<Index>::ExteraSection(
 			_settingsPreview->toggleAnimated(false);
 		}
 	});
+<<<<<<< HEAD
+=======
+	QObject::connect(&_previewRefreshTimer, &QTimer::timeout, this, [=] {
+		refreshSettingsPreview();
+	});
+	Config().changes() | rpl::filter([=](const QString &) {
+		return (_settingsPreview && !_settingsPreview->isHidden())
+			|| (_sidePreview && !_sidePreview->isHidden());
+	}) | rpl::on_next([=](const QString &) {
+		_previewRefreshTimer.start(80);
+	}, this->lifetime());
+>>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 	Config().intChanges(u"settings_preview_mode"_q
 	) | rpl::skip(1) | rpl::on_next([=](int) {
 		_previewShowTimer.stop();
@@ -5590,6 +5986,17 @@ ExteraSection<Index>::ExteraSection(
 		if (_settingsPreview) {
 			_settingsPreview->toggleAnimated(false);
 		}
+<<<<<<< HEAD
+=======
+		if (_sidePreview) {
+			_sidePreview->hide();
+		}
+		SetPreviewExpanded(false);
+		this->resizeToWidth(this->width());
+		if (const auto row = _previewHover.data()) {
+			showSettingsPreview(row, QCursor::pos());
+		}
+>>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 	}, this->lifetime());
 	const auto install = [&](QWidget *root) {
 		if (root->objectName().startsWith(u"extera/"_q)) {
@@ -5605,6 +6012,37 @@ ExteraSection<Index>::ExteraSection(
 }
 
 template <int Index>
+<<<<<<< HEAD
+=======
+void ExteraSection<Index>::showEvent(QShowEvent *event) {
+	if constexpr (Index == 26 || Index == 28) {
+		SetPluginCatalogExpanded(true);
+	}
+	Section<ExteraSection<Index>>::showEvent(event);
+}
+
+template <int Index>
+void ExteraSection<Index>::hideEvent(QHideEvent *event) {
+	_previewShowTimer.stop();
+	_previewHideTimer.stop();
+	_previewRefreshTimer.stop();
+	_previewHover.clear();
+	if (_settingsPreview) {
+		_settingsPreview->toggleFast(false);
+	}
+	if (_sidePreview && !_sidePreview->isHidden()) {
+		_sidePreview->hide();
+		this->resizeToWidth(this->width());
+	}
+	SetPreviewExpanded(false);
+	if constexpr (Index == 26 || Index == 28) {
+		SetPluginCatalogExpanded(false);
+	}
+	Section<ExteraSection<Index>>::hideEvent(event);
+}
+
+template <int Index>
+>>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 bool ExteraSection<Index>::eventFilter(QObject *watched, QEvent *event) {
 	if (watched == _settingsPreview) {
 		if (event->type() == QEvent::Enter) {
@@ -5630,6 +6068,7 @@ bool ExteraSection<Index>::eventFilter(QObject *watched, QEvent *event) {
 		if (mode != 2) {
 			_previewShowTimer.start(250);
 		}
+<<<<<<< HEAD
 	} else if (event->type() == QEvent::MouseMove && mode == 1
 		&& _settingsPreview && !_settingsPreview->isHidden()) {
 		showSettingsPreview(row, QCursor::pos());
@@ -5637,6 +6076,19 @@ bool ExteraSection<Index>::eventFilter(QObject *watched, QEvent *event) {
 		_previewHover = row;
 		_previewShowTimer.stop();
 		showSettingsPreview(row, QCursor::pos());
+=======
+	} else if (event->type() == QEvent::MouseButtonPress && mode == 2) {
+		_previewHover = row;
+		_previewShowTimer.stop();
+	} else if (event->type() == QEvent::MouseButtonRelease && mode == 2) {
+		_previewHover = row;
+		const auto position = QCursor::pos();
+		QTimer::singleShot(0, this, [=] {
+			if (row && _previewHover == row) {
+				showSettingsPreview(row, position);
+			}
+		});
+>>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 	} else if (event->type() == QEvent::Leave && _previewHover == row
 		&& mode != 2) {
 		_previewShowTimer.stop();
@@ -5646,6 +6098,7 @@ bool ExteraSection<Index>::eventFilter(QObject *watched, QEvent *event) {
 }
 
 template <int Index>
+<<<<<<< HEAD
 void ExteraSection<Index>::showSettingsPreview(
 		QWidget *row,
 		QPoint globalPosition) {
@@ -5666,6 +6119,74 @@ void ExteraSection<Index>::showSettingsPreview(
 		return;
 	}
 	const auto mode = Config().intValue(u"settings_preview_mode"_q);
+=======
+void ExteraSection<Index>::refreshSettingsPreview() {
+	const auto row = _previewHover.data();
+	if (!row || !_settingsPreview || !_settingsPreviewContent
+		|| (_settingsPreview->isHidden()
+			&& (!_sidePreview || _sidePreview->isHidden()))) {
+		return;
+	}
+	const auto content = Config().intValue(u"settings_preview_mode"_q) == 2
+		? _sidePreview.data() : _settingsPreviewContent.data();
+	if (!content->prepare(
+				&Meta(Index),
+				this->controller(),
+				row->objectName())) {
+		_settingsPreview->toggleAnimated(false);
+		_sidePreview->hide();
+		SetPreviewExpanded(false);
+	} else if (content == _sidePreview.data()) {
+		this->resizeToWidth(this->width());
+	}
+}
+
+template <int Index>
+bool ExteraSection<Index>::showSettingsPreview(
+		QWidget *row,
+		QPoint globalPosition) {
+	if (!row || !_settingsPreview || !_settingsPreviewContent) {
+		return false;
+	}
+	const auto id = row->objectName();
+	if (!id.startsWith(u"extera/"_q)) {
+		return false;
+	}
+	const auto mode = Config().intValue(u"settings_preview_mode"_q);
+	const auto preview = (mode == 2)
+		? _sidePreview.data() : _settingsPreviewContent.data();
+	if (mode != 2) {
+		_settingsPreview->toggleFast(false);
+	}
+	if (!preview->prepare(
+			&Meta(Index),
+			this->controller(),
+			id)) {
+		_settingsPreview->toggleAnimated(false);
+		if (mode == 2 && _sidePreview && !_sidePreview->isHidden()) {
+			_sidePreview->hide();
+			this->resizeToWidth(this->width());
+			SetPreviewExpanded(false);
+		}
+		return false;
+	}
+	if (mode == 2) {
+		this->resizeToWidth(this->width());
+		if (_sidePreview->isHidden()) {
+			_sidePreview->show();
+			this->resizeToWidth(this->width());
+			auto effect = new QGraphicsOpacityEffect(_sidePreview);
+			_sidePreview->setGraphicsEffect(effect);
+			auto animation = new QPropertyAnimation(effect, "opacity", effect);
+			animation->setDuration(180);
+			animation->setStartValue(0.0);
+			animation->setEndValue(1.0);
+			animation->start(QAbstractAnimation::DeleteWhenStopped);
+		}
+		SetPreviewExpanded(true);
+		return true;
+	}
+>>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 	const auto anchor = (mode == 1)
 		? QRect(this->mapFromGlobal(globalPosition), QSize(1, 1))
 		: QRect(row->mapTo(this, QPoint()), row->size());
@@ -5680,9 +6201,31 @@ void ExteraSection<Index>::showSettingsPreview(
 					std::clamp(local.y() + 18, 8, std::max(8, this->height() - size.height() - 8)));
 			});
 	} else {
+<<<<<<< HEAD
 		_settingsPreview->pointAt(anchor, RectPart::Right | RectPart::Top);
 	}
 	_settingsPreview->toggleAnimated(true);
+=======
+		_settingsPreview->pointAt(anchor, RectPart::Left | RectPart::Top);
+	}
+	_settingsPreview->toggleAnimated(true);
+	return true;
+}
+
+template <int Index>
+int ExteraSection<Index>::resizeGetHeight(int width) {
+	const auto left = (Index == 26 || Index == 28)
+		? width
+		: std::min(width, st::infoSettingsDesiredWidth);
+	_content->resizeToWidth(left);
+	if (_sidePreview && width > left) {
+		_sidePreview->resizeToWidth(width - left);
+		_sidePreview->move(left, 0);
+	}
+	return std::max(_content->height(),
+		(_sidePreview && !_sidePreview->isHidden())
+			? _sidePreview->height() : 0);
+>>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 }
 
 template <int Index>
@@ -5692,6 +6235,25 @@ rpl::producer<QString> ExteraSection<Index>::title() {
 
 } // namespace
 
+<<<<<<< HEAD
+=======
+bool ExteraSettingsPreviewExpanded() {
+	return PreviewExpandedState();
+}
+
+rpl::producer<bool> ExteraSettingsPreviewExpandedChanges() {
+	return PreviewExpandedChanges().events();
+}
+
+bool ExteraPluginCatalogExpanded() {
+	return PluginCatalogExpandedState();
+}
+
+rpl::producer<bool> ExteraPluginCatalogExpandedChanges() {
+	return PluginCatalogExpandedChanges().events();
+}
+
+>>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 void ShowExteraSupportBox(not_null<Window::SessionController*> controller) {
 	ShowBadgeInfoBox(controller);
 }
@@ -5726,6 +6288,18 @@ Type ExteraOtherId() {
 
 Type ExteraPluginsEngineId() {
 	return ExteraPluginsEngine::Id();
+}
+
+Type ExteraPluginCatalogId() {
+	return ExteraPluginCatalog::Id();
+}
+
+Type ExteraPluginRepositoryId() {
+	return ExteraPluginRepository::Id();
+}
+
+Type ExteraAiChatWindowId() {
+	return ExteraAiChatWindow::Id();
 }
 
 Type ExteraNavigationId() {

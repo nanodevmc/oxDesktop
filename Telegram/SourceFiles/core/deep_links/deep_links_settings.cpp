@@ -21,6 +21,10 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "core/application.h"
 #include "core/click_handler_types.h"
 #include "core/core_cloud_password.h"
+<<<<<<< HEAD
+=======
+#include "extera/extera_deep_links.h"
+>>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 #include "data/components/passkeys.h"
 #include "data/notify/data_notify_settings.h"
 #include "data/data_user.h"
@@ -54,7 +58,10 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "settings/sections/settings_local_storage.h"
 #include "settings/sections/settings_main.h"
 #include "oxdesk/oxdesk_settings.h"
+<<<<<<< HEAD
 #include "oxdesk/oxdesk_config.h"
+=======
+>>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 #include "settings/cloud_password/settings_cloud_password_email_confirm.h"
 #include "settings/cloud_password/settings_cloud_password_input.h"
 #include "settings/cloud_password/settings_cloud_password_start.h"
@@ -578,6 +585,7 @@ void RegisterSettingsHandlers(Router &router) {
 		.action = SettingsSection{ ::Settings::FoldersId() },
 	});
 
+<<<<<<< HEAD
 	const auto applyExteraSettings = [](
 			const Context &ctx,
 			::Settings::Type sectionId) -> Result {
@@ -697,6 +705,10 @@ void RegisterSettingsHandlers(Router &router) {
 			return applyExteraSettings(ctx, ::Settings::ExteraOtherId());
 		}},
 	});
+=======
+	Extera::DeepLinks::RegisterSettingsHandlers(router);
+	Extera::DeepLinks::RegisterSupportHandlers(router);
+>>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 
 	router.add(u"settings"_q, {
 		.path = u"notifications"_q,
@@ -1936,6 +1948,7 @@ void RegisterSettingsHandlers(Router &router) {
 		}},
 	});
 
+<<<<<<< HEAD
 	router.add(u"support"_q, {
 		.action = CodeBlock{ [](const Context &ctx) {
 			if (!ctx.controller) {
@@ -1978,6 +1991,8 @@ void RegisterSettingsHandlers(Router &router) {
 		}},
 	});
 
+=======
+>>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 	router.add(u"settings"_q, {
 		.path = u"features"_q,
 		.action = CodeBlock{ [](const Context &ctx) {
@@ -2403,6 +2418,7 @@ QString SettingsDeepLink(
 		const QString &controlId) {
 	const auto &router = Router::Instance();
 	const auto sectionPath = [&]() -> std::optional<QString> {
+<<<<<<< HEAD
 		if (section == ::Settings::ExteraId()) {
 			return u"extera"_q;
 		} else if (section == ::Settings::ExteraGeneralId()) {
@@ -2423,6 +2439,10 @@ QString SettingsDeepLink(
 			return u"extera/aichat"_q;
 		} else if (section == ::Settings::ExteraOtherId()) {
 			return u"extera/other"_q;
+=======
+		if (const auto path = Extera::DeepLinks::SettingsPath(section)) {
+			return path;
+>>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 		}
 		return router.findPath(u"settings"_q, [&](const Action &action) {
 			const auto target = std::get_if<SettingsSection>(&action);

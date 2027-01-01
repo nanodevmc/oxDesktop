@@ -45,8 +45,14 @@ bool ScheduleRestart() {
 		u"-noupdate"_q,
 		u"-tosettings"_q,
 	};
+<<<<<<< HEAD
 	if (cDataFile() != u"data"_q) {
 		args << u"-key"_q << cDataFile();
+=======
+	const auto dataFile = Core::Launcher::Instance().dataFile();
+	if (dataFile != u"data"_q) {
+		args << u"-key"_q << dataFile;
+>>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 	}
 	if (Core::Launcher::Instance().customWorkingDir()) {
 		args << u"-workdir"_q << cWorkingDir();

@@ -7,8 +7,9 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "info/profile/info_profile_text.h"
 
-#include <rpl/before_next.h>
-#include <rpl/filter.h>
+#include <rpl/combine.h>
+#include <rpl/map.h>
+#include <rpl/range.h>
 #include <rpl/after_next.h>
 #include "ui/widgets/labels.h"
 #include "ui/wrap/slide_wrap.h"
@@ -27,29 +28,25 @@ TextWithLabel CreateTextWithLabel(
 		const style::FlatLabel &labelSt,
 		const style::FlatLabel &textSt,
 		const style::margins &padding,
-		const style::PopupMenu &stMenu) {
+		const style::PopupMenu &stMenu,
+		rpl::producer<bool> shown) {
 	auto result = object_ptr<Ui::SlideWrap<Ui::VerticalLayout>>(
 		parent,
 		object_ptr<Ui::VerticalLayout>(parent),
 		padding);
 	result->setDuration(st::infoSlideDuration);
 	auto layout = result->entity();
-	auto nonEmptyText = rpl::duplicate(
-		text
-	) | rpl::before_next([slide = result.data()](
-			const TextWithEntities &value) {
-		if (value.text.isEmpty()) {
-			slide->hide(anim::type::normal);
-		}
-	}) | rpl::filter([](const TextWithEntities &value) {
-		return !value.text.isEmpty();
-	}) | rpl::after_next([slide = result.data()](
-			const TextWithEntities &value) {
-		slide->show(anim::type::normal);
-	});
+	result->toggleOn(rpl::combine(
+		rpl::duplicate(text) | rpl::map([](const TextWithEntities &value) {
+			return !value.text.isEmpty();
+		}),
+		shown ? std::move(shown) : rpl::single(true)
+	) | rpl::map([](bool hasText, bool enabled) {
+		return hasText && enabled;
+	}));
 	const auto labeled = layout->add(object_ptr<Ui::FlatLabel>(
 		layout,
-		std::move(nonEmptyText),
+		rpl::duplicate(text),
 		textSt,
 		stMenu));
 	std::move(text) | rpl::on_next([=] {

@@ -1,9 +1,20 @@
 """DEX loading within the isolated worker, without client bindings."""
 
 import io
+<<<<<<< HEAD
 import re
 import zipfile
 
+=======
+import os
+import re
+import stat
+import tempfile
+import zipfile
+
+from _compat import ClassNotFoundException
+
+>>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 _file_call = None
 
 
@@ -169,7 +180,11 @@ class InMemoryDexClassLoader(ClassLoader):
         if self.parent is not None:
             try:
                 return self.parent.loadClass(name, resolve)
+<<<<<<< HEAD
             except LookupError:
+=======
+            except (LookupError, ClassNotFoundException):
+>>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
                 pass
         for module in self.modules:
             found = module.load_class(str(name))
@@ -183,6 +198,7 @@ class DexClassLoader(InMemoryDexClassLoader):
         from dex_bridge import _MAX_DEX
         from isolated_files import _read_bytes
 
+<<<<<<< HEAD
         if _file_call is None:
             raise PermissionError("Plugin file access is unavailable")
         try:
@@ -191,6 +207,19 @@ class DexClassLoader(InMemoryDexClassLoader):
             raise PermissionError("DEX file is outside the plugin's permitted files") from error
         if data is None:
             raise PermissionError("DEX file is outside the plugin's permitted files")
+=======
+        error = None
+        data = None
+        if _file_call is not None:
+            try:
+                data = _read_bytes(_file_call, dexPath)
+            except Exception as caught:
+                error = caught
+        if data is None:
+            data = _read_worker_cache_file(dexPath)
+            if data is None:
+                raise PermissionError("DEX file is outside the plugin's permitted files") from error
+>>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
         if len(data) > _MAX_DEX:
             raise ValueError("Oversized DEX file")
         stream = io.BytesIO(data)
@@ -212,3 +241,38 @@ class DexClassLoader(InMemoryDexClassLoader):
 
 
 PathClassLoader = DexClassLoader
+<<<<<<< HEAD
+=======
+
+
+def _read_worker_cache_file(path):
+    """Read a DEX file written into this worker's private scratch directory.
+
+    Plugin cache files are local to the restricted worker and are intentionally
+    not visible to the host file broker. Permit this narrow case while keeping
+    all other paths brokered and scoped to the plugin's granted files.
+    """
+    try:
+        root = os.path.abspath(tempfile.gettempdir())
+        target = os.path.abspath(os.fspath(path))
+        if (os.path.normcase(target) == os.path.normcase(root)
+                or os.path.commonpath((root, target)) != root
+                or os.path.normcase(os.path.realpath(target)) != os.path.normcase(target)):
+            return None
+    except (OSError, TypeError, ValueError):
+        return None
+    try:
+        info = os.stat(target, follow_symlinks=False)
+        if not stat.S_ISREG(info.st_mode):
+            return None
+        from dex_bridge import _MAX_DEX
+        if info.st_size > _MAX_DEX:
+            raise ValueError("Oversized DEX file")
+        with open(target, "rb") as source:
+            data = source.read(_MAX_DEX + 1)
+        if len(data) > _MAX_DEX:
+            raise ValueError("Oversized DEX file")
+        return data
+    except OSError:
+        return None
+>>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d

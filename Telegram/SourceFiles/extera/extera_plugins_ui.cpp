@@ -1,4 +1,8 @@
 #include "oxdesk/oxdesk_box_buttons.h"
+<<<<<<< HEAD
+=======
+#include "extera/extera_plugin_marketplace.h"
+>>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 #include "extera/extera_plugins_ui.h"
 
 #include "apiwrap.h"
@@ -41,6 +45,7 @@
 #include "history/history.h"
 #include "history/history_item.h"
 #include "lang/lang_keys.h"
+#include "lang/lang_instance.h"
 #include "settings/settings_common.h"
 #include "ui/boxes/confirm_box.h"
 #include "ui/boxes/single_choice_box.h"
@@ -50,6 +55,7 @@
 #include "ui/widgets/checkbox.h"
 #include "ui/widgets/continuous_sliders.h"
 #include "ui/widgets/fields/input_field.h"
+#include "ui/widgets/pill_tabs.h"
 #include "ui/text/text_utilities.h"
 #include "ui/widgets/labels.h"
 #include "ui/controls/userpic_button.h"
@@ -57,6 +63,10 @@
 #include "ui/wrap/vertical_layout.h"
 #include "window/window_session_controller.h"
 #include "oxdesk/oxdesk_plugin_trust.h"
+<<<<<<< HEAD
+=======
+#include "oxdesk/oxdesk_settings.h"
+>>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 #include "boxes/translate_box.h"
 #include "data/data_user.h"
 #include "ui/wrap/slide_wrap.h"
@@ -64,9 +74,17 @@
 #include "base/timer.h"
 #include "base/call_delayed.h"
 #include "core/click_handler_types.h"
+<<<<<<< HEAD
 #include <QtWidgets/QTextEdit>
+=======
+#include <QtWidgets/QPlainTextEdit>
+#include <QtGui/QSyntaxHighlighter>
+#include <QtGui/QTextCharFormat>
+#include <QtGui/QTextDocument>
+>>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 #include <QtWidgets/QLayout>
 #include <QtCore/QRegularExpression>
+#include <QtCore/QPointer>
 #include "ui/effects/animations.h"
 #include "ui/boxes/confirm_box.h"
 #include "styles/style_layers.h"
@@ -152,10 +170,13 @@ private:
 };
 
 
+<<<<<<< HEAD
 void ShowPluginRepository(
 	not_null<Window::SessionController*> controller,
 	not_null<PeerData*> peer);
 
+=======
+>>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 enum class ThreatLevel : unsigned char {
 	Danger,
 	Attention,
@@ -248,6 +269,7 @@ void ShowInput(
 	}));
 }
 
+<<<<<<< HEAD
 void ShowPluginCatalog(
 		not_null<Window::SessionController*> controller) {
 	controller->show(Box([=](not_null<Ui::GenericBox*> box) {
@@ -542,6 +564,8 @@ void ShowPluginRepository(
 	}));
 }
 
+=======
+>>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 struct PortPrompt {
 	QString text;
 	QString copiedMessage;
@@ -3252,10 +3276,13 @@ void PaintPuzzle(QPainter &p, QRectF rect, QColor color) {
 	p.drawImage(rect.topLeft(), i->second);
 }
 
-QString HighlightPythonCode(const QString &source) {
-	if (source.isEmpty()) {
-		return QString();
+class PythonCodeHighlighter final : public QSyntaxHighlighter {
+public:
+	explicit PythonCodeHighlighter(QTextDocument *document)
+	: QSyntaxHighlighter(document) {
+		refreshPalette();
 	}
+<<<<<<< HEAD
 	const auto textColor = st::windowFg->c.name(QColor::HexRgb);
 	const auto mutedColor = st::windowSubTextFg->c.name(QColor::HexRgb);
 	const auto accentColor = st::windowActiveTextFg->c.name(QColor::HexRgb);
@@ -3295,16 +3322,59 @@ QString HighlightPythonCode(const QString &source) {
 			u"<span style=\"color: %1;\">\\1</span>"_q.arg(accentColor));
 
 		result += line + commentPart + u"<br/>"_q;
+=======
+
+	void refreshPalette() {
+		_keyword.setForeground(st::windowActiveTextFg->c);
+		_keyword.setFontWeight(QFont::DemiBold);
+		_string.setForeground(st::windowActiveTextFg->c);
+		_number.setForeground(st::windowSubTextFg->c);
+		_comment.setForeground(st::windowSubTextFg->c);
+		_comment.setFontItalic(true);
+		rehighlight();
 	}
-	result += u"</div>"_q;
-	return result;
-}
+
+protected:
+	void highlightBlock(const QString &text) override {
+		static const auto strings = QRegularExpression(
+			u"(?:\\\"(?:\\\\.|[^\\\"\\\\])*\\\"|'(?:\\\\.|[^'\\\\])*')"_q);
+		static const auto keywords = QRegularExpression(
+			u"\\b(def|class|import|from|return|if|elif|else|for|while|try|except|finally|with|as|in|is|not|and|or|pass|break|continue|lambda|yield|global|nonlocal|assert|async|await|True|False|None)\\b"_q);
+		static const auto numbers = QRegularExpression(u"\\b\\d+(?:\\.\\d+)?\\b"_q);
+		static const auto decorators = QRegularExpression(u"^\\s*@[a-zA-Z_]\\w*"_q);
+		static const auto comments = QRegularExpression(u"#.*$"_q);
+		Apply(text, strings, _string);
+		Apply(text, keywords, _keyword);
+		Apply(text, numbers, _number);
+		Apply(text, decorators, _keyword);
+		Apply(text, comments, _comment);
+	}
+
+private:
+	void Apply(
+			const QString &text,
+			const QRegularExpression &pattern,
+			const QTextCharFormat &format) {
+		auto matches = pattern.globalMatch(text);
+		while (matches.hasNext()) {
+			const auto match = matches.next();
+			setFormat(match.capturedStart(), match.capturedLength(), format);
+		}
+>>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
+	}
+
+	QTextCharFormat _keyword;
+	QTextCharFormat _string;
+	QTextCharFormat _number;
+	QTextCharFormat _comment;
+};
 
 class CodeViewWidget final : public Ui::RpWidget {
 public:
 	CodeViewWidget(QWidget *parent, const QString &source) : Ui::RpWidget(parent) {
-		auto edit = new QTextEdit(this);
+		auto edit = new QPlainTextEdit(this);
 		edit->setReadOnly(true);
+<<<<<<< HEAD
 		const auto refreshPalette = [=] {
 			edit->setStyleSheet(u"QTextEdit { background-color: %1; color: %2; border: 1px solid %3; border-radius: 8px; padding: 10px; }"_q
 				.arg(st::boxBg->c.name(QColor::HexRgb))
@@ -3316,6 +3386,24 @@ public:
 				edit->setHtml(HighlightPythonCode(source));
 			}
 		};
+=======
+		edit->setLineWrapMode(QPlainTextEdit::NoWrap);
+		auto font = QFontDatabase::systemFont(QFontDatabase::FixedFont);
+		font.setPointSize(10);
+		edit->setFont(font);
+		auto highlighter = new PythonCodeHighlighter(edit->document());
+		const auto refreshPalette = [=] {
+			edit->setStyleSheet(u"QPlainTextEdit { background-color: %1; color: %2; border: 1px solid %3; border-radius: 8px; padding: 10px; selection-background-color: %4; }"_q
+				.arg(st::boxBg->c.name(QColor::HexRgb))
+				.arg(st::windowFg->c.name(QColor::HexRgb))
+				.arg(st::boxDividerBg->c.name(QColor::HexRgb))
+				.arg(st::windowActiveTextFg->c.name(QColor::HexRgb)));
+			highlighter->refreshPalette();
+		};
+		edit->setPlainText(source.isEmpty()
+			? tr::lng_oxd_plugin_code_empty(tr::now)
+			: source);
+>>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 		refreshPalette();
 		style::PaletteChanged() | rpl::on_next(refreshPalette, lifetime());
 		resize(st::boxWideWidth * 3 / 2 - st::boxRowPadding.left() - st::boxRowPadding.right(), 360);

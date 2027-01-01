@@ -10,6 +10,10 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "oxdesk/oxdesk_settings.h"
 
 #include "oxdesk/oxdesk_badges.h"
+<<<<<<< HEAD
+=======
+#include "oxdesk/oxdesk_badge_dialog.h"
+>>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 #include "oxdesk/oxdesk_companion.h"
 #include "oxdesk/oxdesk_config.h"
 #include "oxdesk/oxdesk_icon_pack.h"
@@ -611,6 +615,7 @@ TopBar::TopBar(
 			const auto custom = Extera::BadgeCustomText(peer);
 			const auto name = peer->name();
 			const auto kind = Extera::BadgeKindFor(peer);
+<<<<<<< HEAD
 			// Each role gets its own label and colour, so a developer badge
 			// no longer looks like a plain supporter one.
 			const auto roleLabel = [&]() -> QString {
@@ -788,6 +793,13 @@ TopBar::TopBar(
 						box->verticalLayout(),
 						st::exteraInstallCancelMargin.bottom());
 				}));
+=======
+			// The oxDesktop dialog renders role-specific color and layout.
+			const auto oxdToast = [=](const QString &text) {
+				if (const auto active = weak.get()) {
+					Extera::ShowBadgeProfileDialog(active, peer, text);
+				}
+>>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 			};
 			if (Extera::PluginTrust::IsTrustedChannel(peer)) {
 				controller->showToast({
@@ -800,6 +812,7 @@ TopBar::TopBar(
 				return;
 			}
 			if (!custom.isEmpty()) {
+<<<<<<< HEAD
 				const auto num = Extera::BadgeNumber(peer);
 				const auto title = num > 0
 					? (name + u" • #"_q + QString::number(num))
@@ -820,6 +833,9 @@ TopBar::TopBar(
 					: QString();
 				oxdToast(title + u"\n\n"_q
 					+ (role.isEmpty() ? QString() : role + u"\n\n"_q) + custom);
+=======
+				oxdToast(custom);
+>>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 				return;
 			}
 			switch (kind) {

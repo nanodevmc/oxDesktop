@@ -117,7 +117,7 @@ def prepareSources():
   if not appendSubmodules(finalpart, targetRoot, revision):
     sys.exit(1)
   print('Compressing...')
-  if not invoke('gzip -9 ' + finalpath):
+  if not invoke('gzip -6 ' + finalpath):
     os.remove(finalpath)
     sys.exit(1)
   os.chdir(workpath)

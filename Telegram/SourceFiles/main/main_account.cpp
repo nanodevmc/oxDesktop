@@ -152,10 +152,20 @@ void Account::createSession(
 		std::unique_ptr<SessionSettings> settings) {
 	DEBUG_LOG(("sessionUserSerialized.size: %1").arg(serialized.size()));
 	QDataStream peekStream(serialized);
-	const auto phone = Serialize::peekUserPhone(streamVersion, peekStream);
-	const auto flags = MTPDuser::Flag::f_self | (phone.isEmpty()
+	const auto peeked = Serialize::peekUser(streamVersion, peekStream);
+	const auto hasBotCache = [this] {
+		using Record = Storage::ExteraPrivateRecord;
+		using State = Storage::ExteraPrivateValue::State;
+		return local().readExteraPrivate(Record::BotCache).state == State::Read
+			|| local().readExteraPrivate(Record::BotChats).state == State::Read;
+	};
+	const auto isBot = peeked.isBot
+		|| (serialized.isEmpty() && hasBotCache());
+	const auto flags = MTPDuser::Flag::f_self | (peeked.phone.isEmpty()
 		? MTPDuser::Flag()
-		: MTPDuser::Flag::f_phone);
+		: MTPDuser::Flag::f_phone) | (isBot
+		? MTPDuser::Flag::f_bot
+		: MTPDuser::Flag());
 
 	createSession(
 		MTP_user(
@@ -165,10 +175,10 @@ void Account::createSession(
 			MTPstring(), // first_name
 			MTPstring(), // last_name
 			MTPstring(), // username
-			MTP_string(phone),
+			MTP_string(peeked.phone),
 			MTPUserProfilePhoto(),
 			MTPUserStatus(),
-			MTPint(), // bot_info_version
+			isBot ? MTP_int(0) : MTPint(), // bot_info_version
 			MTPVector<MTPRestrictionReason>(),
 			MTPstring(), // bot_inline_placeholder
 			MTPstring(), // lang_code
@@ -200,6 +210,9 @@ void Account::createSession(
 		local().readSelf(_session.get(), serialized, streamVersion);
 	}
 	_sessionValue = _session.get();
+	if (_session->isBot()) {
+		local().writeSelf();
+	}
 
 	Ensures(_session != nullptr);
 }

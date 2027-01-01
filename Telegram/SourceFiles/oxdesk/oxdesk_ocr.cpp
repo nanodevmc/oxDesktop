@@ -46,7 +46,10 @@
 #include <QtNetwork/QNetworkAccessManager>
 #include <QtNetwork/QNetworkReply>
 #include <QtNetwork/QNetworkRequest>
+<<<<<<< HEAD
 #include <QtWidgets/QMessageBox>
+=======
+>>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 #include <atomic>
 
 #ifdef Q_OS_WIN
@@ -57,11 +60,19 @@ namespace Extera::Ocr {
 namespace {
 
 constexpr auto kMaxUploadBytes = qsizetype(1024 * 1024);
+<<<<<<< HEAD
 constexpr auto kPreviewMaxHeight = 160;
 constexpr auto kPreviewMinHeight = 96;
 constexpr auto kPreviewPadding = 8;
 constexpr auto kCardRadius = 14.;
 constexpr auto kPreviewRadius = 10.;
+=======
+constexpr auto kPreviewMaxHeight = 136;
+constexpr auto kPreviewMinHeight = 80;
+constexpr auto kPreviewPadding = 7;
+constexpr auto kCardRadius = 16.;
+constexpr auto kPreviewRadius = 11.;
+>>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 constexpr auto kPromptOcr = "Extract all text from this image accurately, "
 	"preserving line breaks and structure. Reply with the extracted text "
 	"only, without explanations or markdown formatting.";
@@ -82,6 +93,11 @@ struct UiTexts {
 	QString title;
 	QString recognizingLocal;
 	QString recognizing;
+<<<<<<< HEAD
+=======
+	QString recognizingElapsed;
+	QString recognitionTimeout;
+>>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 	QString readyLocal;
 	QString ready;
 	QString empty;
@@ -93,7 +109,10 @@ struct UiTexts {
 	QString translate;
 	QString copy;
 	QString copyTranslation;
+<<<<<<< HEAD
 	QString close;
+=======
+>>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 	QString translationHeader;
 	QString translating;
 	QString translationError;
@@ -159,6 +178,15 @@ struct State {
 		.title = tr("lng_oxd_ocr_title", u"Text Recognition"_q),
 		.recognizingLocal = tr("lng_oxd_ocr_recognizing_local", u"Recognizing..."_q),
 		.recognizing = tr("lng_oxd_ocr_recognizing", u"Extracting text..."_q),
+<<<<<<< HEAD
+=======
+		.recognizingElapsed = tr(
+			"lng_oxd_ocr_recognizing_elapsed",
+			u"Recognizing: %1 sec."_q),
+		.recognitionTimeout = tr(
+			"lng_oxd_ocr_recognition_timeout",
+			u"Problem: recognition took more than 2 minutes."_q),
+>>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 		.readyLocal = tr("lng_oxd_ocr_ready_local", u"Done"_q),
 		.ready = tr("lng_oxd_ocr_ready", u"Done"_q),
 		.empty = tr("lng_oxd_ocr_empty", u"No text found in image"_q),
@@ -170,7 +198,10 @@ struct State {
 		.translate = tr("lng_oxd_ocr_translate", u"Translate"_q),
 		.copy = tr("lng_oxd_ocr_copy", u"Copy"_q),
 		.copyTranslation = tr("lng_oxd_ocr_copy_translation", u"Copy translation"_q),
+<<<<<<< HEAD
 		.close = tr("lng_oxd_ocr_close", u"Close"_q),
+=======
+>>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 		.translationHeader = tr("lng_oxd_ocr_translation_header", u"Translation"_q),
 		.translating = tr("lng_oxd_ocr_translating", u"Translating..."_q),
 		.translationError = tr("lng_oxd_ocr_translation_error", u"Translation error"_q),
@@ -475,6 +506,7 @@ void ExtractTextCloud(
 	if (cancelled && cancelled->load()) {
 		return;
 	}
+<<<<<<< HEAD
 	const auto provider = Extera::String(u"ai_chat_key"_q).trimmed().isEmpty()
 		? u"OCR.space"_q
 		: u"the configured AI provider"_q;
@@ -492,6 +524,11 @@ void ExtractTextCloud(
 		done(QString(), QObject::tr("Online recognition cancelled."), false);
 		return;
 	}
+=======
+	if (cancelled && cancelled->load()) {
+		return;
+	}
+>>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 	const auto pngBytes = EncodePngUnderLimit(image, kMaxUploadBytes);
 	if (pngBytes.isEmpty()) {
 		done(QString(), Strings().invalidImageError, false);
@@ -810,7 +847,11 @@ void ExtractAndShowBox(
 		if (!image.isNull()) {
 			const auto previewWidth = std::max(
 				1,
+<<<<<<< HEAD
 				st::boxWideWidth * 3 / 2 - 48);
+=======
+				st::boxWideWidth * 3 / 2 - 64);
+>>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 			const auto fittedHeight = image.width() > 0
 				? int(std::clamp<qint64>(
 					(qint64(image.height()) * previewWidth) / image.width(),
@@ -823,7 +864,11 @@ void ExtractAndShowBox(
 				kPreviewMaxHeight);
 			const auto preview = content->add(
 				object_ptr<Ui::RpWidget>(content),
+<<<<<<< HEAD
 				style::margins(20, 8, 20, 12));
+=======
+				style::margins(20, 8, 20, 10));
+>>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 			preview->resize(preview->width(), previewHeight);
 			preview->paintRequest() | rpl::on_next([=] {
 				auto p = QPainter(preview);
@@ -864,9 +909,18 @@ void ExtractAndShowBox(
 
 		const auto statusState = std::make_shared<OcrStatus>(
 			OcrStatus::Recognizing);
+<<<<<<< HEAD
 		const auto statusCard = content->add(
 			object_ptr<Ui::VerticalLayout>(content),
 			style::margins(20, 0, 20, 12));
+=======
+		const auto elapsedSeconds = std::make_shared<int>(0);
+		const auto recognitionTimer = new QTimer(box);
+		recognitionTimer->setInterval(1000);
+		const auto statusCard = content->add(
+			object_ptr<Ui::VerticalLayout>(content),
+			style::margins(20, 0, 20, 10));
+>>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 		statusCard->paintRequest() | rpl::on_next([=] {
 			auto p = QPainter(statusCard);
 			auto hq = PainterHighQualityEnabler(p);
@@ -896,6 +950,7 @@ void ExtractAndShowBox(
 
 		const auto textCard = content->add(
 			object_ptr<Ui::VerticalLayout>(content),
+<<<<<<< HEAD
 			style::margins(20, 0, 20, 12));
 		PaintSurfaceCard(textCard);
 		textCard->add(
@@ -905,16 +960,28 @@ void ExtractAndShowBox(
 				st::exteraSubtitle),
 			style::margins(16, 12, 16, 4));
 
+=======
+			style::margins(20, 0, 20, 10));
+		PaintSurfaceCard(textCard);
+>>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 		const auto field = textCard->add(
 			object_ptr<Ui::InputField>(
 				textCard,
 				st::defaultInputField,
 				Ui::InputField::Mode::MultiLine,
 				rpl::single(QString())),
+<<<<<<< HEAD
 			style::margins(12, 0, 12, 12));
 		field->setAccessibleName(strings.placeholder);
 		field->setMinHeight(108);
 		field->setMaxHeight(260);
+=======
+			style::margins(16, 12, 16, 12));
+		field->setPlaceholder(rpl::single(strings.placeholder));
+		field->setAccessibleName(strings.placeholder);
+		field->setMinHeight(132);
+		field->setMaxHeight(220);
+>>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 
 		const auto translationWrap = content->add(
 			object_ptr<Ui::SlideWrap<Ui::VerticalLayout>>(
@@ -959,6 +1026,11 @@ void ExtractAndShowBox(
 		const auto runOcr = [=](OcrProfile profile) {
 			*activeProfile = profile;
 			const auto myGen = ++(*requestGen);
+<<<<<<< HEAD
+=======
+			*elapsedSeconds = 0;
+			recognitionTimer->start();
+>>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 			*statusState = OcrStatus::Recognizing;
 			statusLabel->setText(LocateRapidOcr(profile).has_value()
 				? strings.recognizingLocal
@@ -972,13 +1044,22 @@ void ExtractAndShowBox(
 					if (!boxWeak || myGen != *requestGen) {
 						return;
 					}
+<<<<<<< HEAD
+=======
+					recognitionTimer->stop();
+>>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 					if (!error.isEmpty()) {
 						*statusState = OcrStatus::Error;
 						statusLabel->setText(strings.errorPrefix + error);
 						statusCard->update();
 						return;
 					}
+<<<<<<< HEAD
 					if (text.isEmpty()) {
+=======
+					const auto normalized = text.trimmed();
+					if (normalized.isEmpty()) {
+>>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 						*statusState = OcrStatus::Empty;
 						statusLabel->setText(strings.empty);
 						field->setText(QString());
@@ -988,11 +1069,36 @@ void ExtractAndShowBox(
 					*statusState = OcrStatus::Done;
 					statusLabel->setText(isLocal ? strings.readyLocal : strings.ready);
 					statusCard->update();
+<<<<<<< HEAD
 					field->setText(text);
+=======
+					field->setText(normalized);
+>>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 					field->setFocusFast();
 				},
 				cancelled);
 		};
+<<<<<<< HEAD
+=======
+		QObject::connect(recognitionTimer, &QTimer::timeout, box.get(), [=] {
+			if (*statusState != OcrStatus::Recognizing) {
+				recognitionTimer->stop();
+				return;
+			}
+			++(*elapsedSeconds);
+			if (*elapsedSeconds >= 120) {
+				++(*requestGen);
+				cancelled->store(true);
+				*statusState = OcrStatus::Error;
+				statusLabel->setText(strings.recognitionTimeout);
+				recognitionTimer->stop();
+			} else {
+				statusLabel->setText(
+					strings.recognizingElapsed.arg(*elapsedSeconds));
+			}
+			statusCard->update();
+		});
+>>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 
 		box->setFocusCallback([=] { field->setFocusFast(); });
 
@@ -1056,8 +1162,11 @@ void ExtractAndShowBox(
 			controller->showToast(strings.textCopied);
 		});
 
+<<<<<<< HEAD
 		box->addButton(rpl::single(strings.close), [=] { box->closeBox(); });
 
+=======
+>>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 		runOcr(*activeProfile);
 	}));
 }

@@ -8,6 +8,10 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "info/info_layer_widget.h"
 
 #include "core/application.h"
+<<<<<<< HEAD
+=======
+#include "oxdesk/oxdesk_settings.h"
+>>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 #include "info/info_content_widget.h"
 #include "info/info_controller.h"
 #include "info/info_memento.h"
@@ -85,6 +89,14 @@ void LayerWidget::floatPlayerDoubleClickEvent(
 
 void LayerWidget::setupHeightConsumers() {
 	Expects(_contentWrap != nullptr);
+	::Settings::ExteraSettingsPreviewExpandedChanges(
+	) | rpl::on_next([=](bool) {
+		parentResized();
+	}, lifetime());
+	::Settings::ExteraPluginCatalogExpandedChanges(
+	) | rpl::on_next([=](bool) {
+		parentResized();
+	}, lifetime());
 
 	_contentWrap->scrollTillBottomChanges(
 	) | rpl::filter([this] {
@@ -203,11 +215,30 @@ void LayerWidget::parentResized() {
 		const auto settings = _contentWrap->controller()->section().type()
 			== Section::Type::Settings;
 		const auto desired = settings
+<<<<<<< HEAD
 			? st::infoSettingsDesiredWidth
 			: st::infoDesiredWidth;
 		resizeToWidth(std::min(
 			parentSize.width() - 2 * st::infoMinimalLayerMargin,
 			desired));
+=======
+			? (::Settings::ExteraPluginCatalogExpanded()
+				? st::infoSettingsCatalogWidth
+				: st::infoSettingsDesiredWidth
+				+ (::Settings::ExteraSettingsPreviewExpanded()
+					? st::infoSettingsPreviewWidth : 0))
+			: st::infoDesiredWidth;
+		const auto targetWidth = std::min(
+			parentSize.width() - 2 * st::infoMinimalLayerMargin,
+			desired);
+		if (settings && width() && width() != targetWidth) {
+			_widthAnimation.start([=] {
+				resizeToWidth(_widthAnimation.value(targetWidth));
+			}, width(), targetWidth, st::slideDuration);
+		} else {
+			resizeToWidth(targetWidth);
+		}
+>>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 	}
 }
 
@@ -320,6 +351,11 @@ QRect LayerWidget::countGeometry(int newWidth) {
 	const auto bottomRadius = st::boxRadius;
 	// Top rounding is included in _contentWrapHeight.
 	auto desiredHeight = _contentWrapHeight + bottomRadius;
+	if (::Settings::ExteraPluginCatalogExpanded()) {
+		// The marketplace is a full-page surface; keep it viewport-sized even
+		// when the selected source has only a few entries.
+		desiredHeight = maxVisibleHeight;
+	}
 	accumulate_min(desiredHeight, maxVisibleHeight - newBottom);
 
 	// First resize content to new width and get the new desired height.

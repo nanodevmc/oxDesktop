@@ -62,6 +62,10 @@ jobs:
       - name: Upload proxy
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
+<<<<<<< HEAD
+=======
+          compression-level: 8
+>>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
           name: oxWsProxy-linux-build
           path: proxy-output/oxWsProxy
           if-no-files-found: error
@@ -342,7 +346,7 @@ jobs:
           command -v zstd >/dev/null 2>&1 || { sudo apt-get update && sudo apt-get install -y zstd; }
           ARCHIVE="${DOCKER_CACHE_ARCHIVE:-oxDesktop-centos-env-cache-key-missing.tar.zst}"
           echo "Exporting and compressing Docker image $IMAGE_TAG..."
-          docker save "$IMAGE_TAG" | zstd -3 -T0 -o "$ARCHIVE"
+          docker save "$IMAGE_TAG" | zstd -6 -T0 -o "$ARCHIVE"
           ls -lh "$ARCHIVE"
           if gh release view ci-cache -R "$GH_REPO" >/dev/null 2>&1; then
             gh release upload ci-cache "$ARCHIVE" -R "$GH_REPO" --clobber
@@ -397,7 +401,11 @@ jobs:
         continue-on-error: true
         run: |
           mkdir -p "$RUNNER_TEMP/ox-tree-backup"
+<<<<<<< HEAD
           tar -I 'zstd -1 -T2' -cf "$RUNNER_TEMP/ox-tree-backup/tree.tar.zst" out
+=======
+          tar -I 'zstd -6 -T2' -cf "$RUNNER_TEMP/ox-tree-backup/tree.tar.zst" out
+>>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 
       - name: Upload backup CMake tree
         if: steps.archive_tree.outcome == 'success'
@@ -406,7 +414,11 @@ jobs:
         with:
           name: linux-cmake-backup-${{ env.DOCKER_CACHE_ARCHIVE }}
           path: ${{ runner.temp }}/ox-tree-backup/tree.tar.zst
+<<<<<<< HEAD
           compression-level: 0
+=======
+          compression-level: 8
+>>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
           retention-days: 14
 
       - name: Save incremental CMake build tree
@@ -552,13 +564,21 @@ jobs:
           test "$(pkg/oxDesktop/oxDesktop -hash-git)" = "$(head -n 1 pkg/oxDesktop/modules/infos/git-revision.txt)"
           bash tools/audit_linux_runtime.sh pkg/oxDesktop
           # Rebuild the tarball after any runtime libraries were bundled.
+<<<<<<< HEAD
           tar -I 'gzip -4' -cf "oxDesktop-linux-x64.$VERSION.tar.gz" -C pkg oxDesktop
+=======
+          tar -I 'gzip -6' -cf "oxDesktop-linux-x64.$VERSION.tar.gz" -C pkg oxDesktop
+>>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
           ls -la "oxDesktop-linux-x64.$VERSION.tar.gz"
 
       - name: Upload Linux dependency audit
         if: always()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
+<<<<<<< HEAD
+=======
+          compression-level: 8
+>>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
           name: oxDesktop-linux-runtime-dependency-audit
           path: linux-runtime-dependency-audit.txt
           if-no-files-found: ignore
@@ -569,7 +589,11 @@ jobs:
         with:
           name: oxDesktop-linux-x64
           path: oxDesktop-linux-x64.*.tar.gz
+<<<<<<< HEAD
           compression-level: 0
+=======
+          compression-level: 8
+>>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
           retention-days: 7
 
       - name: Upload Linux portable artifact
@@ -577,7 +601,11 @@ jobs:
         with:
           name: oxDesktop-linux-portable
           path: oxDesktop-linux-x64.*.tar.gz
+<<<<<<< HEAD
           compression-level: 0
+=======
+          compression-level: 8
+>>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
           retention-days: 7
 
       - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6
@@ -634,7 +662,11 @@ jobs:
           name: oxDesktop-linux-appimage
           path: oxDesktop-linux-x64.*.AppImage
           if-no-files-found: error
+<<<<<<< HEAD
           compression-level: 0
+=======
+          compression-level: 8
+>>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
           retention-days: 7
 
       - name: Upload Linux installer
@@ -643,7 +675,11 @@ jobs:
           name: oxDesktop-linux-installer
           path: oxDesktop-setup-linux-x64.*
           if-no-files-found: error
+<<<<<<< HEAD
           compression-level: 0
+=======
+          compression-level: 8
+>>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
           retention-days: 7
 
       - name: Upload oxWsProxy Linux binary artifact
@@ -652,7 +688,11 @@ jobs:
           name: oxWsProxy-linux-x64
           path: pkg/oxDesktop/oxWsProxy
           if-no-files-found: error
+<<<<<<< HEAD
           compression-level: 9
+=======
+          compression-level: 8
+>>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
           retention-days: 7
 
       - name: Wait for incremental cache saves

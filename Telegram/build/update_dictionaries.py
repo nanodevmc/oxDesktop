@@ -312,7 +312,7 @@ def normalize_to_utf8(dic: bytes, aff: bytes) -> tuple[bytes, bytes]:
 
 def make_zip(qt_name: str, dic: bytes, aff: bytes) -> bytes:
     buf = io.BytesIO()
-    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED, compresslevel=6) as z:
         z.writestr(f"{qt_name}.dic", dic)
         z.writestr(f"{qt_name}.aff", aff)
     return buf.getvalue()

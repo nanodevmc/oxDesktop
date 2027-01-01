@@ -138,7 +138,21 @@ jobs:
             echo "Windows installer missing: $setup"
             exit 1
           fi
+<<<<<<< HEAD
           python3 -m zipfile -c "$archive" "$setup"
+=======
+          python3 - "$archive" "$setup" <<'PY'
+          import pathlib
+          import sys
+          import zipfile
+
+          archive, setup = sys.argv[1:]
+          with zipfile.ZipFile(
+                  archive, "w", compression=zipfile.ZIP_DEFLATED,
+                  compresslevel=6) as output:
+              output.write(setup, arcname=pathlib.Path(setup).name)
+          PY
+>>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
           unzip -t "$archive"
           unzip -p "$archive" "$(basename "$setup")" | cmp - "$setup"
 

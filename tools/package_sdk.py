@@ -57,7 +57,12 @@ def build():
     if any(len(data) > sdk.MAX_FILE for data in files.values()):
         raise ValueError("SDK file exceeds limit")
     archive = io.BytesIO()
+<<<<<<< HEAD
     with zipfile.ZipFile(archive, "w", compression=zipfile.ZIP_DEFLATED) as bundle:
+=======
+    with zipfile.ZipFile(
+            archive, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=6) as bundle:
+>>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
         for name, data in sorted(files.items()):
             entry = zipfile.ZipInfo(name, date_time=(1980, 1, 1, 0, 0, 0))
             entry.compress_type = zipfile.ZIP_DEFLATED

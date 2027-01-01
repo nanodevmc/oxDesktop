@@ -232,14 +232,29 @@ class IsolationRoutingTests(unittest.TestCase):
 
     def test_compatible_plugin_always_uses_worker(self):
         record = extera_host.Record("test.plugin", {"id": "test"})
+<<<<<<< HEAD
         with patch.object(extera_host, "_blocked_reason", return_value=None),                 patch.object(extera_host, "_auto_isolation_compatible", return_value=True),                 patch.object(extera_host, "_activate_isolated_worker") as worker,                 patch.object(extera_host, "_instantiate") as instantiate:
             extera_host._set_auto_isolation({"enabled": False})
             extera_host._activate(record)
         worker.assert_called_once_with(record, mode="compat")
+=======
+        with patch.object(
+                extera_host,
+                "_preflight_activation",
+                return_value=(None, True, [], "digest")), \
+                patch.object(extera_host, "is_trusted_file", return_value=True), \
+                patch.object(extera_host, "_activate_isolated_worker") as worker, \
+                patch.object(extera_host, "_instantiate") as instantiate:
+            extera_host._set_auto_isolation({"enabled": False})
+            extera_host._activate(record)
+        worker.assert_called_once_with(
+            record, mode="compat", expected_hash="digest")
+>>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
         instantiate.assert_not_called()
 
     def test_plugin_metadata_cannot_override_routing(self):
         record = extera_host.Record("test.plugin", {"id": "test", "isolation": "unknown"})
+<<<<<<< HEAD
         with patch.object(extera_host, "_blocked_reason", return_value=None),                 patch.object(extera_host, "_auto_isolation_compatible", return_value=True),                 patch.object(extera_host, "_activate_isolated_worker") as worker:
             extera_host._activate(record)
         worker.assert_called_once_with(record, mode="compat")
@@ -251,6 +266,24 @@ class IsolationRoutingTests(unittest.TestCase):
             return False
         with patch.object(extera_host, "_blocked_reason", return_value=None), \
                 patch.object(extera_host, "_auto_isolation_compatible", side_effect=incompatible), \
+=======
+        with patch.object(
+                extera_host,
+                "_preflight_activation",
+                return_value=(None, True, [], "digest")), \
+                patch.object(extera_host, "is_trusted_file", return_value=True), \
+                patch.object(extera_host, "_activate_isolated_worker") as worker:
+            extera_host._activate(record)
+        worker.assert_called_once_with(
+            record, mode="compat", expected_hash="digest")
+
+    def test_incompatible_plugin_cannot_run_even_with_trust_or_consent(self):
+        record = extera_host.Record("test.plugin", {"id": "test"})
+        with patch.object(
+                extera_host,
+                "_preflight_activation",
+                return_value=(None, False, ["import android"], "digest")), \
+>>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
                 patch.object(extera_host, "is_trusted_file", return_value=True), \
                 patch.object(extera_host, "is_forced_file", return_value=True), \
                 patch.object(extera_host, "_consent", return_value=True) as consent, \

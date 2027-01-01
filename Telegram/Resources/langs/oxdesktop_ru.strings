@@ -776,6 +776,10 @@
 "lng_oxd_ai_test_button" = "\u041F\u0440\u043E\u0432\u0435\u0440\u0438\u0442\u044C";
 "lng_oxd_ai_test_success" = "\u0423\u0441\u043F\u0435\u0448\u043D\u043E! API \u0440\u0430\u0431\u043E\u0442\u0430\u0435\u0442 \u043A\u043E\u0440\u0440\u0435\u043A\u0442\u043D\u043E.";
 "lng_oxd_ai_test_error" = "\u041E\u0448\u0438\u0431\u043A\u0430 \u043F\u0440\u043E\u0432\u0435\u0440\u043A\u0438 API! \u041F\u0440\u043E\u0432\u0435\u0440\u044C\u0442\u0435 \u043A\u043B\u044E\u0447, URL \u0438 \u043C\u043E\u0434\u0435\u043B\u044C.";
+<<<<<<< HEAD
+=======
+"lng_oxd_ai_timeout" = "\u0412\u0440\u0435\u043C\u044F \u043E\u0436\u0438\u0434\u0430\u043D\u0438\u044F \u043E\u0442\u0432\u0435\u0442\u0430 \u0438\u0441\u0442\u0435\u043A\u043B\u043E. \u041F\u0440\u043E\u0432\u0435\u0440\u044C\u0442\u0435 \u043F\u043E\u0434\u043A\u043B\u044E\u0447\u0435\u043D\u0438\u0435 \u0438\u043B\u0438 \u043F\u0440\u043E\u043A\u0441\u0438 \u0438 \u043F\u043E\u043F\u0440\u043E\u0431\u0443\u0439\u0442\u0435 \u0441\u043D\u043E\u0432\u0430.";
+>>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 
 "lng_oxd_md3_chats" = "Интерфейс чатов";
 "lng_oxd_md3_glow" = "Свечение и полупрозрачность";
@@ -822,9 +826,18 @@
 "lng_oxd_plugins_sort_name" = "По имени (А–Я)";
 "lng_oxd_plugins_sort_enabled" = "Сначала включённые";
 "lng_oxd_plugin_catalog" = "Каталог плагинов";
+<<<<<<< HEAD
 "lng_oxd_plugin_catalog_about" = "Просматривайте проверенные источники плагинов в Telegram. Файлы из каналов каталога открываются в штатном окне проверки и установки oxDesktop.";
 "lng_oxd_plugin_catalog_loading" = "Загружаем проверенные источники…";
 "lng_oxd_plugin_catalog_loading_done" = "Выберите проверенный канал, чтобы посмотреть публикации с плагинами.";
+=======
+"lng_oxd_plugin_catalog_all" = "Все элементы";
+"lng_oxd_plugin_catalog_plugins" = "Плагины";
+"lng_oxd_plugin_catalog_about" = "Плагины и наборы иконок из проверенных Telegram-каналов. Выберите источник, затем раздел «Плагины» или «Наборы иконок». Перед установкой oxDesktop проверит файл.";
+"lng_oxd_plugin_catalog_loading" = "Загружаем проверенные источники…";
+"lng_oxd_plugin_catalog_search" = "Поиск плагинов и наборов иконок";
+"lng_oxd_plugin_catalog_loading_done" = "Выберите проверенный источник, чтобы открыть его плагины и наборы иконок.";
+>>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 "lng_oxd_plugin_catalog_verified" = "Проверенные источники";
 "lng_oxd_plugin_catalog_failed" = "Не удалось загрузить каталог. Проверьте подключение и повторите попытку.";
 "lng_oxd_plugin_catalog_count#one" = "{count} плагин";
@@ -1019,8 +1032,14 @@
 "lng_oxd_settings_preview_mode" = "Предпросмотр настроек";
 "lng_oxd_settings_preview_hover_right" = "При наведении справа";
 "lng_oxd_settings_preview_hover_cursor" = "При наведении у курсора";
+<<<<<<< HEAD
 "lng_oxd_settings_preview_click_right" = "По нажатию справа";
 "lng_oxd_settings_preview_generic_about" = "Здесь показан действующий элемент настройки.";
+=======
+"lng_oxd_settings_preview_click_right" = "В раскрытом меню справа";
+"lng_oxd_settings_preview_mode_about" = "Выберите предпросмотр при наведении или закрепляйте подробный предпросмотр справа после нажатия на настройку.";
+"lng_oxd_settings_preview_generic_about" = "Ниже показано текущее значение настройки «{title}».";
+>>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 "lng_oxd_app_icon_birthday" = "День рождения oxDesktop";
 "lng_oxd_app_icon_schedule" = "Расписание иконки";
 "lng_oxd_app_icon_schedule_about" = "Выберите иконку для времени суток и добавьте до 128 особых дат. Используется местное время.";
@@ -1047,5 +1066,15 @@
 "lng_oxd_profile_show_birthday_about" = "Показывать день рождения в профиле.";
 "lng_oxd_profile_show_music" = "Показывать музыку";
 "lng_oxd_profile_show_music_about" = "Показывать кнопку сохранённой музыки в шапке профиля.";
+<<<<<<< HEAD
 "lng_oxd_profile_show_balance" = "Показывать баланс кошелька";
 "lng_oxd_profile_show_balance_about" = "Показывать баланс кошелька в шапке профиля.";
+=======
+"lng_oxd_profile_preview_music" = "Сохранённая музыка";
+"lng_oxd_profile_show_balance" = "Показывать баланс кошелька";
+"lng_oxd_profile_show_balance_about" = "Показывать баланс кошелька в шапке профиля.";
+"lng_oxd_profile_preview_balance" = "Баланс кошелька";
+"lng_oxd_message_animations_about" = "Анимировать появление новых сообщений в чате, включая вылет текста или стикера из поля ввода.";
+"lng_oxd_chat_preview_hover" = "Предпросмотр чатов при наведении";
+"lng_oxd_chat_preview_hover_about" = "Открывать предпросмотр чата после наведения на 2 секунды.";
+>>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d

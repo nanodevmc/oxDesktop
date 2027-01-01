@@ -1,6 +1,7 @@
 #include "extera/extera_round_video.h"
 
 #include "api/api_common.h"
+#include "api/api_media.h"
 #include "apiwrap.h"
 #include "core/file_utilities.h"
 #include "ffmpeg/ffmpeg_bytes_io_wrap.h"
@@ -705,7 +706,11 @@ void ShowCropBox(
 						VoiceWaveform(),
 						result.duration,
 						true,
+<<<<<<< HEAD
 						nullptr, // Already encoded.
+=======
+						Api::RoundVideoSource(), // Already encoded.
+>>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 						rpl::single(HistoryTranscription()),
 						action);
 				});

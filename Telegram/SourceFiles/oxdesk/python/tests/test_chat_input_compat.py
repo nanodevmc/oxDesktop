@@ -113,7 +113,14 @@ class ChatInputTests(unittest.TestCase):
         from unittest.mock import patch
 
         record = SimpleNamespace(id="test")
+<<<<<<< HEAD
         with patch.object(extera_host, "_blocked_reason", return_value="UNKNOWN_SOURCE"), \
+=======
+        with patch.object(
+                extera_host,
+                "_preflight_activation",
+                return_value=("UNKNOWN_SOURCE", False, [], "digest")), \
+>>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
                 patch.object(extera_host, "_set_enabled_state") as set_enabled:
             extera_host._activate(record)
         set_enabled.assert_called_once_with("test", False)

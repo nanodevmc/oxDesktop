@@ -110,7 +110,11 @@ Session::Session(
 	const MTPUser &user,
 	std::unique_ptr<SessionSettings> settings)
 : _userId(user.c_user().vid())
+<<<<<<< HEAD
 , _isBot(user.c_user().vbot_info_version().value_or(-1) >= 0)
+=======
+, _isBot(user.c_user().is_bot())
+>>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 , _account(account)
 , _settings(std::move(settings))
 , _changes(std::make_unique<Data::Changes>(this))

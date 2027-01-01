@@ -1,6 +1,10 @@
 #include "extera/extera_ai_chat.h"
 
 #include "oxdesk/oxdesk_config.h"
+<<<<<<< HEAD
+=======
+#include "oxdesk/oxdesk_settings.h"
+>>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 #include "oxdesk/oxdesk_ws_proxy.h"
 #include "lang/lang_keys.h"
 #include "main/main_session.h"
@@ -10,6 +14,7 @@
 #include "ui/widgets/fields/input_field.h"
 #include "ui/widgets/labels.h"
 #include "ui/widgets/scroll_area.h"
+#include "ui/wrap/padding_wrap.h"
 #include "ui/wrap/vertical_layout.h"
 #include "window/window_session_controller.h"
 #include "styles/style_layers.h"
@@ -18,8 +23,11 @@
 #include <QtCore/QJsonArray>
 #include <QtCore/QJsonDocument>
 #include <QtCore/QJsonObject>
+#include <QtGui/QColor>
 #include <QtGui/QGuiApplication>
 #include <QtGui/QClipboard>
+#include <QtGui/QTextCursor>
+#include <QtWidgets/QTextBrowser>
 #include <QtNetwork/QNetworkAccessManager>
 #include <QtNetwork/QNetworkReply>
 #include <QtNetwork/QNetworkRequest>
@@ -48,6 +56,7 @@ struct State {
 	std::vector<Message> history;
 	rpl::event_stream<> updates;
 	QString partial;
+	QString error;
 	bool waiting = false;
 	uint64 generation = 0;
 };
@@ -160,13 +169,26 @@ struct State {
 		const QByteArray &headerName,
 		const QByteArray &headerValue) {
 	auto request = QNetworkRequest(QUrl(url));
+<<<<<<< HEAD
 	request.setTransferTimeout(30000);
+=======
+	request.setTransferTimeout(120000);
+>>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 	request.setHeader(QNetworkRequest::ContentTypeHeader, u"application/json"_q);
 	request.setRawHeader(headerName, headerValue);
 	Extera::WsProxy::PrepareFrontedRequest(request);
 	return request;
 }
 
+<<<<<<< HEAD
+=======
+[[nodiscard]] QString NetworkError(const QNetworkReply *reply) {
+	return (reply->error() == QNetworkReply::TimeoutError)
+		? tr::lng_oxd_ai_timeout(tr::now)
+		: reply->errorString();
+}
+
+>>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 [[nodiscard]] QNetworkRequest MakeOpenAiRequest(
 		const QString &endpoint,
 		const QString &key) {
@@ -188,7 +210,11 @@ struct State {
 		const QNetworkReply *reply) {
 	const auto err = obj.value(u"error"_q).toObject()
 		.value(u"message"_q).toString().trimmed();
+<<<<<<< HEAD
 	return err.isEmpty() ? reply->errorString() : err;
+=======
+	return err.isEmpty() ? NetworkError(reply) : err;
+>>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 }
 
 [[nodiscard]] QString ParseOpenAiText(const QJsonObject &obj) {
@@ -364,7 +390,11 @@ void Request(
 			buffer->append('\n');
 			parse();
 			if (reply->error() != QNetworkReply::NoError) {
+<<<<<<< HEAD
 				done(error->isEmpty() ? reply->errorString() : *error, false);
+=======
+				done(error->isEmpty() ? NetworkError(reply) : *error, false);
+>>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 			} else if (!text->isEmpty()) {
 				done(text->trimmed(), true);
 			} else if (!error->isEmpty()) {
@@ -382,6 +412,7 @@ void Request(
 	ConnectStandardReply(reply, false, done);
 }
 
+<<<<<<< HEAD
 void FillMessages(not_null<Ui::VerticalLayout*> list, const State &chat) {
 	list->clear();
 	const auto &history = chat.history;
@@ -392,25 +423,37 @@ void FillMessages(not_null<Ui::VerticalLayout*> list, const State &chat) {
 				tr::lng_extera_ai_empty(),
 				st::exteraAbout),
 			st::boxRowPadding);
+=======
+void FillMessages(not_null<QTextBrowser*> view, const State &chat) {
+	const auto background = st::boxBg->c.name(QColor::HexRgb);
+	const auto bubble = st::windowBgOver->c.name(QColor::HexRgb);
+	const auto text = st::windowFg->c.name(QColor::HexRgb);
+	const auto muted = st::windowSubTextFg->c.name(QColor::HexRgb);
+	const auto accent = st::windowActiveTextFg->c.name(QColor::HexRgb);
+	auto html = u"<html><body style=\"margin:0; padding:8px; background:%1; color:%2; font-family:sans-serif; font-size:10pt;\">"_q
+		.arg(background, text);
+	const auto append = [&](const QString &author, const QString &message, bool user) {
+		auto escaped = message.toHtmlEscaped();
+		escaped.replace(u"\n"_q, u"<br/>"_q);
+		html += u"<div style=\"margin:4px 0 12px; padding:10px 12px; background:%1; border-left:3px solid %2; border-radius:10px;\">"_q
+			.arg(bubble, user ? accent : muted)
+			+ u"<div style=\"margin-bottom:5px; color:%1; font-size:9pt; font-weight:600;\">%2</div>"_q
+				.arg(user ? accent : muted, author.toHtmlEscaped())
+			+ u"<div style=\"line-height:1.35;\">"_q + escaped + u"</div></div>"_q;
+	};
+	if (chat.history.empty() && !chat.waiting) {
+		html += u"<div style=\"padding:14px 12px; color:%1;\">%2</div>"_q
+			.arg(muted, tr::lng_extera_ai_empty(tr::now).toHtmlEscaped());
+>>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 	}
-	for (const auto &message : history) {
-		list->add(
-			object_ptr<Ui::FlatLabel>(
-				list,
-				message.user
-					? tr::lng_extera_ai_you()
-					: rpl::single(ModelName()),
-				st::exteraSubtitle),
-			st::exteraAiAuthorPadding);
-		const auto label = list->add(
-			object_ptr<Ui::FlatLabel>(
-				list,
-				rpl::single(message.text),
-				st::boxLabel),
-			st::exteraAiMessagePadding);
-		label->setSelectable(true);
+	for (const auto &message : chat.history) {
+		append(
+			message.user ? tr::lng_extera_ai_you(tr::now) : ModelName(),
+			message.text,
+			message.user);
 	}
 	if (chat.waiting) {
+<<<<<<< HEAD
 		if (chat.partial.isEmpty()) {
 			list->add(
 				object_ptr<Ui::FlatLabel>(
@@ -432,7 +475,23 @@ void FillMessages(not_null<Ui::VerticalLayout*> list, const State &chat) {
 					st::boxLabel),
 				st::exteraAiMessagePadding);
 		}
+=======
+		append(
+			ModelName(),
+			chat.partial.isEmpty()
+				? tr::lng_extera_ai_thinking(tr::now)
+				: chat.partial,
+			false);
+>>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 	}
+	if (!chat.error.isEmpty()) {
+		append(u"!"_q, chat.error, false);
+	}
+	html += u"</body></html>"_q;
+	view->setHtml(html);
+	auto cursor = view->textCursor();
+	cursor.movePosition(QTextCursor::End);
+	view->setTextCursor(cursor);
 }
 
 } // namespace
@@ -491,7 +550,11 @@ void TestAiConnectionValues(
 				toast(tr::lng_oxd_ai_test_success(tr::now));
 			} else {
 				const auto err = doc.object().value(u"error"_q).toObject().value(u"message"_q).toString();
+<<<<<<< HEAD
 				toast(tr::lng_oxd_ai_test_error(tr::now) + u"\n"_q + (text.isEmpty() ? (err.isEmpty() ? reply->errorString() : err) : text));
+=======
+				toast(tr::lng_oxd_ai_test_error(tr::now) + u"\n"_q + (text.isEmpty() ? (err.isEmpty() ? NetworkError(reply) : err) : text));
+>>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 			}
 		});
 		return;
@@ -530,7 +593,11 @@ void TestAiConnectionValues(
 			toast(tr::lng_oxd_ai_test_success(tr::now));
 		} else {
 			const auto err = doc.object().value(u"error"_q).toObject().value(u"message"_q).toString();
+<<<<<<< HEAD
 			toast(tr::lng_oxd_ai_test_error(tr::now) + u"\n"_q + (text.isEmpty() ? (err.isEmpty() ? reply->errorString() : err) : text));
+=======
+			toast(tr::lng_oxd_ai_test_error(tr::now) + u"\n"_q + (text.isEmpty() ? (err.isEmpty() ? NetworkError(reply) : err) : text));
+>>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 		}
 	});
 }
@@ -596,7 +663,11 @@ void ShowModelBox(not_null<Window::SessionController*> controller) {
 				auto request = QNetworkRequest(QUrl(
 					u"https://generativelanguage.googleapis.com/v1beta/models?pageSize=1000"_q));
 				request.setRawHeader("x-goog-api-key", key.toUtf8());
+<<<<<<< HEAD
 				request.setTransferTimeout(30000);
+=======
+				request.setTransferTimeout(120000);
+>>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 				Extera::WsProxy::PrepareFrontedRequest(request);
 				const auto weak = base::make_weak(controller);
 				const auto reply = EnsureManager()->get(request);
@@ -712,6 +783,7 @@ void ShowKeyBox(not_null<Window::SessionController*> controller) {
 }
 
 void ShowAiChat(not_null<Window::SessionController*> controller) {
+<<<<<<< HEAD
 	controller->show(Box([=](not_null<Ui::GenericBox*> box) {
 		box->setTitle(tr::lng_extera_ai_chat());
 		box->setWidth(st::boxWideWidth);
@@ -745,12 +817,99 @@ void ShowAiChat(not_null<Window::SessionController*> controller) {
 			const auto chat = Chat(session);
 			const auto text = field->getLastText().trimmed();
 			if (text.isEmpty() || chat->waiting) {
+=======
+	controller->showSettings(Settings::ExteraAiChatWindowId());
+}
+
+void FillAiChat(
+		not_null<Ui::VerticalLayout*> container,
+		not_null<Window::SessionController*> controller) {
+	container->add(
+		object_ptr<Ui::FlatLabel>(
+			container,
+			tr::lng_extera_ai_about(),
+			st::exteraAbout),
+		st::exteraAboutPadding);
+	const auto key = container->add(
+		object_ptr<Ui::SettingsButton>(
+			container,
+			tr::lng_extera_ai_key(),
+			st::settingsButtonNoIcon),
+		st::exteraPluginCardMargin);
+	key->setClickedCallback([=] { ShowKeyBox(controller); });
+	Ui::AddSkip(container);
+	const auto transcriptRow = container->add(
+		object_ptr<Ui::FixedHeightWidget>(container, 340),
+		st::exteraPluginCardMargin);
+	const auto transcript = new QTextBrowser(transcriptRow);
+	transcriptRow->sizeValue() | rpl::on_next([=](QSize size) {
+		transcript->setGeometry(QRect(QPoint(), size));
+	}, transcriptRow->lifetime());
+	transcript->setReadOnly(true);
+	transcript->setOpenLinks(false);
+	transcript->setOpenExternalLinks(false);
+	transcript->setMinimumHeight(300);
+	transcript->setMaximumHeight(380);
+	transcript->show();
+	transcript->setStyleSheet(u"QTextBrowser { background-color: %1; border: 1px solid %2; border-radius: 12px; padding: 6px; }"_q
+		.arg(
+			st::boxBg->c.name(QColor::HexRgb),
+			st::boxDividerBg->c.name(QColor::HexRgb)));
+	const auto session = &controller->session();
+	const auto field = container->add(object_ptr<Ui::InputField>(
+		container,
+		st::defaultInputField,
+		Ui::InputField::Mode::MultiLine,
+		tr::lng_extera_ai_placeholder()),
+		st::exteraPluginCardMargin);
+	field->setMinHeight(64);
+	field->setMaxHeight(128);
+	rpl::combine(
+		Config::Instance().intChanges(u"ai_chat_provider"_q),
+		Config::Instance().stringChanges(u"ai_chat_custom_url"_q)
+	) | rpl::map([=](int, const QString &) {
+		return Chat(session)->updates.events_starting_with({});
+	}) | rpl::flatten_latest() | rpl::on_next([=] {
+		FillMessages(transcript, *Chat(session));
+	}, transcriptRow->lifetime());
+	const auto send = [=] {
+		const auto chat = Chat(session);
+		const auto text = field->getLastText().trimmed();
+		if (text.isEmpty() || chat->waiting) {
+			return;
+		}
+		if (String(u"ai_chat_key"_q).trimmed().isEmpty()) {
+			ShowKeyBox(controller);
+			return;
+		}
+		field->clear();
+		chat->history.push_back({ .user = true, .text = text });
+		chat->waiting = true;
+		chat->updates.fire({});
+		chat->partial = QString();
+		chat->error = QString();
+		const auto generation = ++chat->generation;
+		Request(*chat, [=](const QString& answer, bool ok) {
+			if (generation != chat->generation) {
+>>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 				return;
 			}
-			if (String(u"ai_chat_key"_q).trimmed().isEmpty()) {
-				ShowKeyBox(controller);
+			chat->waiting = false;
+			chat->partial = QString();
+			if (ok) {
+				chat->history.push_back({ .text = answer });
+			} else {
+				if (!chat->history.empty()) {
+					chat->history.pop_back();
+				}
+				chat->error = answer;
+			}
+			chat->updates.fire({});
+		}, [=](QString partial) {
+			if (generation != chat->generation) {
 				return;
 			}
+<<<<<<< HEAD
 			field->clear();
 			chat->history.push_back({ .user = true, .text = text });
 			chat->waiting = true;
@@ -791,9 +950,134 @@ void ShowAiChat(not_null<Window::SessionController*> controller) {
 			chat->waiting = false;
 			chat->partial = QString();
 			chat->history.clear();
+=======
+			chat->partial = std::move(partial);
+>>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 			chat->updates.fire({});
 		});
-	}));
+	};
+	field->submits() | rpl::on_next(send, field->lifetime());
+	const auto actions = container->add(
+		object_ptr<Ui::FixedHeightWidget>(
+			container,
+			st::defaultActiveButton.height),
+		st::exteraPluginCardMargin);
+	const auto sendButton = Ui::CreateChild<Ui::RoundButton>(
+		actions,
+		tr::lng_extera_ai_send(),
+		st::defaultActiveButton);
+	const auto clearButton = Ui::CreateChild<Ui::RoundButton>(
+		actions,
+		tr::lng_extera_ai_clear(),
+		st::defaultBoxButton);
+	sendButton->setTextTransform(Ui::RoundButtonTextTransform::NoTransform);
+	clearButton->setTextTransform(Ui::RoundButtonTextTransform::NoTransform);
+	sendButton->setFullRadius(true);
+	clearButton->setFullRadius(true);
+	actions->widthValue() | rpl::on_next([=](int width) {
+		const auto gap = 10;
+		const auto buttonWidth = (width - gap) / 2;
+		sendButton->setGeometry(0, 0, buttonWidth, actions->height());
+		clearButton->setGeometry(
+			buttonWidth + gap, 0, buttonWidth, actions->height());
+		sendButton->setFullWidth(buttonWidth);
+		clearButton->setFullWidth(buttonWidth);
+	}, actions->lifetime());
+	sendButton->show();
+	clearButton->show();
+	sendButton->setClickedCallback(send);
+	clearButton->setClickedCallback([=] {
+		const auto chat = Chat(session);
+		++chat->generation;
+		chat->waiting = false;
+		chat->partial = QString();
+		chat->error = QString();
+		chat->history.clear();
+		chat->updates.fire({});
+	});
+}
+
+void SendPrompt(
+		const QString &prompt,
+		const QByteArray &pngBytes,
+		Fn<void(QString text, QString error)> done) {
+	const auto key = String(u"ai_chat_key"_q).trimmed();
+	if (key.isEmpty()) {
+		done(QString(), u"API key is not configured"_q);
+		return;
+	}
+	const auto manager = EnsureManager();
+	const auto provider = Int(u"ai_chat_provider"_q);
+	const auto hasImage = !pngBytes.isEmpty();
+	const auto adapt = [done = std::move(done)](const QString& answer, bool ok) {
+		if (ok) {
+			done(answer, QString());
+		} else {
+			done(QString(), answer);
+		}
+	};
+
+	if (provider >= 1) {
+		auto content = QJsonArray{
+			QJsonObject{
+				{ u"type"_q, u"text"_q },
+				{ u"text"_q, prompt },
+			},
+		};
+		if (hasImage) {
+			content.push_back(QJsonObject{
+				{ u"type"_q, u"image_url"_q },
+				{ u"image_url"_q, QJsonObject{
+					{ u"url"_q, u"data:image/png;base64,"_q
+						+ QString::fromLatin1(pngBytes.toBase64()) },
+				} },
+			});
+		}
+		const auto request = MakeJsonPostRequest(
+			OpenAiEndpoint(provider),
+			"Authorization",
+			"Bearer " + key.toUtf8());
+		const auto body = QJsonDocument(QJsonObject{
+			{ u"model"_q, OpenAiModel(provider, hasImage) },
+			{ u"messages"_q, QJsonArray{
+				QJsonObject{
+					{ u"role"_q, u"user"_q },
+					{ u"content"_q, content },
+				},
+			} },
+			{ u"temperature"_q, 0.1 },
+		}).toJson(QJsonDocument::Compact);
+		ConnectStandardReply(manager->post(request, body), true, adapt);
+		return;
+	}
+
+	auto parts = QJsonArray{ QJsonObject{ { u"text"_q, prompt } } };
+	if (hasImage) {
+		parts.push_back(QJsonObject{
+			{ u"inline_data"_q, QJsonObject{
+				{ u"mime_type"_q, u"image/png"_q },
+				{ u"data"_q, QString::fromLatin1(pngBytes.toBase64()) },
+			} },
+		});
+	}
+	const auto request = MakeJsonPostRequest(
+		u"https://generativelanguage.googleapis.com/v1beta/models/"_q
+			+ GeminiModelId(GeminiModelName(hasImage))
+			+ u":generateContent"_q,
+		"x-goog-api-key",
+		key.toUtf8());
+	const auto body = QJsonDocument(QJsonObject{
+		{ u"contents"_q, QJsonArray{
+			QJsonObject{
+				{ u"role"_q, u"user"_q },
+				{ u"parts"_q, parts },
+			},
+		} },
+		{ u"generationConfig"_q, QJsonObject{
+			{ u"temperature"_q, 0.1 },
+		} },
+	}).toJson(QJsonDocument::Compact);
+	ConnectStandardReply(manager->post(request, body), false, adapt);
 }
 
 void SendPrompt(

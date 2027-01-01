@@ -42,6 +42,7 @@ jobs:
       force_build: ${{ inputs.force_build || false }}
     secrets: inherit
 
+<<<<<<< HEAD
   cpp-quality:
     if: github.event_name != 'release'
     permissions:
@@ -50,6 +51,8 @@ jobs:
       security-events: write
     uses: ./.github/workflows/oxdesktop-cpp-quality.yml
 
+=======
+>>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
   installer:
     if: github.event_name != 'release'
     uses: ./.github/workflows/installer.yml
@@ -80,7 +83,11 @@ jobs:
 
   result:
     if: always() && github.event_name != 'release'
+<<<<<<< HEAD
     needs: [windows, linux, cpp-quality, installer, plugin-api, localization, proxy-tests, repository-checks, isolation]
+=======
+    needs: [windows, linux, installer, plugin-api, localization, proxy-tests, repository-checks, isolation]
+>>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
     runs-on: ubuntu-latest
     steps:
       - name: Check results

@@ -1,6 +1,7 @@
 7.6.0 (30.12.2026)
 
 Ru:
+<<<<<<< HEAD
 Telegram Desktop 7.6.0:
 - oxDesktop обновлён с Telegram Desktop 7.5.4 до 7.6.0. [Изменения Telegram Desktop](https://github.com/telegramdesktop/tdesktop/compare/v7.5.4...v7.6.0) · [Коммит слияния](https://github.com/nanodevmc/oxDesktop/commit/fc8abb1fe00d8053bbb6fb7e89b155e6899657a1)
 - Добавлена отмена удаления, архивации, открепления и блокировки; стиль Plain без пузырей; новые формы видеосообщений; коллекционные имена пользователей; подарки в кошельке; диапазон дат экспорта; Markdown-цитаты и GIF при редактировании; горячие клавиши звонков и управление прокси из командной строки. [Полный список изменений](https://github.com/telegramdesktop/tdesktop/compare/v7.5.4...v7.6.0)
@@ -39,6 +40,28 @@ AI and plugins:
 - SDK 0.2.5 expands compatibility for isolated DEX/Java plugins. [DEX compatibility](https://github.com/nanodevmc/oxDesktop/commit/651e97a0148048d3f6d3830e6489aa9c32124928) · [SDK 0.2.5](https://github.com/nanodevmc/oxDesktop/commit/756b905a9c9213c87c6eff47be61498251459968) · [SDK](tg://settings/extera/plugins?=plugins_sdk)
 Network:
 - Automatic bypass and timeout settings appear only when the built-in bypass is enabled. [Commit](https://github.com/nanodevmc/oxDesktop/commit/d1c81d268b4c824adf509ad697ae0fecce802c13) · [Bypass setting](tg://settings/extera/network?=ws_proxy_auto)
+=======
+Telegram Desktop 7.6.0
+- Обновлена основа клиента; появились отмена некоторых действий, стиль сообщений Plain и улучшения звонков, медиа и кошелька.
+- Предпросмотр чатов работает из меню и после двух секунд наведения, в том числе для групп и сообществ. [Настройка предпросмотра](tg://settings/extera/chats?=chat_preview_hover)
+- Настройки сообщений собраны по разделам; добавлены перевод чата и отдельное управление анимацией сообщений. [Перевод чатов](tg://settings/extera/chats?=translate_button) · [Анимация сообщений](tg://settings/extera/appearance?=message_animations)
+- Можно менять иконку приложения и трея по времени и датам, настраивать карточку профиля и эффекты Material Design 3. [Иконка приложения](tg://settings/extera/appearance?=app_icon) · [Телефон в профиле](tg://settings/extera/appearance?=profile_show_phone) · [Material Design 3](tg://settings/extera/appearance?=material_design)
+- Пункты бокового меню можно скрывать и переставлять, в меню можно добавлять разделители.
+- В ИИ-чате доступны пользовательские модели, включая Gemini. [Сервис ИИ](tg://settings/extera/aichat?=ai_service) · [Модель](tg://settings/extera/aichat?=ai_model)
+- Улучшена совместимость SDK с плагинами; в сетевых настройках параметры обхода появляются при включённом встроенном обходе. [SDK плагинов](tg://settings/extera/plugins?=plugins_sdk) · [Сеть](tg://settings/extera/network?=ws_proxy_auto)
+- Исправлены ошибки интерфейса, загрузки медиа и работы настроек.
+
+En:
+Telegram Desktop 7.6.0
+- Updated the client base with undo for selected actions, the Plain message style, and improvements to calls, media and wallet.
+- Chat previews work from the menu and after hovering for two seconds, including in groups and communities. [Preview setting](tg://settings/extera/chats?=chat_preview_hover)
+- Message settings are grouped by section; chat translation and a separate message animation control are available. [Chat translation](tg://settings/extera/chats?=translate_button) · [Message animations](tg://settings/extera/appearance?=message_animations)
+- Choose app and tray icons by time and date, adjust profile details, and tune Material Design 3. [App icon](tg://settings/extera/appearance?=app_icon) · [Phone in profile](tg://settings/extera/appearance?=profile_show_phone) · [Material Design 3](tg://settings/extera/appearance?=material_design)
+- Hide or reorder sidebar items and add menu dividers.
+- The AI chat supports custom models, including Gemini. [AI service](tg://settings/extera/aichat?=ai_service) · [Model](tg://settings/extera/aichat?=ai_model)
+- Improved SDK plugin compatibility; network bypass options appear when the built-in bypass is enabled. [Plugin SDK](tg://settings/extera/plugins?=plugins_sdk) · [Network](tg://settings/extera/network?=ws_proxy_auto)
+- Fixed interface, media loading and settings issues.
+>>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 
 7.5.1 (10.12.2026)
 

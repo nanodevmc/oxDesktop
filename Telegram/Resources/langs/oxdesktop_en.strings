@@ -822,9 +822,18 @@ A malicious plugin can take over your account.";
 "lng_oxd_plugins_sort_name" = "Name (A–Z)";
 "lng_oxd_plugins_sort_enabled" = "Enabled first";
 "lng_oxd_plugin_catalog" = "Plugin Catalog";
+<<<<<<< HEAD
 "lng_oxd_plugin_catalog_about" = "Browse verified Telegram plugin repositories. Files from these channels use oxDesktop's normal plugin install review.";
 "lng_oxd_plugin_catalog_loading" = "Loading verified repositories…";
 "lng_oxd_plugin_catalog_loading_done" = "Choose a verified publisher to browse its plugin posts.";
+=======
+"lng_oxd_plugin_catalog_all" = "All items";
+"lng_oxd_plugin_catalog_plugins" = "Plugins";
+"lng_oxd_plugin_catalog_about" = "Plugins and icon packs from verified Telegram channels. Choose a source, then browse Plugins or Icon packs. oxDesktop reviews each file before installation.";
+"lng_oxd_plugin_catalog_loading" = "Loading verified repositories…";
+"lng_oxd_plugin_catalog_search" = "Search plugins and icon packs";
+"lng_oxd_plugin_catalog_loading_done" = "Choose a verified source to browse its plugins and icon packs.";
+>>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
 "lng_oxd_plugin_catalog_verified" = "Verified";
 "lng_oxd_plugin_catalog_failed" = "Could not load the catalog. Check your connection and try again.";
 "lng_oxd_plugin_catalog_count#one" = "{count} plugin";
@@ -1023,5 +1032,13 @@ Source code is available on {github_link}.";
 "lng_oxd_settings_preview_mode" = "Settings preview";
 "lng_oxd_settings_preview_hover_right" = "On hover, on the right";
 "lng_oxd_settings_preview_hover_cursor" = "On hover, by the cursor";
+<<<<<<< HEAD
 "lng_oxd_settings_preview_click_right" = "On click, on the right";
 "lng_oxd_settings_preview_generic_about" = "The live setting control is shown here.";
+=======
+"lng_oxd_settings_preview_click_right" = "In the expanded menu, to the right";
+"lng_oxd_settings_preview_mode_about" = "Choose hover preview or keep a detailed preview open to the right after selecting a setting.";
+"lng_oxd_settings_preview_generic_about" = "The current value of “{title}” is shown below.";
+"lng_oxd_profile_preview_music" = "Saved music";
+"lng_oxd_profile_preview_balance" = "Wallet balance";
+>>>>>>> ac5ce4f1a79592bd201e41fcd8a496be2ec4c59d
