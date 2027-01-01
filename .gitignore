@@ -90,10 +90,7 @@ TEST_INFRA.md
 builds/
 BUILD_LOG.md
 
-# Agent folders and logs
-.agents/
-.claude/
-.grok/
+# Local agent logs
 .codex-attachments/
 *.personal.md
 scratch/
@@ -127,9 +124,6 @@ scratch/*
 /ox*
 
 REVIEW.md
-.claude/
-.agents/
-.grok/
 # Local reference checkouts
 /AstraGram-Desktop/
 /Nagram-Qt/
