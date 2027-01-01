@@ -69,6 +69,7 @@
 #include "ui/painter.h"
 #include <QtGui/QClipboard>
 #include <QtGui/QGuiApplication>
+#include <QtGui/QLinearGradient>
 #include <QtGui/QPixmap>
 #include <QtWidgets/QGraphicsOpacityEffect>
 #include <QtSvg/QSvgRenderer>
@@ -928,10 +929,11 @@ void ShowBadgeInfoBox(
 					? tr::lng_oxd_badge_status_active(tr::now)
 					: tr::lng_oxd_badge_status_inactive(tr::now)));
 
-		constexpr auto kHeaderHeight = 108;
+		const auto kHeaderHeight = personal ? 264 : 108;
 		const auto header = box->addRow(
 			object_ptr<Ui::FixedHeightWidget>(box, kHeaderHeight),
-			style::margins(16, 2, 16, 2));
+			style::margins(personal ? 12 : 16, personal ? 4 : 2,
+				personal ? 12 : 16, personal ? 10 : 2));
 
 		const auto arrowWidget = Ui::CreateChild<Extera::Arrow3DWidget>(header);
 		arrowWidget->setModel(Extera::Arrow3DWidget::Model::OxDelta);
@@ -946,35 +948,82 @@ void ShowBadgeInfoBox(
 				!Config().hasKey(u"badge_preview_motion"_q)
 				|| Config().boolValue(u"badge_preview_motion"_q));
 		}
-		arrowWidget->setGeometry(6, (kHeaderHeight - 96) / 2, 96, 96);
+		const auto arrowSize = personal ? 124 : 96;
+		arrowWidget->setGeometry(
+			personal ? (header->width() - arrowSize) / 2 : 6,
+			personal ? 14 : (kHeaderHeight - arrowSize) / 2,
+			arrowSize,
+			arrowSize);
+		if (personal) {
+			header->widthValue() | rpl::on_next([=](int width) {
+				arrowWidget->moveToLeft((width - arrowSize) / 2, 14);
+			}, arrowWidget->lifetime());
+		}
 		arrowWidget->show();
 
 		header->paintRequest() | rpl::on_next([=] {
 			auto p = QPainter(header);
 			auto hq = PainterHighQualityEnabler(p);
-			[[maybe_unused]] const auto w = header->width();
+			const auto w = header->width();
 			const auto h = header->height();
-			const auto textX = 112;
-			const auto centerY = h / 2;
-			p.setFont(st::semiboldFont);
-			p.setPen(st::windowActiveTextFg->c);
-			p.drawText(textX, centerY - 6, personal
-				? tr::lng_oxd_badge_mine(tr::now)
-				: tr::lng_oxd_badge_get(tr::now));
-
-			p.setFont(st::normalFont);
-			p.setPen(apiError
-				? st::boxTextFgError->c
-				: (isPurchased
-					? st::boxTextFgGood->c
-					: st::attentionButtonFg->c));
 			if (personal) {
-				p.drawText(
-					textX,
-					centerY + 18,
+				auto start = st::activeButtonBg->c;
+				auto end = st::windowBgOver->c;
+				start.setAlphaF(0.42);
+				end.setAlphaF(0.9);
+				auto gradient = QLinearGradient(0, 0, w, h);
+				gradient.setColorAt(0., start);
+				gradient.setColorAt(1., end);
+				p.setPen(Qt::NoPen);
+				p.setBrush(gradient);
+				p.drawRoundedRect(QRectF(header->rect()).adjusted(.5, .5, -.5, -.5),
+					st::bubbleRadiusLarge, st::bubbleRadiusLarge);
+				auto glow = st::windowActiveTextFg->c;
+				glow.setAlphaF(0.10);
+				p.setBrush(glow);
+				p.drawEllipse(QRectF(w * .18, -h * .44, w * .64, h * .88));
+
+				p.setFont(st::semiboldFont);
+				p.setPen(st::windowFg->c);
+				p.drawText(QRect(12, 145, w - 24, 29), Qt::AlignCenter,
+					st::semiboldFont->elided(self->name(), w - 32));
+				p.setFont(st::normalFont);
+				p.setPen(st::windowSubTextFg->c);
+				p.drawText(QRect(12, 174, w - 24, 23), Qt::AlignCenter,
+					u"oxDesktop  ·  #"_q + QString::number(
+						(selfNumber > 0) ? selfNumber : (isTeam ? 1 : 0)));
+
+				const auto role = BadgeKindLabel(kind);
+				const auto chipWidth = st::semiboldFont->width(role) + 34;
+				const auto chip = QRect((w - chipWidth) / 2, 207, chipWidth, 34);
+				p.setPen(Qt::NoPen);
+				p.setBrush(st::activeButtonBg);
+				p.drawRoundedRect(chip, 17, 17);
+				p.setFont(st::semiboldFont);
+				p.setPen(st::windowActiveTextFg->c);
+				p.drawText(chip, Qt::AlignCenter, role);
+
+				p.setFont(st::normalFont);
+				p.setPen(apiError
+					? st::boxTextFgError->c
+					: (isPurchased
+						? st::boxTextFgGood->c
+						: st::attentionButtonFg->c));
+				const auto status = st::normalFont->elided(
 					tr::lng_oxd_badge_status_label(tr::now)
 						+ u": "_q
-						+ badgeStatusStr);
+						+ badgeStatusStr,
+					w - 32);
+				p.drawText(
+					QRect(12, 239, w - 24, 20),
+					Qt::AlignCenter,
+					status);
+			} else {
+				const auto textX = 112;
+				const auto centerY = h / 2;
+				p.setFont(st::semiboldFont);
+				p.setPen(st::windowActiveTextFg->c);
+				p.drawText(textX, centerY - 6, tr::lng_oxd_badge_get(tr::now));
 			}
 		}, header->lifetime());
 
@@ -1090,7 +1139,13 @@ void ShowBadgeInfoBox(
 				const auto rect = QRectF(preview->rect()).adjusted(
 					0.5, 0.5, -0.5, -0.5);
 				p.setPen(QPen(st::windowBgRipple->c, 1));
-				p.setBrush(st::windowBgOver->c);
+				auto tint = st::activeButtonBg->c;
+				tint.setAlphaF(0.22);
+				auto base = st::windowBgOver->c;
+				auto gradient = QLinearGradient(rect.topLeft(), rect.bottomRight());
+				gradient.setColorAt(0., tint);
+				gradient.setColorAt(1., base);
+				p.setBrush(gradient);
 				p.drawRoundedRect(rect, st::bubbleRadiusLarge, st::bubbleRadiusLarge);
 				const auto skip = st::exteraPreviewSkip;
 				const auto name = st::semiboldFont->elided(
