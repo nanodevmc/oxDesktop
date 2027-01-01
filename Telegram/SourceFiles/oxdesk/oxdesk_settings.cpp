@@ -58,6 +58,7 @@
 #include "spellcheck/spellcheck_types.h"
 #include "settings/settings_common.h"
 #include "settings/settings_common_session.h"
+#include "styles/style_info.h"
 #include "ui/basic_click_handlers.h"
 #include "ui/boxes/confirm_box.h"
 #include "ui/boxes/single_choice_box.h"
@@ -5535,7 +5536,7 @@ ExteraSection<Index>::ExteraSection(
 	_sidePreview = Ui::CreateChild<SettingsPreviewContent>(this);
 	_sidePreview->hide();
 	content->heightValue() | rpl::on_next([=](int) {
-		this->resizeToWidth(width());
+		this->resizeToWidth(this->width());
 	}, this->lifetime());
 	auto previewContent = object_ptr<SettingsPreviewContent>(this);
 	_settingsPreviewContent = previewContent.data();
@@ -5578,7 +5579,7 @@ ExteraSection<Index>::ExteraSection(
 		if (_sidePreview) {
 			_sidePreview->hide();
 		}
-		this->resizeToWidth(width());
+		this->resizeToWidth(this->width());
 		if (const auto row = _previewHover.data()) {
 			showSettingsPreview(row, QCursor::pos());
 		}
@@ -5601,7 +5602,7 @@ ExteraSection<Index>::ExteraSection(
 
 template <int Index>
 void ExteraSection<Index>::showInitialSettingsPreview() {
-	for (const auto row : findChildren<QWidget*>()) {
+	for (const auto row : this->findChildren<QWidget*>()) {
 		if (row->objectName().startsWith(u"extera/"_q)
 			&& showSettingsPreview(row, row->mapToGlobal(QPoint()))) {
 			_previewHover = row;
@@ -5665,7 +5666,7 @@ void ExteraSection<Index>::refreshSettingsPreview() {
 		_settingsPreview->toggleAnimated(false);
 		_sidePreview->hide();
 	} else if (content == _sidePreview.data()) {
-		this->resizeToWidth(width());
+		this->resizeToWidth(this->width());
 	}
 }
 
@@ -5694,10 +5695,10 @@ bool ExteraSection<Index>::showSettingsPreview(
 		return false;
 	}
 	if (mode == 2) {
-		this->resizeToWidth(width());
+		this->resizeToWidth(this->width());
 		if (_sidePreview->isHidden()) {
 			_sidePreview->show();
-			this->resizeToWidth(width());
+			this->resizeToWidth(this->width());
 			auto effect = new QGraphicsOpacityEffect(_sidePreview);
 			_sidePreview->setGraphicsEffect(effect);
 			auto animation = new QPropertyAnimation(effect, "opacity", effect);
