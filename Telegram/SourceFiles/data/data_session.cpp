@@ -3529,8 +3529,7 @@ void Session::checkFormattedDateUpdates() {
 		Session &owner,
 		not_null<HistoryItem*> item) {
 	if (!Extera::Bool(u"anti_delete"_q)
-		|| !item->isRegular()
-		|| item->out()) {
+		|| !item->isRegular()) {
 		return false;
 	}
 	if (!item->isDeleted()) {
