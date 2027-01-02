@@ -86,14 +86,7 @@ void LayerWidget::floatPlayerDoubleClickEvent(
 
 void LayerWidget::setupHeightConsumers() {
 	Expects(_contentWrap != nullptr);
-	::Settings::ExteraSettingsPreviewExpandedChanges(
-	) | rpl::on_next([=](::Settings::PreviewExpansion change) {
-		if (change.apply(_contentWrap.data(), _previewOwner)) {
-			parentResized();
-		}
-	}, lifetime());
 	_contentWrap->contentChanged() | rpl::on_next([=] {
-		_previewOwner.clear();
 		parentResized();
 	}, lifetime());
 
@@ -216,9 +209,7 @@ void LayerWidget::parentResized() {
 		const auto desired = settings
 			? (::Settings::IsFullPageSettings(section.settingsType())
 				? st::infoSettingsCatalogWidth
-				: st::infoSettingsDesiredWidth
-				+ (_previewOwner
-					? st::infoSettingsPreviewWidth : 0))
+				: st::infoSettingsDesiredWidth)
 			: st::infoDesiredWidth;
 		const auto targetWidth = std::min(
 			parentSize.width() - 2 * st::infoMinimalLayerMargin,
@@ -455,12 +446,10 @@ void LayerWidget::closeHook() {
 	unregisterActiveLayerSection();
 	restoreFloatPlayerDelegate();
 	_widthAnimation.stop();
-	_previewOwner.clear();
 }
 
 LayerWidget::~LayerWidget() {
 	_widthAnimation.stop();
-	_previewOwner.clear();
 	unregisterActiveLayerSection();
 	if (!Core::Quitting()) {
 		restoreFloatPlayerDelegate();

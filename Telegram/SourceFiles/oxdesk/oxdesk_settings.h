@@ -1,7 +1,5 @@
 #pragma once
 
-#include "rpl/producer.h"
-#include <QtCore/QPointer>
 #include "settings/settings_type.h"
 
 class QWidget;
@@ -29,14 +27,6 @@ namespace Settings {
 [[nodiscard]] Type ExteraUpdatesId();
 [[nodiscard]] Type ExteraSupportId();
 
-struct PreviewExpansion {
-	QWidget *owner;
-	bool expanded;
-
-	[[nodiscard]] bool apply(QWidget *root, QPointer<QWidget> &current) const;
-};
-
-[[nodiscard]] rpl::producer<PreviewExpansion> ExteraSettingsPreviewExpandedChanges();
 [[nodiscard]] bool IsFullPageSettings(Type type);
 
 void ShowExteraSupportBox(not_null<Window::SessionController*> controller);

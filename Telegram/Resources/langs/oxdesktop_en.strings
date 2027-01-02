@@ -1026,12 +1026,6 @@ Source code is available on {github_link}.";
 "lng_extera_md3_options" = "MD3 interface options";
 "lng_oxd_md3_motion_about" = "Animates chat highlighting and changes to the send button’s shape.";
 
-"lng_oxd_settings_preview_mode" = "Settings preview";
-"lng_oxd_settings_preview_hover_right" = "On hover, on the right";
-"lng_oxd_settings_preview_hover_cursor" = "On hover, by the cursor";
-"lng_oxd_settings_preview_click_right" = "In the expanded menu, to the right";
-"lng_oxd_settings_preview_mode_about" = "Choose hover preview or keep a detailed preview open to the right after selecting a setting.";
-"lng_oxd_settings_preview_generic_about" = "The current value of “{title}” is shown below.";
 "lng_oxd_profile_preview_music" = "Saved music";
 "lng_oxd_profile_preview_balance" = "Wallet balance";
 "lng_oxd_main_menu_width_about" = "Sets the width of the left chat and folder list. Increase it when long names are clipped.";

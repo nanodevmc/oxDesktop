@@ -2352,8 +2352,6 @@ PRIVATE
     oxdesk/oxdesk_demo.h
     oxdesk/oxdesk_settings.cpp
     oxdesk/oxdesk_settings.h
-    oxdesk/oxdesk_settings_profile_preview.cpp
-    oxdesk/oxdesk_settings_profile_preview.h
     settings/sections/settings_advanced.cpp
     settings/sections/settings_advanced.h
     settings/sections/settings_chat.cpp

@@ -1,6 +1,5 @@
 #include "oxdesk/oxdesk_plugin_install_review.h"
 #include "oxdesk/oxdesk_settings.h"
-#include "oxdesk/oxdesk_settings_profile_preview.h"
 #include "base/weak_ptr.h"
 #include "ui/new_badges.h"
 #include "ui/unread_badge.h"
@@ -13,8 +12,6 @@
 #include <QtCore/QDate>
 #include <QtCore/QPointer>
 #include <QtCore/QRegularExpression>
-#include <QtCore/QTimer>
-#include <QtCore/QPropertyAnimation>
 #include <QtGui/QFontDatabase>
 #include <QtGui/QFontMetrics>
 
@@ -74,7 +71,6 @@
 #include <QtGui/QGuiApplication>
 #include <QtGui/QLinearGradient>
 #include <QtGui/QPixmap>
-#include <QtWidgets/QGraphicsOpacityEffect>
 #include <QtSvg/QSvgRenderer>
 #include "ui/widgets/fields/input_field.h"
 #include "ui/wrap/vertical_layout_reorder.h"
@@ -101,8 +97,6 @@
 #include "styles/style_settings.h"
 
 #include <QtGui/QMouseEvent>
-#include <QtGui/QHideEvent>
-#include <QtGui/QShowEvent>
 #include "styles/style_edit_peer_members.h"
 #include "styles/style_boxes.h"
 #include "styles/style_chat.h"
@@ -127,11 +121,6 @@ namespace Settings {
 namespace {
 
 using namespace Builder;
-
-rpl::event_stream<PreviewExpansion> &PreviewExpandedChanges() {
-	static auto result = rpl::event_stream<PreviewExpansion>();
-	return result;
-}
 
 using Phrase = tr::phrase<>;
 
@@ -2575,19 +2564,6 @@ void PartAppearance4(SectionBuilder &builder) {
 
 	builder.addSkip();
 	builder.addSubsectionTitle(tr::lng_extera_appearance());
-	builder.card([&] {
-		AddChoice(
-			builder,
-			u"settings_preview_mode"_q,
-			tr::lng_oxd_settings_preview_mode,
-			{
-				&tr::lng_oxd_settings_preview_hover_right,
-				&tr::lng_oxd_settings_preview_hover_cursor,
-				&tr::lng_oxd_settings_preview_click_right,
-			},
-			{},
-			&tr::lng_oxd_settings_preview_mode_about);
-	});
 	builder.card([&] {
 		AddToggle(
 			builder,
@@ -5117,118 +5093,6 @@ void BuildMain(SectionBuilder &builder) {
 	});
 }
 
-class SettingsPreviewContent final : public Ui::RpWidget {
-public:
-	explicit SettingsPreviewContent(QWidget *parent)
-	: Ui::RpWidget(parent)
-	, _title(Ui::CreateChild<Ui::FlatLabel>(
-		this,
-		rpl::single(QString()),
-		st::defaultSubsectionTitle))
-	, _description(Ui::CreateChild<Ui::FlatLabel>(
-		this,
-		rpl::single(QString()),
-		st::defaultFlatLabel))
-	, _control(Ui::CreateChild<Ui::VerticalLayout>(this)) {
-		_title->show();
-		_description->show();
-		_control->show();
-	}
-
-	[[nodiscard]] bool prepare(
-			not_null<const BuildHelper*> helper,
-			not_null<Window::SessionController*> controller,
-			const QString &id) {
-		const auto profile = id.startsWith(u"extera/profile_show_"_q)
-			|| id == u"extera/profile_compact_pet"_q;
-		if (profile && _profile) {
-			return true;
-		}
-		_profile = profile;
-		_control->clear();
-		_control->show();
-		_title->setVisible(!profile);
-		if (profile) {
-			_description->hide();
-			_snapshot = QPixmap();
-			AddProfileSettingsPreview(_control.data(), controller);
-			resizeToWidth(st::infoSettingsPreviewWidth);
-			update();
-			return true;
-		}
-		const auto result = helper->buildPreview(
-			_control,
-			controller,
-			id,
-			[=](const Type &target) { controller->showSettings(target); });
-		if (!result.widget) {
-			return false;
-		}
-		_title->setText(result.title);
-		_description->setText(result.description.isEmpty()
-			? tr::lng_oxd_settings_preview_generic_about(
-				tr::now,
-				lt_title,
-				result.title)
-			: result.description);
-		_description->setVisible(true);
-		_control->resizeToWidth(st::infoSettingsPreviewWidth - 24);
-		Ui::SendPendingMoveResizeEvents(_control);
-		_snapshot = result.widget->grab();
-		if (_snapshot.isNull() || _snapshot.width() < 2 || _snapshot.height() < 2) {
-			return false;
-		}
-		_control->clear();
-		_control->hide();
-		resizeToWidth(st::infoSettingsPreviewWidth);
-		update();
-		return true;
-	}
-
-protected:
-	int resizeGetHeight(int width) override {
-		constexpr auto kInset = 12;
-		constexpr auto kGap = 8;
-		if (_profile) {
-			_control->resizeToWidth(width);
-			_control->move(0, 0);
-			return _control->height();
-		}
-		const auto inner = std::max(1, width - 2 * kInset);
-		_title->resizeToWidth(inner);
-		_title->moveToLeft(kInset, kInset);
-		const auto previewTop = _title->y() + _title->height() + kGap;
-		auto previewHeight = _snapshot.height();
-		if (!_control->isHidden()) {
-			_control->resizeToWidth(inner);
-			_control->moveToLeft(kInset, previewTop);
-			previewHeight = _control->height();
-		}
-		_description->resizeToWidth(inner);
-		_description->moveToLeft(
-			kInset,
-			previewTop + previewHeight + kGap);
-		return _description->y() + _description->height() + kInset;
-	}
-
-	void paintEvent(QPaintEvent *event) override {
-		auto p = QPainter(this);
-		auto hq = PainterHighQualityEnabler(p);
-		p.setPen(Qt::NoPen);
-		p.setBrush(st::boxBg);
-		p.drawRoundedRect(rect(), st::exteraCardRadius, st::exteraCardRadius);
-		p.drawPixmap(12, _title->y() + _title->height() + 8, _snapshot);
-	}
-
-private:
-	object_ptr<Ui::FlatLabel> _title;
-	object_ptr<Ui::FlatLabel> _description;
-	object_ptr<Ui::VerticalLayout> _control;
-	bool _profile = false;
-	QPixmap _snapshot;
-
-};
-
 template <int Index>
 class ExteraSection : public Section<ExteraSection<Index>> {
 public:
@@ -5237,28 +5101,11 @@ public:
 		not_null<Window::SessionController*> controller);
 
 	[[nodiscard]] rpl::producer<QString> title() override;
-	[[nodiscard]] base::weak_qptr<Ui::RpWidget> createPinnedToRight(
-		not_null<QWidget*> parent) override;
-
 protected:
-	bool eventFilter(QObject *watched, QEvent *event) override;
-	void hideEvent(QHideEvent *event) override;
-	void showEvent(QShowEvent *event) override;
-
-private:
-	bool showSettingsPreview(QWidget *row, QPoint globalPosition);
-	void refreshSettingsPreview();
 	int resizeGetHeight(int width) override;
 
+private:
 	QPointer<Ui::VerticalLayout> _content;
-	QPointer<SettingsPreviewContent> _sidePreview;
-	QPointer<Ui::ImportantTooltip> _settingsPreview;
-	QPointer<SettingsPreviewContent> _settingsPreviewContent;
-	QPointer<QWidget> _previewHover;
-	QTimer _previewShowTimer;
-	QTimer _previewHideTimer;
-	QTimer _previewRefreshTimer;
-
 };
 
 using ExteraMain = ExteraSection<0>;
@@ -5613,270 +5460,6 @@ ExteraSection<Index>::ExteraSection(
 	content->heightValue() | rpl::on_next([=](int) {
 		this->resizeToWidth(this->width());
 	}, this->lifetime());
-	auto previewContent = object_ptr<SettingsPreviewContent>(this);
-	_settingsPreviewContent = previewContent.data();
-	_settingsPreview = Ui::CreateChild<Ui::ImportantTooltip>(
-		this,
-		object_ptr<Ui::RpWidget>(std::move(previewContent)),
-		st::defaultImportantTooltip);
-	// This tooltip is a visual snapshot of a setting, never an interactive
-	// surface. Let presses reach the actual setting underneath it.
-	_settingsPreview->setAttribute(Qt::WA_TransparentForMouseEvents);
-	_settingsPreview->installEventFilter(this);
-	_previewShowTimer.setSingleShot(true);
-	_previewHideTimer.setSingleShot(true);
-	_previewRefreshTimer.setSingleShot(true);
-	QObject::connect(&_previewShowTimer, &QTimer::timeout, this, [=] {
-		if (const auto row = _previewHover.data()) {
-			showSettingsPreview(row, QCursor::pos());
-		}
-	});
-	QObject::connect(&_previewHideTimer, &QTimer::timeout, this, [=] {
-		if (_settingsPreview) {
-			_settingsPreview->toggleAnimated(false);
-		}
-	});
-	QObject::connect(&_previewRefreshTimer, &QTimer::timeout, this, [=] {
-		refreshSettingsPreview();
-	});
-	Config().changes() | rpl::filter([=](const QString &) {
-		return (_settingsPreview && !_settingsPreview->isHidden())
-			|| (_sidePreview && !_sidePreview->isHidden());
-	}) | rpl::on_next([=](const QString &) {
-		_previewRefreshTimer.start(80);
-	}, this->lifetime());
-	Config().intChanges(u"settings_preview_mode"_q
-	) | rpl::skip(1) | rpl::on_next([=](int) {
-		_previewShowTimer.stop();
-		_previewHideTimer.stop();
-		if (_settingsPreview) {
-			_settingsPreview->toggleAnimated(false);
-		}
-		if (_sidePreview) {
-			_sidePreview->hide();
-		}
-		PreviewExpandedChanges().fire({ this, false });
-		this->resizeToWidth(this->width());
-		if (const auto row = _previewHover.data()) {
-			showSettingsPreview(row, QCursor::pos());
-		}
-	}, this->lifetime());
-	const auto install = [&](QWidget *root) {
-		if (root->objectName().startsWith(u"extera/"_q)) {
-			root->installEventFilter(this);
-		}
-		for (const auto child : root->findChildren<QWidget*>()) {
-			if (child->objectName().startsWith(u"extera/"_q)) {
-				child->installEventFilter(this);
-			}
-		}
-	};
-	install(content);
-}
-
-template <int Index>
-base::weak_qptr<Ui::RpWidget> ExteraSection<Index>::createPinnedToRight(
-		not_null<QWidget*> parent) {
-	if (Index >= 26) {
-		return nullptr;
-	}
-	_sidePreview = Ui::CreateChild<SettingsPreviewContent>(parent);
-	_sidePreview->resizeToWidth(st::infoSettingsPreviewWidth);
-	_sidePreview->hide();
-	const auto preview = _sidePreview;
-	this->lifetime().add([=] {
-		if (preview) {
-			delete preview;
-		}
-	});
-	return base::make_weak(_sidePreview.data());
-}
-
-template <int Index>
-void ExteraSection<Index>::showEvent(QShowEvent *event) {
-	if constexpr (Index == 6) {
-		_previewShowTimer.stop();
-		_previewHideTimer.stop();
-		if (_settingsPreview) {
-			_settingsPreview->toggleFast(false);
-		}
-		if (_sidePreview) {
-			_sidePreview->hide();
-		}
-		_previewHover.clear();
-		PreviewExpandedChanges().fire({ this, false });
-	}
-	Section<ExteraSection<Index>>::showEvent(event);
-}
-
-template <int Index>
-void ExteraSection<Index>::hideEvent(QHideEvent *event) {
-	_previewShowTimer.stop();
-	_previewHideTimer.stop();
-	_previewRefreshTimer.stop();
-	_previewHover.clear();
-	if (_settingsPreview) {
-		_settingsPreview->toggleFast(false);
-	}
-	if (_sidePreview && !_sidePreview->isHidden()) {
-		_sidePreview->hide();
-		this->resizeToWidth(this->width());
-	}
-	PreviewExpandedChanges().fire({ this, false });
-	Section<ExteraSection<Index>>::hideEvent(event);
-}
-
-template <int Index>
-bool ExteraSection<Index>::eventFilter(QObject *watched, QEvent *event) {
-	if (watched == _settingsPreview) {
-		if (event->type() == QEvent::Enter) {
-			_previewHideTimer.stop();
-		} else if (event->type() == QEvent::Leave
-			&& Config().intValue(u"settings_preview_mode"_q) != 2) {
-			_previewHideTimer.start(450);
-		}
-		return false;
-	}
-	auto row = qobject_cast<QWidget*>(watched);
-	while (row && row != this
-		&& !row->objectName().startsWith(u"extera/"_q)) {
-		row = row->parentWidget();
-	}
-	if (!row || row == this) {
-		return Section<ExteraSection<Index>>::eventFilter(watched, event);
-	}
-	// The plugin engine page is a collection of operational controls, not
-	// settings with a visual preview. A right-side snapshot only duplicates the
-	// selected row and squeezes the actual controls into a narrow column.
-	if constexpr (Index == 6) {
-		return Section<ExteraSection<Index>>::eventFilter(watched, event);
-	}
-	const auto mode = Config().intValue(u"settings_preview_mode"_q);
-	if (event->type() == QEvent::Enter) {
-		_previewHover = row;
-		_previewHideTimer.stop();
-		if (mode != 2) {
-			_previewShowTimer.start(250);
-		}
-	} else if (event->type() == QEvent::MouseButtonPress && mode != 2) {
-		// A hover snapshot is only a passive hint. Dismiss it as soon as the
-		// user starts interacting so an old preview cannot linger over the next
-		// row or cover the control being changed.
-		_previewShowTimer.stop();
-		_previewHideTimer.stop();
-		_previewHover.clear();
-		if (_settingsPreview) {
-			_settingsPreview->toggleFast(false);
-		}
-		if (_sidePreview && !_sidePreview->isHidden()) {
-			_sidePreview->hide();
-			this->resizeToWidth(this->width());
-		}
-		PreviewExpandedChanges().fire({ this, false });
-	} else if (event->type() == QEvent::MouseButtonPress && mode == 2) {
-		_previewHover = row;
-		_previewShowTimer.stop();
-	} else if (event->type() == QEvent::MouseButtonRelease && mode == 2) {
-		_previewHover = row;
-		const auto position = QCursor::pos();
-		QTimer::singleShot(0, this, [=] {
-			if (row && _previewHover == row) {
-				showSettingsPreview(row, position);
-			}
-		});
-	} else if (event->type() == QEvent::Leave && _previewHover == row
-		&& mode != 2) {
-		_previewShowTimer.stop();
-		_previewHideTimer.start(450);
-	}
-	return Section<ExteraSection<Index>>::eventFilter(watched, event);
-}
-
-template <int Index>
-void ExteraSection<Index>::refreshSettingsPreview() {
-	const auto row = _previewHover.data();
-	if (!row || !_settingsPreview || !_settingsPreviewContent
-		|| (_settingsPreview->isHidden()
-			&& (!_sidePreview || _sidePreview->isHidden()))) {
-		return;
-	}
-	const auto content = Config().intValue(u"settings_preview_mode"_q) == 2
-		? _sidePreview.data() : _settingsPreviewContent.data();
-	if (!content->prepare(
-				&Meta(Index),
-				this->controller(),
-				row->objectName())) {
-		_settingsPreview->toggleAnimated(false);
-		_sidePreview->hide();
-		PreviewExpandedChanges().fire({ this, false });
-	} else if (content == _sidePreview.data()) {
-		this->resizeToWidth(this->width());
-	}
-}
-
-template <int Index>
-bool ExteraSection<Index>::showSettingsPreview(
-		QWidget *row,
-		QPoint globalPosition) {
-	if (!row || !_settingsPreview || !_settingsPreviewContent) {
-		return false;
-	}
-	const auto id = row->objectName();
-	if (!id.startsWith(u"extera/"_q)) {
-		return false;
-	}
-	const auto mode = Config().intValue(u"settings_preview_mode"_q);
-	const auto preview = (mode == 2)
-		? _sidePreview.data() : _settingsPreviewContent.data();
-	if (mode != 2) {
-		_settingsPreview->toggleFast(false);
-	}
-	if (!preview->prepare(
-			&Meta(Index),
-			this->controller(),
-			id)) {
-		_settingsPreview->toggleAnimated(false);
-		if (mode == 2 && _sidePreview && !_sidePreview->isHidden()) {
-			_sidePreview->hide();
-			this->resizeToWidth(this->width());
-			PreviewExpandedChanges().fire({ this, false });
-		}
-		return false;
-	}
-	if (mode == 2) {
-		this->resizeToWidth(this->width());
-		if (_sidePreview->isHidden()) {
-			_sidePreview->show();
-			this->resizeToWidth(this->width());
-			auto effect = new QGraphicsOpacityEffect(_sidePreview);
-			_sidePreview->setGraphicsEffect(effect);
-			auto animation = new QPropertyAnimation(effect, "opacity", effect);
-			animation->setDuration(180);
-			animation->setStartValue(0.0);
-			animation->setEndValue(1.0);
-			animation->start(QAbstractAnimation::DeleteWhenStopped);
-		}
-		PreviewExpandedChanges().fire({ this, true });
-		return true;
-	}
-	const auto anchor = (mode == 1)
-		? QRect(this->mapFromGlobal(globalPosition), QSize(1, 1))
-		: QRect(row->mapTo(this, QPoint()), row->size());
-	if (mode == 1) {
-		_settingsPreview->pointAt(
-			anchor,
-			RectPart::Right | RectPart::Top,
-			[=](QSize size) {
-				const auto local = this->mapFromGlobal(globalPosition);
-				return QPoint(
-					std::clamp(local.x() + 18, 8, std::max(8, this->width() - size.width() - 8)),
-					std::clamp(local.y() + 18, 8, std::max(8, this->height() - size.height() - 8)));
-			});
-	} else {
-		_settingsPreview->pointAt(anchor, RectPart::Left | RectPart::Top);
-	}
-	_settingsPreview->toggleAnimated(true);
-	return true;
 }
 
 template <int Index>
@@ -5971,27 +5554,6 @@ void ReviewIconPack(
 			}));
 		});
 	});
-}
-
-bool PreviewExpansion::apply(QWidget *root, QPointer<QWidget> &current) const {
-	if (!root || !root->isAncestorOf(owner)) {
-		return false;
-	}
-	if (expanded) {
-		if (current == owner || !owner->isVisible()) {
-			return false;
-		}
-		current = owner;
-	} else if (current == owner) {
-		current.clear();
-	} else {
-		return false;
-	}
-	return true;
-}
-
-rpl::producer<PreviewExpansion> ExteraSettingsPreviewExpandedChanges() {
-	return PreviewExpandedChanges().events();
 }
 
 bool IsFullPageSettings(Type type) {

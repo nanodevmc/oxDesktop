@@ -1023,12 +1023,6 @@
 "lng_oxd_topics_search" = "Поиск тем";
 "lng_extera_md3_options" = "Параметры интерфейса MD3";
 "lng_oxd_md3_motion_about" = "Плавно анимирует подсветку чатов и изменение формы кнопки отправки.";
-"lng_oxd_settings_preview_mode" = "Предпросмотр настроек";
-"lng_oxd_settings_preview_hover_right" = "При наведении справа";
-"lng_oxd_settings_preview_hover_cursor" = "При наведении у курсора";
-"lng_oxd_settings_preview_click_right" = "В раскрытом меню справа";
-"lng_oxd_settings_preview_mode_about" = "Выберите предпросмотр при наведении или закрепляйте подробный предпросмотр справа после нажатия на настройку.";
-"lng_oxd_settings_preview_generic_about" = "Ниже показано текущее значение настройки «{title}».";
 "lng_oxd_app_icon_birthday" = "День рождения oxDesktop";
 "lng_oxd_app_icon_schedule" = "Расписание иконки";
 "lng_oxd_app_icon_schedule_about" = "Выберите иконку для времени суток и добавьте до 128 особых дат. Используется местное время.";

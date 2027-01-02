@@ -7,8 +7,6 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #pragma once
 
-#include <QtCore/QPointer>
-
 #include "media/player/media_player_float.h"
 #include "ui/layers/layer_widget.h"
 
@@ -84,7 +82,6 @@ private:
 	int _contentWrapHeight = 0;
 	int _savedHeight = 0;
 	Ui::Animations::Simple _heightAnimation;
-	QPointer<QWidget> _previewOwner;
 	Ui::Animations::Simple _widthAnimation;
 	Ui::Animations::Simple _savedHeightAnimation;
 	bool _heightAnimated = false;
