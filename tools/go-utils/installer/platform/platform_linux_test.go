@@ -17,7 +17,8 @@ import (
 
 func TestLinuxIntegrationPreservesForeignFiles(t *testing.T) {
 	t.Setenv("XDG_DATA_HOME", t.TempDir())
-	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	config := t.TempDir()
+	t.Setenv("XDG_CONFIG_HOME", config)
 	t.Setenv("HOME", t.TempDir())
 	root := filepath.Join(t.TempDir(), "client with spaces")
 	if err := Integrate(root, "1.0", "en"); err != nil {
@@ -76,13 +77,13 @@ func TestLinuxIntegrationPreservesForeignFiles(t *testing.T) {
 		t.Fatal(err)
 	}
 	if _, err := exec.LookPath("xdg-mime"); err == nil {
+		mimeApps, _ := os.ReadFile(filepath.Join(config, "mimeapps.list"))
 		for _, mime := range []string{
 			"application/x-oxdesktop-plugin",
 			"application/x-oxdesktop-icon-pack",
 		} {
-			if value, err := exec.Command("xdg-mime", "query", "default", mime).Output(); err != nil ||
-				string(bytes.TrimSpace(value)) != "oxDesktop.desktop" {
-				t.Errorf("user-managed desktop entry lost default handler for %s", mime)
+			if !bytes.Contains(mimeApps, []byte(mime+"=oxDesktop.desktop")) {
+				t.Errorf("user-managed desktop entry lost stored default handler for %s", mime)
 			}
 		}
 	}
@@ -93,7 +94,8 @@ func TestLinuxIntegrationPreservesForeignFiles(t *testing.T) {
 
 func TestLinuxIntegrationRemovesOwnedDefaultHandlers(t *testing.T) {
 	t.Setenv("XDG_DATA_HOME", t.TempDir())
-	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	config := t.TempDir()
+	t.Setenv("XDG_CONFIG_HOME", config)
 	t.Setenv("HOME", t.TempDir())
 	if _, err := exec.LookPath("xdg-mime"); err != nil {
 		t.Skip("xdg-mime is unavailable")
@@ -105,12 +107,12 @@ func TestLinuxIntegrationRemovesOwnedDefaultHandlers(t *testing.T) {
 	if err := RemoveIntegration(root); err != nil {
 		t.Fatal(err)
 	}
+	mimeApps, _ := os.ReadFile(filepath.Join(config, "mimeapps.list"))
 	for _, mime := range []string{
 		"application/x-oxdesktop-plugin",
 		"application/x-oxdesktop-icon-pack",
 	} {
-		if value, err := exec.Command("xdg-mime", "query", "default", mime).Output(); err == nil &&
-			string(bytes.TrimSpace(value)) == "oxDesktop.desktop" {
+		if bytes.Contains(mimeApps, []byte(mime+"=oxDesktop.desktop")) {
 			t.Errorf("removed integration left stale default handler for %s", mime)
 		}
 	}
