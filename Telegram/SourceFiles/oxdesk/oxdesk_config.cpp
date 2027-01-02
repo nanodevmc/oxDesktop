@@ -9,6 +9,10 @@
 #include <QtCore/QSaveFile>
 #include <QtCore/QFileInfo>
 #include <QtCore/QDir>
+#include <QtWidgets/QApplication>
+#include <QtWidgets/QLineEdit>
+#include <QtWidgets/QPlainTextEdit>
+#include <QtWidgets/QTextEdit>
 
 #include "logs.h"
 
@@ -861,6 +865,29 @@ int RecentStickersLimit(int serverLimit) {
 	return Bool(u"unlimited_recent_stickers"_q)
 		? std::max(serverLimit, 200)
 		: serverLimit;
+}
+
+bool SuppressChatHoverPreview(const QWidget *widget) {
+	if (!widget || !widget->window()->isActiveWindow()) {
+		return true;
+	}
+	const auto top = widget->window();
+	for (auto focused = QApplication::focusWidget(); focused;
+			focused = focused->parentWidget()) {
+		if (focused->window() != top) {
+			return true;
+		}
+		if (qobject_cast<QLineEdit*>(focused)
+			|| qobject_cast<QTextEdit*>(focused)
+			|| qobject_cast<QPlainTextEdit*>(focused)
+			|| focused->inputMethodQuery(Qt::ImEnabled).toBool()) {
+			return true;
+		}
+		if (focused == top) {
+			break;
+		}
+	}
+	return false;
 }
 
 } // namespace Extera

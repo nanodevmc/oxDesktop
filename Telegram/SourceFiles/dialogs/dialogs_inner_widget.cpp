@@ -4569,6 +4569,7 @@ bool InnerWidget::showChatPreview() {
 
 void InnerWidget::updateHoverChatPreview() {
 	if (!Extera::Bool(u"chat_preview_hover"_q)
+		|| Extera::SuppressChatHoverPreview(this)
 		|| _state != WidgetState::Default
 		|| selecting()
 		|| QApplication::mouseButtons() != Qt::NoButton) {
@@ -4591,6 +4592,7 @@ void InnerWidget::updateHoverChatPreview() {
 
 void InnerWidget::showHoverChatPreview() {
 	if (!Extera::Bool(u"chat_preview_hover"_q)
+		|| Extera::SuppressChatHoverPreview(this)
 		|| _state != WidgetState::Default
 		|| selecting()
 		|| QApplication::mouseButtons() != Qt::NoButton

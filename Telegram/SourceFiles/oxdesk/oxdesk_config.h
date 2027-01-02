@@ -8,6 +8,8 @@
 #include <QtCore/QJsonValue>
 #include <functional>
 
+class QWidget;
+
 namespace Extera {
 
 class Config final {
@@ -74,5 +76,6 @@ void Set(const QString &key, const QJsonValue &value);
 [[nodiscard]] int Int(const QString &key);
 [[nodiscard]] QString String(const QString &key);
 [[nodiscard]] int RecentStickersLimit(int serverLimit);
+[[nodiscard]] bool SuppressChatHoverPreview(const QWidget *widget);
 
 } // namespace Extera
