@@ -41,4 +41,6 @@ modules:
     post-install:
       - install -Dm644 ../Telegram/Resources/art/oxdesktop.png /app/share/icons/hicolor/512x512/apps/io.github.nanodevmc.oxDesktop.png
       - install -Dm644 ../flatpak/io.github.nanodevmc.oxDesktop.desktop /app/share/applications/io.github.nanodevmc.oxDesktop.desktop
+      - install -Dm644 ../flatpak/io.github.nanodevmc.oxDesktop-mime.xml /app/share/mime/packages/io.github.nanodevmc.oxDesktop.xml
+      - update-mime-database /app/share/mime
       - install -Dm644 ../flatpak/io.github.nanodevmc.oxDesktop.metainfo.xml /app/share/metainfo/io.github.nanodevmc.oxDesktop.metainfo.xml

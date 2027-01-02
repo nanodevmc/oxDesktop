@@ -5619,6 +5619,9 @@ ExteraSection<Index>::ExteraSection(
 		this,
 		object_ptr<Ui::RpWidget>(std::move(previewContent)),
 		st::defaultImportantTooltip);
+	// This tooltip is a visual snapshot of a setting, never an interactive
+	// surface. Let presses reach the actual setting underneath it.
+	_settingsPreview->setAttribute(Qt::WA_TransparentForMouseEvents);
 	_settingsPreview->installEventFilter(this);
 	_previewShowTimer.setSingleShot(true);
 	_previewHideTimer.setSingleShot(true);

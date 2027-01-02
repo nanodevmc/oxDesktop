@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
+  <mime-type type="application/x-oxdesktop-plugin">
+    <comment>oxDesktop plugin package</comment>
+    <glob pattern="*.plugin"/>
+    <glob pattern="*.elyx"/>
+    <glob pattern="*.eaf"/>
+    <glob pattern="*.plugin.zip"/>
+    <glob pattern="*.elyx.zip"/>
+    <glob pattern="*.eaf.zip"/>
+  </mime-type>
+  <mime-type type="application/x-oxdesktop-icon-pack">
+    <comment>oxDesktop icon pack</comment>
+    <glob pattern="*.icons"/>
+    <glob pattern="*.icon"/>
+    <glob pattern="*.icons.zip"/>
+    <glob pattern="*.icon.zip"/>
+  </mime-type>
+</mime-info>
