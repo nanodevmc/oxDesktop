@@ -39,9 +39,10 @@ _SECURITY_PATTERNS: Tuple[Tuple[str, str, str], ...] = (
     ("queryFinalized", PERM_MESSAGES_READ, "SQLite"),
     ("on_update", PERM_MESSAGES_READ, "on_update"),
     ("add_request_hook", PERM_MESSAGES_READ, "request hooks"),
+    # A transport request can fetch metadata, send a message, or perform an
+    # unrelated RPC. Its name alone does not establish message access.
     ("send_request(", PERM_NETWORK, "send_request"),
-    ("send_request(", PERM_MESSAGES_READ, "send_request"),
-    ("sendRequest(", PERM_MESSAGES_READ, "sendRequest"),
+    ("sendRequest(", PERM_NETWORK, "sendRequest"),
     ("get_messages", PERM_MESSAGES_READ, "getMessages"),
     ("getMessages", PERM_MESSAGES_READ, "getMessages"),
     ("SendMessagesHelper", PERM_MESSAGES_SEND, "SendMessagesHelper"),
@@ -63,7 +64,7 @@ _SECURITY_PATTERNS: Tuple[Tuple[str, str, str], ...] = (
     ("TL_messages_send", PERM_MESSAGES_SEND, "TL_messages_send"),
     ("TL_messages_edit", PERM_MESSAGES_SEND, "TL_messages_edit"),
     ("TL_messages_delete", PERM_MESSAGES_SEND, "TL_messages_delete"),
-    ("ConnectionsManager", PERM_MESSAGES_SEND, "ConnectionsManager"),
+    ("ConnectionsManager", PERM_NETWORK, "ConnectionsManager"),
     ("java.io.File", PERM_FILES, "java.io.File"),
     ("FileOutputStream", PERM_FILES, "FileOutputStream"),
     ("ContentResolver", PERM_FILES, "ContentResolver"),

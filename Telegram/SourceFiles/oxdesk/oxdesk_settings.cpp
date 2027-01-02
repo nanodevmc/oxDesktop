@@ -5758,6 +5758,21 @@ bool ExteraSection<Index>::eventFilter(QObject *watched, QEvent *event) {
 		if (mode != 2) {
 			_previewShowTimer.start(250);
 		}
+	} else if (event->type() == QEvent::MouseButtonPress && mode != 2) {
+		// A hover snapshot is only a passive hint. Dismiss it as soon as the
+		// user starts interacting so an old preview cannot linger over the next
+		// row or cover the control being changed.
+		_previewShowTimer.stop();
+		_previewHideTimer.stop();
+		_previewHover.clear();
+		if (_settingsPreview) {
+			_settingsPreview->toggleFast(false);
+		}
+		if (_sidePreview && !_sidePreview->isHidden()) {
+			_sidePreview->hide();
+			this->resizeToWidth(this->width());
+		}
+		PreviewExpandedChanges().fire({ this, false });
 	} else if (event->type() == QEvent::MouseButtonPress && mode == 2) {
 		_previewHover = row;
 		_previewShowTimer.stop();

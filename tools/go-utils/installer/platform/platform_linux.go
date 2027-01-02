@@ -87,9 +87,68 @@ func integrationFiles(root string) map[string][]byte {
 	return files
 }
 
-func refreshPackageTypes() {
+func refreshPackageTypes(registerDefaults bool) {
 	_ = exec.Command("update-mime-database", filepath.Join(dataHome(), "mime")).Run()
 	_ = exec.Command("update-desktop-database", filepath.Join(dataHome(), "applications")).Run()
+	if !registerDefaults {
+		return
+	}
+	if _, err := exec.LookPath("xdg-mime"); err != nil {
+		return
+	}
+	for _, mime := range []string{
+		"application/x-oxdesktop-plugin",
+		"application/x-oxdesktop-icon-pack",
+	} {
+		current, err := exec.Command("xdg-mime", "query", "default", mime).Output()
+		if err == nil && len(bytes.TrimSpace(current)) == 0 {
+			_ = exec.Command("xdg-mime", "default", "oxDesktop.desktop", mime).Run()
+		}
+	}
+}
+
+func removeDefaultMimeHandlers() {
+	if _, err := exec.LookPath("xdg-mime"); err != nil {
+		return
+	}
+	config, err := os.UserConfigDir()
+	if err != nil {
+		return
+	}
+	path := filepath.Join(config, "mimeapps.list")
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return
+	}
+	for _, mime := range []string{
+		"application/x-oxdesktop-plugin",
+		"application/x-oxdesktop-icon-pack",
+	} {
+		current, err := exec.Command("xdg-mime", "query", "default", mime).Output()
+		if err != nil || strings.TrimSpace(string(current)) != "oxDesktop.desktop" {
+			continue
+		}
+		data = removeMimeDefault(data, mime)
+	}
+	_ = os.WriteFile(path, data, 0644)
+}
+
+func removeMimeDefault(data []byte, mime string) []byte {
+	lines := strings.Split(string(data), "\n")
+	section := ""
+	kept := make([]string, 0, len(lines))
+	for _, line := range lines {
+		trimmed := strings.TrimSpace(line)
+		if strings.HasPrefix(trimmed, "[") && strings.HasSuffix(trimmed, "]") {
+			section = trimmed
+		}
+		key, _, ok := strings.Cut(trimmed, "=")
+		if ok && section == "[Default Applications]" && key == mime {
+			continue
+		}
+		kept = append(kept, line)
+	}
+	return []byte(strings.Join(kept, "\n"))
 }
 
 func Integrate(root, version, language string) error {
@@ -101,18 +160,26 @@ func Integrate(root, version, language string) error {
 			return err
 		}
 	}
-	refreshPackageTypes()
+	refreshPackageTypes(true)
 	return nil
 }
 
 func RemoveIntegration(root string) error {
+	desktop := filepath.Join(dataHome(), "applications", "oxDesktop.desktop")
+	desktopRemoved := false
 	for name, content := range integrationFiles(root) {
 		if data, err := os.ReadFile(name); err == nil && bytes.Equal(data, content) {
 			if err := os.Remove(name); err != nil {
 				return err
 			}
+			if name == desktop {
+				desktopRemoved = true
+			}
 		}
 	}
-	refreshPackageTypes()
+	if desktopRemoved {
+		removeDefaultMimeHandlers()
+	}
+	refreshPackageTypes(false)
 	return nil
 }

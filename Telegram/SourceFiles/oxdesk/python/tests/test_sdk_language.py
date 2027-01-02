@@ -26,12 +26,15 @@ class SdkLanguageTests(unittest.TestCase):
         isolated_input_hooks.set_language(None)
 
     def test_worker_message_follows_client_language(self):
-        error = "Isolated plugin worker failed: plugin worker did not become ready"
-        oxd_java.set_language("ru-RU")
-        russian = extera_host._localized_worker_error(error)
-        self.assertEqual(russian, oxd_i18n.tr("ox_py_worker_timeout", "ru"))
-        oxd_java.set_language("en")
-        self.assertNotEqual(russian, extera_host._localized_worker_error(error))
+        for detail in (
+                "plugin worker did not become ready",
+                "plugin worker did not become ready after 60.0 seconds (process still running)"):
+            error = "Isolated plugin worker failed: " + detail
+            oxd_java.set_language("ru-RU")
+            russian = extera_host._localized_worker_error(error)
+            self.assertEqual(russian, oxd_i18n.tr("ox_py_worker_timeout", "ru"))
+            oxd_java.set_language("en")
+            self.assertNotEqual(russian, extera_host._localized_worker_error(error))
 
     def test_stored_message_follows_language_changes(self):
         oxd_java.set_language("en")

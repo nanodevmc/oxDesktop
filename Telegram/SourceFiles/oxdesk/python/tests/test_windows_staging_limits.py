@@ -30,6 +30,13 @@ class WindowsStagingLimitsTests(unittest.TestCase):
         self.assertIn("(A;OICI;GA;;;S-1-15-2-1234)", sddl)
         self.assertNotIn("(A;OICI;M;;;", sddl)
 
+    def test_worker_stage_acl_inherits_read_execute_not_write(self):
+        sddl = launcher._worker_stage_sddl(
+            "S-1-5-21-1000", "S-1-15-2-1234"
+        )
+        self.assertIn("(A;OICI;GRGX;;;S-1-15-2-1234)", sddl)
+        self.assertNotIn("(A;OICI;GA;;;S-1-15-2-1234)", sddl)
+
     def test_scanning_rejects_excessive_copied_file_sizes(self):
         with tempfile.TemporaryDirectory() as root:
             with open(os.path.join(root, "first"), "wb") as target:

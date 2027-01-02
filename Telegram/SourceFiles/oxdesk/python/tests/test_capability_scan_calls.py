@@ -26,6 +26,22 @@ class ScanCallsTests(unittest.TestCase):
     def test_harmless_plugin_stays_clean(self):
         self.assertEqual(self.native("import json\nprint(json.dumps({}))"), [])
 
+    def test_generic_transport_request_is_not_message_access(self):
+        for source in (
+                "manager.sendRequest(request, callback)",
+                "manager.send_request(request)",
+                "ConnectionsManager.getInstance(account).sendRequest(request)"):
+            findings = cs._scan_source_string(source)
+            self.assertIn("network", findings, source)
+            self.assertNotIn(cs.PERM_MESSAGES_READ, findings, source)
+            self.assertNotIn(cs.PERM_MESSAGES_SEND, findings, source)
+
+    def test_concrete_message_operations_keep_message_categories(self):
+        read = cs._scan_source_string("messages.getMessages(peer, ids)")
+        send = cs._scan_source_string("SendMessagesHelper.sendMessage(params)")
+        self.assertIn(cs.PERM_MESSAGES_READ, read)
+        self.assertIn(cs.PERM_MESSAGES_SEND, send)
+
 
 if __name__ == "__main__":
     unittest.main()

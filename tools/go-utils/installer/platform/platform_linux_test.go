@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"context"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"testing"
 
@@ -16,6 +17,7 @@ import (
 
 func TestLinuxIntegrationPreservesForeignFiles(t *testing.T) {
 	t.Setenv("XDG_DATA_HOME", t.TempDir())
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
 	t.Setenv("HOME", t.TempDir())
 	root := filepath.Join(t.TempDir(), "client with spaces")
 	if err := Integrate(root, "1.0", "en"); err != nil {
@@ -56,14 +58,61 @@ func TestLinuxIntegrationPreservesForeignFiles(t *testing.T) {
 			t.Errorf("MIME registration does not contain %s", expected)
 		}
 	}
+	if _, err := exec.LookPath("xdg-mime"); err == nil {
+		for _, mime := range []string{
+			"application/x-oxdesktop-plugin",
+			"application/x-oxdesktop-icon-pack",
+		} {
+			if value, err := exec.Command("xdg-mime", "query", "default", mime).Output(); err != nil ||
+				string(bytes.TrimSpace(value)) != "oxDesktop.desktop" {
+				t.Errorf("default handler for %s is %q (error %v)", mime, value, err)
+			}
+		}
+	}
 	if err := os.WriteFile(desktop, []byte("user changes"), 0644); err != nil {
 		t.Fatal(err)
 	}
 	if err := RemoveIntegration(root); err != nil {
 		t.Fatal(err)
 	}
+	if _, err := exec.LookPath("xdg-mime"); err == nil {
+		for _, mime := range []string{
+			"application/x-oxdesktop-plugin",
+			"application/x-oxdesktop-icon-pack",
+		} {
+			if value, err := exec.Command("xdg-mime", "query", "default", mime).Output(); err != nil ||
+				string(bytes.TrimSpace(value)) != "oxDesktop.desktop" {
+				t.Errorf("user-managed desktop entry lost default handler for %s", mime)
+			}
+		}
+	}
 	if data, err := os.ReadFile(desktop); err != nil || string(data) != "user changes" {
 		t.Fatal("user entry removed", err)
+	}
+}
+
+func TestLinuxIntegrationRemovesOwnedDefaultHandlers(t *testing.T) {
+	t.Setenv("XDG_DATA_HOME", t.TempDir())
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	t.Setenv("HOME", t.TempDir())
+	if _, err := exec.LookPath("xdg-mime"); err != nil {
+		t.Skip("xdg-mime is unavailable")
+	}
+	root := filepath.Join(t.TempDir(), "client")
+	if err := Integrate(root, "1.0", "en"); err != nil {
+		t.Fatal(err)
+	}
+	if err := RemoveIntegration(root); err != nil {
+		t.Fatal(err)
+	}
+	for _, mime := range []string{
+		"application/x-oxdesktop-plugin",
+		"application/x-oxdesktop-icon-pack",
+	} {
+		if value, err := exec.Command("xdg-mime", "query", "default", mime).Output(); err == nil &&
+			string(bytes.TrimSpace(value)) == "oxDesktop.desktop" {
+			t.Errorf("removed integration left stale default handler for %s", mime)
+		}
 	}
 }
 

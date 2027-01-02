@@ -418,6 +418,17 @@ def _worker_temp_sddl(user_sid, app_sid):
     )
 
 
+def _worker_stage_sddl(user_sid, app_sid):
+    # The AppContainer can read and execute the private stage. OI/CI makes
+    # those rights inherit to newly staged runtime and plugin files, avoiding
+    # a separate ACL syscall for every Python module. The stage itself is
+    # protected from permissions inherited from the user's temp directory.
+    return (
+        "D:P(A;OICI;GA;;;SY)(A;OICI;GA;;;BA)(A;OICI;GA;;;OW)"
+        "(A;OICI;GRGX;;;%s)(A;OICI;GRGX;;;%s)" % (user_sid, app_sid)
+    )
+
+
 def _handle_value(handle):
     """HANDLE objects and raw ints (ctypes restype HANDLE returns int) alike."""
     return getattr(handle, "value", handle)
@@ -627,6 +638,7 @@ def _stage_runtime(app_exe, plugin_source, appcontainer_sid, kernel32, advapi32)
     # AppContainer must never receive access to the shared install tree.
     # Stage only the worker executable, its same-directory DLLs, and Python.
     stage = tempfile.mkdtemp(prefix="oxd-worker-")
+    descriptor = ctypes.c_void_p()
     try:
         # TEMP often contains 8.3 short names (C:\Users\RUNNER~1, profile names
         # with spaces); expand them before comparing with the resolved path so
@@ -636,6 +648,38 @@ def _stage_runtime(app_exe, plugin_source, appcontainer_sid, kernel32, advapi32)
             raise WindowsIsolationUnavailable("worker stage path traverses a reparse point")
         _reject_reparse_ancestors(kernel32, long_stage)
         stage = long_stage
+
+        app_sid_string = wintypes.LPWSTR()
+        if not advapi32.ConvertSidToStringSidW(
+            appcontainer_sid, ctypes.byref(app_sid_string)
+        ):
+            raise _win_error("ConvertSidToStringSidW")
+        try:
+            user_sid = _current_user_sid_string(kernel32, advapi32)
+            sddl = _worker_stage_sddl(user_sid, app_sid_string.value)
+        finally:
+            kernel32.LocalFree(app_sid_string)
+        if not advapi32.ConvertStringSecurityDescriptorToSecurityDescriptorW(
+            sddl, 1, ctypes.byref(descriptor), None
+        ):
+            raise _win_error("ConvertStringSecurityDescriptorToSecurityDescriptorW(stage)")
+        dacl = ctypes.c_void_p()
+        dacl_present = wintypes.BOOL()
+        dacl_defaulted = wintypes.BOOL()
+        if not advapi32.GetSecurityDescriptorDacl(
+            descriptor, ctypes.byref(dacl_present), ctypes.byref(dacl),
+            ctypes.byref(dacl_defaulted)
+        ) or not dacl_present.value or not dacl:
+            raise WindowsIsolationUnavailable("worker staging DACL could not be constructed")
+        result = advapi32.SetNamedSecurityInfoW(
+            stage, _SE_FILE_OBJECT,
+            _DACL_SECURITY_INFORMATION | _PROTECTED_DACL_SECURITY_INFORMATION,
+            None, None, dacl, None,
+        )
+        if result:
+            raise WindowsIsolationUnavailable(
+                "SetNamedSecurityInfoW(stage) failed with Windows error %d" % result)
+
         staged_exe = os.path.join(stage, os.path.basename(app_exe))
         budget = [_MAX_STAGED_BYTES, _MAX_STAGED_FILES]
         _copy_bounded_runtime_file(kernel32, app_exe, app_dir, staged_exe, budget)
@@ -671,54 +715,6 @@ def _stage_runtime(app_exe, plugin_source, appcontainer_sid, kernel32, advapi32)
             with open(os.path.join(worker_dir, "plugin.py"), "xb") as target:
                 target.write(plugin_source)
 
-        # Include the plugin snapshot itself in the explicit AppContainer ACL.
-        # Scanning before writing it left this file with only the temporary
-        # directory's inherited ACL, which can make the worker fail to import
-        # it (or, on a differently configured temp directory, grant too much).
-        staged_entries = _scan_tree(kernel32, stage)
-
-        # Add only read/execute rights for this unique AppContainer SID. The
-        # current user and SYSTEM retain their existing private-stage access.
-        app_sid_string = wintypes.LPWSTR()
-        if not advapi32.ConvertSidToStringSidW(
-            appcontainer_sid, ctypes.byref(app_sid_string)
-        ):
-            raise _win_error("ConvertSidToStringSidW")
-        app_sid = app_sid_string.value
-        descriptor = ctypes.c_void_p()
-        # The worker runs with a LUA token in which Administrators is
-        # deny-only, and files created by an elevated client are owned by
-        # Administrators, so OWNER RIGHTS alone would not cover it. Grant the
-        # user's own SID read/execute explicitly.
-        user_sid = _current_user_sid_string(kernel32, advapi32)
-        sddl = (
-            "D:P(A;OICI;GA;;;SY)(A;OICI;GA;;;BA)(A;OICI;GA;;;OW)"
-            "(A;OICI;GRGX;;;%s)(A;OICI;GRGX;;;%s)" % (user_sid, app_sid_string.value)
-        )
-        try:
-            if not advapi32.ConvertStringSecurityDescriptorToSecurityDescriptorW(
-                sddl, 1, ctypes.byref(descriptor), None
-            ):
-                raise _win_error("ConvertStringSecurityDescriptorToSecurityDescriptorW")
-            dacl = ctypes.c_void_p()
-            dacl_present = wintypes.BOOL()
-            dacl_defaulted = wintypes.BOOL()
-            if not advapi32.GetSecurityDescriptorDacl(
-                descriptor, ctypes.byref(dacl_present), ctypes.byref(dacl),
-                ctypes.byref(dacl_defaulted)
-            ) or not dacl_present.value or not dacl:
-                raise WindowsIsolationUnavailable("worker staging DACL could not be constructed")
-        finally:
-            kernel32.LocalFree(app_sid_string)
-        for path in staged_entries:
-            result = advapi32.SetNamedSecurityInfoW(
-                path, _SE_FILE_OBJECT,
-                _DACL_SECURITY_INFORMATION | _PROTECTED_DACL_SECURITY_INFORMATION,
-                None, None, dacl, None,
-            )
-            if result:
-                raise WindowsIsolationUnavailable(
-                    "SetNamedSecurityInfoW failed with Windows error %d" % result)
         # Keep the runtime ACL read/execute only, but permit this unique
         # AppContainer to create and remove files inside its own TEMP folder.
         # The protected DACL prevents broader inherited permissions from the
@@ -750,9 +746,10 @@ def _stage_runtime(app_exe, plugin_source, appcontainer_sid, kernel32, advapi32)
             if temp_descriptor:
                 kernel32.LocalFree(temp_descriptor)
         kernel32.LocalFree(descriptor)
+        descriptor = ctypes.c_void_p()
         return stage, staged_exe
     except Exception:
-        if 'descriptor' in locals() and descriptor:
+        if descriptor:
             kernel32.LocalFree(descriptor)
         shutil.rmtree(stage, ignore_errors=True)
         raise

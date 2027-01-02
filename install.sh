@@ -578,6 +578,13 @@ EOF
 
 	command -v update-mime-database >/dev/null 2>&1 && update-mime-database "${XDG_DATA_HOME:-$HOME/.local/share}/mime" >/dev/null 2>&1 || true
 	command -v update-desktop-database >/dev/null 2>&1 && update-desktop-database "$APPS_DIR" >/dev/null 2>&1 || true
+	if command -v xdg-mime >/dev/null 2>&1; then
+		for _mime in application/x-oxdesktop-plugin application/x-oxdesktop-icon-pack; do
+			if [ -z "$(xdg-mime query default "$_mime" 2>/dev/null)" ]; then
+				xdg-mime default oxdesktop.desktop "$_mime" >/dev/null 2>&1 || true
+			fi
+		done
+	fi
 
 	log_step "Installation complete!" "Установка успешно завершена!"
 	if [ "$RU" = 1 ]; then

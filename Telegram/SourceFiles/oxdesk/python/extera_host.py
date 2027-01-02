@@ -985,7 +985,7 @@ def _localized_worker_error(error):
     if "capability denied or failed" in error:
         return oxd_i18n.tr("ox_py_capability_denied")
     if error.startswith("Isolated plugin worker failed: "):
-        if error.endswith("plugin worker did not become ready"):
+        if "plugin worker did not become ready" in error:
             return oxd_i18n.tr("ox_py_worker_timeout")
         return oxd_i18n.tr("ox_py_worker_failed")
     if error == "Isolated plugin worker exited after an error.":
