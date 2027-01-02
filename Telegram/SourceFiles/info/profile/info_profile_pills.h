@@ -44,11 +44,13 @@ private:
 	const not_null<Ui::RpWidget*> _parent;
 	const std::unique_ptr<BalancePill> _balance;
 	const std::unique_ptr<MusicButton> _music;
+	const bool _underButtons = false;
 	rpl::variable<int> _reserve = 0;
 	bool _showBalance = false;
 	bool _showMusic = false;
 	int _outerWidth = 0;
 	int _top = 0;
+	float64 _progress = 1.;
 	rpl::lifetime _lifetime;
 
 };

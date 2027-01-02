@@ -54,7 +54,8 @@ PillsRow::PillsRow(
 	parent,
 	user,
 	rpl::duplicate(edgeColor)))
-, _music(std::make_unique<MusicButton>(parent)) {
+, _music(std::make_unique<MusicButton>(parent))
+, _underButtons(underButtons) {
 	const auto balance = _balance.get();
 	balance->setClickedCallback([=] {
 		if (balance->actionable()) {
@@ -85,25 +86,6 @@ PillsRow::PillsRow(
 		}
 	}, _lifetime);
 
-	// Without the action buttons the row fits the gap below the status.
-	if (underButtons) {
-		_reserve = rpl::combine(
-			balance->shownValue(),
-			music->shownValue(),
-			Extera::Config::Instance().boolChanges(u"profile_show_balance"_q),
-			Extera::Config::Instance().boolChanges(u"profile_show_music"_q)
-		) | rpl::map([](
-				bool hasBalance,
-				bool hasMusic,
-				bool showBalance,
-				bool showMusic) {
-			return ((hasBalance && showBalance)
-				|| (hasMusic && showMusic))
-				? st::infoProfileTopBarPillsReserve
-				: 0;
-		});
-	}
-
 	rpl::merge(
 		balance->naturalWidthValue() | rpl::to_empty,
 		balance->shownValue() | rpl::to_empty,
@@ -120,6 +102,7 @@ PillsRow::PillsRow(
 	) | rpl::on_next([=] {
 		layout();
 	}, _lifetime);
+	layout();
 }
 
 PillsRow::~PillsRow() = default;
@@ -129,12 +112,12 @@ rpl::producer<int> PillsRow::reserveValue() const {
 }
 
 void PillsRow::place(int top, float64 progress) {
-	(void)progress;
+	_progress = std::clamp(progress, 0., 1.);
 	const auto pillHeight = st::infoProfileBalancePillHeight;
 	const auto fits = _parent->height() >= pillHeight;
 	_top = fits ? std::clamp(top, 0, _parent->height() - pillHeight) : 0;
-	_balance->setOpacity(_showBalance && fits ? 1. : 0.);
-	_music->setOpacity(_showMusic && fits ? 1. : 0.);
+	_balance->setOpacity(_showBalance && fits ? _progress : 0.);
+	_music->setOpacity(_showMusic && fits ? _progress : 0.);
 	if (_outerWidth != _parent->width()) {
 		layout();
 	} else {
@@ -192,8 +175,13 @@ void PillsRow::layout() {
 	_music->move(left, _top);
 	_balance->move(left + musicWidth + actualGap, _top);
 	const auto fits = _parent->height() >= st::infoProfileBalancePillHeight;
-	_balance->setOpacity(_showBalance && fits ? 1. : 0.);
-	_music->setOpacity(_showMusic && fits ? 1. : 0.);
+	_balance->setOpacity(_showBalance && fits ? _progress : 0.);
+	_music->setOpacity(_showMusic && fits ? _progress : 0.);
+	if (_underButtons) {
+		_reserve = (_showBalance || _showMusic)
+			? st::infoProfileTopBarPillsReserve
+			: 0;
+	}
 }
 
 void TopBar::setupPills(
