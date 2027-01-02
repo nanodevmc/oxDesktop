@@ -996,9 +996,3 @@
 "lng_oxd_topics_search" = "Поиск тем";
 "lng_extera_md3_options" = "Параметры интерфейса MD3";
 "lng_oxd_md3_motion_about" = "Плавно анимирует подсветку чатов и изменение формы кнопки отправки.";
-
-"lng_oxd_settings_preview_mode" = "Предпросмотр настроек";
-"lng_oxd_settings_preview_hover_right" = "При наведении справа";
-"lng_oxd_settings_preview_hover_cursor" = "При наведении у курсора";
-"lng_oxd_settings_preview_click_right" = "По нажатию справа";
-"lng_oxd_settings_preview_generic_about" = "Здесь показан действующий элемент настройки.";
