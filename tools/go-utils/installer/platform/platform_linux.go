@@ -124,10 +124,6 @@ func removeDefaultMimeHandlers() {
 		"application/x-oxdesktop-plugin",
 		"application/x-oxdesktop-icon-pack",
 	} {
-		current, err := exec.Command("xdg-mime", "query", "default", mime).Output()
-		if err != nil || strings.TrimSpace(string(current)) != "oxDesktop.desktop" {
-			continue
-		}
 		data = removeMimeDefault(data, mime)
 	}
 	_ = os.WriteFile(path, data, 0644)
@@ -142,9 +138,19 @@ func removeMimeDefault(data []byte, mime string) []byte {
 		if strings.HasPrefix(trimmed, "[") && strings.HasSuffix(trimmed, "]") {
 			section = trimmed
 		}
-		key, _, ok := strings.Cut(trimmed, "=")
+		key, value, ok := strings.Cut(trimmed, "=")
 		if ok && section == "[Default Applications]" && key == mime {
-			continue
+			apps := strings.Split(value, ";")
+			keptApps := apps[:0]
+			for _, app := range apps {
+				if app != "oxDesktop.desktop" {
+					keptApps = append(keptApps, app)
+				}
+			}
+			if len(keptApps) == 0 || len(keptApps) == 1 && keptApps[0] == "" {
+				continue
+			}
+			line = key + "=" + strings.Join(keptApps, ";")
 		}
 		kept = append(kept, line)
 	}
