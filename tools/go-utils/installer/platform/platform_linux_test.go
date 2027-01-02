@@ -70,6 +70,15 @@ func TestLinuxIntegrationPreservesForeignFiles(t *testing.T) {
 			}
 		}
 	}
+	if err := os.WriteFile(
+		filepath.Join(config, "mimeapps.list"),
+		[]byte("[Default Applications]\n"+
+			"application/x-oxdesktop-plugin=oxDesktop.desktop\n"+
+			"application/x-oxdesktop-icon-pack=oxDesktop.desktop\n"),
+		0644,
+	); err != nil {
+		t.Fatal("write explicit default handlers:", err)
+	}
 	if err := os.WriteFile(desktop, []byte("user changes"), 0644); err != nil {
 		t.Fatal(err)
 	}
@@ -103,6 +112,15 @@ func TestLinuxIntegrationRemovesOwnedDefaultHandlers(t *testing.T) {
 	root := filepath.Join(t.TempDir(), "client")
 	if err := Integrate(root, "1.0", "en"); err != nil {
 		t.Fatal(err)
+	}
+	if err := os.WriteFile(
+		filepath.Join(config, "mimeapps.list"),
+		[]byte("[Default Applications]\n"+
+			"application/x-oxdesktop-plugin=oxDesktop.desktop\n"+
+			"application/x-oxdesktop-icon-pack=oxDesktop.desktop\n"),
+		0644,
+	); err != nil {
+		t.Fatal("write explicit default handlers:", err)
 	}
 	if err := RemoveIntegration(root); err != nil {
 		t.Fatal(err)
