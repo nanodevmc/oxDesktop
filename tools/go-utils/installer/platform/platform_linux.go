@@ -58,18 +58,21 @@ func dataHome() string {
 func desktopEntry(root string) []byte {
 	exe := filepath.Join(root, "oxDesktop.AppImage")
 	exe = strings.NewReplacer(`\`, `\\`, `"`, `\"`, "`", "\\`", "$", `\$`, "%", "%%").Replace(exe)
-	return []byte("[Desktop Entry]\nVersion=1.0\nType=Application\nName=oxDesktop\nComment=Fast and Secure Telegram Client\nExec=\"" + exe + "\" -- %u\nIcon=oxDesktop\nTerminal=false\nCategories=Network;InstantMessaging;Chat;\nMimeType=x-scheme-handler/tg;application/x-oxdesktop-package;text/x-python;\nKeywords=tg;telegram;chat;oxdesktop;\n")
+	return []byte("[Desktop Entry]\nVersion=1.0\nType=Application\nName=oxDesktop\nComment=Fast and Secure Telegram Client\nExec=\"" + exe + "\" -- %u\nIcon=oxDesktop\nTerminal=false\nCategories=Network;InstantMessaging;Chat;\nMimeType=x-scheme-handler/tg;application/x-oxdesktop-plugin;application/x-oxdesktop-icon-pack;\nKeywords=tg;telegram;chat;oxdesktop;\n")
 }
 
 func integrationFiles(root string) map[string][]byte {
 	data := dataHome()
 	files := map[string][]byte{
 		filepath.Join(data, "mime", "packages", "oxDesktop.xml"): []byte(`<mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
-<mime-type type="application/x-oxdesktop-package"><comment>oxDesktop</comment>
-<glob pattern="*.icons"/><glob pattern="*.icon"/><glob pattern="*.plugin"/>
-<glob pattern="*.eaf"/><glob pattern="*.elyx"/>
-<glob pattern="*.icons.zip" weight="90"/><glob pattern="*.icon.zip" weight="90"/>
-<glob pattern="*.plugin.zip" weight="90"/><glob pattern="*.elyx.zip" weight="90"/><glob pattern="*.eaf.zip" weight="90"/>
+<mime-type type="application/x-oxdesktop-plugin"><comment>oxDesktop plugin package</comment>
+<glob pattern="*.plugin"/><glob pattern="*.plugin.zip" weight="90"/>
+<glob pattern="*.elyx"/><glob pattern="*.elyx.zip" weight="90"/>
+<glob pattern="*.eaf"/><glob pattern="*.eaf.zip" weight="90"/>
+</mime-type>
+<mime-type type="application/x-oxdesktop-icon-pack"><comment>oxDesktop icon pack</comment>
+<glob pattern="*.icons"/><glob pattern="*.icons.zip" weight="90"/>
+<glob pattern="*.icon"/><glob pattern="*.icon.zip" weight="90"/>
 </mime-type></mime-info>`),
 		filepath.Join(data, "applications", "oxDesktop.desktop"):                    desktopEntry(root),
 		filepath.Join(data, "icons", "hicolor", "256x256", "apps", "oxDesktop.png"): desktopIcon,

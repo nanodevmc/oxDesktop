@@ -25,6 +25,37 @@ func TestLinuxIntegrationPreservesForeignFiles(t *testing.T) {
 	if data, err := os.ReadFile(desktop); err != nil || string(data) != string(desktopEntry(root)) {
 		t.Fatal("invalid desktop entry", err)
 	}
+	entry, err := os.ReadFile(desktop)
+	if err != nil {
+		t.Fatal("read desktop entry:", err)
+	}
+	for _, expected := range []string{
+		"application/x-oxdesktop-plugin",
+		"application/x-oxdesktop-icon-pack",
+	} {
+		if !bytes.Contains(entry, []byte(expected)) {
+			t.Errorf("desktop entry does not register %s", expected)
+		}
+	}
+	if bytes.Contains(entry, []byte("text/x-python")) {
+		t.Fatal("desktop entry must not capture every Python source file")
+	}
+	mime := filepath.Join(dataHome(), "mime", "packages", "oxDesktop.xml")
+	mimeData, err := os.ReadFile(mime)
+	if err != nil {
+		t.Fatal("read MIME registration:", err)
+	}
+	for _, expected := range []string{
+		"<glob pattern=\"*.plugin\"",
+		"<glob pattern=\"*.elyx\"",
+		"<glob pattern=\"*.eaf\"",
+		"<glob pattern=\"*.icons\"",
+		"<glob pattern=\"*.icon\"",
+	} {
+		if !bytes.Contains(mimeData, []byte(expected)) {
+			t.Errorf("MIME registration does not contain %s", expected)
+		}
+	}
 	if err := os.WriteFile(desktop, []byte("user changes"), 0644); err != nil {
 		t.Fatal(err)
 	}

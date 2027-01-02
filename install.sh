@@ -509,7 +509,7 @@ Exec="$BIN_PATH" -- %u
 Icon=oxdesktop
 Terminal=false
 Categories=Network;InstantMessaging;Chat;
-MimeType=x-scheme-handler/tg;application/x-oxdesktop-plugin;
+MimeType=x-scheme-handler/tg;application/x-oxdesktop-plugin;application/x-oxdesktop-icon-pack;
 StartupWMClass=oxDesktop
 EOF
 
@@ -519,6 +519,18 @@ EOF
   <mime-type type="application/x-oxdesktop-plugin">
     <comment>oxDesktop Plugin</comment>
     <glob pattern="*.plugin"/>
+    <glob pattern="*.plugin.zip"/>
+    <glob pattern="*.elyx"/>
+    <glob pattern="*.elyx.zip"/>
+    <glob pattern="*.eaf"/>
+    <glob pattern="*.eaf.zip"/>
+  </mime-type>
+  <mime-type type="application/x-oxdesktop-icon-pack">
+    <comment>oxDesktop icon pack</comment>
+    <glob pattern="*.icons"/>
+    <glob pattern="*.icons.zip"/>
+    <glob pattern="*.icon"/>
+    <glob pattern="*.icon.zip"/>
   </mime-type>
 </mime-info>
 EOF

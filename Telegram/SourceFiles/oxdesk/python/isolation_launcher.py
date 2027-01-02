@@ -888,7 +888,8 @@ def _start_windows_worker(plugin_path, plugin_root, plugin_id, capabilities,
         raise
     try:
         worker._write_frame(_init_frame(plugin_id, capabilities, mode))
-        ready_deadline = time.monotonic() + _WORKER_STARTUP_TIMEOUT
+        ready_started = time.monotonic()
+        ready_deadline = ready_started + _WORKER_STARTUP_TIMEOUT
         raw_ready = None
         while raw_ready is None and time.monotonic() < ready_deadline:
             if cancel_event is not None and cancel_event.is_set():
@@ -910,7 +911,9 @@ def _start_windows_worker(plugin_path, plugin_root, plugin_id, capabilities,
             if exit_code is not None:
                 raise IsolationUnavailable(
                     "plugin worker exited during startup (code %d)" % exit_code)
-            raise IsolationUnavailable("plugin worker did not become ready")
+            raise IsolationUnavailable(
+                "plugin worker did not become ready after %.1f seconds "
+                "(process still running)" % (time.monotonic() - ready_started))
         ready_message = protocol.decode_frame(raw_ready)
         if (
             set(ready_message) != {"version", "kind", "plugin_id", "capabilities"}
@@ -1078,14 +1081,21 @@ def start_worker(plugin_path, plugin_root, plugin_id, capabilities=(), cancel_ev
         worker = WorkerProcess(
             process, time.monotonic() + _MAX_WORKER_RUNTIME,
             compat=(mode == "compat"))
-        ready_deadline = time.monotonic() + _WORKER_STARTUP_TIMEOUT
+        ready_started = time.monotonic()
+        ready_deadline = ready_started + _WORKER_STARTUP_TIMEOUT
         raw_ready = None
         while raw_ready is None and time.monotonic() < ready_deadline:
             if cancel_event is not None and cancel_event.is_set():
                 raise IsolationUnavailable("plugin worker startup was cancelled")
             raw_ready = worker._read_frame(min(0.1, ready_deadline - time.monotonic()))
         if raw_ready is None:
-            raise IsolationUnavailable("plugin worker did not become ready")
+            exit_code = process.poll()
+            if exit_code is not None:
+                raise IsolationUnavailable(
+                    "plugin worker exited during startup (code %d)" % exit_code)
+            raise IsolationUnavailable(
+                "plugin worker did not become ready after %.1f seconds "
+                "(process still running)" % (time.monotonic() - ready_started))
         ready_message = protocol.decode_frame(raw_ready)
         if (
             set(ready_message) != {"version", "kind", "plugin_id", "capabilities"}
